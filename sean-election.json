@@ -52,7 +52,7 @@
    "id": "sean-josef",
    "level": 10,
    "name": "Josef",
-   "notes": "Existing islander. Organised and industrious.",
+   "notes": "",
    "type": "Busy Bee"
   },
   {
@@ -60,7 +60,7 @@
    "id": "sean-melinda",
    "level": 10,
    "name": "Melinda",
-   "notes": "Existing islander. Radiant and popular.",
+   "notes": "",
    "type": "Charmer"
   },
   {
@@ -68,7 +68,7 @@
    "id": "sean-kaos",
    "level": 10,
    "name": "Kaos",
-   "notes": "New candidate. Scheming plotter. Sliders Movement/Speech/Energy/Thinking: 4, 4, 1, 1.",
+   "notes": "",
    "type": "Thinker"
   },
   {
@@ -76,7 +76,7 @@
    "id": "sean-indy",
    "level": 10,
    "name": "Indiana Jones",
-   "notes": "New candidate, female. Adventurous, idealistic dreamer. Sliders Movement/Speech/Energy/Thinking: 4, 4, 5, 5.",
+   "notes": "",
    "type": "Dreamer"
   },
   {
