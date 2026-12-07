@@ -567,7 +567,7 @@
         state.islanders.forEach(function (m) {
           var opt = document.createElement('option');
           opt.value = m.id;
-          opt.textContent = m.name + ', ' + m.family + ' / ' + m.type + ' (Level ' + m.level + ')';
+          opt.textContent = m.name + ' (Level ' + m.level + ')';
           if (state.candidateIds[slotIndex] === m.id) opt.selected = true;
           select.appendChild(opt);
         });
