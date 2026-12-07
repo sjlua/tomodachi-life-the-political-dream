@@ -120,15 +120,15 @@ h2 {
 h3 { margin: 0; font-size: 1.15rem; }
 h4 { margin: 0; }
 
-/* Sub-section: a plain block with a subheading, not a box inside a box */
+/* Sub-section: a plain block with a subheading, not a box inside a box.
+   No background panel, so a taller right column cannot leave a blank
+   band under the left one. */
 .subsection {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  background: var(--cream-dark);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-item);
-  padding: var(--s2);
+  border-top: 1px solid var(--line-soft);
+  padding-top: var(--s2);
 }
 .subsection h3 { font-size: 1.05rem; }
 
