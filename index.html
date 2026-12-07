@@ -25,7 +25,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-<link rel="stylesheet" href="styles.css?v=21">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 <!-- One matching inline SVG icon set: same 24x24 viewBox, stroke-width 2,
@@ -133,6 +133,8 @@
       <h2 class="sidebar-title" id="hub-heading">Elections</h2>
       <div id="electionList" class="election-list"></div>
       <button type="button" id="newElection" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg> New election</button>
+      <button type="button" id="loadDemo" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Load demo island</button>
+      <button type="button" id="clearAll" class="btn btn-danger"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg> Reset everything</button>
     </section>
     <nav class="step-nav" aria-label="Election steps">
       <h2 class="sidebar-title">Your election</h2>
@@ -149,6 +151,15 @@
       </ol>
       <p class="step-nav-hint">Work through the steps in order. Steps you cannot do yet are greyed out.</p>
     </nav>
+    <section class="sidebar-appearance" aria-labelledby="appearanceLabel">
+      <h2 class="sidebar-title" id="appearanceLabel">Appearance</h2>
+      <div class="theme-radios" role="radiogroup" aria-labelledby="appearanceLabel">
+        <label class="radio-pill"><input type="radio" name="appearance" value="light"> Light</label>
+        <label class="radio-pill"><input type="radio" name="appearance" value="dark"> Dark</label>
+        <label class="radio-pill"><input type="radio" name="appearance" value="system" checked> System</label>
+      </div>
+      <p class="field-hint">System follows your device. Saved on this device only.</p>
+    </section>
   </aside>
   <main class="step-content">
   <section class="card" id="step-1" aria-labelledby="setup-heading">
@@ -177,15 +188,6 @@
           <input id="winnerTitle" type="text" maxlength="40" list="winnerTitleSuggestions" value="Mayor" placeholder="e.g. Mayor">
           <p class="field-hint">Try Mayor, President, Prime Minister, Leader or Captain. Or type your own.</p>
         </div>
-        <div class="setting">
-          <p class="field-label" id="appearanceLabel"><strong>Appearance</strong></p>
-          <div class="candidate-count-row" role="radiogroup" aria-labelledby="appearanceLabel">
-            <label class="radio-pill"><input type="radio" name="appearance" value="light"> Light</label>
-            <label class="radio-pill"><input type="radio" name="appearance" value="dark"> Dark</label>
-            <label class="radio-pill"><input type="radio" name="appearance" value="system" checked> System</label>
-          </div>
-          <p class="field-hint">System follows your device. Saved on this device only.</p>
-        </div>
       </div>
       <datalist id="winnerTitleSuggestions">
         <option value="Mayor"></option>
@@ -194,10 +196,6 @@
         <option value="Leader"></option>
         <option value="Captain"></option>
       </datalist>
-    </div>
-    <div class="button-row">
-      <button type="button" id="loadDemo" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Load demo island</button>
-      <button type="button" id="clearAll" class="btn btn-danger"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg> Reset everything</button>
     </div>
     <div class="info-stack">
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save data&rdquo; at the top of the sidebar, or &ldquo;Save my election&rdquo; in step 8, to keep a copy as a file.</p></details>
@@ -384,6 +382,6 @@
   </div>
 </footer>
 
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
