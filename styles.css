@@ -92,9 +92,14 @@ html { scroll-behavior: smooth; }
   gap: var(--s1);
 }
 .election-list { display: flex; flex-direction: column; gap: 8px; }
+/* Each row stacks: the election name and status get the full inner
+   width on their own line, and the three action buttons share a row
+   underneath. Side by side, the buttons squeezed the name into a
+   ~60px strip and overflow-wrap: anywhere broke it mid-word. */
 .election-row {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   padding: 10px;
   border: 2px solid var(--line-soft);
@@ -102,10 +107,11 @@ html { scroll-behavior: smooth; }
   background: #fff;
 }
 .election-row.is-active { border-color: var(--sky-dark); background: var(--sky-pale); }
-.election-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.election-info strong { overflow-wrap: anywhere; }
+.election-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-wrap: normal; word-break: normal; }
+.election-info strong { overflow-wrap: break-word; }
 .election-info span { font-size: 0.85rem; color: var(--muted); }
-.election-actions { display: flex; gap: 4px; flex: 0 0 auto; }
+.election-actions { display: flex; gap: 4px; }
+.election-actions .btn-small { flex: 1 1 0; min-width: 0; }
 .btn-small { height: 36px; min-height: 36px; padding: 0 10px; font-size: 0.85rem; }
 
 /* ---------- Step list ----------
@@ -138,7 +144,10 @@ html { scroll-behavior: smooth; }
   justify-content: center;
   font-size: 0.9rem;
 }
-.step-name { flex: 1 1 auto; min-width: 0; }
+/* The name wraps only at word boundaries: the number pill and the
+   state label are flex: 0 0 auto, so they can never squeeze the name
+   into a mid-word break. */
+.step-name { flex: 1 1 auto; min-width: 0; overflow-wrap: normal; word-break: normal; }
 .step-count {
   flex: 0 0 auto;
   font-size: 0.8rem;
@@ -230,13 +239,13 @@ html { scroll-behavior: smooth; }
   .app-shell {
     max-width: 1320px;
     display: grid;
-    grid-template-columns: 288px minmax(0, 1fr);
+    grid-template-columns: 320px minmax(0, 1fr);
     gap: var(--s3);
     align-items: start;
   }
   .sidebar { position: sticky; top: 16px; margin-bottom: 0; }
-  /* The main column is about 990px wide, so the four preference
-     selects in one row are about 225px each, room for "Choose" and
+  /* The main column is about 940px wide, so the four preference
+     selects in one row are about 210px each, room for "Choose" and
      full names, and islander cards get three across with room for
      the personality pill. */
   .step-content .share-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
