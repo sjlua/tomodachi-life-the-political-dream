@@ -321,7 +321,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .party-card label { margin-top: var(--s1); }
 .party-swatch { width: 22px; height: 22px; border-radius: 50%; display: inline-block; vertical-align: middle; border: 2px solid var(--ink); }
 
-.voter-list { gap: 12px; }
+.voter-list { gap: 12px; grid-template-columns: 1fr; }
 .voter-item {
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-item);
