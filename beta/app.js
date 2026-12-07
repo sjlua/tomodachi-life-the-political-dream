@@ -26,7 +26,6 @@
     });
   });
 
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var state = { islandName: '', candidateCount: 4, islanders: [], elections: [], activeElectionId: null, createdAt: null };
@@ -103,11 +102,18 @@
       state.elections.push(createElection(state.candidateCount));
     }
     if (!state.activeElectionId) state.activeElectionId = state.elections[0].id;
+    /* A re-run of onboarding with a different candidate count updates
+       the first election, as long as it has not been run yet. A counted
+       election is history and keeps its count. */
+    var first = state.elections.slice().sort(function (a, b) { return a.createdAt - b.createdAt; })[0];
+    if (first && !first.countedAt) {
+      first.candidateCount = state.candidateCount;
+    }
   }
 
   function formatMonthYear(ts) {
     var d = new Date(ts);
-    return MONTHS[d.getMonth()] + ' ' + d.getFullYear();
+    return MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear();
   }
 
   function formatShortDate(ts) {
