@@ -95,16 +95,17 @@
     state.islanders.forEach(function (islander, i) {
       var li = document.createElement('li');
       li.className = 'islander-item';
+      li.setAttribute('data-family', islander.family);
       var text = document.createElement('div');
       text.className = 'islander-item-text';
       var name = document.createElement('div');
       name.className = 'islander-item-name';
       name.textContent = islander.name;
-      var meta = document.createElement('div');
-      meta.className = 'islander-item-meta';
-      meta.textContent = islander.type + ' · ' + islander.family + ' · Level ' + islander.level;
+      var sub = document.createElement('div');
+      sub.className = 'islander-item-sub';
+      sub.textContent = islander.type + ' · ' + islander.family + ' · Level ' + islander.level;
       text.appendChild(name);
-      text.appendChild(meta);
+      text.appendChild(sub);
       var remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'islander-remove';
@@ -131,10 +132,10 @@
     var remaining = needed - have;
     if (remaining > 0) {
       finishBtn.disabled = true;
-      islanderHintEl.textContent = 'Add ' + remaining + ' more islander' + (remaining === 1 ? '' : 's') + ' to continue.';
+      islanderHintEl.textContent = 'Add at least ' + remaining + ' more islander' + (remaining === 1 ? '' : 's') + ' to continue.';
     } else {
       finishBtn.disabled = false;
-      islanderHintEl.textContent = have + ' islander' + (have === 1 ? '' : 's') + ' ready for a ' + needed + '-candidate race.';
+      islanderHintEl.textContent = have + ' islander' + (have === 1 ? '' : 's') + ' ready for a ' + needed + '-candidate race. You can add more if you like.';
     }
   }
 
