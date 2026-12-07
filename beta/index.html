@@ -20,14 +20,21 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
+  <style>
+    /* Beta redesign: the current header is mobile-only. On desktop the
+       page starts with the redesign itself, so the header is hidden. */
+    @media (min-width: 1200px) {
+      .site-header { display: none; }
+    }
+    /* Material icon in the menu button, sized to match the old 30px SVG. */
+    .menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
+  </style>
 </head>
 <body>
-<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
-    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-</svg>
 <div class="mobile-topbar">
-  <button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
+  <button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
   <span class="mobile-topbar-title">The Political Dream</span>
 </div>
 
