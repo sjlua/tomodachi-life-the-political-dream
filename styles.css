@@ -243,7 +243,14 @@ html { scroll-behavior: smooth; }
     gap: var(--s3);
     align-items: start;
   }
-  .sidebar { position: sticky; top: 16px; margin-bottom: 0; }
+  .sidebar {
+    position: sticky;
+    top: 16px;
+    margin-bottom: 0;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
   /* The main column is about 940px wide, so the four preference
      selects in one row are about 210px each, room for "Choose" and
      full names, and islander cards get three across with room for
