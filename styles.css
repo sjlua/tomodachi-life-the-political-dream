@@ -145,6 +145,7 @@ html { scroll-behavior: smooth; }
    Appearance sits at the bottom of the sidebar. */
 .hub .btn { width: 100%; }
 .sidebar-appearance { margin-top: var(--s3); }
+.sidebar-appearance .field-hint { margin-top: 8px; }
 .sidebar-appearance .theme-radios { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ---------- Election hub ----------
@@ -186,7 +187,8 @@ html { scroll-behavior: smooth; }
    next is highlighted; finished steps get a green number; steps whose
    prerequisites are not met yet are faded. */
 .step-nav-status { margin: 0; font-size: 0.85rem; color: var(--muted); }
-.step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.step-list li { margin: 0; padding: 0; }
 .step-list a {
   display: flex;
   align-items: center;
@@ -593,6 +595,7 @@ h4 { margin: 0; }
   margin: 0;
   color: var(--muted);
   font-size: 0.95rem;
+  text-wrap: pretty;
 }
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), select, textarea {
   width: 100%;
@@ -617,12 +620,12 @@ input:focus, select:focus, textarea:focus, button:focus, summary:focus, a:focus 
 /* Party colour is a normal-looking field with a small colour chip
    and the hex value inside it. The native colour input's swatch
    fills the whole field edge to edge and reads as a big flat slab,
-   so the swatch here is a 32px chip inside a field that matches
+   so the swatch here is a small chip inside a field that matches
    every other 48px input. */
 .colour-field {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   height: var(--input-h);
   padding: 0 14px;
@@ -633,8 +636,8 @@ input:focus, select:focus, textarea:focus, button:focus, summary:focus, a:focus 
 }
 .colour-field .colour-swatch {
   appearance: none;
-  width: 32px;
-  height: 32px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
   border-radius: 8px;
