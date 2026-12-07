@@ -37,7 +37,7 @@
   var FAMILY_TAG_CLASS = { 'Easy-going': 'tag-easygoing', 'Energetic': 'tag-energetic', 'Confident': 'tag-confident', 'Reserved': 'tag-reserved' };
   function icon(name, cls) { return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#icon-' + name + '"></use></svg>'; }
   function familyIcon(family) { return icon(FAMILY_ICONS[family] || 'users', 'icon-small'); }
-  function winnerTitle() { var t = (state && state.winnerTitle ? String(state.winnerTitle).trim() : ''); return t || 'Mayor'; }
+  function winnerTitle() { var e = activeElection(); var t = (e && e.winnerTitle ? String(e.winnerTitle).trim() : ''); return t || 'Mayor'; }
 
   /* Hand-coded SVG Mii-style faces. No photos, no AI images, no Nintendo art.
      Skin, hair style and hair colour vary deterministically by name. */
@@ -268,30 +268,28 @@
 
   // Expose for Node testing without breaking the browser.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot, lookBackLoser: lookBackLoser, isTomodachiShareUrl: isTomodachiShareUrl, isShareImageUrl: isShareImageUrl, validShareUrl: validShareUrl };
+    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot, lookBackLoser: lookBackLoser, isTomodachiShareUrl: isTomodachiShareUrl, isShareImageUrl: isShareImageUrl, validShareUrl: validShareUrl, migrateState: migrateState, firstPrefShare: firstPrefShare, swingBetween: swingBetween };
   }
 
   /* ---------- State ---------- */
   function emptyState() {
+    var first = newElection('Election 1', 4);
     return {
       islandName: '',
       islanders: [],
-      candidateIds: [],
-      candidateCount: 4,
-      winnerTitle: 'Mayor',
-      parkedCandidateIds: [],
-      parties: {},
-      preferences: {},
-      tieBreaks: {},
-      lastCount: null
+      elections: [first],
+      activeElectionId: first.id
     };
   }
 
-  // How many main candidates this election uses: 3 or 4.
+  // How many main candidates the ACTIVE election uses: 3 or 4.
   function electionSize() {
-    return state.candidateCount === 3 ? 3 : 4;
+    var e = activeElection();
+    return e && e.candidateCount === 3 ? 3 : 4;
   }
 
+  // The demo loads as ONE demo election inside the hub: the 12 demo
+  // islanders are the shared pool, and 4 of them are the candidates.
   function demoState() {
     var demo = emptyState();
     demo.islandName = 'Demo Island (DEMO)';
@@ -310,52 +308,437 @@
       ['Demo Eli', 'Reserved', 'Patient', 4, 'DEMO voter.']
     ];
     people.forEach(function (p) {
-      demo.islanders.push({ id: uid(), name: p[0], family: p[1], type: p[2], level: p[3], notes: p[4], isCandidate: false });
+      demo.islanders.push({ id: uid(), name: p[0], family: p[1], type: p[2], level: p[3], notes: p[4] });
     });
-    demo.candidateCount = 4;
-    demo.parkedCandidateIds = [];
-    demo.candidateIds = demo.islanders.slice(0, 4).map(function (m) { return m.id; });
-    demo.islanders.forEach(function (m) { m.isCandidate = demo.candidateIds.indexOf(m.id) !== -1; });
+    var e = demo.elections[0];
+    e.name = 'Demo election';
+    e.candidateCount = 4;
+    e.parkedCandidateIds = [];
+    e.candidateIds = demo.islanders.slice(0, 4).map(function (m) { return m.id; });
     var partyData = [
       ['The Big Plans Party', '#0f766e', 'Let us build it properly.', 'Free community hall upgrades for everyone'],
       ['The Fun Party', '#ff6b5e', 'More fun, less fuss.', 'Free pizza for everyone on Fridays'],
       ['The Kind Island Party', '#fbbf24', 'Look after each other.', 'Free warm fuzzies for every neighbour'],
       ['The Quiet Ideas Party', '#7c5cbf', 'Think first, then act.', 'A new library corner in every home']
     ];
-    demo.candidateIds.forEach(function (id, i) {
-      demo.parties[id] = { name: partyData[i][0], colour: partyData[i][1], slogan: partyData[i][2], pledge: partyData[i][3] };
+    e.candidateIds.forEach(function (id, i) {
+      e.parties[id] = { name: partyData[i][0], colour: partyData[i][1], slogan: partyData[i][2], pledge: partyData[i][3] };
     });
     return demo;
   }
 
   var state = load();
   var editingId = null;
-  var lastNewsText = '';
+  var showingResults = false;
 
   function load() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return emptyState();
-      var parsed = JSON.parse(raw);
-      if (!parsed || !Array.isArray(parsed.islanders)) return emptyState();
-      parsed.candidateIds = parsed.candidateIds || [];
-      // Migrate older saves: winnerTitle defaults to Mayor; source and
-      // candidateMode were removed (they never affected the count).
-      parsed.winnerTitle = parsed.winnerTitle && String(parsed.winnerTitle).trim() ? String(parsed.winnerTitle).trim().slice(0, 40) : 'Mayor';
-      delete parsed.candidateMode;
-      parsed.islanders.forEach(function (m) { delete m.source; });
-      parsed.candidateCount = parsed.candidateCount === 3 ? 3 : 4;
-      parsed.parkedCandidateIds = Array.isArray(parsed.parkedCandidateIds) ? parsed.parkedCandidateIds : [];
-      parsed.candidateIds = parsed.candidateIds.slice(0, parsed.candidateCount);
-      parsed.parties = parsed.parties || {};
-      parsed.preferences = parsed.preferences || {};
-      parsed.tieBreaks = parsed.tieBreaks || {};
-      return parsed;
+      return migrateState(JSON.parse(raw));
     } catch (e) { return emptyState(); }
   }
 
   function save() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage full or unavailable */ }
+  }
+
+  /* ---------- Election hub ----------
+     The islanders are one shared voting pool, stored once at the top
+     of state. Everything election-specific lives in state.elections,
+     one object per election, and every render/count function works
+     on the active election only. */
+  function activeElection() {
+    if (!state || !Array.isArray(state.elections) || !state.elections.length) return null;
+    var found = null;
+    state.elections.forEach(function (e) { if (e.id === state.activeElectionId) found = e; });
+    return found || state.elections[0];
+  }
+
+  function newElection(name, candidateCount) {
+    return {
+      id: uid(),
+      name: name || 'Election 1',
+      candidateIds: [],
+      candidateCount: candidateCount === 3 ? 3 : 4,
+      parkedCandidateIds: [],
+      parties: {},
+      preferences: {},
+      tieBreaks: {},
+      lastCount: null,
+      winnerTitle: 'Mayor',
+      newsText: ''
+    };
+  }
+
+  // Fill in defaults for one election object, whether it came from a
+  // new-format save or was wrapped from an old single-election save.
+  function normaliseElection(e, fallbackName) {
+    e = e || {};
+    return {
+      id: typeof e.id === 'string' && e.id ? e.id : uid(),
+      name: typeof e.name === 'string' && e.name.trim() ? e.name.trim().slice(0, 60) : fallbackName,
+      candidateIds: Array.isArray(e.candidateIds) ? e.candidateIds.filter(function (id) { return typeof id === 'string'; }) : [],
+      candidateCount: e.candidateCount === 3 ? 3 : 4,
+      parkedCandidateIds: Array.isArray(e.parkedCandidateIds) ? e.parkedCandidateIds.filter(function (id) { return typeof id === 'string'; }) : [],
+      parties: e.parties && typeof e.parties === 'object' ? e.parties : {},
+      preferences: e.preferences && typeof e.preferences === 'object' ? e.preferences : {},
+      tieBreaks: e.tieBreaks && typeof e.tieBreaks === 'object' ? e.tieBreaks : {},
+      lastCount: e.lastCount && typeof e.lastCount === 'object' ? e.lastCount : null,
+      winnerTitle: typeof e.winnerTitle === 'string' && e.winnerTitle.trim() ? e.winnerTitle.trim().slice(0, 40) : 'Mayor',
+      newsText: typeof e.newsText === 'string' ? e.newsText : ''
+    };
+  }
+
+  // Accept both save formats. A new-format save has an elections
+  // array. An old single-election save has candidateIds, parties and
+  // the rest at the top level; it becomes one election called
+  // "Election 1", so nothing is lost. Unknown fields (candidateMode,
+  // source, isCandidate) are dropped on the way through.
+  function migrateState(parsed) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.islanders)) return emptyState();
+    var islanders = parsed.islanders;
+    islanders.forEach(function (m) { delete m.source; delete m.isCandidate; if (m.shareUrl && typeof m.shareUrl !== 'string') delete m.shareUrl; });
+    var islandName = typeof parsed.islandName === 'string' ? parsed.islandName : '';
+    var elections;
+    if (Array.isArray(parsed.elections) && parsed.elections.length) {
+      elections = parsed.elections.map(function (e, i) { return normaliseElection(e, 'Election ' + (i + 1)); });
+    } else {
+      elections = [normaliseElection({
+        candidateIds: parsed.candidateIds,
+        candidateCount: parsed.candidateCount,
+        parkedCandidateIds: parsed.parkedCandidateIds,
+        parties: parsed.parties,
+        preferences: parsed.preferences,
+        tieBreaks: parsed.tieBreaks,
+        lastCount: parsed.lastCount,
+        winnerTitle: parsed.winnerTitle
+      }, 'Election 1')];
+    }
+    // Drop candidate ids that no longer have an islander, and cap the
+    // list at the election size.
+    elections.forEach(function (e) {
+      e.candidateIds = e.candidateIds.filter(function (id) { return islanders.some(function (m) { return m.id === id; }); }).slice(0, e.candidateCount);
+      e.parkedCandidateIds = e.parkedCandidateIds.filter(function (id) { return islanders.some(function (m) { return m.id === id; }); });
+    });
+    var activeId = parsed.activeElectionId;
+    if (!elections.some(function (e) { return e.id === activeId; })) activeId = elections[0].id;
+    return { islandName: islandName, islanders: islanders, elections: elections, activeElectionId: activeId };
+  }
+
+  /* ---------- Election hub UI ---------- */
+  function electionStatus(election) {
+    var n = election.candidateCount === 3 ? 3 : 4;
+    if (election.lastCount && election.lastCount.status === 'done') {
+      var w = islanderById(election.lastCount.winner);
+      return 'Counted · ' + (w ? w.name : 'Winner') + ' won';
+    }
+    if (election.candidateIds.length === n) return 'Voting · ' + n + ' candidates';
+    if (election.candidateIds.length > 0) return 'Not started · ' + election.candidateIds.length + ' of ' + n + ' candidates';
+    return 'Not started';
+  }
+
+  function hubButton(label, action, id, cls) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = label;
+    b.setAttribute('data-action', action);
+    b.setAttribute('data-id', id);
+    return b;
+  }
+
+  function renderElectionHub() {
+    var list = $('electionList');
+    if (!list) return;
+    list.innerHTML = '';
+    state.elections.forEach(function (election) {
+      var row = document.createElement('div');
+      row.className = 'election-row' + (election.id === state.activeElectionId ? ' is-active' : '');
+      var info = document.createElement('div');
+      info.className = 'election-info';
+      var nameEl = document.createElement('strong');
+      nameEl.textContent = election.name;
+      var statusEl = document.createElement('span');
+      statusEl.textContent = electionStatus(election);
+      info.appendChild(nameEl);
+      info.appendChild(statusEl);
+      row.appendChild(info);
+      var actions = document.createElement('div');
+      actions.className = 'election-actions';
+      if (election.id !== state.activeElectionId) {
+        actions.appendChild(hubButton('Switch', 'switch', election.id, 'btn btn-small'));
+      }
+      actions.appendChild(hubButton('Rename', 'rename', election.id, 'btn btn-small btn-secondary'));
+      actions.appendChild(hubButton('Delete', 'delete', election.id, 'btn btn-small btn-danger'));
+      row.appendChild(actions);
+      list.appendChild(row);
+    });
+  }
+
+  function switchElection(id) {
+    if (!state.elections.some(function (e) { return e.id === id; })) return;
+    state.activeElectionId = id;
+    save();
+    showSetup();
+    renderAll();
+  }
+
+  function createElection() {
+    var name = window.prompt('Name this election', 'Election ' + (state.elections.length + 1));
+    if (name === null) return;
+    name = name.trim() || ('Election ' + (state.elections.length + 1));
+    var e = newElection(name, 4);
+    state.elections.push(e);
+    state.activeElectionId = e.id;
+    save();
+    showSetup();
+    renderAll();
+    var step3 = document.getElementById('step-3');
+    if (step3) step3.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function renameElection(id) {
+    var e = null;
+    state.elections.forEach(function (x) { if (x.id === id) e = x; });
+    if (!e) return;
+    var name = window.prompt('Rename election', e.name);
+    if (name === null) return;
+    name = name.trim();
+    if (!name) return;
+    e.name = name.slice(0, 60);
+    save();
+    renderAll();
+  }
+
+  function deleteElection(id) {
+    if (state.elections.length <= 1) {
+      window.alert('You need at least one election. Create a new one first if you want to replace this one.');
+      return;
+    }
+    var e = null;
+    state.elections.forEach(function (x) { if (x.id === id) e = x; });
+    if (!e) return;
+    if (!window.confirm('Delete the election "' + e.name + '"? Your islanders stay, but its candidates, parties, votes, news bulletin and count will be gone.')) return;
+    state.elections = state.elections.filter(function (x) { return x.id !== id; });
+    if (state.activeElectionId === id) state.activeElectionId = state.elections[0].id;
+    save();
+    showSetup();
+    renderAll();
+  }
+
+  /* ---------- Step locking ----------
+     Each step has a prerequisite, checked against the ACTIVE election.
+     A locked step is greyed out with a note saying what to do first.
+     This is guidance, not a hard block: the controls inside a locked
+     card still work, because the app handles half-finished states. */
+  function stepState(n) {
+    var e = activeElection();
+    var size = electionSize();
+    var cands = candidates();
+    var allCandidates = cands.length === size;
+    var ballots = ballotsFromState();
+    var allVoted = state.islanders.length > 0 && ballots.ballots.length === state.islanders.length;
+    var counted = !!(e && e.lastCount && e.lastCount.status === 'done');
+    switch (n) {
+      case 1:
+        return { locked: false, done: !!(state.islandName || '').trim(), lockText: '' };
+      case 2:
+        return { locked: false, done: state.islanders.length >= size, lockText: '' };
+      case 3:
+        return { locked: state.islanders.length < size, done: allCandidates, lockText: 'This step is locked. Add at least ' + size + ' islanders first, in step 2.' };
+      case 4:
+        return { locked: !allCandidates, done: allCandidates && cands.every(function (c) { return (partyFor(c.id).name || '').trim() !== ''; }), lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
+      case 5:
+        return { locked: !allCandidates, done: allCandidates && allVoted, lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
+      case 6:
+        return { locked: !(allCandidates && allVoted), done: counted, lockText: 'This step is locked. Rank every voter first, in step 5, or use Fill in my votes for me.' };
+      case 7:
+        return { locked: !allCandidates, done: !!(e && e.newsText), lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
+      case 8:
+        return { locked: state.islanders.length === 0, done: counted, lockText: 'This step is locked. Add at least one islander first, in step 2.' };
+      default:
+        return { locked: false, done: false, lockText: '' };
+    }
+  }
+
+  function renderStepNav() {
+    var e = activeElection();
+    if (!e) return;
+    var states = {};
+    var firstOpen = null;
+    for (var n = 1; n <= 8; n++) {
+      states[n] = stepState(n);
+      if (firstOpen === null && !states[n].locked && !states[n].done) firstOpen = n;
+    }
+    document.querySelectorAll('#stepList li').forEach(function (li) {
+      var n = Number(li.getAttribute('data-step'));
+      var st = states[n];
+      li.classList.toggle('is-done', !!st.done);
+      li.classList.toggle('is-locked', !!st.locked);
+      li.classList.toggle('is-current', n === firstOpen);
+      var stateEl = li.querySelector('.step-state');
+      if (stateEl) stateEl.textContent = st.done ? 'Done' : st.locked ? 'Locked' : n === firstOpen ? 'Next up' : '';
+      var countEl = li.querySelector('.step-count');
+      if (countEl) {
+        if (n === 2) countEl.textContent = state.islanders.length > 0 ? String(state.islanders.length) : '';
+        else if (n === 3) countEl.textContent = candidates().length > 0 ? candidates().length + ' of ' + electionSize() : '';
+        else if (n === 5) {
+          var b = ballotsFromState();
+          countEl.textContent = b.ballots.length > 0 ? b.ballots.length + ' of ' + state.islanders.length : '';
+        }
+      }
+    });
+    for (var m = 1; m <= 8; m++) {
+      var card = document.getElementById('step-' + m);
+      if (card) card.classList.toggle('step-locked', !!states[m].locked);
+      var note = document.getElementById('lock-note-' + m);
+      if (note) {
+        note.hidden = !states[m].locked;
+        note.textContent = states[m].locked ? states[m].lockText : '';
+      }
+    }
+    var status = $('stepNavStatus');
+    if (status) status.textContent = (state.islandName || 'Unnamed Island') + ' · ' + state.islanders.length + ' islanders · ' + e.name;
+    renderElectionHub();
+  }
+
+  /* ---------- Results page ----------
+     A dedicated results view for the active election, styled like a
+     real results page. Swing is measured against the most recent
+     earlier counted election where the same islander also ran, using
+     first-preference shares (not raw votes), so elections with
+     different numbers of voters or candidates are comparable. A
+     candidate who has never run in an earlier counted election is
+     marked New, never given a made-up number. */
+  function firstPrefShare(count, candidateId) {
+    if (!count || !count.formal || !count.rounds || !count.rounds.length) return null;
+    var r1 = count.rounds[0];
+    if (!r1 || !r1.counts) return null;
+    return ((r1.counts[candidateId] || 0) / count.formal) * 100;
+  }
+
+  function swingBetween(currentCount, earlierCount, candidateId) {
+    var cur = firstPrefShare(currentCount, candidateId);
+    var prev = firstPrefShare(earlierCount, candidateId);
+    if (cur === null || prev === null) return null;
+    return cur - prev;
+  }
+
+  function swingFor(candidateId) {
+    var current = activeElection();
+    if (!current || !current.lastCount) return null;
+    for (var i = state.elections.length - 1; i >= 0; i--) {
+      var other = state.elections[i];
+      if (other.id === current.id) continue;
+      if (!other.lastCount || other.lastCount.status !== 'done') continue;
+      if (other.candidateIds.indexOf(candidateId) === -1) continue;
+      var value = swingBetween(current.lastCount, other.lastCount, candidateId);
+      if (value === null) continue;
+      return { value: value, against: other.name };
+    }
+    return null;
+  }
+
+  function showResultsPage() {
+    if (!activeElection() || !activeElection().lastCount) return;
+    showingResults = true;
+    renderResultsPage();
+    document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = true; });
+    $('resultsPage').hidden = false;
+    $('resultsPage').scrollIntoView();
+  }
+
+  function showSetup() {
+    showingResults = false;
+    document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = false; });
+    $('resultsPage').hidden = true;
+  }
+
+  function renderResultsPage() {
+    var box = $('resultsContent');
+    var e = activeElection();
+    if (!box) return;
+    if (!e || !e.lastCount) { box.innerHTML = '<p>No count has been run yet for this election.</p>'; return; }
+    var count = e.lastCount;
+    if (!count.rounds || !count.rounds.length) { box.innerHTML = '<p>No votes to count yet for this election.</p>'; return; }
+    var cands = candidates();
+    var title = winnerTitle();
+    var island = state.islandName || 'the island';
+    var r1 = count.rounds[0];
+    var html = '';
+    html += '<p class="results-kicker">Results</p>';
+    html += '<h2 class="results-title" id="results-heading">' + escapeHtml(e.name) + '</h2>';
+    html += '<p>' + escapeHtml(island) + ' &middot; ' + escapeHtml(title) + ' election &middot; ' + count.formal + ' formal votes, ' + count.informal + ' informal.</p>';
+    if (count.status === 'tie') {
+      html += '<p class="notice">The count is paused on a tie. These are the results so far. Use the tie-breaker in step 6 to continue.</p>';
+    }
+    if (count.status === 'done' && count.winner) {
+      var winner = islanderById(count.winner);
+      var winnerParty = partyFor(count.winner);
+      html += '<div class="winner-banner">' + trophySVG() + (winner ? miiPhotoHTML(winner, 'large') : '') +
+        '<div class="winner-text"><p class="elected-tag">Elected</p><h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
+        '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p>' +
+        (winnerParty.name ? '<p>' + escapeHtml(winnerParty.name) + '</p>' : '') + '</div></div>';
+    }
+    html += '<h3>First preferences</h3>';
+    html += '<div class="table-scroll"><table><thead><tr><th>Candidate</th><th>Party</th><th class="num">Votes</th><th class="num">Share</th><th class="num">Swing</th></tr></thead><tbody>';
+    cands.forEach(function (c) {
+      var votes = r1 ? (r1.counts[c.id] || 0) : 0;
+      var share = count.formal ? (votes / count.formal) * 100 : 0;
+      var p = partyFor(c.id);
+      var sw = swingFor(c.id);
+      var swHtml;
+      if (sw) {
+        var v = Math.round(sw.value * 10) / 10;
+        var sign = v > 0 ? '+' : '';
+        swHtml = '<span class="' + (v > 0 ? 'swing-up' : v < 0 ? 'swing-down' : '') + '">' + sign + v.toFixed(1) + '</span><br><span class="hint">vs ' + escapeHtml(sw.against) + '</span>';
+      } else {
+        swHtml = 'New';
+      }
+      html += '<tr><td><span class="party-bar" style="background:' + escapeHtml(p.colour || '#0f766e') + '"></span> ' + escapeHtml(c.name) + '</td><td>' + escapeHtml(p.name || 'No party name') + '</td><td class="num">' + votes + '</td><td class="num">' + share.toFixed(1) + '%</td><td class="num">' + swHtml + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<p class="hint">Swing is the change in first-preference share, in percentage points, against the most recent earlier counted election where the candidate also ran. Candidates who have not run in an earlier counted election are marked New.</p>';
+    var tcp = count.tcp;
+    if (!tcp) {
+      var lastRound = count.rounds[count.rounds.length - 1];
+      if (lastRound && lastRound.remaining.length === 2) tcp = { candidates: lastRound.remaining, counts: lastRound.counts };
+    }
+    if (tcp) {
+      var a = tcp.candidates[0];
+      var b = tcp.candidates[1];
+      var va = tcp.counts[a] || 0;
+      var vb = tcp.counts[b] || 0;
+      var total = va + vb;
+      var pa = total ? (va / total) * 100 : 50;
+      html += '<h3>Two-candidate-preferred</h3>';
+      html += '<p>' + escapeHtml(candidateLabel(a)) + ' ' + va + ' (' + pa.toFixed(1) + '%) vs ' + escapeHtml(candidateLabel(b)) + ' ' + vb + ' (' + (100 - pa).toFixed(1) + '%)</p>';
+      html += '<div class="tcp-bar"><div class="tcp-seg" style="width:' + pa + '%;background:' + escapeHtml(partyFor(a).colour || '#0f766e') + '"></div><div class="tcp-seg" style="width:' + (100 - pa) + '%;background:' + escapeHtml(partyFor(b).colour || '#ff6b5e') + '"></div></div>';
+    }
+    html += '<h3>Preference distribution, round by round</h3>';
+    html += '<div class="table-scroll"><table><thead><tr><th>Candidate</th>';
+    count.rounds.forEach(function (r) { html += '<th class="num">Round ' + r.round + '</th>'; });
+    html += '</tr></thead><tbody>';
+    cands.forEach(function (c) {
+      html += '<tr><td>' + escapeHtml(c.name) + '</td>';
+      count.rounds.forEach(function (r) {
+        if (r.remaining.indexOf(c.id) === -1) html += '<td class="num">Out</td>';
+        else html += '<td class="num">' + (r.counts[c.id] || 0) + '</td>';
+      });
+      html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    html += '<h3>Preference flow</h3><ul>';
+    cands.forEach(function (c) {
+      var first = r1 ? (r1.counts[c.id] || 0) : 0;
+      var lastPresent = first;
+      count.rounds.forEach(function (r) { if (r.remaining.indexOf(c.id) !== -1) lastPresent = r.counts[c.id] || 0; });
+      var gain = lastPresent - first;
+      html += '<li>' + escapeHtml(c.name) + ': ' + first + ' first preferences, ' + lastPresent + ' after preferences' + (gain > 0 ? ' (+' + gain + ' from preferences)' : ' (no gain from preferences)') + '.</li>';
+    });
+    html += '</ul>';
+    box.innerHTML = html;
   }
 
   function uid() {
@@ -373,7 +756,7 @@
   }
 
   function candidates() {
-    return state.candidateIds.map(islanderById).filter(Boolean);
+    return activeElection().candidateIds.map(islanderById).filter(Boolean);
   }
 
   // Switch between 3 and 4 candidates. Going 4 to 3 parks the 4th
@@ -381,28 +764,27 @@
   // Going 3 to 4 restores a parked candidate, or leaves an empty slot.
   function setCandidateCount(newCount) {
     newCount = newCount === 3 ? 3 : 4;
-    if (newCount === state.candidateCount) return;
-    if (newCount === 3 && state.candidateIds.length > 3) {
-      var parked = state.candidateIds[3];
-      state.parkedCandidateIds = [parked].concat(state.parkedCandidateIds.filter(function (id) { return id !== parked; }));
-      state.candidateIds = state.candidateIds.slice(0, 3);
-    } else if (newCount === 4 && state.candidateIds.length < 4) {
-      var restored = state.parkedCandidateIds.filter(function (id) { return islanderById(id) && state.candidateIds.indexOf(id) === -1; })[0];
+    if (newCount === activeElection().candidateCount) return;
+    if (newCount === 3 && activeElection().candidateIds.length > 3) {
+      var parked = activeElection().candidateIds[3];
+      activeElection().parkedCandidateIds = [parked].concat(activeElection().parkedCandidateIds.filter(function (id) { return id !== parked; }));
+      activeElection().candidateIds = activeElection().candidateIds.slice(0, 3);
+    } else if (newCount === 4 && activeElection().candidateIds.length < 4) {
+      var restored = activeElection().parkedCandidateIds.filter(function (id) { return islanderById(id) && activeElection().candidateIds.indexOf(id) === -1; })[0];
       if (restored) {
-        state.parkedCandidateIds = state.parkedCandidateIds.filter(function (id) { return id !== restored; });
-        state.candidateIds.push(restored);
+        activeElection().parkedCandidateIds = activeElection().parkedCandidateIds.filter(function (id) { return id !== restored; });
+        activeElection().candidateIds.push(restored);
       }
     }
-    state.candidateCount = newCount;
-    state.islanders.forEach(function (m) { m.isCandidate = state.candidateIds.indexOf(m.id) !== -1; });
-    state.preferences = {};
-    state.tieBreaks = {};
-    state.lastCount = null;
+    activeElection().candidateCount = newCount;
+    activeElection().preferences = {};
+    activeElection().tieBreaks = {};
+    activeElection().lastCount = null;
     save();
   }
 
   function partyFor(candidateId) {
-    return state.parties[candidateId] || { name: '', colour: '#0f766e', slogan: '', pledge: '' };
+    return activeElection().parties[candidateId] || { name: '', colour: '#0f766e', slogan: '', pledge: '' };
   }
 
   function candidateLabel(id) {
@@ -418,7 +800,7 @@
     if (cands.length !== electionSize()) return false;
     state.islanders.forEach(function (voter) {
       var ranked = cands.slice();
-      if (voter.isCandidate) {
+      if (activeElection().candidateIds.indexOf(voter.id) !== -1) {
         // Candidate first, then the rest by family priority.
         ranked.sort(function (a, b) {
           if (a.id === voter.id) return -1;
@@ -428,9 +810,9 @@
       } else {
         ranked.sort(function (a, b) { return compareCandidatesForVoter(a, b, voter); });
       }
-      state.preferences[voter.id] = ranked.map(function (c) { return c.id; });
+      activeElection().preferences[voter.id] = ranked.map(function (c) { return c.id; });
     });
-    state.tieBreaks = {};
+    activeElection().tieBreaks = {};
     save();
     return true;
   }
@@ -448,8 +830,8 @@
     var ballots = [];
     var informal = 0;
     state.islanders.forEach(function (voter) {
-      var pref = state.preferences[voter.id];
-      if (isFormalBallot(pref, state.candidateIds)) ballots.push(pref.slice());
+      var pref = activeElection().preferences[voter.id];
+      if (isFormalBallot(pref, activeElection().candidateIds)) ballots.push(pref.slice());
       else informal += 1;
     });
     return { ballots: ballots, informal: informal };
@@ -465,19 +847,27 @@
     renderParties();
     renderVoters();
     updatePreferenceSummary();
+    renderStepNav();
+    renderCountResults();
+    var news = $('newsOutput');
+    var e = activeElection();
+    if (news && e) {
+      news.value = e.newsText || '';
+      $('copyNews').disabled = !e.newsText;
+    }
   }
 
   function renderHeader() {
     $('islandNameDisplay').textContent = state.islandName || 'Unnamed Island';
     $('islanderCountDisplay').textContent = String(state.islanders.length);
-    $('candidateCountDisplay').textContent = String(state.candidateIds.length);
+    $('candidateCountDisplay').textContent = String(activeElection().candidateIds.length);
     $('candidateTotalDisplay').textContent = String(electionSize());
     // Keep the settings radios in sync with state.
     document.querySelectorAll('input[name="candidateCount"]').forEach(function (r) { r.checked = Number(r.value) === electionSize(); });
     if ($('winnerTitle') && $('winnerTitle').value !== winnerTitle()) $('winnerTitle').value = winnerTitle();
     var parked = $('parkedNote');
-    if (state.candidateCount === 3 && state.parkedCandidateIds.length > 0) {
-      var parkedMii = islanderById(state.parkedCandidateIds[0]);
+    if (activeElection().candidateCount === 3 && activeElection().parkedCandidateIds.length > 0) {
+      var parkedMii = islanderById(activeElection().parkedCandidateIds[0]);
       parked.textContent = 'Parked, not deleted: ' + (parkedMii ? parkedMii.name : 'a candidate') + ' is sitting out while you run a 3-candidate race. Switch back to 4 candidates to restore them.';
     } else {
       parked.textContent = 'Switching to 3 parks the 4th candidate. It is not deleted.';
@@ -501,7 +891,7 @@
         '<div class="islander-head">' + miiPhotoHTML(m, 'large') +
         '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong>' + shareLinkHTML(m) +
         (isDemo ? ' <span class="tag tag-demo">DEMO</span>' : '') +
-        (m.isCandidate ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
+        ((activeElection().candidateIds.indexOf(m.id) !== -1) ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
         '</div></div>' +
         '<div class="islander-personality"><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span><span> &middot; Level ' + m.level + '</span></div>' +
         (m.notes ? '<p class="hint">' + escapeHtml(m.notes) + '</p>' : '') +
@@ -537,14 +927,22 @@
   function deleteIslander(id) {
     var m = islanderById(id);
     if (!m) return;
-    if (!window.confirm('Delete ' + m.name + '? This also removes them as a candidate or voter.')) return;
+    if (!window.confirm('Delete ' + m.name + '? This also removes them as a candidate or voter in every election.')) return;
     state.islanders = state.islanders.filter(function (x) { return x.id !== id; });
-    state.candidateIds = state.candidateIds.filter(function (x) { return x !== id; });
-    state.parkedCandidateIds = state.parkedCandidateIds.filter(function (x) { return x !== id; });
-    delete state.parties[id];
-    delete state.preferences[id];
-    state.tieBreaks = {};
-    state.lastCount = null;
+    // An islander is in the shared pool, so deleting them removes them
+    // from every election: their candidacy, their ballot, and any vote
+    // for them. A count that included them is stale, so it is cleared.
+    state.elections.forEach(function (e) {
+      e.candidateIds = e.candidateIds.filter(function (x) { return x !== id; });
+      e.parkedCandidateIds = e.parkedCandidateIds.filter(function (x) { return x !== id; });
+      delete e.parties[id];
+      delete e.preferences[id];
+      Object.keys(e.preferences).forEach(function (voterId) {
+        e.preferences[voterId] = e.preferences[voterId].filter(function (x) { return x !== id; });
+      });
+      e.tieBreaks = {};
+      e.lastCount = null;
+    });
     save(); renderAll(); renderCountResults();
   }
 
@@ -569,25 +967,24 @@
           var opt = document.createElement('option');
           opt.value = m.id;
           opt.textContent = m.name + ' (Level ' + m.level + ')';
-          if (state.candidateIds[slotIndex] === m.id) opt.selected = true;
+          if (activeElection().candidateIds[slotIndex] === m.id) opt.selected = true;
           select.appendChild(opt);
         });
         select.addEventListener('change', function () {
           var val = select.value;
           // Prevent the same islander in two slots.
-          state.candidateIds = state.candidateIds.filter(function (id, i) { return i !== slotIndex; });
+          activeElection().candidateIds = activeElection().candidateIds.filter(function (id, i) { return i !== slotIndex; });
           if (val) {
-            state.candidateIds = state.candidateIds.filter(function (id) { return id !== val; });
-            state.candidateIds[slotIndex] = val;
+            activeElection().candidateIds = activeElection().candidateIds.filter(function (id) { return id !== val; });
+            activeElection().candidateIds[slotIndex] = val;
           }
           // Compact the list, keeping slot order.
-          state.candidateIds = state.candidateIds.filter(Boolean);
-          state.islanders.forEach(function (m) { m.isCandidate = state.candidateIds.indexOf(m.id) !== -1; });
-          state.candidateIds.forEach(function (id, i) {
-            if (!state.parties[id]) state.parties[id] = { name: '', colour: DEFAULT_PARTY_COLOURS[i % 4], slogan: '', pledge: '' };
+          activeElection().candidateIds = activeElection().candidateIds.filter(Boolean);
+          activeElection().candidateIds.forEach(function (id, i) {
+            if (!activeElection().parties[id]) activeElection().parties[id] = { name: '', colour: DEFAULT_PARTY_COLOURS[i % 4], slogan: '', pledge: '' };
           });
-          state.tieBreaks = {};
-          state.lastCount = null;
+          activeElection().tieBreaks = {};
+          activeElection().lastCount = null;
           save(); renderAll(); renderCountResults();
         });
         row.appendChild(label);
@@ -639,15 +1036,15 @@
         '<label for="party-pledge-' + cand.id + '">Pledge</label>' +
         '<input id="party-pledge-' + cand.id + '" type="text" maxlength="140" value="' + escapeHtml(party.pledge) + '" placeholder="e.g. Free pizza for everyone on Fridays">';
       grid.appendChild(card);
-      card.querySelector('#party-name-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); state.parties[cand.id].name = e.target.value; save(); renderHeader(); });
-      card.querySelector('#party-colour-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); state.parties[cand.id].colour = e.target.value; save(); card.style.borderTopColor = e.target.value; });
-      card.querySelector('#party-slogan-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); state.parties[cand.id].slogan = e.target.value; save(); });
-      card.querySelector('#party-pledge-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); state.parties[cand.id].pledge = e.target.value; save(); });
+      card.querySelector('#party-name-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].name = e.target.value; save(); renderHeader(); renderStepNav(); });
+      card.querySelector('#party-colour-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].colour = e.target.value; save(); card.style.borderTopColor = e.target.value; });
+      card.querySelector('#party-slogan-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].slogan = e.target.value; save(); });
+      card.querySelector('#party-pledge-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].pledge = e.target.value; save(); });
     });
   }
 
   function ensureParty(id, index) {
-    if (!state.parties[id]) state.parties[id] = { name: '', colour: DEFAULT_PARTY_COLOURS[(index || 0) % 4], slogan: '', pledge: '' };
+    if (!activeElection().parties[id]) activeElection().parties[id] = { name: '', colour: DEFAULT_PARTY_COLOURS[(index || 0) % 4], slogan: '', pledge: '' };
   }
 
   function renderVoters() {
@@ -660,9 +1057,9 @@
     state.islanders.forEach(function (voter) {
       var div = document.createElement('div');
       div.className = 'voter-item';
-      var pref = state.preferences[voter.id] || [];
+      var pref = activeElection().preferences[voter.id] || [];
       while (pref.length < n) pref.push('');
-      var isCandidateVoter = voter.isCandidate;
+      var isCandidateVoter = activeElection().candidateIds.indexOf(voter.id) !== -1;
       var meta = '<div class="voter-head">' + miiPhotoHTML(voter, 'small') +
         '<div class="meta"><strong>' + escapeHtml(voter.name) + '</strong>' + shareLinkHTML(voter) +
         (isCandidateVoter ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate, votes self first</span>' : '') +
@@ -692,15 +1089,15 @@
           select.value = voter.id;
           select.disabled = true;
           // Keep the stored value in sync.
-          if (!state.preferences[voter.id]) state.preferences[voter.id] = Array(electionSize()).fill('');
-          state.preferences[voter.id][0] = voter.id;
+          if (!activeElection().preferences[voter.id]) activeElection().preferences[voter.id] = Array(electionSize()).fill('');
+          activeElection().preferences[voter.id][0] = voter.id;
         }
         select.addEventListener('change', function () {
-          if (!state.preferences[voter.id]) state.preferences[voter.id] = Array(electionSize()).fill('');
-          state.preferences[voter.id][pos] = select.value;
-          state.tieBreaks = {};
-          state.lastCount = null;
-          save(); updatePreferenceSummary();
+          if (!activeElection().preferences[voter.id]) activeElection().preferences[voter.id] = Array(electionSize()).fill('');
+          activeElection().preferences[voter.id][pos] = select.value;
+          activeElection().tieBreaks = {};
+          activeElection().lastCount = null;
+          save(); updatePreferenceSummary(); renderStepNav();
         });
         field.appendChild(label);
         field.appendChild(select);
@@ -735,10 +1132,11 @@
       $('tieBreaker').hidden = true;
       return;
     }
-    var count = countPreferential(result.ballots, state.candidateIds, state.tieBreaks);
-    state.lastCount = count;
+    var count = countPreferential(result.ballots, activeElection().candidateIds, activeElection().tieBreaks);
+    activeElection().lastCount = count;
     save();
     renderCountResults();
+    renderStepNav();
   }
 
   function renderCountResults() {
@@ -746,8 +1144,10 @@
     var tieBox = $('tieBreaker');
     tieBox.hidden = true;
     tieBox.innerHTML = '';
-    if (!state.lastCount) { box.innerHTML = ''; return; }
-    var count = state.lastCount;
+    var vr = $('viewResults');
+    if (vr) vr.hidden = !activeElection().lastCount;
+    if (!activeElection().lastCount) { box.innerHTML = ''; return; }
+    var count = activeElection().lastCount;
     if (count.status === 'no-ballots') {
       box.innerHTML = '<p>No votes to count yet.</p>';
       return;
@@ -803,7 +1203,7 @@
         btn.className = 'btn btn-small';
         btn.textContent = 'Eliminate ' + candidateLabel(id) + ' (' + (count.tie.counts[id] || 0) + ' votes)';
         btn.addEventListener('click', function () {
-          state.tieBreaks[String(count.tie.round)] = { eliminate: id };
+          activeElection().tieBreaks[String(count.tie.round)] = { eliminate: id };
           save();
           runCount();
         });
@@ -815,7 +1215,7 @@
       lotBtn.textContent = 'Decide by lot (pick one at random)';
       lotBtn.addEventListener('click', function () {
         var pick = count.tie.candidates[Math.floor(Math.random() * count.tie.candidates.length)];
-        state.tieBreaks[String(count.tie.round)] = { eliminate: pick };
+        activeElection().tieBreaks[String(count.tie.round)] = { eliminate: pick };
         save();
         runCount();
       });
@@ -833,7 +1233,7 @@
           btn.className = 'btn btn-small';
           btn.textContent = 'Pick ' + candidateLabel(id) + ' as winner';
           btn.addEventListener('click', function () {
-            state.tieBreaks[String(count.tie.round)] = { winner: id };
+            activeElection().tieBreaks[String(count.tie.round)] = { winner: id };
             save();
             runCount();
           });
@@ -873,6 +1273,7 @@
       }
     }
     box.innerHTML = html;
+    if (showingResults) renderResultsPage();
   }
 
   /* ---------- Mii News ---------- */
@@ -910,9 +1311,10 @@
     lines.push('We asked residents for their reactions. Thanks for watching, this has been Mii News.');
     lines.push('');
     lines.push('Note: this bulletin is fan-made for fun. The "Mayoral Race Heats Up" story is a random Mii News joke in Tomodachi Life: Living the Dream, not a real election in the game.');
-    lastNewsText = lines.join('\n');
-    $('newsOutput').value = lastNewsText;
+    activeElection().newsText = lines.join('\n');
+    $('newsOutput').value = activeElection().newsText;
     $('copyNews').disabled = false;
+    renderStepNav();
   }
 
   /* ---------- Export / import / reset ---------- */
@@ -932,6 +1334,7 @@
     var lines = [];
     lines.push('Tomodachi Life: The Political Life: Election Results');
     lines.push('Island: ' + (state.islandName || 'Unnamed Island'));
+    lines.push('Election: ' + (activeElection() ? activeElection().name : 'Election 1'));
     lines.push('Winner title: ' + winnerTitle());
     lines.push('');
     candidates().forEach(function (c) {
@@ -939,8 +1342,8 @@
       lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan || '') + ' Pledge: ' + (p.pledge || ''));
     });
     lines.push('');
-    if (!state.lastCount) { lines.push('No count has been run yet.'); return lines.join('\n'); }
-    var count = state.lastCount;
+    if (!activeElection().lastCount) { lines.push('No count has been run yet.'); return lines.join('\n'); }
+    var count = activeElection().lastCount;
     lines.push('Votes counted: ' + count.formal + ', Votes that didn\'t count: ' + count.informal);
     count.rounds.forEach(function (round) {
       lines.push('Round ' + round.round + ': ' + round.remaining.map(function (id) {
@@ -977,11 +1380,11 @@
       });
     });
     $('winnerTitle').addEventListener('input', function () {
-      state.winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
+      activeElection().winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
       save();
     });
     $('winnerTitle').addEventListener('change', function () {
-      state.winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
+      activeElection().winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
       save(); renderCountResults();
     });
 
@@ -1021,7 +1424,6 @@
         editingId = null;
       } else {
         data.id = uid();
-        data.isCandidate = false;
         state.islanders.push(data);
       }
       save();
@@ -1033,7 +1435,7 @@
     });
 
     $('loadDemo').addEventListener('click', function () {
-      if (state.islanders.length && !window.confirm('Load the DEMO island? This replaces your current island, candidates, parties and preferences. Export first if you want to keep them.')) return;
+      if (state.islanders.length && !window.confirm('Load the DEMO island? This replaces your current island and all your elections. Export first if you want to keep them.')) return;
       state = demoState();
       autoFillPreferences();
       save();
@@ -1042,7 +1444,7 @@
     });
 
     $('clearAll').addEventListener('click', function () {
-      if (!window.confirm('Reset everything? This clears your island, candidates, parties and preferences.')) return;
+      if (!window.confirm('Reset everything? This clears your island and all your elections.')) return;
       state = emptyState();
       editingId = null;
       save(); renderAll(); renderCountResults();
@@ -1050,10 +1452,11 @@
     });
 
     $('resetElection').addEventListener('click', function () {
-      if (!window.confirm('Reset the election? This clears preferences, tie-breakers and the last count, but keeps your islanders and candidates.')) return;
-      state.preferences = {};
-      state.tieBreaks = {};
-      state.lastCount = null;
+      if (!window.confirm('Reset this election? This clears its preferences, tie-breakers, news bulletin and the last count, but keeps your islanders and candidates.')) return;
+      activeElection().preferences = {};
+      activeElection().tieBreaks = {};
+      activeElection().lastCount = null;
+      activeElection().newsText = '';
       save(); renderAll(); renderCountResults();
     });
 
@@ -1066,9 +1469,9 @@
     });
 
     $('clearPreferences').addEventListener('click', function () {
-      state.preferences = {};
-      state.tieBreaks = {};
-      state.lastCount = null;
+      activeElection().preferences = {};
+      activeElection().tieBreaks = {};
+      activeElection().lastCount = null;
       save(); renderAll(); renderCountResults();
     });
 
@@ -1088,8 +1491,7 @@
     $('exportJson').addEventListener('click', function () {
       var clean = JSON.parse(JSON.stringify(state));
       delete clean.candidateMode;
-      clean.winnerTitle = winnerTitle();
-      clean.islanders.forEach(function (m) { delete m.source; });
+      clean.islanders.forEach(function (m) { delete m.source; delete m.isCandidate; });
       download('tomodachi-political-life.json', JSON.stringify(clean, null, 2), 'application/json');
     });
 
@@ -1105,17 +1507,7 @@
         try {
           var parsed = JSON.parse(reader.result);
           if (!parsed || !Array.isArray(parsed.islanders)) throw new Error('bad file');
-          parsed.candidateIds = parsed.candidateIds || [];
-          parsed.candidateCount = parsed.candidateCount === 3 ? 3 : 4;
-          parsed.winnerTitle = parsed.winnerTitle && String(parsed.winnerTitle).trim() ? String(parsed.winnerTitle).trim().slice(0, 40) : 'Mayor';
-          delete parsed.candidateMode;
-          parsed.islanders.forEach(function (m) { delete m.source; if (m.shareUrl && typeof m.shareUrl !== 'string') delete m.shareUrl; });
-          parsed.parkedCandidateIds = Array.isArray(parsed.parkedCandidateIds) ? parsed.parkedCandidateIds : [];
-          parsed.candidateIds = parsed.candidateIds.slice(0, parsed.candidateCount);
-          parsed.parties = parsed.parties || {};
-          parsed.preferences = parsed.preferences || {};
-          parsed.tieBreaks = parsed.tieBreaks || {};
-          state = parsed;
+          state = migrateState(parsed);
           save(); renderAll(); renderCountResults();
         } catch (err) {
           window.alert('That file could not be opened. Please choose a copy you saved from this app.');
@@ -1125,8 +1517,23 @@
       e.target.value = '';
     });
 
+    $('newElection').addEventListener('click', createElection);
+    $('electionList').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button') : null;
+      if (!btn) return;
+      var id = btn.getAttribute('data-id');
+      var action = btn.getAttribute('data-action');
+      if (action === 'switch') switchElection(id);
+      else if (action === 'rename') renameElection(id);
+      else if (action === 'delete') deleteElection(id);
+    });
+    $('viewResults').addEventListener('click', showResultsPage);
+    $('backToSetup').addEventListener('click', showSetup);
+    document.querySelectorAll('#stepList a').forEach(function (a) {
+      a.addEventListener('click', function () { showSetup(); });
+    });
+
     renderAll();
-    if (state.lastCount) renderCountResults();
   }
 
   if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
