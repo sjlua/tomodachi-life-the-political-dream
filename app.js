@@ -287,10 +287,11 @@
     };
   }
 
-  // How many main candidates the ACTIVE election uses: 3 or 4.
+  // How many main candidates the ACTIVE election uses: 2, 3 or 4.
   function electionSize() {
     var e = activeElection();
-    return e && e.candidateCount === 3 ? 3 : 4;
+    var c = e && e.candidateCount;
+    return c === 2 ? 2 : (c === 3 ? 3 : 4);
   }
 
   // The demo loads as ONE demo election inside the hub: the 12 demo
@@ -379,7 +380,7 @@
       id: uid(),
       name: name || 'Election 1',
       candidateIds: [],
-      candidateCount: candidateCount === 3 ? 3 : 4,
+      candidateCount: candidateCount === 2 ? 2 : (candidateCount === 3 ? 3 : 4),
       parkedCandidateIds: [],
       parties: {},
       preferences: {},
@@ -399,7 +400,7 @@
       id: typeof e.id === 'string' && e.id ? e.id : uid(),
       name: typeof e.name === 'string' && e.name.trim() ? e.name.trim().slice(0, 60) : fallbackName,
       candidateIds: Array.isArray(e.candidateIds) ? e.candidateIds.filter(function (id) { return typeof id === 'string'; }) : [],
-      candidateCount: e.candidateCount === 3 ? 3 : 4,
+      candidateCount: e.candidateCount === 2 ? 2 : (e.candidateCount === 3 ? 3 : 4),
       parkedCandidateIds: Array.isArray(e.parkedCandidateIds) ? e.parkedCandidateIds.filter(function (id) { return typeof id === 'string'; }) : [],
       parties: e.parties && typeof e.parties === 'object' ? e.parties : {},
       preferences: e.preferences && typeof e.preferences === 'object' ? e.preferences : {},
@@ -450,7 +451,7 @@
 
   /* ---------- Election hub UI ---------- */
   function electionStatus(election) {
-    var n = election.candidateCount === 3 ? 3 : 4;
+    var n = election.candidateCount === 2 ? 2 : (election.candidateCount === 3 ? 3 : 4);
     if (election.lastCount && election.lastCount.status === 'done') {
       var w = islanderById(election.lastCount.winner);
       return 'Counted · ' + (w ? w.name : 'Winner') + ' won';
@@ -829,7 +830,9 @@
     var r = parseInt(m[1].slice(0, 2), 16) / 255, g = parseInt(m[1].slice(2, 4), 16) / 255, b = parseInt(m[1].slice(4, 6), 16) / 255;
     function lin(c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
     var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    return lum > 0.4 ? '#1c1c1c' : '#ffffff';
+    /* 0.179 is where dark and white text have equal contrast: above it,
+       dark text reads better, even on vivid oranges. */
+    return lum > 0.179 ? '#1c1c1c' : '#ffffff';
   }
   function winnerBannerStyle(party) {
     var colour = (party && party.colour) || '#0f766e';
@@ -852,27 +855,30 @@
     return activeElection().candidateIds.map(islanderById).filter(Boolean);
   }
 
-  // Switch between 3 and 4 candidates. Going 4 to 3 parks the 4th
-  // candidate (it is not deleted) so switching back restores it.
-  // Going 3 to 4 restores a parked candidate, or leaves an empty slot.
+  // Switch between 2, 3 and 4 candidates. Going down parks the extra
+  // candidates (they are not deleted) so switching back restores them.
+  // Going up restores parked candidates, or leaves an empty slot.
   function setCandidateCount(newCount) {
-    newCount = newCount === 3 ? 3 : 4;
+    newCount = newCount === 2 ? 2 : (newCount === 3 ? 3 : 4);
     if (newCount === activeElection().candidateCount) return;
-    if (newCount === 3 && activeElection().candidateIds.length > 3) {
-      var parked = activeElection().candidateIds[3];
-      activeElection().parkedCandidateIds = [parked].concat(activeElection().parkedCandidateIds.filter(function (id) { return id !== parked; }));
-      activeElection().candidateIds = activeElection().candidateIds.slice(0, 3);
-    } else if (newCount === 4 && activeElection().candidateIds.length < 4) {
-      var restored = activeElection().parkedCandidateIds.filter(function (id) { return islanderById(id) && activeElection().candidateIds.indexOf(id) === -1; })[0];
-      if (restored) {
-        activeElection().parkedCandidateIds = activeElection().parkedCandidateIds.filter(function (id) { return id !== restored; });
-        activeElection().candidateIds.push(restored);
+    var e = activeElection();
+    if (newCount < e.candidateIds.length) {
+      var parked = e.candidateIds.slice(newCount);
+      e.parkedCandidateIds = parked.concat(e.parkedCandidateIds.filter(function (id) { return parked.indexOf(id) === -1; }));
+      e.candidateIds = e.candidateIds.slice(0, newCount);
+    } else if (newCount > e.candidateIds.length) {
+      while (e.candidateIds.length < newCount) {
+        var restored = e.parkedCandidateIds.filter(function (id) { return islanderById(id) && e.candidateIds.indexOf(id) === -1; })[0];
+        if (!restored) break;
+        e.parkedCandidateIds = e.parkedCandidateIds.filter(function (id) { return id !== restored; });
+        e.candidateIds.push(restored);
       }
     }
-    activeElection().candidateCount = newCount;
-    activeElection().preferences = {};
-    activeElection().tieBreaks = {};
-    activeElection().lastCount = null;
+    e.candidateCount = newCount;
+    e.preferences = {};
+    e.tieBreaks = {};
+    e.lastCount = null;
+    e.autoFillDone = false;
     save();
   }
 
@@ -1073,11 +1079,12 @@
     document.querySelectorAll('input[name="candidateCount"]').forEach(function (r) { r.checked = Number(r.value) === electionSize(); });
     if ($('winnerTitle') && $('winnerTitle').value !== winnerTitle()) $('winnerTitle').value = winnerTitle();
     var parked = $('parkedNote');
-    if (activeElection().candidateCount === 3 && activeElection().parkedCandidateIds.length > 0) {
-      var parkedMii = islanderById(activeElection().parkedCandidateIds[0]);
-      parked.textContent = 'Parked, not deleted: ' + (parkedMii ? parkedMii.name : 'a candidate') + ' is sitting out while you run a 3-candidate race. Switch back to 4 candidates to restore them.';
+    var parkedIds = activeElection().parkedCandidateIds.filter(function (id) { return islanderById(id); });
+    if (parkedIds.length > 0) {
+      var parkedNames = parkedIds.map(function (id) { return islanderById(id).name; });
+      parked.textContent = 'Parked, not deleted: ' + parkedNames.join(', ') + (parkedNames.length > 1 ? ' are' : ' is') + ' sitting out while you run a ' + electionSize() + '-candidate race. Switch back to ' + (parkedIds.length + electionSize()) + ' candidates to restore them.';
     } else {
-      parked.textContent = 'Switching to 3 parks the 4th candidate. It is not deleted.';
+      parked.textContent = 'Switching to fewer candidates parks the extras. They are not deleted.';
     }
     var intro = $('candidateIntro');
     if (intro) intro.textContent = 'Choose ' + electionSize() + ' islanders to run. For the fairest preferential race, pick one from each personality family.';
@@ -1785,7 +1792,13 @@
     initTheme();
     fillTypeOptions();
     document.addEventListener('click', function (e) {
-      if (!e.target.closest('.tip-bubble') && !e.target.closest('.tip-btn')) closePartyTips();
+      /* A tip stays open while the user works inside its own party card,
+         so they can click the slogan or pledge field and watch the
+         preview update as they type. Clicking outside that card closes it. */
+      var openBubble = document.querySelector('.tip-bubble:not([hidden])');
+      if (!openBubble) return;
+      var card = openBubble.closest('.party-card');
+      if (!card || !card.contains(e.target)) closePartyTips();
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePartyTips(); });
     $('newFamily').addEventListener('change', fillTypeOptions);
