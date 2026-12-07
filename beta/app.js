@@ -836,6 +836,29 @@
   $('managePartiesCard').addEventListener('click', function () { showPartyPage(); });
   $('addPartyBtn').addEventListener('click', function () { openPartyForm(null); });
   $('partyFormCancel').addEventListener('click', function () { closePartyForm(); });
+  /* One person, one party. Returns the first person in this party
+     (leader or member) who already belongs to a different party, or
+     null when everyone is free. The party being edited is excluded,
+     so its own leader and members never conflict with themselves. */
+  function findPartyConflict(leaderId, memberIds, excludePartyId) {
+    var people = {};
+    if (leaderId) people[leaderId] = true;
+    memberIds.forEach(function (id) { people[id] = true; });
+    for (var i = 0; i < state.parties.length; i++) {
+      var other = state.parties[i];
+      if (other.id === excludePartyId) continue;
+      if (other.leaderId && people[other.leaderId]) {
+        return { personId: other.leaderId, otherPartyName: other.name };
+      }
+      for (var j = 0; j < (other.memberIds || []).length; j++) {
+        if (people[other.memberIds[j]]) {
+          return { personId: other.memberIds[j], otherPartyName: other.name };
+        }
+      }
+    }
+    return null;
+  }
+
   $('partyForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var name = $('partyName').value.trim();
@@ -850,6 +873,13 @@
       $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a leader.';
       $('partyFormError').hidden = false;
       if (!name) $('partyName').focus(); else $('partyLeader').focus();
+      return;
+    }
+    var conflict = findPartyConflict(leaderId, memberIds, editingPartyId);
+    if (conflict) {
+      var person = islanderById(conflict.personId);
+      $('partyFormError').textContent = (person ? person.name : 'That person') + ' is already in ' + conflict.otherPartyName + '. A person can only be in one party.';
+      $('partyFormError').hidden = false;
       return;
     }
     $('partyFormError').hidden = true;
