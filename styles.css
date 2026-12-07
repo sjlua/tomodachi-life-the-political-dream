@@ -1,9 +1,10 @@
-/* Tomodachi Life: The Political Life
+/* The Political Dream
    Design system: one 8px spacing scale, one card padding, one input
    height, one label style, one gap between elements. No nested
    box-inside-box. Cards are flex columns with a uniform 16px gap.
-   Styled after Tomodachi Life's own UI: bright warm yellow, cream
-   cards, pill shapes, soft borders, big orange action button.
+   Styled to match the logo: pale green, white cards, pill shapes,
+   soft borders, big green action button. Dark mode is primarily
+   grey, not the darker yellow it used to be.
    Two typefaces, not fallbacks for each other. Headings are Fraunces
    (loaded from Google Fonts), falling back through Georgia to serif.
    Body text is Arial Rounded where the device has it, then the system
@@ -22,26 +23,26 @@
   --radius-item: 16px;
   --radius-pill: 999px;
 
-  --cream: #fff8e1;
-  --cream-dark: #fff3c4;
-  --cream-deep: #ffe9a8;
-  --ink: #1c1c1c;
-  --muted: #4d4d4d;
-  --orange: #ff8c1a;
-  --orange-dark: #d95d00;
-  --focus: #d95d00;
-  --orange-soft: #ffe0b3;
-  --sky: #7ec8e3;
-  --sky-light: #bfe6f7;
-  --sky-dark: #1f6f9e;
-  --sky-pale: #e6f5fc;
+  --cream: #f0f8ec;
+  --cream-dark: #dcefd5;
+  --cream-deep: #c2e3b4;
+  --ink: #1b2419;
+  --muted: #4d5c48;
+  --orange: #129d00;
+  --orange-dark: #0b6e00;
+  --focus: #0b6e00;
+  --orange-soft: #dcf0d4;
+  --sky: #5ec49a;
+  --sky-light: #c8ecd9;
+  --sky-dark: #0f766e;
+  --sky-pale: #e2f4e9;
   --card: #ffffff;
-  --line-soft: #e3d5ae;
-  --line-input: #d9c9a0;
+  --line-soft: #c8dcc0;
+  --line-input: #b3cba6;
   --yellow: #ffc400;
   --yellow-light: #ffd94d;
-  --page-top: #ffe082;
-  --green: #2e7d32;
+  --page-top: #c2e3b4;
+  --green: #129d00;
   --red: #b3261e;
 }
 
@@ -54,25 +55,25 @@
    controls (selects, scrollbars, the colour picker) follow. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --cream: #211d15;
-  --cream-dark: #2c2618;
-  --cream-deep: #453a1e;
-  --page-top: #2c2412;
-  --ink: #f3ecda;
-  --muted: #c4b99c;
-  --orange: #ff9a3d;
-  --orange-dark: #ffb066;
-  --focus: #ff9a3d;
-  --orange-soft: #4a2c10;
-  --sky: #5aa9c9;
-  --sky-light: #2c4a5a;
-  --sky-dark: #9fd4e8;
-  --sky-pale: #1e323d;
-  --card: #2b261c;
-  --line-soft: #4d4433;
-  --line-input: #5d5340;
-  --yellow: #6b5500;
-  --yellow-light: #6b5500;
+  --cream: #202020;
+  --cream-dark: #2b2b2b;
+  --cream-deep: #3a3a3a;
+  --page-top: #262626;
+  --ink: #f2f2f2;
+  --muted: #b8b8b8;
+  --orange: #129d00;
+  --orange-dark: #1eb400;
+  --focus: #35d41a;
+  --orange-soft: #2e3d2c;
+  --sky: #6fc4a0;
+  --sky-light: #2c4a3a;
+  --sky-dark: #9fd8b8;
+  --sky-pale: #1e2e24;
+  --card: #2b2b2b;
+  --line-soft: #444444;
+  --line-input: #555555;
+  --yellow: #8a6d00;
+  --yellow-light: #8a6d00;
   --green: #7bc47f;
   --red: #ff9d94;
 }
@@ -80,13 +81,13 @@
    Elected tag and done step numbers get dark text in dark mode. */
 :root[data-theme="dark"] .elected-tag,
 :root[data-theme="dark"] .step-list li.is-done .step-num { color: #1c1c1c; }
-/* The slider rows are a pale cream chip in light mode; in dark mode
-   they take the warm brown so the dark text on them stays readable. */
+/* The slider rows are a pale green chip in light mode; in dark mode
+   they take the dark green-grey so the light text on them stays readable. */
 :root[data-theme="dark"] .slider-row { background: var(--orange-soft); }
 /* Light pink danger backgrounds are unreadable in dark mode. */
 :root[data-theme="dark"] .notice-danger { background: #3d2320; }
 :root[data-theme="dark"] .btn-danger:hover { background: #3d2320; }
-:root[data-theme="dark"] .btn-secondary:hover { background: #2c4a5a; }
+:root[data-theme="dark"] .btn-secondary:hover { background: #3a3a3a; }
 
 * { box-sizing: border-box; }
 
@@ -369,7 +370,7 @@ html { scroll-behavior: smooth; }
     z-index: 70;
     height: 56px;
     padding: 0 12px;
-    background: var(--yellow);
+    background: var(--cream-dark);
     border-bottom: 2px solid var(--line-soft);
   }
   .menu-toggle {
@@ -388,8 +389,10 @@ html { scroll-behavior: smooth; }
     flex: 0 0 auto;
   }
   .mobile-topbar-title {
+    font-family: "Fraunces", Georgia, "Times New Roman", serif;
     font-weight: 800;
     font-size: 1.05rem;
+    color: var(--green);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -516,7 +519,7 @@ body.dialog-open { overflow: hidden; }
 
 /* ---------- Header: compact, text left, small Mii right ---------- */
 .site-header {
-  background: linear-gradient(180deg, var(--yellow-light), var(--yellow));
+  background: linear-gradient(180deg, var(--cream-dark), var(--cream-deep));
   padding: 20px 0 16px;
   border-bottom: 2px solid var(--line-soft);
 }
@@ -535,6 +538,7 @@ body.dialog-open { overflow: hidden; }
   letter-spacing: -0.01em;
 }
 .lede { margin: 0; font-size: 1rem; max-width: 640px; }
+.site-logo { width: min(360px, 100%); height: auto; display: block; }
 .island-line {
   margin: 0;
   min-width: 0;
@@ -733,8 +737,8 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 .btn-secondary { background: var(--sky-light); }
 .btn-secondary:hover { background: var(--sky); }
-.btn-primary { background: #ff7a1a; color: #1c1c1c; border-color: #e85d00; }
-.btn-primary:hover { background: #ff8c3d; }
+.btn-primary { background: #129d00; color: #1c1c1c; border-color: #0b6e00; }
+.btn-primary:hover { background: #1ab500; }
 .btn-big { font-size: 1.25rem; padding: 0 32px; height: 60px; border-radius: var(--radius-pill); }
 .btn-danger { background: var(--card); color: var(--red); }
 .btn-danger:hover { background: #fdecea; }
@@ -1023,6 +1027,7 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   .wrap { padding: 0 12px; }
   .site-header { padding: 12px 0 12px; }
   .site-header h1 { font-size: 1.5rem; }
+  .site-logo { width: min(280px, 100%); }
   .header-grid { grid-template-columns: 1fr; gap: var(--s2); }
   .mii-hero { justify-content: center; }
   .mii-hero svg { width: 56px; }
