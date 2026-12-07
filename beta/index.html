@@ -22,10 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <style>
-    /* Material icon in the menu button, sized to match the old 30px SVG. */
-    .menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -33,9 +30,87 @@
   <span class="mobile-topbar-title">The Political Dream</span>
 </div>
 
-
 <main id="main">
-  <!-- The redesign starts here. Only the header lives on this page for now. -->
+  <!-- Onboarding: shown on first launch, when no beta save exists in storage. -->
+  <section id="onboarding" class="onboarding" aria-label="Set up your island" hidden>
+    <div class="onboarding-progress" aria-hidden="true">
+      <div class="onboarding-progress-bar"><div class="onboarding-progress-fill" id="progressFill"></div></div>
+      <p class="onboarding-progress-text" id="progressText">Step 1 of 2</p>
+    </div>
+
+    <!-- Page 1: island details -->
+    <div class="onboarding-page" id="pageIsland">
+      <p class="onboarding-eyebrow">Step 1 of 2</p>
+      <h2 tabindex="-1" id="pageIslandHeading">Your island</h2>
+      <p class="onboarding-sub">Give your island a name and choose how many candidates will run in the election.</p>
+      <div class="field">
+        <label for="islandName">Island name</label>
+        <input type="text" id="islandName" name="islandName" placeholder="e.g. Trium" autocomplete="off" maxlength="60">
+        <p class="field-error" id="islandNameError" hidden>Give your island a name to continue.</p>
+      </div>
+      <fieldset class="field">
+        <legend>How many candidates?</legend>
+        <div class="candidate-options">
+          <label class="candidate-option">
+            <input type="radio" name="candidateCount" value="2">
+            <span class="candidate-option-body"><span class="candidate-num">2</span><span class="candidate-label">candidates</span></span>
+          </label>
+          <label class="candidate-option">
+            <input type="radio" name="candidateCount" value="3">
+            <span class="candidate-option-body"><span class="candidate-num">3</span><span class="candidate-label">candidates</span></span>
+          </label>
+          <label class="candidate-option">
+            <input type="radio" name="candidateCount" value="4" checked>
+            <span class="candidate-option-body"><span class="candidate-num">4</span><span class="candidate-label">candidates</span></span>
+          </label>
+        </div>
+      </fieldset>
+      <div class="onboarding-nav">
+        <button type="button" class="btn btn-primary" id="toIslanders">Continue</button>
+      </div>
+    </div>
+
+    <!-- Page 2: add islanders -->
+    <div class="onboarding-page" id="pageIslanders" hidden>
+      <p class="onboarding-eyebrow">Step 2 of 2</p>
+      <h2 tabindex="-1" id="pageIslandersHeading">Add your islanders</h2>
+      <p class="onboarding-sub">Add the Miis who live on your island. You need at least as many islanders as candidates.</p>
+      <form id="islanderForm" class="islander-form">
+        <div class="field">
+          <label for="islanderName">Name</label>
+          <input type="text" id="islanderName" placeholder="e.g. Josef" autocomplete="off" maxlength="60">
+        </div>
+        <div class="islander-form-row">
+          <div class="field">
+            <label for="islanderPersonality">Personality</label>
+            <select id="islanderPersonality">
+              <option value="">Choose a personality</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="islanderLevel">Level</label>
+            <input type="number" id="islanderLevel" min="1" max="20" value="1" inputmode="numeric">
+          </div>
+        </div>
+        <p class="field-error" id="islanderFormError" hidden></p>
+        <button type="submit" class="btn btn-secondary" id="addIslander">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          Add islander
+        </button>
+      </form>
+      <ul class="islander-list" id="islanderList" aria-live="polite"></ul>
+      <p class="onboarding-hint" id="islanderHint"></p>
+      <div class="onboarding-nav">
+        <button type="button" class="btn btn-secondary" id="backToIsland">Back</button>
+        <button type="button" class="btn btn-primary" id="finishSetup" disabled>Finish setup</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Blank page: the landing spot after onboarding. The final electoral page will be built here. -->
+  <section id="blankPage" class="blank-page" aria-label="Blank page" hidden>
+  </section>
 </main>
+<script src="app.js"></script>
 </body>
 </html>
