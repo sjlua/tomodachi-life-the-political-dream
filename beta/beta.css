@@ -37,11 +37,11 @@
 .onboarding {
   max-width: 600px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 16px 16px 32px;
 }
 
 /* ---------- Progress ---------- */
-.onboarding-progress { margin-bottom: 24px; }
+.onboarding-progress { margin-bottom: 16px; }
 .onboarding-progress-bar {
   height: 6px;
   border-radius: var(--radius-pill);
@@ -82,7 +82,7 @@
   line-height: 1.15;
 }
 .onboarding-page h2:focus { outline: none; }
-.onboarding-sub { margin: 0 0 24px; color: var(--muted); }
+.onboarding-sub { margin: 0 0 16px; color: var(--muted); }
 
 /* ---------- Fields ---------- */
 .onboarding-page .field { margin-bottom: 20px; }
@@ -216,7 +216,7 @@
 
 /* Delete buttons: a danger zone at the bottom of a page or form,
    with an inline confirm so a delete is never one accidental tap. */
-.danger-zone { margin-top: 24px; }
+.danger-zone { margin-top: 16px; }
 .danger-zone .btn-danger { width: 100%; }
 .delete-confirm[hidden] { display: none; }
 .delete-confirm { margin-top: 12px; }
@@ -224,7 +224,7 @@
 
 /* ---------- Hint and nav ---------- */
 .onboarding-hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; }
-.onboarding-nav { display: flex; gap: 12px; margin-top: 24px; }
+.onboarding-nav { display: flex; gap: 12px; margin-top: 16px; }
 .onboarding-nav .btn { flex: 1; min-height: var(--input-h); }
 
 /* ---------- App shell ---------- */
@@ -233,6 +233,10 @@
    the sidebar becomes the slide-in drawer. */
 .app-shell { max-width: 1320px; margin: 0 auto; }
 
+@media (max-width: 1199px) {
+  main, .app-shell { padding-top: 0; }
+}
+
 /* Sidebar buttons use the beta's 12px radius, not the shared pill. */
 .sidebar .btn { border-radius: 12px; }
 
@@ -240,7 +244,7 @@
 .main-page {
   max-width: 600px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 16px 16px 32px;
 }
 .main-page[hidden] { display: none; }
 
@@ -249,8 +253,8 @@
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
 }
 .stats-island-name {
   /* Undo the main site's global h2 pill. */
@@ -260,7 +264,7 @@
   background: transparent;
   border: 0;
   border-radius: 0;
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   font-size: 1.9rem;
   line-height: 1.15;
 }
@@ -308,7 +312,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  margin: 0 0 24px;
+  margin: 0 0 12px;
   padding: 16px;
   background: var(--card);
   border: 1px solid var(--line-soft);
@@ -425,7 +429,7 @@
 .page {
   max-width: 600px;
   margin: 0 auto;
-  padding: 24px 16px 48px;
+  padding: 16px 16px 32px;
 }
 .page[hidden] { display: none; }
 .page-header {
@@ -461,10 +465,10 @@
   font-size: 1.9rem;
   line-height: 1.15;
 }
-.page-sub { margin: 0 0 24px; color: var(--muted); }
+.page-sub { margin: 0 0 16px; color: var(--muted); }
 
 /* ---------- Resident management: grouped by family ---------- */
-.family-group { margin-bottom: 24px; }
+.family-group { margin-bottom: 16px; }
 .family-header {
   display: flex;
   align-items: center;
@@ -513,8 +517,8 @@
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
-  padding: 20px;
-  margin-bottom: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
 }
 .election-card-title { margin: 0 0 12px; font-size: 1.15rem; }
 .election-card .field:last-child { margin-bottom: 0; }
