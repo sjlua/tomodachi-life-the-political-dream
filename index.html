@@ -97,7 +97,9 @@
   </div>
 </header>
 
-<main class="wrap">
+<main class="wrap dual-panes">
+  <div class="pane" id="pane-setup">
+  <p class="pane-title">Set up your election</p>
   <section class="card" aria-labelledby="setup-heading">
     <h2 id="setup-heading"><svg class="icon" aria-hidden="true"><use href="#icon-island"/></svg> 1. Island setup</h2>
     <p>Give your island a name. Everything you do here is saved on this device only. Nothing is sent anywhere.</p>
@@ -231,7 +233,9 @@
     <div id="partyEditor" class="party-grid grid cols-2"></div>
     <p id="partyEmpty" class="hint">Pick your candidates first, then their party cards will appear here.</p>
   </section>
-
+  </div>
+  <div class="pane" id="pane-vote">
+  <p class="pane-title">Vote, count and share</p>
   <section class="card" aria-labelledby="voters-heading">
     <h2 id="voters-heading"><svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg> 5. Voters and preferences</h2>
     <p id="voterIntro">Every non-candidate islander is a voter. Candidates vote too, and they put themselves first. Each voter ranks all parties from 1st to last.</p>
@@ -264,7 +268,7 @@
       <button type="button" id="copyNews" class="btn btn-secondary" disabled><svg class="icon" aria-hidden="true"><use href="#icon-copy"/></svg> Copy my bulletin</button>
     </div>
     <label for="newsOutput">Mii News bulletin</label>
-    <textarea id="newsOutput" rows="12" readonly placeholder="Your bulletin will appear here."></textarea>
+    <textarea id="newsOutput" rows="8" readonly placeholder="Your bulletin will appear here."></textarea>
   </section>
 
   <section class="card" aria-labelledby="share-heading">
@@ -292,6 +296,7 @@
     
     <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Is this an official Nintendo thing?</summary><p>No. This is a fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation, no endorsement.</p></details>
   </section>
+  </div>
 </main>
 
 <footer class="site-footer">

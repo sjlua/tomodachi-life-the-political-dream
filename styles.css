@@ -53,6 +53,37 @@ body {
 .wrap { max-width: 1020px; margin: 0 auto; padding: 0 var(--s2); }
 main { padding: var(--s3) 0 var(--s4); }
 
+/* ---------- Dual pane layout, wide screens only ----------
+   Below 1200px the page is a single column, as before. At 1200px and
+   up the eight sections split into two panes: setup (1 to 4) on the
+   left, vote/count/share (5 to 8) on the right. Each pane is a flex
+   column, so cards stack in order with no row-aligned empty slots,
+   and cards never stretch to match a taller neighbour. The page
+   widens to 1320px so a pane is about 640px, the same width the
+   single column used to be. */
+.pane-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+@media (min-width: 1200px) {
+  .wrap { max-width: 1320px; }
+  .dual-panes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: start; }
+  .dual-panes .pane { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
+  .dual-panes .card { margin: 0; }
+  /* Inside a half-width pane, the widest inner grids go single column
+     so nothing is cramped: preset slider rows need the full card
+     width, and the three share actions would be 180px each. */
+  .dual-panes .preset-grid { grid-template-columns: 1fr; }
+  .dual-panes .share-grid { grid-template-columns: 1fr; }
+  .dual-panes .bar-row { grid-template-columns: 120px 1fr 60px; }
+  .dual-panes .winner-banner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
+  .dual-panes .winner-banner .trophy-svg { width: 150px; height: 120px; }
+}
+
 /* ---------- Header: compact, text left, small Mii right ---------- */
 .site-header {
   background: linear-gradient(180deg, var(--yellow-light), var(--yellow));
