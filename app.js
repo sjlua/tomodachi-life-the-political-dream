@@ -668,7 +668,7 @@
         (isCandidateVoter ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate, votes self first</span>' : '') +
         '<br><span class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[voter.family] || '') + '">' + familyIcon(voter.family) + ' ' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + '</span> &middot; Level ' + voter.level + '</span></div></div>';
       var grid = document.createElement('div');
-      grid.className = 'pref-grid grid cols-' + n;
+      grid.className = 'pref-grid';
       ['1st', '2nd', '3rd', '4th'].slice(0, n).forEach(function (labelText, pos) {
         var field = document.createElement('div');
         field.className = 'pref-field';

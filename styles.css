@@ -82,7 +82,11 @@ main { padding: var(--s3) 0 var(--s4); }
   /* In a half-width pane, four preference selects in one row are
      about 130px each, so even "Choose" gets cut off. Two by two
      gives each select about 280px, room for "Choose" and full names. */
-  .dual-panes .pref-grid { grid-template-columns: repeat(2, 1fr); }
+  .dual-panes .pref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Islander cards go single column in a pane: at 2 across each card
+     was ~280px wide and the personality pill was clipped at the edge.
+     Full pane width leaves room for the pill, the level and the notes. */
+  .dual-panes .islander-list { grid-template-columns: 1fr; }
   .dual-panes .bar-row { grid-template-columns: 120px 1fr 60px; }
   .dual-panes .winner-banner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .dual-panes .winner-banner .trophy-svg { width: 150px; height: 120px; }
@@ -381,6 +385,8 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .voter-head { display: flex; gap: 12px; align-items: center; }
 .voter-head .meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pref-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--s1);
 }
 .pref-grid .pref-field { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
