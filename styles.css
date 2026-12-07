@@ -36,9 +36,48 @@
   --line-input: #d9c9a0;
   --yellow: #ffc400;
   --yellow-light: #ffd94d;
+  --page-top: #ffe082;
   --green: #2e7d32;
   --red: #b3261e;
 }
+
+/* ---------- Dark mode: Light / Dark / System ----------
+   The Appearance setting in step 1 stores Light, Dark or System.
+   The bootstrap script in index.html resolves System to dark or
+   light from the device before first paint and writes the result
+   as data-theme on <html>, so this one block covers all three.
+   Pico's own dark theme also keys off data-theme, so native
+   controls (selects, scrollbars, the colour picker) follow. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cream: #211d15;
+  --cream-dark: #2c2618;
+  --cream-deep: #453a1e;
+  --page-top: #2c2412;
+  --ink: #f3ecda;
+  --muted: #c4b99c;
+  --orange: #ff9a3d;
+  --orange-dark: #ffb066;
+  --orange-soft: #4a2c10;
+  --sky: #5aa9c9;
+  --sky-light: #2c4a5a;
+  --sky-dark: #9fd4e8;
+  --sky-pale: #1e323d;
+  --card: #2b261c;
+  --line-soft: #4d4433;
+  --line-input: #5d5340;
+  --yellow: #8a6d00;
+  --yellow-light: #6b5500;
+  --green: #7bc47f;
+  --red: #ff9d94;
+}
+/* White text on the lighter dark-mode green is unreadable, so the
+   Elected tag and done step numbers get dark text in dark mode. */
+:root[data-theme="dark"] .elected-tag,
+:root[data-theme="dark"] .step-list li.is-done .step-num { color: #1c1c1c; }
+/* The slider rows are a pale cream chip in light mode; in dark mode
+   they take the warm brown so the dark text on them stays readable. */
+:root[data-theme="dark"] .slider-row { background: var(--orange-soft); }
 
 * { box-sizing: border-box; }
 
@@ -47,7 +86,7 @@ body {
   font-family: "Arial Rounded MT Bold", "Helvetica Rounded", "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   line-height: 1.55;
   color: var(--ink);
-  background: linear-gradient(180deg, #ffe082 0, #fff8e1 260px, var(--cream) 260px);
+  background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 260px);
 }
 
 .wrap { max-width: 1020px; margin: 0 auto; padding: 0 var(--s2); }
@@ -58,8 +97,8 @@ main { padding: var(--s3) 0 var(--s4); }
    sidebar on the left holds the election hub and the numbered step
    list, and the main content on the right holds steps 1 to 8 stacked
    in order in one column, so step 5 can never sit next to step 1.
-   Below 1200px the sidebar becomes a strip above the content, with
-   the step list scrolling sideways. */
+   Below 1200px the sidebar becomes a slide-in drawer opened from
+   the sticky top bar, and the step list stays a vertical column. */
 .app-shell { max-width: 1020px; margin: 0 auto; padding: var(--s3) var(--s2) var(--s4); }
 .sidebar { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; margin-bottom: var(--s3); }
 .step-content { min-width: 0; display: flex; flex-direction: column; }
@@ -104,7 +143,7 @@ html { scroll-behavior: smooth; }
   padding: 10px;
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-item);
-  background: #fff;
+  background: var(--card);
 }
 .election-row.is-active { border-color: var(--sky-dark); background: var(--sky-pale); }
 .election-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-wrap: normal; word-break: normal; }
@@ -282,7 +321,8 @@ html { scroll-behavior: smooth; }
   .menu-toggle {
     appearance: none;
     border: 2px solid var(--line-soft);
-    background: #fff;
+    background: var(--card);
+    color: var(--ink);
     border-radius: 12px;
     width: 44px;
     height: 44px;
@@ -339,7 +379,8 @@ html { scroll-behavior: smooth; }
   .drawer-close {
     appearance: none;
     border: 2px solid var(--line-soft);
-    background: #fff;
+    background: var(--card);
+    color: var(--ink);
     border-radius: 12px;
     width: 44px;
     height: 44px;
@@ -384,7 +425,7 @@ html { scroll-behavior: smooth; }
 .lede { margin: 0; font-size: 1rem; max-width: 640px; }
 .island-line {
   margin: 0;
-  background: #fff;
+  background: var(--card);
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-pill);
   padding: 6px 12px;
@@ -451,7 +492,7 @@ h4 { margin: 0; }
   color: var(--muted);
   font-size: 0.95rem;
 }
-input, select, textarea {
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), select, textarea {
   width: 100%;
   height: var(--input-h);
   padding: 0 14px;
@@ -459,7 +500,7 @@ input, select, textarea {
   border: 2px solid var(--line-input);
   border-radius: var(--radius-item);
   font: inherit;
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
 }
 textarea { height: auto; min-height: 180px; padding: 12px 14px; resize: vertical; }
@@ -467,20 +508,38 @@ input:focus, select:focus, textarea:focus, button:focus, summary:focus {
   outline: 4px solid var(--orange);
   outline-offset: 2px;
 }
-/* The native colour swatch fills the whole input edge to edge, so it
-   read as a big flat slab next to the neat text inputs. Inset the swatch
-   with rounded corners so the field matches every other 48px input. */
-input[type="color"] {
-  padding: 6px;
+/* Party colour is a normal-looking field with a small colour chip
+   and the hex value inside it. The native colour input's swatch
+   fills the whole field edge to edge and reads as a big flat slab,
+   so the swatch here is a 32px chip inside a field that matches
+   every other 48px input. */
+.colour-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
   height: var(--input-h);
-  background: #fff;
+  padding: 0 14px;
+  background: var(--card);
   border: 2px solid var(--line-input);
   border-radius: var(--radius-item);
   cursor: pointer;
 }
-input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
-input[type="color"]::-webkit-color-swatch { border: none; border-radius: 10px; }
-input[type="color"]::-moz-color-swatch { border: none; border-radius: 10px; }
+.colour-swatch {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+.colour-swatch::-webkit-color-swatch-wrapper { padding: 0; }
+.colour-swatch::-webkit-color-swatch { border: none; border-radius: 8px; }
+.colour-swatch::-moz-color-swatch { border: none; border-radius: 8px; }
+.colour-value { font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark); }
 .required { color: var(--red); font-weight: 800; }
 
@@ -509,7 +568,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   align-items: center;
   gap: var(--s1);
   height: var(--input-h);
-  background: #fff;
+  background: var(--card);
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-pill);
   padding: 0 16px;
@@ -526,7 +585,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .btn {
   appearance: none;
   border: 2px solid var(--line-soft);
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   padding: 0 20px;
   height: var(--input-h);
@@ -548,7 +607,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .btn-primary { background: #ff7a1a; color: #fff; border-color: #e85d00; }
 .btn-primary:hover { background: #ff8c3d; }
 .btn-big { font-size: 1.25rem; padding: 0 32px; height: 60px; border-radius: var(--radius-pill); }
-.btn-danger { background: #fff; color: var(--red); }
+.btn-danger { background: var(--card); color: var(--red); }
 .btn-danger:hover { background: #fdecea; }
 .btn-small { height: 44px; padding: 0 14px; font-size: 0.95rem; }
 .file-label { cursor: pointer; }
@@ -603,7 +662,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   border: 2px solid var(--line-soft);
   border-radius: 18px;
   padding: 14px;
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
   display: flex;
   flex-direction: column;
@@ -624,7 +683,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-item);
   padding: var(--s2);
-  background: #fff;
+  background: var(--card);
 }
 .candidate-row label { margin: 0; }
 .candidate-row select { width: 100%; }
@@ -635,7 +694,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   border: 2px solid var(--line-soft);
   border-radius: 18px;
   padding: var(--s2);
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
   display: flex;
   flex-direction: column;
@@ -651,7 +710,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-item);
   padding: var(--s2);
-  background: #fff;
+  background: var(--card);
   box-shadow: 0 3px 12px rgba(90, 70, 20, 0.08);
   display: flex;
   flex-direction: column;
@@ -677,13 +736,14 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   align-items: center;
   gap: 4px;
   font-size: 0.8rem;
-  background: var(--sky-light);
+  color: #1c1c1c;
+  background: #bfe6f7;
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-pill);
   padding: 2px 9px;
   font-weight: 800;
 }
-.tag-demo { background: var(--cream-deep); }
+.tag-demo { background: #ffe9a8; }
 .tag-easygoing { background: #fff3c4; }
 .tag-energetic { background: #ffe0b3; }
 .tag-confident { background: #e6f5fc; }
@@ -695,7 +755,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 #countResults h3 { font-size: 1.1rem; }
 .table-scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
-th, td { text-align: left; padding: var(--s1); border-bottom: 2px solid #e8dcc0; }
+th, td { text-align: left; padding: var(--s1); border-bottom: 2px solid var(--line-soft); }
 th { background: var(--sky-light); border: 2px solid var(--line-soft); }
 td.num, th.num { text-align: right; }
 tr.winner td { font-weight: 800; background: var(--cream-dark); }
@@ -729,14 +789,14 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
 .footer-stack p { margin: 0; max-width: 72ch; }
 .credits { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .credits-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--ink); }
-.credits-links { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.credits-links { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; width: 100%; }
 .credit-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   height: 36px;
   padding: 0 12px;
-  background: #fff;
+  background: var(--card);
   color: var(--ink);
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-pill);
@@ -765,7 +825,7 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
 .mii-hero { display: flex; align-items: center; gap: 10px; }
 .mii-hero svg { width: 72px; height: auto; flex: 0 0 auto; }
 .mii-bubble {
-  background: #fff; border: 2px solid var(--line-soft); border-radius: 14px;
+  background: var(--card); border: 2px solid var(--line-soft); border-radius: 14px;
   padding: 6px 10px; font-weight: 800; font-size: 0.9rem; margin: 0;
   box-shadow: 0 3px 10px rgba(90, 70, 20, 0.12); white-space: nowrap;
 }
@@ -786,7 +846,7 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
 /* ---------- TomodachiShare links and photos ---------- */
 .share-link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; font-weight: 700; color: var(--sky-dark); }
 .mii-photo { display: inline-block; flex: 0 0 auto; }
-.mii-img { object-fit: cover; border-radius: 16px; border: 2px solid var(--line-soft); background: #fff; }
+.mii-img { object-fit: cover; border-radius: 16px; border: 2px solid var(--line-soft); background: var(--card); }
 .mii-img-large { width: 88px; height: 88px; }
 .mii-img-small { width: 56px; height: 56px; }
 
