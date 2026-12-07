@@ -130,17 +130,22 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 }
 .setting-group { margin: 10px 0; }
 .setting-group p { margin: 6px 0; }
+.candidate-count-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .radio-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
   background: #fff;
   border: 2px solid var(--line-soft);
   border-radius: 999px;
-  padding: 6px 12px;
-  margin: 4px 6px 4px 0;
+  padding: 6px 14px;
+  margin: 0;
   font-weight: 700;
   cursor: pointer;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
 }
+.radio-pill input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
 
 .form-grid {
   display: grid;
@@ -437,6 +442,12 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   textarea { font-size: 1rem; }
 }
 @media (max-width: 480px) {
+  /* Island name: compact single-line field on phones */
+  .island-name-input { min-height: 44px; padding: 8px 12px; font-size: 1rem; }
+  /* Candidate picker: compact selects on phones */
+  .candidate-row { gap: 6px; padding: 10px; }
+  .candidate-row select { min-height: 44px; padding: 6px 10px; font-size: 16px; }
+  .candidate-row label { font-size: 0.95rem; }
   body { font-size: 1rem; line-height: 1.5; }
   .wrap { padding: 0 10px; }
   .site-header h1 { font-size: 1.45rem; }
@@ -452,3 +463,23 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   input, select, textarea { font-size: 16px; /* stops iOS zooming on focus */ }
   .btn { font-size: 1rem; }
 }
+
+/* Required fields: red asterisk */
+.required { color: var(--red); font-weight: 800; }
+
+/* Candidate intro line with the presets tooltip beside it */
+.candidate-intro-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.candidate-intro-line > span { flex: 1 1 320px; }
+.info-inline { margin: 0; }
+.info-inline summary { min-height: 44px; }
+.info-inline[open ] { flex: 1 1 100%; }
+.info-inline h3 { margin: 12px 0 4px; }
+.info-inline h4 { margin: 12px 0 4px; }
+
+/* TomodachiShare links and photos */
+.share-link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; font-weight: 700; color: var(--sky-dark); }
+.mii-photo { display: inline-block; flex: 0 0 auto; }
+.mii-img { object-fit: cover; border-radius: 16px; border: 2px solid var(--line-soft); background: #fff; }
+.mii-img-large { width: 88px; height: 88px; }
+.mii-img-small { width: 56px; height: 56px; }
+.winner-title-line { font-size: 1.2rem; font-weight: 800; margin: 4px 0 0; flex: 1 1 220px; }
