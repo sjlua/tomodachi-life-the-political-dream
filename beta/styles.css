@@ -1,0 +1,187 @@
+/* Beta redesign: paginated onboarding wizard.
+   Built on the shared design tokens in ../styles.css (colours, radii,
+   focus states, buttons, inputs). These rules only cover the wizard. */
+
+/* Material icon in the menu button, sized to match the old 30px SVG. */
+.menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
+
+/* Hidden sections stay hidden even when a display rule applies. */
+#onboarding[hidden], #blankPage[hidden] { display: none; }
+
+/* Centre the wizard, one focused page at a time. */
+.onboarding {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 32px 16px 48px;
+}
+
+/* Progress: thin bar plus "Step X of 2". */
+.onboarding-progress { margin-bottom: 24px; }
+.onboarding-progress-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.onboarding-progress-fill {
+  height: 100%;
+  width: 50%;
+  background: var(--green);
+  border-radius: var(--radius-pill);
+  transition: width 0.4s ease;
+}
+.onboarding-progress-text {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* One wizard page at a time, with a short fade-up on entry. */
+.onboarding-page[hidden] { display: none; }
+.onboarding-page { animation: onboarding-in 0.3s ease; }
+@keyframes onboarding-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.onboarding-eyebrow {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.onboarding-page h2 {
+  margin: 0 0 8px;
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+.onboarding-sub {
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+.onboarding-page .field { margin-bottom: 20px; }
+.onboarding-page fieldset.field { border: 0; padding: 0; margin-bottom: 20px; }
+.onboarding-page fieldset.field legend {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+.field-error {
+  margin: 6px 0 0;
+  color: var(--red);
+  font-size: 0.9rem;
+}
+.field-error[hidden] { display: none; }
+
+/* Candidate count: three large selectable cards. */
+.candidate-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.candidate-option { display: block; }
+.candidate-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.candidate-option-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 16px 8px;
+  border: 2px solid var(--line-input);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.candidate-option:hover .candidate-option-body { border-color: var(--green); }
+.candidate-option:has(input:checked) .candidate-option-body {
+  border-color: var(--green);
+  background: var(--focus-tint);
+}
+.candidate-option:has(input:focus-visible) .candidate-option-body {
+  outline: none;
+  border-color: var(--green);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+.candidate-num {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+.candidate-label { color: var(--muted); font-size: 0.9rem; }
+
+/* Islander form. */
+.islander-form { margin-bottom: 16px; }
+.islander-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 12px;
+}
+.islander-form .btn { width: 100%; }
+.onboarding .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.onboarding .btn .material-symbols-outlined { font-size: 20px; line-height: 1; }
+
+/* Islander list. */
+.islander-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  display: grid;
+  gap: 8px;
+}
+.islander-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-card);
+}
+.islander-item-text { min-width: 0; }
+.islander-item-name { font-weight: 700; overflow-wrap: anywhere; }
+.islander-item-meta { color: var(--muted); font-size: 0.9rem; }
+.islander-remove {
+  margin-left: auto;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.islander-remove:hover { color: var(--red); border-color: var(--red); }
+.islander-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
+
+.onboarding-hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; }
+
+/* Nav row: Back plus the primary action. */
+.onboarding-nav { display: flex; gap: 12px; margin-top: 24px; }
+.onboarding-nav .btn { flex: 1; min-height: var(--input-h); }
+
+/* Blank page: intentionally empty. The final electoral page will be built here. */
+.blank-page { min-height: 60vh; }
+
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-page { animation: none; }
+  .onboarding-progress-fill { transition: none; }
+  .candidate-option-body { transition: none; }
+}
