@@ -26,7 +26,7 @@ No account. No install. Your island stays saved on this device only.
 | Kaos | Kaos Party | Kaos has a plan. |
 | Indiana Jones | Adventure Party | Everyone gets a treasure. |
 
-Sean's preset is in the repo. Load it in the app and add your other islanders as voters.
+Sean's preset is in the repo and includes all 25 of his islanders. The 4 candidates have their real personalities; the other 21 are marked as not set yet, so check them in the game and edit them in the app.
 
 ## How to play
 
