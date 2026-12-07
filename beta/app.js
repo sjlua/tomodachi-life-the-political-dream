@@ -39,8 +39,9 @@
 
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  var state = { islandName: '', candidateCount: 4, islanders: [], elections: [], activeElectionId: null, createdAt: null };
+  var state = { islandName: '', candidateCount: 4, islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
   var editingElectionId = null;
+  var editingPartyId = null;
   var addingFamily = null;
   var countTimerId = null;
   var countState = null;
@@ -48,6 +49,7 @@
   var onboardingEl = document.getElementById('onboarding');
   var mainPageEl = document.getElementById('mainPage');
   var residentPageEl = document.getElementById('residentPage');
+  var partyPageEl = document.getElementById('partyPage');
   var electionPageEl = document.getElementById('electionPage');
   var pageIslandEl = document.getElementById('pageIsland');
   var pageIslandersEl = document.getElementById('pageIslanders');
@@ -84,6 +86,13 @@
     return null;
   }
 
+  function partyById(id) {
+    for (var i = 0; i < state.parties.length; i++) {
+      if (state.parties[i].id === id) return state.parties[i];
+    }
+    return null;
+  }
+
   function getEditingElection() { return electionById(editingElectionId); }
 
   /* ---------- Storage ---------- */
@@ -97,6 +106,7 @@
       if (typeof data.islandName !== 'string') data.islandName = '';
       if ([2, 3, 4].indexOf(data.candidateCount) === -1) data.candidateCount = 4;
       if (!Array.isArray(data.islanders)) data.islanders = [];
+      if (!Array.isArray(data.parties)) data.parties = [];
       if (!Array.isArray(data.elections)) data.elections = [];
       if (typeof data.createdAt !== 'number') data.createdAt = null;
       if (typeof data.activeElectionId !== 'string') data.activeElectionId = null;
@@ -117,7 +127,7 @@
   function createElection(candidateCount) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
-      parties.push({ leaderId: '', slogan: '', policy: '' });
+      parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
     }
     return {
       id: uid('e'),
@@ -144,18 +154,29 @@
     state.islanders.forEach(function (isl) {
       if (!isl.id) isl.id = uid('m');
     });
+    if (!Array.isArray(state.parties)) state.parties = [];
+    state.parties.forEach(function (party) {
+      if (!party.id) party.id = uid('p');
+      if (typeof party.name !== 'string') party.name = '';
+      if (typeof party.leaderId !== 'string') party.leaderId = '';
+      if (typeof party.slogan !== 'string') party.slogan = '';
+      if (typeof party.policy !== 'string') party.policy = '';
+      if (!Array.isArray(party.memberIds)) party.memberIds = [];
+    });
     state.elections.forEach(function (election) {
       if (!Array.isArray(election.parties)) election.parties = [];
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ leaderId: '', slogan: '', policy: '' });
+        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
       }
       election.parties.forEach(function (p) {
+        if (typeof p.partyId !== 'string') p.partyId = '';
         if (typeof p.slogan !== 'string') p.slogan = '';
         if (typeof p.policy !== 'string') p.policy = '';
         if (typeof p.leaderId !== 'string') p.leaderId = '';
+        if (!Array.isArray(p.memberIds)) p.memberIds = [];
       });
       if (election.voteMode !== 'manual') election.voteMode = 'auto';
       if (!election.votes || typeof election.votes !== 'object') election.votes = {};
@@ -172,7 +193,7 @@
     if (first && !first.countedAt) {
       first.candidateCount = state.candidateCount;
       while (first.parties.length < first.candidateCount) {
-        first.parties.push({ leaderId: '', slogan: '', policy: '' });
+        first.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
       }
       if (first.parties.length > first.candidateCount) {
         first.parties.length = first.candidateCount;
@@ -222,21 +243,34 @@
     return election.parties.map(function (p) { return p.leaderId; }).filter(function (id) { return !!id; });
   }
 
-  /* Generate every voter's ranking from the algorithm. Candidates put
-     themselves first; everyone else is scored by family closeness,
-     level, and a seeded jitter, so the same island always fills the
-     same way. */
+  /* Generate every voter's ranking from the algorithm. Party loyalty
+     comes first: if the voter leads a party in this election, they put
+     themselves first; if they are a member of a running party, that
+     party's candidate goes first, regardless of personality family.
+     Everyone else is scored by family closeness, level, and a seeded
+     jitter, so the same island always fills the same way. */
   function generateVotes(election) {
     var candidateIds = getCandidateIds(election);
     var candidates = candidateIds.map(islanderById).filter(function (c) { return !!c; });
     var votes = {};
     state.islanders.forEach(function (voter) {
       var ranked = candidates.slice();
-      var isCandidate = candidateIds.indexOf(voter.id) !== -1;
+      var ownPartyCandidate = null;
+      var i;
+      for (i = 0; i < election.parties.length; i++) {
+        if (election.parties[i].leaderId === voter.id) { ownPartyCandidate = voter.id; break; }
+      }
+      if (!ownPartyCandidate) {
+        for (i = 0; i < election.parties.length; i++) {
+          var slot = election.parties[i];
+          if (!slot.leaderId) continue;
+          if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; break; }
+        }
+      }
       ranked.sort(function (a, b) {
-        if (isCandidate) {
-          if (a.id === voter.id) return -1;
-          if (b.id === voter.id) return 1;
+        if (ownPartyCandidate) {
+          if (a.id === ownPartyCandidate) return -1;
+          if (b.id === ownPartyCandidate) return 1;
         }
         var sa = scoreCandidateForVoter(a, voter);
         var sb = scoreCandidateForVoter(b, voter);
@@ -372,6 +406,7 @@
     onboardingEl.hidden = true;
     mainPageEl.hidden = true;
     residentPageEl.hidden = true;
+    partyPageEl.hidden = true;
     electionPageEl.hidden = true;
   }
 
@@ -392,6 +427,13 @@
     hideAllPages();
     residentPageEl.hidden = false;
     renderResidentPage();
+    window.scrollTo(0, 0);
+  }
+
+  function showPartyPage() {
+    hideAllPages();
+    partyPageEl.hidden = false;
+    renderPartyPage();
     window.scrollTo(0, 0);
   }
 
@@ -435,6 +477,7 @@
     $('statsElections').textContent = String(state.elections.length);
     $('statsFirstUsed').textContent = state.createdAt ? formatMonthYear(state.createdAt) : '-';
     $('manageIslandersSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
+    $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
 
     var leader = getCurrentLeader();
     var leaderCard = $('leaderCard');
@@ -503,10 +546,16 @@
 
   function removeIslander(id) {
     state.islanders = state.islanders.filter(function (isl) { return isl.id !== id; });
+    /* Clean up any party that used them as a leader or a member. */
+    state.parties.forEach(function (party) {
+      if (party.leaderId === id) party.leaderId = '';
+      party.memberIds = (party.memberIds || []).filter(function (m) { return m !== id; });
+    });
     /* Clean up any election that used them as a leader or a voter. */
     state.elections.forEach(function (election) {
       election.parties.forEach(function (p) {
         if (p.leaderId === id) p.leaderId = '';
+        p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
       });
       if (election.votes) delete election.votes[id];
     });
@@ -643,6 +692,166 @@
   $('residentAddName').addEventListener('input', function () { $('residentAddError').hidden = true; });
   $('residentAddPersonality').addEventListener('change', function () { $('residentAddError').hidden = true; });
 
+  /* ---------- Party management ---------- */
+
+  function renderPartyPage() {
+    $('partyCountSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
+    var list = $('partyList');
+    list.innerHTML = '';
+    if (state.parties.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'family-empty';
+      empty.textContent = 'No parties yet. Create one to reuse it in an election.';
+      list.appendChild(empty);
+    }
+    state.parties.forEach(function (party) {
+      var item = document.createElement('div');
+      item.className = 'party-item';
+      var text = document.createElement('div');
+      text.className = 'party-item-text';
+      var name = document.createElement('div');
+      name.className = 'party-item-name';
+      name.textContent = party.name || 'Unnamed party';
+      var sub = document.createElement('div');
+      sub.className = 'party-item-sub';
+      var leader = islanderById(party.leaderId);
+      var memberCount = (party.memberIds || []).length;
+      sub.textContent = (leader ? leader.name : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
+      text.appendChild(name);
+      text.appendChild(sub);
+      var actions = document.createElement('span');
+      actions.className = 'party-item-actions';
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'party-edit-btn';
+      var editIcon = document.createElement('span');
+      editIcon.className = 'material-symbols-outlined';
+      editIcon.setAttribute('aria-hidden', 'true');
+      editIcon.textContent = 'edit';
+      edit.appendChild(editIcon);
+      edit.appendChild(document.createTextNode('Edit'));
+      edit.addEventListener('click', function () { openPartyForm(party.id); });
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'party-remove';
+      remove.setAttribute('aria-label', 'Delete ' + (party.name || 'party'));
+      var removeIcon = document.createElement('span');
+      removeIcon.className = 'material-symbols-outlined';
+      removeIcon.setAttribute('aria-hidden', 'true');
+      removeIcon.textContent = 'close';
+      remove.appendChild(removeIcon);
+      remove.addEventListener('click', function () {
+        removeParty(party.id);
+        renderPartyPage();
+      });
+      actions.appendChild(edit);
+      actions.appendChild(remove);
+      item.appendChild(text);
+      item.appendChild(actions);
+      list.appendChild(item);
+    });
+  }
+
+  function removeParty(id) {
+    state.parties = state.parties.filter(function (p) { return p.id !== id; });
+    /* Elections keep their own copy of the party details, so they are
+       unaffected; only the link back to the party is cleared. */
+    state.elections.forEach(function (election) {
+      election.parties.forEach(function (slot) {
+        if (slot.partyId === id) slot.partyId = '';
+      });
+    });
+    save();
+  }
+
+  function openPartyForm(partyId) {
+    editingPartyId = partyId || null;
+    var party = partyId ? partyById(partyId) : null;
+    $('partyFormTitle').textContent = party ? 'Edit party' : 'New party';
+    $('partyName').value = party ? party.name : '';
+    var leaderSelect = $('partyLeader');
+    leaderSelect.innerHTML = '';
+    var none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Choose a leader';
+    leaderSelect.appendChild(none);
+    state.islanders.forEach(function (isl) {
+      var opt = document.createElement('option');
+      opt.value = isl.id;
+      opt.textContent = isl.name + ' · ' + isl.type + ' · Level ' + isl.level;
+      if (party && isl.id === party.leaderId) opt.selected = true;
+      leaderSelect.appendChild(opt);
+    });
+    $('partySlogan').value = party ? party.slogan : '';
+    $('partyPolicy').value = party ? party.policy : '';
+    var members = $('partyMembers');
+    members.innerHTML = '';
+    state.islanders.forEach(function (isl) {
+      var label = document.createElement('label');
+      label.className = 'member-check';
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.value = isl.id;
+      if (party && (party.memberIds || []).indexOf(isl.id) !== -1) box.checked = true;
+      var text = document.createElement('span');
+      text.textContent = isl.name;
+      label.appendChild(box);
+      label.appendChild(text);
+      members.appendChild(label);
+    });
+    $('partyFormError').hidden = true;
+    $('partyForm').hidden = false;
+    $('partyName').focus();
+  }
+
+  function closePartyForm() {
+    $('partyForm').hidden = true;
+    editingPartyId = null;
+  }
+
+  $('partyBack').addEventListener('click', function () {
+    closePartyForm();
+    showMainPage();
+  });
+  $('managePartiesCard').addEventListener('click', function () { showPartyPage(); });
+  $('addPartyBtn').addEventListener('click', function () { openPartyForm(null); });
+  $('partyFormCancel').addEventListener('click', function () { closePartyForm(); });
+  $('partyForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('partyName').value.trim();
+    var leaderId = $('partyLeader').value;
+    var slogan = $('partySlogan').value.trim();
+    var policy = $('partyPolicy').value.trim();
+    var memberIds = Array.prototype.map.call(
+      document.querySelectorAll('#partyMembers input[type="checkbox"]:checked'),
+      function (box) { return box.value; }
+    );
+    if (!name || !leaderId) {
+      $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a leader.';
+      $('partyFormError').hidden = false;
+      if (!name) $('partyName').focus(); else $('partyLeader').focus();
+      return;
+    }
+    $('partyFormError').hidden = true;
+    if (editingPartyId) {
+      var party = partyById(editingPartyId);
+      if (party) {
+        party.name = name;
+        party.leaderId = leaderId;
+        party.slogan = slogan;
+        party.policy = policy;
+        party.memberIds = memberIds;
+      }
+    } else {
+      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, memberIds: memberIds });
+    }
+    save();
+    closePartyForm();
+    renderPartyPage();
+  });
+  $('partyName').addEventListener('input', function () { $('partyFormError').hidden = true; });
+  $('partyLeader').addEventListener('change', function () { $('partyFormError').hidden = true; });
+
   /* ---------- Election management ---------- */
 
   function renderElectionPage() {
@@ -670,11 +879,46 @@
       title.textContent = 'Party ' + (i + 1);
       card.appendChild(title);
 
+      /* Pick a pre-made party to prefill this slot. */
+      var partyField = document.createElement('div');
+      partyField.className = 'field';
+      var partyLabel = document.createElement('label');
+      partyLabel.textContent = 'Party';
+      var partySelect = document.createElement('select');
+      partySelect.className = 'party-picker';
+      var partyNone = document.createElement('option');
+      partyNone.value = '';
+      partyNone.textContent = state.parties.length === 0 ? 'No parties yet' : 'Choose a party';
+      partySelect.appendChild(partyNone);
+      state.parties.forEach(function (savedParty) {
+        var opt = document.createElement('option');
+        opt.value = savedParty.id;
+        opt.textContent = savedParty.name;
+        if (savedParty.id === party.partyId) opt.selected = true;
+        partySelect.appendChild(opt);
+      });
+      partySelect.addEventListener('change', function () {
+        var savedParty = partyById(partySelect.value);
+        if (!savedParty) return;
+        party.partyId = savedParty.id;
+        party.leaderId = savedParty.leaderId;
+        party.slogan = savedParty.slogan;
+        party.policy = savedParty.policy;
+        party.memberIds = (savedParty.memberIds || []).slice();
+        refreshVotesAfterLeaderChange();
+        save();
+        renderParties();
+      });
+      partyField.appendChild(partyLabel);
+      partyField.appendChild(partySelect);
+      card.appendChild(partyField);
+
       var leaderField = document.createElement('div');
       leaderField.className = 'field';
       var leaderLabel = document.createElement('label');
       leaderLabel.textContent = 'Leader';
       var leaderSelect = document.createElement('select');
+      leaderSelect.className = 'party-leader';
       var none = document.createElement('option');
       none.value = '';
       none.textContent = 'Choose a leader';
@@ -958,7 +1202,7 @@
       if (!election) return;
       election.candidateCount = parseInt(radio.value, 10);
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ leaderId: '', slogan: '', policy: '' });
+        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
@@ -1121,6 +1365,7 @@
         if (typeof data.islandName !== 'string') data.islandName = '';
         if ([2, 3, 4].indexOf(data.candidateCount) === -1) data.candidateCount = 4;
         if (!Array.isArray(data.islanders)) data.islanders = [];
+        if (!Array.isArray(data.parties)) data.parties = [];
         if (!Array.isArray(data.elections)) data.elections = [];
         if (typeof data.createdAt !== 'number') data.createdAt = null;
         if (typeof data.activeElectionId !== 'string') data.activeElectionId = null;
