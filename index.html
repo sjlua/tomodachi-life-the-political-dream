@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=38">
+<link rel="stylesheet" href="styles.css?v=39">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -184,10 +184,11 @@
         <div class="setting">
           <p class="field-label" id="candidateCountLabel"><strong>How many main candidates?</strong></p>
           <div class="candidate-count-row" role="radiogroup" aria-labelledby="candidateCountLabel">
+            <label class="radio-pill"><input type="radio" name="candidateCount" value="2"> 2 candidates</label>
             <label class="radio-pill"><input type="radio" name="candidateCount" value="3"> 3 candidates</label>
             <label class="radio-pill"><input type="radio" name="candidateCount" value="4" checked> 4 candidates</label>
           </div>
-          <p class="field-hint" id="parkedNote">Switching to 3 parks the 4th candidate. It is not deleted. You can switch back to 4 any time.</p>
+          <p class="field-hint" id="parkedNote">Switching to fewer candidates parks the extras. They are not deleted. You can switch back any time.</p>
         </div>
         <div class="setting">
           <label class="field-label" for="winnerTitle"><strong>Winner title</strong></label>
@@ -427,6 +428,6 @@
   </div>
 </div>
 
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 </body>
 </html>
