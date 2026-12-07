@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=7">
+  <link rel="stylesheet" href="beta.css?v=8">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -219,7 +219,7 @@
         <p class="field-error" id="residentAddError" hidden></p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="residentAddCancel">Cancel</button>
-          <button type="submit" class="btn btn-primary">Add islander</button>
+          <button type="submit" class="btn btn-primary" id="residentAddSubmit">Add islander</button>
         </div>
       </form>
     </section>
@@ -262,6 +262,16 @@
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="partyFormCancel">Cancel</button>
           <button type="submit" class="btn btn-primary">Save party</button>
+        </div>
+        <div class="danger-zone" id="partyDeleteZone" hidden>
+          <button type="button" class="btn btn-danger" id="deletePartyBtn">Delete party</button>
+          <div id="deletePartyConfirm" class="delete-confirm" hidden>
+            <p>Delete this party? This cannot be undone.</p>
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="deletePartyCancelBtn">Cancel</button>
+              <button type="button" class="btn btn-danger" id="deletePartyConfirmBtn">Delete</button>
+            </div>
+          </div>
         </div>
       </form>
     </section>
@@ -339,9 +349,20 @@
         </div>
         <div id="countResult" hidden></div>
       </div>
+
+      <div class="danger-zone">
+        <button type="button" class="btn btn-danger" id="deleteElectionBtn">Delete election</button>
+        <div id="deleteElectionConfirm" class="delete-confirm" hidden>
+          <p>Delete this election? This cannot be undone.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="deleteElectionCancelBtn">Cancel</button>
+            <button type="button" class="btn btn-danger" id="deleteElectionConfirmBtn">Delete</button>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 </div>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>
