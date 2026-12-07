@@ -68,7 +68,7 @@ After a count, **View full results page** shows a results page for that election
 
 The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library with no build step. It provides the grid and form system the page is built on: Pico's `.grid` class for equal columns, and its consistent form controls.
 
-On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a strip above the steps, with the step list scrolling sideways. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
+On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a slide-in drawer instead: a slim sticky top bar with a hamburger button opens it, and it closes from its close button, the dark backdrop behind it, a step link, or the Escape key. The step list stays in its normal vertical order inside the drawer, so no step is ever cut off in a sideways-scrolling row. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
 
 Pico is loaded from the jsDelivr CDN in `index.html`:
 
