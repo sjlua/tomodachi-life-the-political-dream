@@ -526,6 +526,11 @@
 
 /* Count: progress, timer, and the result. */
 .count-status { margin: 16px 0 8px; font-weight: 700; }
+.tie-break-area[hidden] { display: none; }
+.tie-break-area { margin-top: 16px; }
+.tie-break-text { font-weight: 700; margin: 0 0 8px; }
+.tie-break-options { display: flex; flex-direction: column; gap: 8px; }
+.tie-break-options .btn { width: 100%; }
 .count-progress {
   height: 6px;
   border-radius: var(--radius-pill);
