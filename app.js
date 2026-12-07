@@ -472,6 +472,7 @@
     state.elections.forEach(function (election) {
       var row = document.createElement('div');
       row.className = 'election-row' + (election.id === state.activeElectionId ? ' is-active' : '');
+      if (election.id === state.activeElectionId) row.setAttribute('aria-current', 'true');
       var info = document.createElement('div');
       info.className = 'election-info';
       var nameEl = document.createElement('strong');
@@ -484,10 +485,16 @@
       var actions = document.createElement('div');
       actions.className = 'election-actions';
       if (election.id !== state.activeElectionId) {
-        actions.appendChild(hubButton('Switch', 'switch', election.id, 'btn btn-small'));
+        var switchBtn = hubButton('Switch', 'switch', election.id, 'btn btn-small');
+        switchBtn.setAttribute('aria-label', 'Switch to ' + election.name);
+        actions.appendChild(switchBtn);
       }
-      actions.appendChild(hubButton('Rename', 'rename', election.id, 'btn btn-small btn-secondary'));
-      actions.appendChild(hubButton('Delete', 'delete', election.id, 'btn btn-small btn-danger'));
+      var renameBtn = hubButton('Rename', 'rename', election.id, 'btn btn-small btn-secondary');
+      renameBtn.setAttribute('aria-label', 'Rename ' + election.name);
+      actions.appendChild(renameBtn);
+      var deleteBtn = hubButton('Delete', 'delete', election.id, 'btn btn-small btn-danger');
+      deleteBtn.setAttribute('aria-label', 'Delete ' + election.name);
+      actions.appendChild(deleteBtn);
       row.appendChild(actions);
       list.appendChild(row);
     });
@@ -502,46 +509,50 @@
   }
 
   function createElection() {
-    var name = window.prompt('Name this election', 'Election ' + (state.elections.length + 1));
-    if (name === null) return;
-    name = name.trim() || ('Election ' + (state.elections.length + 1));
-    var e = newElection(name, 4);
-    state.elections.push(e);
-    state.activeElectionId = e.id;
-    save();
-    showSetup();
-    renderAll();
-    var step3 = document.getElementById('step-3');
-    if (step3) step3.scrollIntoView({ behavior: 'smooth' });
+    promptDialog('Name this election', 'Election name', 'Election ' + (state.elections.length + 1), 'Create election').then(function (name) {
+      if (name === null) return;
+      name = name.trim() || ('Election ' + (state.elections.length + 1));
+      var e = newElection(name, 4);
+      state.elections.push(e);
+      state.activeElectionId = e.id;
+      save();
+      showSetup();
+      renderAll();
+      var step3 = document.getElementById('step-3');
+      if (step3) step3.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    });
   }
 
   function renameElection(id) {
     var e = null;
     state.elections.forEach(function (x) { if (x.id === id) e = x; });
     if (!e) return;
-    var name = window.prompt('Rename election', e.name);
-    if (name === null) return;
-    name = name.trim();
-    if (!name) return;
-    e.name = name.slice(0, 60);
-    save();
-    renderAll();
+    promptDialog('Rename election', 'Election name', e.name, 'Save name').then(function (name) {
+      if (name === null) return;
+      name = name.trim();
+      if (!name) return;
+      e.name = name.slice(0, 60);
+      save();
+      renderAll();
+    });
   }
 
   function deleteElection(id) {
     if (state.elections.length <= 1) {
-      window.alert('You need at least one election. Create a new one first if you want to replace this one.');
+      alertDialog('Cannot delete this election', 'You need at least one election. Create a new one first if you want to replace this one.');
       return;
     }
     var e = null;
     state.elections.forEach(function (x) { if (x.id === id) e = x; });
     if (!e) return;
-    if (!window.confirm('Delete the election "' + e.name + '"? Your islanders stay, but its candidates, parties, votes, news bulletin and count will be gone.')) return;
-    state.elections = state.elections.filter(function (x) { return x.id !== id; });
-    if (state.activeElectionId === id) state.activeElectionId = state.elections[0].id;
-    save();
-    showSetup();
-    renderAll();
+    confirmDialog('Delete this election?', 'Delete the election "' + e.name + '"? Your islanders stay, but its candidates, parties, votes, news bulletin and count will be gone.', 'Delete election').then(function (ok) {
+      if (!ok) return;
+      state.elections = state.elections.filter(function (x) { return x.id !== id; });
+      if (state.activeElectionId === id) state.activeElectionId = state.elections[0].id;
+      save();
+      showSetup();
+      renderAll();
+    });
   }
 
   /* ---------- Step locking ----------
@@ -594,6 +605,11 @@
       li.classList.toggle('is-done', !!st.done);
       li.classList.toggle('is-locked', !!st.locked);
       li.classList.toggle('is-current', n === firstOpen);
+      var stepLink = li.querySelector('a');
+      if (stepLink) {
+        if (n === firstOpen) stepLink.setAttribute('aria-current', 'step');
+        else stepLink.removeAttribute('aria-current');
+      }
       var stateEl = li.querySelector('.step-state');
       if (stateEl) stateEl.textContent = st.done ? 'Done' : st.locked ? 'Locked' : n === firstOpen ? 'Next up' : '';
       var countEl = li.querySelector('.step-count');
@@ -664,12 +680,16 @@
     document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = true; });
     $('resultsPage').hidden = false;
     $('resultsPage').scrollIntoView();
+    var resultsHeading = document.getElementById('results-heading');
+    if (resultsHeading) resultsHeading.focus();
   }
 
   function showSetup() {
     showingResults = false;
     document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = false; });
     $('resultsPage').hidden = true;
+    var firstHeading = document.querySelector('#step-1 h2');
+    if (firstHeading) firstHeading.focus();
   }
 
   function renderResultsPage() {
@@ -685,7 +705,7 @@
     var r1 = count.rounds[0];
     var html = '';
     html += '<p class="results-kicker">Results</p>';
-    html += '<h2 class="results-title" id="results-heading">' + escapeHtml(e.name) + '</h2>';
+    html += '<h2 class="results-title" id="results-heading" tabindex="-1">' + escapeHtml(e.name) + '</h2>';
     html += '<p>' + escapeHtml(island) + ' &middot; ' + escapeHtml(title) + ' election &middot; ' + count.formal + ' formal votes, ' + count.informal + ' informal.</p>';
     if (count.status === 'tie') {
       html += '<p class="notice">The count is paused on a tie. These are the results so far. Use the tie-breaker in step 6 to continue.</p>';
@@ -809,6 +829,94 @@
     if (!m) return 'Unknown';
     var p = partyFor(id);
     return p.name ? m.name + ' (' + p.name + ')' : m.name;
+  }
+
+  /* ---------- In-page dialog ----------
+     One reusable dialog for confirmations, alerts and name prompts,
+     replacing the browser's native pop-ups, so they look the same in
+     every browser, can be styled to match the site, and work with a
+     keyboard and a screen reader. Returns a Promise: a confirm
+     resolves true/false, an alert resolves true, a prompt resolves
+     the typed string or null when cancelled. Escape and a tap on the
+     backdrop cancel; Tab stays inside the dialog; focus returns to
+     the control that opened it. */
+  function showDialog(opts) {
+    var backdrop = $('dialogBackdrop');
+    var title = $('dialogTitle');
+    var message = $('dialogMessage');
+    var inputWrap = $('dialogInputWrap');
+    var inputLabel = $('dialogInputLabel');
+    var input = $('dialogInput');
+    var cancelBtn = $('dialogCancel');
+    var confirmBtn = $('dialogConfirm');
+    title.textContent = opts.title || '';
+    message.textContent = opts.message || '';
+    message.hidden = !opts.message;
+    confirmBtn.textContent = opts.confirmLabel || 'OK';
+    confirmBtn.className = 'btn' + (opts.danger ? ' btn-danger' : '');
+    if (opts.input) {
+      inputWrap.hidden = false;
+      inputLabel.textContent = opts.input.label || '';
+      input.value = opts.input.value || '';
+      input.maxLength = opts.input.maxLength || 60;
+    } else {
+      inputWrap.hidden = true;
+      input.value = '';
+    }
+    cancelBtn.hidden = !!opts.alert;
+    cancelBtn.textContent = opts.cancelLabel || 'Cancel';
+    var opener = document.activeElement;
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish(result) {
+        if (done) return;
+        done = true;
+        backdrop.hidden = true;
+        document.body.classList.remove('dialog-open');
+        document.removeEventListener('keydown', onKey, true);
+        backdrop.removeEventListener('click', onBackdrop);
+        confirmBtn.removeEventListener('click', onConfirm);
+        cancelBtn.removeEventListener('click', onCancel);
+        if (opener && opener.focus) opener.focus();
+        resolve(result);
+      }
+      function cancelValue() { return opts.input ? null : (opts.alert ? true : false); }
+      function onConfirm() { finish(opts.input ? input.value : true); }
+      function onCancel() { finish(cancelValue()); }
+      function onBackdrop(e) { if (e.target === backdrop) finish(cancelValue()); }
+      function onKey(e) {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(cancelValue()); }
+        else if (e.key === 'Enter' && opts.input) { e.preventDefault(); finish(input.value); }
+        else if (e.key === 'Tab') {
+          var focusables = [input, cancelBtn, confirmBtn].filter(function (el) {
+            return el && !el.hidden && el.offsetParent !== null;
+          });
+          if (!focusables.length) return;
+          var first = focusables[0], last = focusables[focusables.length - 1];
+          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
+      }
+      document.addEventListener('keydown', onKey, true);
+      backdrop.addEventListener('click', onBackdrop);
+      confirmBtn.addEventListener('click', onConfirm);
+      cancelBtn.addEventListener('click', onCancel);
+      backdrop.hidden = false;
+      document.body.classList.add('dialog-open');
+      if (opts.input) { input.focus(); input.select(); } else { confirmBtn.focus(); }
+    });
+  }
+  function confirmDialog(title, message, confirmLabel) {
+    return showDialog({ title: title, message: message, confirmLabel: confirmLabel, danger: true });
+  }
+  function alertDialog(title, message) {
+    return showDialog({ title: title, message: message, alert: true });
+  }
+  function promptDialog(title, label, value, confirmLabel) {
+    return showDialog({ title: title, input: { label: label, value: value }, confirmLabel: confirmLabel });
+  }
+  function prefersReducedMotion() {
+    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   /* ---------- Auto-fill preferences ----------
@@ -938,8 +1046,8 @@
         '<div class="islander-personality"><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span><span> &middot; Level ' + m.level + '</span></div>' +
         (m.notes ? '<p class="hint">' + escapeHtml(m.notes) + '</p>' : '') +
         '<div class="actions">' +
-        '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '">' + icon('edit', 'icon-small') + ' Edit</button>' +
-        '<button type="button" class="btn btn-danger btn-small" data-delete="' + m.id + '">' + icon('trash', 'icon-small') + ' Delete</button>' +
+        '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '" aria-label="Edit ' + escapeHtml(m.name) + '">' + icon('edit', 'icon-small') + ' Edit</button>' +
+        '<button type="button" class="btn btn-danger btn-small" data-delete="' + m.id + '" aria-label="Delete ' + escapeHtml(m.name) + '">' + icon('trash', 'icon-small') + ' Delete</button>' +
         '</div>';
       list.appendChild(div);
     });
@@ -974,13 +1082,18 @@
     $('newNotes').value = m.notes || '';
     $('newShareUrl').value = m.shareUrl || '';
     $('newName').focus();
-    window.scrollTo({ top: $('addIslanderForm').offsetTop - 20, behavior: 'smooth' });
+    window.scrollTo({ top: $('addIslanderForm').offsetTop - 20, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }
 
   function deleteIslander(id) {
     var m = islanderById(id);
     if (!m) return;
-    if (!window.confirm('Delete ' + m.name + '? This also removes them as a candidate or voter in every election.')) return;
+    confirmDialog('Delete ' + m.name + '?', 'This also removes them as a candidate or voter in every election.', 'Delete').then(function (ok) {
+      if (!ok) return;
+      deleteIslanderNow(id);
+    });
+  }
+  function deleteIslanderNow(id) {
     state.islanders = state.islanders.filter(function (x) { return x.id !== id; });
     // An islander is in the shared pool, so deleting them removes them
     // from every election: their candidacy, their ballot, and any vote
@@ -1054,10 +1167,12 @@
       if (unique.length < n) {
         warning.hidden = false;
         warning.className = 'notice';
+        warning.setAttribute('role', 'alert');
         warning.textContent = 'Warning: two or more candidates share the same personality family (' + families.join(', ') + '). For a fairer preferential race, try one candidate from each family: Easy-going, Energetic, Confident and Reserved.';
       } else {
         warning.hidden = false;
         warning.className = 'notice notice-info';
+        warning.setAttribute('role', 'status');
         warning.textContent = 'Nice balance: one candidate from each family. Second preferences should flow in an interesting way.';
       }
     } else {
@@ -1080,13 +1195,13 @@
         miiPhotoHTML(cand, 'large') + shareLinkHTML(cand) +
         '<h3>' + icon('flag', 'icon-small') + ' <span class="party-swatch" style="background:' + escapeHtml(party.colour || '#0f766e') + '"></span> ' + escapeHtml(cand.name) + '</h3>' +
         '<p class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[cand.family] || '') + '">' + familyIcon(cand.family) + ' ' + escapeHtml(cand.family) + ' &middot; ' + escapeHtml(cand.type) + '</span> &middot; Level ' + cand.level + '</p>' +
-        '<label for="party-name-' + cand.id + '">Party name</label>' +
+        '<label for="party-name-' + cand.id + '">Party name for ' + escapeHtml(cand.name) + '</label>' +
         '<input id="party-name-' + cand.id + '" type="text" maxlength="60" value="' + escapeHtml(party.name) + '" placeholder="e.g. The Fun Party">' +
         '<label for="party-colour-' + cand.id + '">Party colour</label>' +
-        '<div class="colour-field" id="party-colour-wrap-' + cand.id + '"><input id="party-colour-' + cand.id + '" class="colour-swatch" type="color" value="' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '" aria-label="Party colour"><span class="colour-value" id="party-colour-value-' + cand.id + '">' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '</span></div>' +
-        '<label for="party-slogan-' + cand.id + '">Slogan</label>' +
+        '<div class="colour-field" id="party-colour-wrap-' + cand.id + '"><input id="party-colour-' + cand.id + '" class="colour-swatch" type="color" value="' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '" aria-label="Party colour for ' + escapeHtml(cand.name) + '" aria-describedby="party-colour-value-' + cand.id + '"><span class="colour-value" id="party-colour-value-' + cand.id + '">' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '</span></div>' +
+        '<label for="party-slogan-' + cand.id + '">Slogan for ' + escapeHtml(cand.name) + '</label>' +
         '<input id="party-slogan-' + cand.id + '" type="text" maxlength="100" value="' + escapeHtml(party.slogan) + '" placeholder="e.g. More fun, less fuss.">' +
-        '<label for="party-pledge-' + cand.id + '">Pledge</label>' +
+        '<label for="party-pledge-' + cand.id + '">Pledge for ' + escapeHtml(cand.name) + '</label>' +
         '<input id="party-pledge-' + cand.id + '" type="text" maxlength="140" value="' + escapeHtml(party.pledge) + '" placeholder="e.g. Free pizza for everyone on Fridays">';
       grid.appendChild(card);
       card.querySelector('#party-name-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].name = e.target.value; save(); renderHeader(); renderStepNav(); });
@@ -1141,6 +1256,7 @@
         label.setAttribute('for', 'pref-' + voter.id + '-' + pos);
         var select = document.createElement('select');
         select.id = 'pref-' + voter.id + '-' + pos;
+        select.setAttribute('aria-label', labelText + ' preference for ' + voter.name);
         var emptyOpt = document.createElement('option');
         emptyOpt.value = '';
         emptyOpt.textContent = 'Choose';
@@ -1213,7 +1329,8 @@
     tieBox.innerHTML = '';
     var vr = $('viewResults');
     if (vr) vr.hidden = !activeElection().lastCount;
-    if (!activeElection().lastCount) { box.innerHTML = ''; return; }
+    var countStatus = $('countStatus');
+    if (!activeElection().lastCount) { box.innerHTML = ''; if (countStatus) countStatus.textContent = ''; return; }
     var count = activeElection().lastCount;
     if (count.status === 'no-ballots') {
       box.innerHTML = '<p>No votes to count yet.</p>';
@@ -1224,7 +1341,7 @@
 
     count.rounds.forEach(function (round) {
       html += '<h3>Round ' + round.round + '</h3>';
-      html += '<div class="table-scroll"><table><thead><tr><th>Candidate</th><th>Party</th><th class="num">Votes</th><th class="num">Share</th><th>Status</th></tr></thead><tbody>';
+      html += '<div class="table-scroll"><table><thead><tr><th scope="col">Candidate</th><th scope="col">Party</th><th scope="col" class="num">Votes</th><th scope="col" class="num">Share</th><th scope="col">Status</th></tr></thead><tbody>';
       round.remaining.forEach(function (id) {
         var votes = round.counts[id] || 0;
         var pct = count.formal ? ((votes / count.formal) * 100).toFixed(1) : '0.0';
@@ -1340,6 +1457,12 @@
       }
     }
     box.innerHTML = html;
+    if (countStatus) {
+      var winnerName = count.winner ? candidateLabel(count.winner) : null;
+      countStatus.textContent = count.status === 'tie'
+        ? 'The count has paused on a tie. Pick what happens next in the tie-breaker.'
+        : (winnerName ? winnerName + ' won with ' + (count.rounds[count.rounds.length - 1].counts[count.winner] || 0) + ' votes out of ' + count.formal + '.' : 'Count finished.');
+    }
     if (showingResults) renderResultsPage();
   }
 
@@ -1499,18 +1622,27 @@
       var name = $('newName').value.trim();
       if (!name) return;
       if (state.islanders.length >= 70 && !editingId) {
-        window.alert('Your island is full at 70 islanders, the same as in the game.');
+        alertDialog('Island is full', 'Your island is full at 70 islanders, the same as in the game.');
         return;
       }
-      var level = Math.max(1, Math.min(20, parseInt($('newLevel').value, 10) || 1));
       var shareUrl = $('newShareUrl').value.trim();
       if (shareUrl && !validShareUrl(shareUrl)) {
-        window.alert('That TomodachiShare link does not look right. Links need to start with http:// or https://');
+        alertDialog('Link does not look right', 'That TomodachiShare link does not look right. Links need to start with http:// or https://');
         return;
       }
       if (shareUrl && !isTomodachiShareUrl(shareUrl) && !isShareImageUrl(shareUrl)) {
-        if (!window.confirm('That link is not a TomodachiShare link. Save it anyway?')) return;
+        confirmDialog('Save this link anyway?', 'That link is not a TomodachiShare link. Save it anyway?', 'Save anyway').then(function (ok) {
+          if (ok) saveIslanderFromForm();
+        });
+        return;
       }
+      saveIslanderFromForm();
+    });
+    function saveIslanderFromForm() {
+      var name = $('newName').value.trim();
+      if (!name) return;
+      var level = Math.max(1, Math.min(20, parseInt($('newLevel').value, 10) || 1));
+      var shareUrl = $('newShareUrl').value.trim();
       var data = {
         name: name,
         family: $('newFamily').value,
@@ -1529,45 +1661,54 @@
         state.islanders.push(data);
       }
       save();
-      e.target.reset();
+      $('addIslanderForm').reset();
       $('newLevel').value = '1';
       $('newShareUrl').value = '';
       fillTypeOptions();
       renderAll();
-    });
+    }
 
     $('loadDemo').addEventListener('click', function () {
-      if (state.islanders.length && !window.confirm('Load the DEMO island? This replaces your current island and all your elections. Export first if you want to keep them.')) return;
-      editingId = null;
-      setIslanderSubmitLabel(false);
-      state = demoState();
-      autoFillPreferences();
-      save();
-      renderAll();
-      runCount();
+      function loadDemoNow() {
+        editingId = null;
+        setIslanderSubmitLabel(false);
+        state = demoState();
+        autoFillPreferences();
+        save();
+        renderAll();
+        runCount();
+      }
+      if (!state.islanders.length) { loadDemoNow(); return; }
+      confirmDialog('Load the DEMO island?', 'This replaces your current island and all your elections. Export first if you want to keep them.', 'Load demo island').then(function (ok) {
+        if (ok) loadDemoNow();
+      });
     });
 
     $('clearAll').addEventListener('click', function () {
-      if (!window.confirm('Reset everything? This clears your island and all your elections.')) return;
-      state = emptyState();
-      editingId = null;
-      setIslanderSubmitLabel(false);
-      save(); renderAll(); renderCountResults();
-      $('newsOutput').value = '';
+      confirmDialog('Reset everything?', 'This clears your island and all your elections.', 'Reset everything').then(function (ok) {
+        if (!ok) return;
+        state = emptyState();
+        editingId = null;
+        setIslanderSubmitLabel(false);
+        save(); renderAll(); renderCountResults();
+        $('newsOutput').value = '';
+      });
     });
 
     $('resetElection').addEventListener('click', function () {
-      if (!window.confirm('Reset this election? This clears its preferences, tie-breakers, news bulletin and the last count, but keeps your islanders and candidates.')) return;
-      activeElection().preferences = {};
-      activeElection().tieBreaks = {};
-      activeElection().lastCount = null;
-      activeElection().newsText = '';
-      save(); renderAll(); renderCountResults();
+      confirmDialog('Reset this election?', 'This clears its preferences, tie-breakers, news bulletin and the last count, but keeps your islanders and candidates.', 'Reset election').then(function (ok) {
+        if (!ok) return;
+        activeElection().preferences = {};
+        activeElection().tieBreaks = {};
+        activeElection().lastCount = null;
+        activeElection().newsText = '';
+        save(); renderAll(); renderCountResults();
+      });
     });
 
     $('autoFill').addEventListener('click', function () {
       if (!autoFillPreferences()) {
-        window.alert('Pick exactly ' + electionSize() + ' candidates first.');
+        alertDialog('Pick your candidates first', 'Pick exactly ' + electionSize() + ' candidates first.');
         return;
       }
       renderAll();
@@ -1620,7 +1761,7 @@
           state = migrateState(parsed);
           save(); renderAll(); renderCountResults();
         } catch (err) {
-          window.alert('That file could not be opened. Please choose a copy you saved from this app.');
+          alertDialog('Could not open that file', 'That file could not be opened. Please choose a copy you saved from this app.');
         }
       };
       reader.readAsText(file);
@@ -1650,19 +1791,52 @@
     var menuToggle = $('menuToggle');
     var menuClose = $('menuClose');
     var navBackdrop = $('navBackdrop');
+    var lastNavFocus = null;
     function setNavOpen(open) {
       document.body.classList.toggle('nav-open', open);
       if (menuToggle) menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (menuToggle) menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
       if (navBackdrop) navBackdrop.hidden = !open;
+      /* While the drawer is open the page behind it is inert, so Tab
+         cannot wander off behind the backdrop. Focus moves into the
+         drawer on open and back to where it came from on close. */
+      ['header', 'main', 'footer'].forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (!el) return;
+        if (open) el.setAttribute('inert', '');
+        else el.removeAttribute('inert');
+      });
+      var sidebar = document.querySelector('.sidebar');
+      if (open) {
+        lastNavFocus = document.activeElement;
+        if (menuClose) menuClose.focus();
+      } else if (lastNavFocus && lastNavFocus.focus && sidebar && sidebar.contains(document.activeElement)) {
+        lastNavFocus.focus();
+        lastNavFocus = null;
+      } else {
+        lastNavFocus = null;
+      }
     }
+    /* Keep Tab inside the open drawer. */
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Tab' || !document.body.classList.contains('nav-open')) return;
+      var sidebar = document.querySelector('.sidebar');
+      if (!sidebar || !sidebar.contains(document.activeElement)) return;
+      var focusables = Array.prototype.slice.call(sidebar.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(function (el) {
+        return !el.disabled && el.offsetParent !== null;
+      });
+      if (!focusables.length) return;
+      var first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    });
     if (menuToggle) menuToggle.addEventListener('click', function () {
       setNavOpen(!document.body.classList.contains('nav-open'));
     });
     if (menuClose) menuClose.addEventListener('click', function () { setNavOpen(false); });
     if (navBackdrop) navBackdrop.addEventListener('click', function () { setNavOpen(false); });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') setNavOpen(false);
+      if (e.key === 'Escape' && !document.body.classList.contains('dialog-open')) setNavOpen(false);
     });
 
     renderAll();
