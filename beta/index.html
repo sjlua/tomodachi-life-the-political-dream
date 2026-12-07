@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=3">
+  <link rel="stylesheet" href="beta.css?v=5">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -45,10 +45,19 @@
     </section>
     <section class="sidebar-appearance" aria-labelledby="appearanceLabel">
       <h2 class="sidebar-title" id="appearanceLabel">Appearance</h2>
-      <div class="theme-radios" role="radiogroup" aria-labelledby="appearanceLabel">
-        <label class="radio-pill"><input type="radio" name="appearance" value="light"> Light</label>
-        <label class="radio-pill"><input type="radio" name="appearance" value="dark"> Dark</label>
-        <label class="radio-pill"><input type="radio" name="appearance" value="system"> System</label>
+      <div class="appearance-segmented" role="radiogroup" aria-labelledby="appearanceLabel">
+        <label class="appearance-segment">
+          <input type="radio" name="appearance" value="light">
+          <span>Light</span>
+        </label>
+        <label class="appearance-segment">
+          <input type="radio" name="appearance" value="dark">
+          <span>Dark</span>
+        </label>
+        <label class="appearance-segment">
+          <input type="radio" name="appearance" value="system">
+          <span>System</span>
+        </label>
       </div>
       <p class="field-hint">System follows your device. Saved on this device only.</p>
     </section>
@@ -171,6 +180,111 @@
         </div>
         <ul id="electionList" class="election-list"></ul>
       </section>
+    </section>
+
+    <!-- Resident management: residents grouped by personality family. -->
+    <section id="residentPage" class="page" aria-label="Manage islanders" hidden>
+      <div class="page-header">
+        <button type="button" id="residentBack" class="back-btn" aria-label="Back to home">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        </button>
+        <h2 class="page-title">Manage islanders</h2>
+      </div>
+      <p class="page-sub" id="residentCountSub"></p>
+      <div id="familyGroups"></div>
+      <form id="residentAddForm" class="resident-add-form" hidden>
+        <h3 id="residentAddTitle">Add islander</h3>
+        <div class="field">
+          <label for="residentAddName">Name</label>
+          <input type="text" id="residentAddName" maxlength="60" autocomplete="off">
+        </div>
+        <div class="islander-form-row">
+          <div class="field">
+            <label for="residentAddPersonality">Personality</label>
+            <select id="residentAddPersonality"></select>
+          </div>
+          <div class="field">
+            <label for="residentAddLevel">Level</label>
+            <input type="number" id="residentAddLevel" min="1" max="20" value="1" inputmode="numeric">
+          </div>
+        </div>
+        <p class="field-error" id="residentAddError" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="residentAddCancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add islander</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Election management: race type, candidates, parties, votes, count. -->
+    <section id="electionPage" class="page" aria-label="Manage election" hidden>
+      <div class="page-header">
+        <button type="button" id="electionBack" class="back-btn" aria-label="Back to home">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        </button>
+        <h2 class="page-title" id="electionPageTitle">Election 1</h2>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title">Race type</h3>
+        <div class="field">
+          <label for="raceTypeInput">What are they running for?</label>
+          <input type="text" id="raceTypeInput" maxlength="40" placeholder="e.g. Mayor" autocomplete="off">
+          <p class="field-hint">The winner will be called the President, Mayor, Prime Minister, and so on.</p>
+        </div>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title">Candidates</h3>
+        <div class="candidate-segmented">
+          <label class="candidate-segment">
+            <input type="radio" name="electionCandidateCount" value="2">
+            <span>2</span>
+          </label>
+          <label class="candidate-segment">
+            <input type="radio" name="electionCandidateCount" value="3">
+            <span>3</span>
+          </label>
+          <label class="candidate-segment">
+            <input type="radio" name="electionCandidateCount" value="4">
+            <span>4</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title">Parties</h3>
+        <div id="partyList"></div>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title">Votes</h3>
+        <div class="candidate-segmented">
+          <label class="candidate-segment">
+            <input type="radio" name="voteMode" value="auto">
+            <span>Generate</span>
+          </label>
+          <label class="candidate-segment">
+            <input type="radio" name="voteMode" value="manual">
+            <span>Manual</span>
+          </label>
+        </div>
+        <p class="field-hint" id="voteModeHint"></p>
+        <div id="voteSummary"></div>
+        <div id="manualVotes" hidden></div>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title">Count the votes</h3>
+        <button type="button" class="btn btn-primary" id="countBtn">Count the votes</button>
+        <div id="countArea" hidden>
+          <p class="count-status" id="countStatus">Counting the votes</p>
+          <div class="count-progress"><div class="count-progress-fill" id="countProgressFill"></div></div>
+          <p class="count-timer" id="countTimer"></p>
+          <button type="button" class="btn btn-secondary" id="skipCountBtn">Skip to the result</button>
+        </div>
+        <div id="countResult" hidden></div>
+      </div>
     </section>
   </main>
 </div>
