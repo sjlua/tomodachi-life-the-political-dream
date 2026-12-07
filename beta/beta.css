@@ -27,7 +27,7 @@
 
 /* ---------- Visibility ---------- */
 /* Hidden sections stay hidden even when a display rule applies. */
-#onboarding[hidden], #blankPage[hidden] { display: none; }
+#onboarding[hidden] { display: none; }
 .onboarding-page[hidden] { display: none; }
 .field-error[hidden] { display: none; }
 
@@ -203,9 +203,160 @@
 .onboarding-nav { display: flex; gap: 12px; margin-top: 24px; }
 .onboarding-nav .btn { flex: 1; min-height: var(--input-h); }
 
-/* ---------- Blank page ---------- */
-/* Intentionally empty. The final electoral page will be built here. */
-.blank-page { min-height: 60vh; }
+/* ---------- App shell ---------- */
+/* Centre the sidebar + main column. The shared stylesheet makes this
+   a two-column grid on desktop; on mobile it is a plain block and
+   the sidebar becomes the slide-in drawer. */
+.app-shell { max-width: 1320px; margin: 0 auto; }
+
+/* Sidebar buttons use the beta's 12px radius, not the shared pill. */
+.sidebar .btn { border-radius: 12px; }
+
+/* ---------- Main page ---------- */
+.main-page {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.main-page[hidden] { display: none; }
+
+/* Stats card. */
+.stats-card {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.stats-island-name {
+  /* Undo the main site's global h2 pill. */
+  align-self: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 0 0 16px;
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-value {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.stat-label { color: var(--muted); font-size: 0.85rem; }
+
+/* Current leader sub-card, shown once an election has been run. */
+.leader-card {
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: var(--focus-tint);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.leader-label {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.leader-name {
+  margin: 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.leader-detail { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+/* Manage islanders: an info card that navigates. */
+.nav-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 0 0 24px;
+  padding: 16px;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-card-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nav-card-title { font-weight: 700; font-size: 1.05rem; }
+.nav-card-sub { color: var(--muted); font-size: 0.9rem; }
+.nav-card .material-symbols-outlined { color: var(--muted); font-size: 24px; line-height: 1; }
+
+/* Elections list, most recent first. */
+.elections-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.elections-title {
+  /* Undo the main site's global h2 pill. */
+  align-self: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.add-election-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.add-election-btn .material-symbols-outlined { font-size: 24px; line-height: 1; }
+.election-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+.election-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.election-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
+.election-item-name { font-weight: 700; overflow-wrap: anywhere; }
+.election-item-sub { color: var(--muted); font-size: 0.9rem; }
+.election-item-status { flex: 0 0 auto; color: var(--muted); font-size: 0.9rem; }
+.election-item-status.is-winner { color: var(--green); font-weight: 700; }
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
