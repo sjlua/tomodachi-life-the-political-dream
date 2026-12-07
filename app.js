@@ -272,7 +272,7 @@
 
   // Expose for Node testing without breaking the browser.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot, lookBackLoser: lookBackLoser, isTomodachiShareUrl: isTomodachiShareUrl, isShareImageUrl: isShareImageUrl, validShareUrl: validShareUrl, migrateState: migrateState, firstPrefShare: firstPrefShare, swingBetween: swingBetween };
+    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot, lookBackLoser: lookBackLoser, isTomodachiShareUrl: isTomodachiShareUrl, isShareImageUrl: isShareImageUrl, validShareUrl: validShareUrl, migrateState: migrateState, firstPrefShare: firstPrefShare, swingBetween: swingBetween, seededRandom: seededRandom, scoreCandidateForVoter: scoreCandidateForVoter };
   }
 
   /* ---------- State ---------- */
@@ -330,8 +330,9 @@
     });
     // Fill the demo votes with the same house-rule auto-fill the
     // "Fill in my votes for me" button uses, so the demo state itself
-    // counts straight away (Round 1 ties 3-3-3-3) instead of arriving
-    // with empty preferences. autoFillPreferences works on the
+    // counts straight away instead of arriving with empty preferences.
+    // Round 1 is 3-5-1-3 (Ruby out), then Maya and Finn tie at 3 in
+    // Round 2, so the demo still shows the tie-breaker box. autoFillPreferences works on the
     // module-level state, so point that at the demo, fill, then restore
     // whatever was there before. demoState is only called from the
     // Load demo handler, which saves the demo right after, so the
@@ -810,36 +811,61 @@
     return p.name ? m.name + ' (' + p.name + ')' : m.name;
   }
 
-  /* ---------- Auto-fill preferences ---------- */
+  /* ---------- Auto-fill preferences ----------
+     A house rule, not a game rule. Each voter scores every candidate
+     and ranks them best score first. The score has three parts:
+       family: 4 for the voter's own family, 3 for the next closest
+         family, 2, then 1 for the furthest. Personality is a pull,
+         not a rule.
+       level: the candidate's level / 20 (0.05 to 1). A higher level
+         is a small popularity nudge, never enough on its own to
+         beat a one-step family gap.
+       jitter: a seeded random 0 to 2, different for every
+         voter-candidate pair. Two islanders with the same
+         personality get different rankings, and about one voter
+         in six puts another family's candidate first.
+     The jitter is seeded from the two names, so the same island
+     always fills the same way (and the demo is stable), but a
+     re-run after editing names or levels can shift votes.
+     Candidates still put themselves first: they are running.
+     Everything else is scored. Final ties break by name so the
+     order is always stable. */
+  function seededRandom(key) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
+
+  function scoreCandidateForVoter(cand, voter) {
+    var prio = FAMILY_PRIORITY[voter.family] || FAMILIES;
+    var familyScore = 4 - prio.indexOf(cand.family);
+    var levelScore = (cand.level || 1) / 20;
+    var jitter = seededRandom(voter.name + '|' + cand.name) * 2;
+    return familyScore + levelScore + jitter;
+  }
+
   function autoFillPreferences() {
     var cands = candidates();
     if (cands.length !== electionSize()) return false;
     state.islanders.forEach(function (voter) {
       var ranked = cands.slice();
-      if (activeElection().candidateIds.indexOf(voter.id) !== -1) {
-        // Candidate first, then the rest by family priority.
-        ranked.sort(function (a, b) {
+      var isCandidate = activeElection().candidateIds.indexOf(voter.id) !== -1;
+      ranked.sort(function (a, b) {
+        if (isCandidate) {
           if (a.id === voter.id) return -1;
           if (b.id === voter.id) return 1;
-          return compareCandidatesForVoter(a, b, voter);
-        });
-      } else {
-        ranked.sort(function (a, b) { return compareCandidatesForVoter(a, b, voter); });
-      }
+        }
+        var sa = scoreCandidateForVoter(a, voter);
+        var sb = scoreCandidateForVoter(b, voter);
+        if (sb !== sa) return sb - sa;
+        return a.name.localeCompare(b.name);
+      });
       activeElection().preferences[voter.id] = ranked.map(function (c) { return c.id; });
     });
     activeElection().tieBreaks = {};
     save();
     return true;
-  }
-
-  function compareCandidatesForVoter(a, b, voter) {
-    var prio = FAMILY_PRIORITY[voter.family] || FAMILIES;
-    var pa = prio.indexOf(a.family);
-    var pb = prio.indexOf(b.family);
-    if (pa !== pb) return pa - pb;
-    if (b.level !== a.level) return b.level - a.level;
-    return a.name.localeCompare(b.name);
   }
 
   function ballotsFromState() {
