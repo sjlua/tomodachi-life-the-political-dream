@@ -519,6 +519,10 @@
       if (name === null) return;
       name = name.trim() || ('Election ' + (state.elections.length + 1));
       var e = newElection(name, 4);
+      /* A new election starts with no votes, so its tally stays separate
+         from the election it was made from. The user fills them in on
+         the votes page, or with Fill in my votes for me. */
+      e.autoFillDone = true;
       state.elections.push(e);
       state.activeElectionId = e.id;
       save();
@@ -574,23 +578,22 @@
     var ballots = ballotsFromState();
     var allVoted = state.islanders.length > 0 && ballots.ballots.length === state.islanders.length;
     var counted = !!(e && e.lastCount && e.lastCount.status === 'done');
+    var partiesNamed = allCandidates && cands.every(function (c) { return (partyFor(c.id).name || '').trim() !== ''; });
     switch (n) {
       case 1:
         return { locked: false, done: !!(state.islandName || '').trim(), lockText: '' };
       case 2:
         return { locked: false, done: state.islanders.length >= size, lockText: '' };
       case 3:
-        return { locked: state.islanders.length < size, done: allCandidates, lockText: 'This step is locked. Add at least ' + size + ' islanders first, in step 2.' };
+        return { locked: state.islanders.length < size, done: partiesNamed, lockText: 'This step is locked. Add at least ' + size + ' islanders first, in step 2.' };
       case 4:
-        return { locked: !allCandidates, done: allCandidates && cands.every(function (c) { return (partyFor(c.id).name || '').trim() !== ''; }), lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
-      case 5:
         return { locked: !allCandidates, done: allCandidates && allVoted, lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
+      case 5:
+        return { locked: !(allCandidates && allVoted), done: counted, lockText: 'This step is locked. Rank every voter first, in step 4, or use Fill in my votes for me.' };
       case 6:
-        return { locked: !(allCandidates && allVoted), done: counted, lockText: 'This step is locked. Rank every voter first, in step 5, or use Fill in my votes for me.' };
+        return { locked: !counted, done: !!(e && e.newsText), lockText: 'This step is locked. Run the count first, in step 5.' };
       case 7:
-        return { locked: !counted, done: !!(e && e.newsText), lockText: 'This step is locked. Run the count first, in step 6.' };
-      case 8:
-        return { locked: !counted, done: counted, lockText: state.islanders.length === 0 ? 'This step is locked. Add at least one islander first, in step 2.' : 'This step is locked. Run the count first, in step 6, to share results. You can still save or load an election.' };
+        return { locked: !counted, done: counted, lockText: state.islanders.length === 0 ? 'This step is locked. Add at least one islander first, in step 2.' : 'This step is locked. Run the count first, in step 5, to share results. You can still save or load an election.' };
       default:
         return { locked: false, done: false, lockText: '' };
     }
@@ -601,7 +604,7 @@
     if (!e) return;
     var states = {};
     var firstOpen = null;
-    for (var n = 1; n <= 8; n++) {
+    for (var n = 1; n <= 7; n++) {
       states[n] = stepState(n);
       if (firstOpen === null && !states[n].locked && !states[n].done) firstOpen = n;
     }
@@ -622,13 +625,13 @@
       if (countEl) {
         if (n === 2) countEl.textContent = state.islanders.length > 0 ? String(state.islanders.length) : '';
         else if (n === 3) countEl.textContent = candidates().length > 0 ? candidates().length + ' of ' + electionSize() : '';
-        else if (n === 5) {
+        else if (n === 4) {
           var b = ballotsFromState();
           countEl.textContent = b.ballots.length > 0 ? b.ballots.length + ' of ' + state.islanders.length : '';
         }
       }
     });
-    for (var m = 1; m <= 8; m++) {
+    for (var m = 1; m <= 7; m++) {
       var card = document.getElementById('step-' + m);
       if (card) card.classList.toggle('step-locked', !!states[m].locked);
       var note = document.getElementById('lock-note-' + m);
@@ -730,7 +733,7 @@
     html += '<h2 class="results-title" id="results-heading" tabindex="-1">' + escapeHtml(e.name) + '</h2>';
     html += '<p>' + escapeHtml(island) + ' &middot; ' + escapeHtml(title) + ' election &middot; ' + count.formal + ' formal votes, ' + count.informal + ' informal.</p>';
     if (count.status === 'tie') {
-      html += '<p class="notice">The count is paused on a tie. These are the results so far. Use the tie-breaker in step 6 to continue.</p>';
+      html += '<p class="notice">The count is paused on a tie. These are the results so far. Use the tie-breaker in step 5 to continue.</p>';
     }
     if (count.status === 'done' && count.winner) {
       var winner = islanderById(count.winner);
@@ -1411,11 +1414,20 @@
   function updatePreferenceSummary() {
     var cands = candidates();
     var el = $('preferenceSummary');
-    if (cands.length !== electionSize()) { el.textContent = ''; return; }
+    var autoFillBtn = $('autoFill');
+    if (cands.length !== electionSize()) {
+      el.textContent = '';
+      if (autoFillBtn) autoFillBtn.disabled = true;
+      return;
+    }
     var result = ballotsFromState();
     var formal = result.ballots.length;
     var total = state.islanders.length;
     el.textContent = formal + ' of ' + total + ' people have voted so far. ' + (result.informal ? result.informal + ' vote' + (result.informal === 1 ? '' : 's') + ' didn\'t count, because the ranking was incomplete or had a repeat.' : 'Every vote counted.');
+    /* Once every vote is in, Fill in my votes for me stays visible but
+       greyed out, so it cannot overwrite the rankings by accident.
+       Clearing the votes (Start the votes again) makes it usable again. */
+    if (autoFillBtn) autoFillBtn.disabled = total > 0 && formal === total;
   }
 
   /* ---------- Count display: the count is computed at once, then
@@ -1949,7 +1961,7 @@
     });
 
     /* Save data and Load data at the top of the sidebar do exactly
-       what Save my progress and Load saved progress do in step 8. */
+       what Save my progress and Load saved progress do in step 7. */
     $('saveDataTop').addEventListener('click', function () { $('exportJson').click(); });
     $('loadDataTop').addEventListener('click', function () { $('importFile').click(); });
 
