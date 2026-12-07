@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=34">
+<link rel="stylesheet" href="styles.css?v=35">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -251,6 +251,14 @@
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What does Level mean?</summary><p>Level is a rough popularity guide. A higher level usually means you have spent more time with that Mii. It only matters if two candidates tie. The higher level goes first.</p></details>
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the TomodachiShare link for?</summary><p>This Mii&rsquo;s look comes from its TomodachiShare page. Tap the link to see the headshot and how to make it. TomodachiShare has no public API and no direct Mii transfer, so this site cannot pull the design or picture from a page link on its own. If you paste a direct picture link, we show that picture instead of the drawn face. If the picture will not load, we show the drawn face instead.</p></details>
     </div>
+    <div class="sort-row">
+      <label for="islanderSort">Sort islanders</label>
+      <select id="islanderSort">
+        <option value="created">Creation order</option>
+        <option value="az">Name A to Z</option>
+        <option value="za">Name Z to A</option>
+      </select>
+    </div>
     <div id="islanderList" class="islander-list"></div>
     <p id="islanderEmpty" class="hint">No islanders yet. Add a few, or load the demo island to try the count straight away.</p>
   </section>
@@ -406,6 +414,6 @@
   </div>
 </div>
 
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>
