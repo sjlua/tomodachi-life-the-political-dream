@@ -7,7 +7,7 @@
 [![Static site](https://img.shields.io/badge/Static%20site-No%20backend-ff7a1a)](https://github.com/sjlua/tomodachi-life-the-political-life)
 [![Made for fans](https://img.shields.io/badge/Made%20for-Fans%20of%20Tomodachi%20Life-ffd94d)](https://github.com/sjlua/tomodachi-life-the-political-life)
 
-This site was made in collaboration with Muse.
+This site was built together with Muse.
 
 > The game has no parties, elections or voting. It has one random Mii News joke, "Mayoral Race Heats Up". This fan-made tool runs the election for you.
 
@@ -21,12 +21,12 @@ No account. No install. Your island stays saved on this device only.
 
 | Candidate | Party | Slogan |
 |---|---|---|
-| Josef | Busy Bee Party | Get it done. |
-| Melinda | Charm Party | Make every day sparkle. |
-| Kaos | Kaos Party | Kaos has a plan. |
-| Indiana Jones | Adventure Party | Everyone gets a treasure. |
+| Demo Maya | The Big Plans Party | Let us build it properly. |
+| Demo Leo | The Fun Party | More fun, less fuss. |
+| Demo Ruby | The Kind Island Party | Look after each other. |
+| Demo Finn | The Quiet Ideas Party | Think first, then act. |
 
-Sean's preset is in the repo and includes all 25 of his islanders. The 4 candidates have their real personalities; the other 21 are marked as not set yet, so check them in the game and edit them in the app.
+The demo island is built in. Tap "Load demo island" in the app to try it instantly: 12 islanders, 4 candidates, votes already filled in. Sean's own save file, `sean-election.json`, is also in the repo; load it the same way to start from his island, Trium.
 
 ## How to play
 
@@ -68,7 +68,7 @@ After a count, **View full results page** shows a results page for that election
 
 The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library with no build step. It provides the grid and form system the page is built on: Pico's `.grid` class for equal columns, and its consistent form controls.
 
-On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a slide-in drawer instead: a slim sticky top bar with a hamburger button opens it, and it closes from its close button, the dark backdrop behind it, a step link, or the Escape key. The step list stays in its normal vertical order inside the drawer, so no step is ever cut off in a sideways-scrolling row. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
+On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a slide-in drawer instead: a slim sticky top bar with a hamburger button opens it, and it closes from its close button, the dark backdrop behind it, a step link, or the Escape key. The step list stays in its normal vertical order inside the drawer, so no step is ever cut off in a sideways-scrolling row. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. Appearance (Light, Dark or System) is in Election settings in step 1 and follows your device when set to System. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
 
 Pico is loaded from the jsDelivr CDN in `index.html`:
 
@@ -127,7 +127,7 @@ Then open <http://localhost:8000>.
 
 **Made for Fans of Tomodachi Life**
 
-This site was made in collaboration with Muse.
+This site was built together with Muse.
 
 - [GitHub](https://github.com/sjlua) · [sjlua.dev](https://sjlua.dev) · [Threads](https://www.threads.com/@sjlua.dev)
 
