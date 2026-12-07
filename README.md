@@ -6,18 +6,27 @@ The game has no politics system, no parties, no elections and no voting. The onl
 
 ## What it does
 
-1. **Island setup** — name your island and add up to 70 islanders, the same cap as the game. Each islander has a name, personality family and type, level 1–20 and notes. In Election settings, choose **3 or 4 main candidates** (default 4) and set a **Winner title** (default "Mayor", with suggestions Mayor, President, Prime Minister, Leader and Captain — or type your own). The winner title is used everywhere the winner is announced: the count result ("Kaos wins — Mayor of Sean's Island"), the Mii News headline and body, and the exported results text.
+1. **Island setup** — name your island and add up to 70 islanders, the same cap as the game. Each islander has a name, personality family and type, level 1–20 and notes. In Election settings, choose **3 or 4 main candidates** (default 4) and set a **Winner title** (default "Mayor", with suggestions Mayor, President, Prime Minister, Leader and Captain — or type your own). The winner title is used everywhere the winner is announced: the count result ("Kaos wins — Mayor of Sean's Island"), the Mii News headline and body, and the shared results file.
 2. **Candidate picker** — pick 3 or 4 candidates. It warns you if two candidates share the same personality family, and suggests one from each family for a fairer preferential race. Switching from 4 candidates to 3 parks the 4th candidate instead of deleting them; switch back to 4 to restore them.
-3. **New candidate presets** — slider values (Movement / Speech / Energy / Thinking, 1–8) for the four recommended new Miis:
+3. **New candidate presets** — each preset shows the Movement / Speech / Energy / Thinking sliders as coloured square rows, just like the personality screen in the game (the tick shows where to set each slider, 1–8), for the four recommended new Miis:
    - Leader (Confident): 8, 8, 4, 4
    - Charmer (Energetic): 5, 5, 8, 8
    - Carer (Easy-going): 1, 1, 5, 5
    - Thinker (Reserved): 4, 4, 1, 1
 4. **Party editor** — for each candidate, edit party name, colour, slogan and pledge, for example "Free pizza for everyone on Fridays".
-5. **Voters and preferences** — every non-candidate islander is a voter. Candidates vote too, putting themselves first. Each voter ranks all parties 1–3 or 1–4, depending on how many candidates you chose, by dropdown. Auto-fill ranks by personality compatibility (see house rule below). Incomplete or duplicate rankings are informal and excluded from the count, with the count shown.
-6. **Preferential count** — Australian House of Representatives style. Count 1st preferences, need more than 50% of formal votes to win. If no one has it, eliminate the lowest candidate, redistribute their ballots to the next available preference, and repeat. Every round is shown in a table with votes and %, plus a CSS bar chart, the eliminated candidate each round, and the final two-candidate-preferred result. Ties for last place pause the count and ask you to pick which tied candidate to eliminate.
-7. **Mii News generator** — generates a "Mayor Race Heats Up" style bulletin (the headline and race wording follow your chosen winner title) using your candidates and pledges, plus a random daily headline. Copy it to the clipboard.
-8. **Results and sharing** — export the election as JSON, import JSON, export results as plain text, and reset the election. Load a clearly labelled DEMO island (12 demo islanders, 4 demo parties, one per family) to test the count instantly. Demo data is not Sean's real island.
+5. **Voters and preferences** — every non-candidate islander is a voter. Candidates vote too, putting themselves first. Each voter ranks all parties 1–3 or 1–4, depending on how many candidates you chose, by dropdown. **Fill in my votes for me** guesses the rankings by personality compatibility (see house rule below). Rankings that are incomplete or have a repeat don't count, and the page says how many didn't count.
+6. **Preferential count** — Australian House of Representatives style. Count first choices first; to win, a candidate needs more than half the counted votes. If no one has it, the candidate with the fewest votes drops out and their votes move to those voters' next choice, and we count again. Every round is shown in a table with votes and %, plus a bar chart, the candidate who dropped out each round, and the final head-to-head between the last two. Ties for last place pause the count and ask you to pick which tied candidate to drop out.
+7. **Mii News generator** — generates a "Mayor Race Heats Up" style bulletin (the headline and race wording follow your chosen winner title) using your candidates and pledges, plus a random daily headline. Copy it with **Copy my bulletin**.
+8. **Save and share** — in plain words: **Save my election** downloads a copy of your election to your device, **Load a saved election** brings a saved copy back, and **Share my results** downloads the results as a simple text file. You can also start the votes again. Load a clearly labelled DEMO island (12 demo islanders, 4 demo parties, one per family) to test the count instantly. Demo data is not Sean's real island.
+
+## A friendly, game-like screen
+
+The site is meant to feel like part of the game, not a form:
+
+- **Plain words, no jargon.** The visible screen never says "JSON" or "localStorage". Saving is "Save my election" (downloads a copy to your device), loading is "Load a saved election", and sharing is "Share my results". Your island is described as "saved on this device only". The file itself is still saved in the same format as before, so old saved copies still load.
+- **Info buttons hide the detail.** Long explanations live behind small ⓘ info buttons that expand when you tap them (native `<details>` elements, keyboard-accessible). Hidden this way: how voting works, where your island is saved, how many islanders you can add, what the demo island is, what Level means, making a new Mii, the North American name differences, how "Fill in my votes for me" works, how the winner is worked out, whether this is official Nintendo, and the about-this-site note in the footer. Each step shows only its short, friendly instruction up front.
+- **Softer layout, more columns.** The thick black 3px outlines are gone — cards and buttons now use thin, soft 2px borders in warm cream/brown tones, bigger rounded corners and soft shadows, with more white space. On a wide screen the candidate picker is 2 columns, party cards are 2 columns, voter rows sit in a 2-column grid, presets are 4 across, and the election settings sit side by side. On phones everything stacks into one column.
+- **Like the game's personality screen.** Bright warm yellow header, pill-shaped rows and buttons, a big friendly Mii character at the top saying "Let's pick a winner!", and the preset sliders shown as coloured square rows (green to orange, with a tick) like the game's Movement / Speech / Energy / Thinking sliders. The main action — **Count the votes** — is a big orange button, like the game's orange OK button.
 
 ## Why there is no "existing vs new" source any more
 
@@ -53,7 +62,7 @@ No build step, no backend, no external dependencies. It works from `file://`, on
 
 ### Option A: open it locally
 
-Open `index.html` in a browser. Data is saved in your browser only, in localStorage under the key `tlpl-v1`.
+Open `index.html` in a browser. Your island is saved in this browser on this device only (in the browser's own storage, under the key `tlpl-v1`).
 
 ### Option B: GitHub Pages
 
@@ -134,7 +143,7 @@ This is a static site only. It needs **no PHP, no Node.js and no database**. Apa
 
    You should see `HTTP/1.1 200 OK` and `Content-Type: text/html`. Then open the same URL in a browser and check the page loads with its cream background and sky-blue headers.
 
-5. About your saved data: the election is saved in the browser with localStorage, per origin. That means the same browser and the same URL (for example `http://localhost/tomodachi-life-the-political-life/`) keeps your island, candidates and votes. Opening it from a different URL, a different browser, or a private window starts fresh. Use Export as JSON in the app to back it up.
+5. About your saved data: the election is saved in the browser on this device, per address. That means the same browser and the same URL (for example `http://localhost/tomodachi-life-the-political-life/`) keeps your island, candidates and votes. Opening it from a different URL, a different browser, or a private window starts fresh. Use **Save my election** in the app to keep a copy as a file.
 
 **Troubleshooting Apache**
 
@@ -147,7 +156,7 @@ This is a static site only. It needs **no PHP, no Node.js and no database**. Apa
 ## Files
 
 - `index.html` — the page structure and all sections
-- `styles.css` — Tomodachi Life style theme (warm cream, sky-blue headers, orange accents, Mii-card grid), layout, bar charts, mobile-friendly styles (breakpoints at 768px and 480px, single-column on phones, minimum 44px touch targets, large chunky buttons)
+- `styles.css` — Tomodachi Life style theme (bright warm yellow header, warm cream cards, pill shapes, soft 2px borders, orange primary button, Mii-card grid), layout, bar charts, info tooltips, game-style slider rows, mobile-friendly styles (breakpoints at 900px, 768px and 480px, single-column on phones, minimum 44px touch targets, large chunky buttons)
 - `app.js` — all logic: islanders, candidates (3 or 4), winner title, parties, preferences, preferential count, Mii News, import/export
 - `sean-election.json` — Sean's preset election (Josef, Melinda, Kaos, Indiana Jones), with `winnerTitle: "Mayor"`. Import it from section 8 of the app.
 - `README.md` — this file
@@ -175,7 +184,7 @@ The look is modelled on Tomodachi Life's own UI, as seen on the TomodachiShare f
 
 ## Mobile
 
-The layout is responsive, with breakpoints at 768px and 480px. On phones it is a single column: the islander, preset and party grids stack, the voter rows stack, buttons stretch full-width with at least 44px touch targets, tables scroll horizontally instead of overflowing the page, and form fields use a 16px font so iOS does not zoom in on focus. The footer credits links also stack full-width on phones, with 52px touch targets.
+The layout is responsive, with breakpoints at 900px, 768px and 480px. On phones it is a single column: the candidate picker, islander, preset, party and voter grids stack, buttons stretch full-width with at least 44px touch targets, tables scroll horizontally instead of overflowing the page, and form fields use a 16px font so iOS does not zoom in on focus. The footer credits links also stack full-width on phones, with 52px touch targets.
 
 ## Credits
 

@@ -626,7 +626,7 @@
     var result = ballotsFromState();
     var formal = result.ballots.length;
     var total = state.islanders.length;
-    el.textContent = formal + ' formal ballots out of ' + total + ' voters. ' + result.informal + ' informal (incomplete or duplicate ranking) and excluded from the count.';
+    el.textContent = formal + ' of ' + total + ' people have voted so far. ' + (result.informal ? result.informal + ' vote' + (result.informal === 1 ? '' : 's') + ' didn\'t count, because the ranking was incomplete or had a repeat.' : 'Every vote counted.');
   }
 
   /* ---------- Count display ---------- */
@@ -638,7 +638,7 @@
     }
     var result = ballotsFromState();
     if (result.ballots.length === 0) {
-      $('countResults').innerHTML = '<p class="notice notice-danger">No formal ballots yet. Rank all ' + electionSize() + ' parties for at least one voter, or use Auto-fill preferences.</p>';
+      $('countResults').innerHTML = '<p class="notice notice-danger">No votes to count yet. Rank all ' + electionSize() + ' parties for at least one voter, or use \'Fill in my votes for me\'.</p>';
       $('tieBreaker').hidden = true;
       return;
     }
@@ -656,11 +656,11 @@
     if (!state.lastCount) { box.innerHTML = ''; return; }
     var count = state.lastCount;
     if (count.status === 'no-ballots') {
-      box.innerHTML = '<p>No formal ballots to count.</p>';
+      box.innerHTML = '<p>No votes to count yet.</p>';
       return;
     }
     var html = '';
-    html += '<p><strong>Formal votes:</strong> ' + count.formal + ' &middot; <strong>Informal votes:</strong> ' + count.informal + ' (excluded). A candidate needs more than 50% of formal votes: more than ' + (count.formal / 2) + ' votes.</p>';
+    html += '<p><strong>Votes counted:</strong> ' + count.formal + ' &middot; <strong>Votes that didn\'t count:</strong> ' + count.informal + '. To win, a candidate needs more than half the counted votes: more than ' + (count.formal / 2) + ' votes.</p>';
 
     count.rounds.forEach(function (round) {
       html += '<h3>Round ' + round.round + '</h3>';
@@ -797,7 +797,7 @@
     lines.push('');
     if (!state.lastCount) { lines.push('No count has been run yet.'); return lines.join('\n'); }
     var count = state.lastCount;
-    lines.push('Formal votes: ' + count.formal + ', Informal votes: ' + count.informal);
+    lines.push('Votes counted: ' + count.formal + ', Votes that didn\'t count: ' + count.informal);
     count.rounds.forEach(function (round) {
       lines.push('Round ' + round.round + ': ' + round.remaining.map(function (id) {
         return candidateLabel(id) + ' ' + (round.counts[id] || 0);
@@ -963,7 +963,7 @@
           state = parsed;
           save(); renderAll(); renderCountResults();
         } catch (err) {
-          window.alert('That file could not be imported. Please choose a JSON file exported from this app.');
+          window.alert('That file could not be opened. Please choose a copy you saved from this app.');
         }
       };
       reader.readAsText(file);

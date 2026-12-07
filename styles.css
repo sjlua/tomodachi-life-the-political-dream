@@ -1,8 +1,8 @@
 /* Tomodachi Life: The Political Life
-   Styled after Tomodachi Life's own UI, inspired by the TomodachiShare
-   fan site: a grid of Mii cards on a pale warm cream background, black
-   text, sky-blue headers and orange accents. No external fonts, images
-   or assets. Australian English throughout. */
+   Styled after Tomodachi Life's own UI, inspired by the game's
+   personality screen: bright warm yellow, cream cards, pill shapes,
+   soft rounded borders and a big orange action button. No external
+   fonts, images or assets. Australian English throughout. */
 :root {
   --cream: #fff8e1;
   --cream-dark: #fff3c4;
@@ -17,7 +17,10 @@
   --sky-dark: #1f6f9e;
   --sky-pale: #e6f5fc;
   --card: #ffffff;
-  --line: #1c1c1c;
+  --line: #3d3425;
+  --line-soft: #e3d5ae;
+  --yellow: #ffc400;
+  --yellow-light: #ffd94d;
   --green: #2e7d32;
   --red: #b3261e;
   --radius: 20px;
@@ -30,19 +33,17 @@ body {
   font-family: "Arial Rounded MT Bold", "Helvetica Rounded", "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   line-height: 1.55;
   color: var(--ink);
-  background: var(--cream);
-  background-image: radial-gradient(circle at 20% 10%, var(--cream-dark) 0 180px, transparent 181px),
-    radial-gradient(circle at 85% 30%, #fffdf5 0 220px, transparent 221px);
+  background: linear-gradient(180deg, #ffe082 0, #fff8e1 260px, var(--cream) 260px);
 }
 
 .wrap { max-width: 1020px; margin: 0 auto; padding: 0 16px; }
 
 /* Header: sky blue, like a Tomodachi Life title screen */
 .site-header {
-  background: var(--sky);
+  background: linear-gradient(180deg, var(--yellow-light), var(--yellow));
   color: var(--ink);
   padding: 32px 0 26px;
-  border-bottom: 4px solid var(--ink);
+  border-bottom: 2px solid var(--line-soft);
 }
 .site-header h1 {
   margin: 6px 0 8px;
@@ -61,11 +62,11 @@ body {
 .island-line {
   margin: 0;
   background: #fff;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 999px;
   display: inline-block;
   padding: 8px 14px;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 10px rgba(90, 70, 20, 0.10);
 }
 
 main { padding: 20px 0 32px; }
@@ -73,19 +74,19 @@ main { padding: 20px 0 32px; }
 /* Cards: white, thick soft border, soft shadow, like Mii cards */
 .card {
   background: var(--card);
-  border: 3px solid var(--ink);
-  border-radius: var(--radius);
-  padding: 20px;
-  margin: 18px 0;
-  box-shadow: 0 5px 0 rgba(28, 28, 28, 0.12);
+  border: 2px solid var(--line-soft);
+  border-radius: 24px;
+  padding: 22px;
+  margin: 20px 0;
+  box-shadow: 0 6px 20px rgba(90, 70, 20, 0.10);
 }
 
 /* Section headers: sky-blue pills */
 h2 {
   margin: -6px -6px 12px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   background: var(--sky-light);
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 999px;
   color: var(--ink);
   font-size: 1.35rem;
@@ -100,8 +101,8 @@ input, select, textarea {
   min-height: 48px;
   padding: 12px 14px;
   font-size: 1rem;
-  border: 3px solid var(--ink);
-  border-radius: 14px;
+  border: 2px solid #d9c9a0;
+  border-radius: 16px;
   font: inherit;
   background: #fff;
   color: var(--ink);
@@ -114,7 +115,7 @@ input[type="color"] { padding: 2px; height: 44px; }
 input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 
 .settings-box {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 16px;
   background: var(--cream-dark);
   padding: 14px 16px;
@@ -123,7 +124,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 .settings-box legend {
   font-weight: 800;
   background: #fff;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 999px;
   padding: 2px 12px;
 }
@@ -132,7 +133,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 .radio-pill {
   display: inline-block;
   background: #fff;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 999px;
   padding: 6px 12px;
   margin: 4px 6px 4px 0;
@@ -157,7 +158,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 /* Buttons: pill-shaped, chunky, thick border, small drop shadow */
 .btn {
   appearance: none;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   background: #fff;
   color: var(--ink);
   padding: 12px 20px;
@@ -168,14 +169,15 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
   cursor: pointer;
   text-decoration: none;
   display: inline-block;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  box-shadow: 0 3px 12px rgba(90, 70, 20, 0.12);
 }
 .btn:hover { transform: translateY(-1px); }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 .btn-secondary { background: var(--sky-light); }
 .btn-secondary:hover { background: var(--sky); }
-.btn-primary { background: var(--orange); color: var(--ink); }
-.btn-primary:hover { background: #ffa54d; }
+.btn-primary { background: #ff7a1a; color: #fff; border-color: #e85d00; }
+.btn-big { font-size: 1.25rem; padding: 16px 32px; min-height: 60px; border-radius: 999px; }
+.btn-primary:hover { background: #ff8c3d; }
 .btn-danger { background: #fff; color: var(--red); }
 .btn-danger:hover { background: #fdecea; }
 .btn-small { padding: 8px 14px; min-height: 44px; font-size: 0.95rem; }
@@ -183,7 +185,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 
 .hint { color: var(--muted); font-size: 0.95rem; }
 .notice {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   background: var(--cream-dark);
   border-radius: 14px;
   padding: 12px 14px;
@@ -200,11 +202,11 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
   margin-top: 12px;
 }
 .islander-item {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 18px;
   padding: 14px;
   background: #fff;
-  box-shadow: 0 4px 0 rgba(28, 28, 28, 0.12);
+  box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -213,9 +215,9 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 .islander-item .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 
-.voter-list { display: grid; gap: 10px; margin-top: 12px; }
+.voter-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
 .voter-item {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 16px;
   padding: 12px;
   display: flex;
@@ -224,7 +226,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
   align-items: center;
   justify-content: space-between;
   background: #fff;
-  box-shadow: 0 3px 0 rgba(28, 28, 28, 0.1);
+  box-shadow: 0 3px 12px rgba(90, 70, 20, 0.08);
 }
 .voter-item .meta { flex: 1 1 220px; }
 .voter-item .actions { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -234,7 +236,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
   display: inline-block;
   font-size: 0.8rem;
   background: var(--sky-light);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 999px;
   padding: 2px 9px;
   margin-left: 6px;
@@ -242,13 +244,14 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 }
 .tag-demo { background: var(--cream-deep); }
 
-.candidate-picker { display: grid; gap: 10px; margin-top: 12px; }
+.candidate-picker { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
+@media (max-width: 768px) { .candidate-picker { grid-template-columns: 1fr; } }
 .candidate-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 16px;
   padding: 12px;
   background: #fff;
@@ -256,18 +259,20 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 .candidate-row label { margin: 0; }
 .candidate-row select { flex: 1 1 220px; width: auto; }
 
-.preset-grid, .party-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
-}
+.preset-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 12px; }
+.party-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 12px; }
+@media (max-width: 900px) { .preset-grid { grid-template-columns: repeat(2, 1fr); } }
+.voter-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 12px; }
+@media (max-width: 900px) { .voter-list { grid-template-columns: 1fr; } }
+.settings-grid .setting-group { display: inline-block; vertical-align: top; width: calc(50% - 12px); margin-right: 16px; }
+.settings-grid .setting-group:last-child { margin-right: 0; }
+@media (max-width: 768px) { .settings-grid .setting-group { display: block; width: 100%; margin-right: 0; } }
 .preset, .party-card {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 18px;
   padding: 14px;
   background: #fff;
-  box-shadow: 0 4px 0 rgba(28, 28, 28, 0.1);
+  box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
 }
 .party-card { border-top: 10px solid var(--sky); }
 .party-card label { margin-top: 10px; }
@@ -286,18 +291,18 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 
 table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.95rem; }
 th, td { text-align: left; padding: 8px; border-bottom: 2px solid #e8dcc0; }
-th { background: var(--sky-light); border: 2px solid var(--ink); }
+th { background: var(--sky-light); border: 2px solid var(--line-soft); }
 td.num, th.num { text-align: right; }
 tr.eliminated td { color: var(--muted); text-decoration: line-through; }
 tr.winner td { font-weight: 800; background: var(--cream-dark); }
 
 .bar-row { display: grid; grid-template-columns: 150px 1fr 70px; gap: 10px; align-items: center; margin: 8px 0; }
-.bar-track { background: #f0e8d0; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; height: 22px; }
+.bar-track { background: #f0e8d0; border: 2px solid var(--line-soft); border-radius: 999px; overflow: hidden; height: 22px; }
 .bar-fill { height: 100%; border-radius: 999px; background: var(--sky); min-width: 2%; }
 
 textarea { min-height: 180px; resize: vertical; }
 
-.site-footer { border-top: 3px solid var(--ink); padding: 18px 0 28px; color: var(--muted); background: var(--cream-dark); }
+.site-footer { border-top: 2px solid var(--line-soft); padding: 18px 0 28px; color: var(--muted); background: var(--cream-dark); }
 .site-footer p { margin: 8px 0; }
 
 /* ---------- Credits: made by Sean Lua, with icon links ---------- */
@@ -313,11 +318,11 @@ textarea { min-height: 180px; resize: vertical; }
   padding: 10px 16px;
   background: #fff;
   color: var(--ink);
-  border: 3px solid var(--ink);
+  border: 2px solid var(--line-soft);
   border-radius: 999px;
   font-weight: 800;
   text-decoration: none;
-  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  box-shadow: 0 3px 12px rgba(90, 70, 20, 0.12);
 }
 .credit-link:hover { transform: translateY(-1px); background: var(--sky-light); }
 .credit-link:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
@@ -333,6 +338,42 @@ textarea { min-height: 180px; resize: vertical; }
   .islander-list { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 }
 
+/* ---------- Info tooltips: short text up front, detail tucked away ---------- */
+.info { margin: 10px 0; }
+.info summary {
+  display: inline-flex; align-items: center; gap: 6px;
+  list-style: none; cursor: pointer;
+  background: #fffbe8; border: 2px solid var(--line-soft); border-radius: 999px;
+  padding: 8px 14px; font-weight: 700; font-size: 0.95rem; min-height: 44px;
+}
+.info summary::-webkit-details-marker { display: none; }
+.info summary:hover { background: var(--cream-dark); }
+.info summary:focus { outline: 4px solid var(--orange); outline-offset: 2px; }
+.info[open ] summary { background: var(--cream-dark); }
+.info p { margin: 10px 4px 2px; color: var(--muted); }
+.info-footer summary { background: transparent; }
+
+/* ---------- Game-style slider rows (like the personality screen) ---------- */
+.sliders { display: grid; gap: 8px; margin: 10px 0 4px; }
+.slider-row { display: flex; align-items: center; gap: 8px; background: #fffbe8; border-radius: 999px; padding: 6px 10px; }
+.slider-label { flex: 0 0 74px; font-size: 0.85rem; font-weight: 800; }
+.slider-squares { display: flex; gap: 4px; flex: 1; }
+.sq { width: 18px; height: 18px; border-radius: 5px; background: #f6e8c8; border: 1px solid #e0d0a0; }
+.sq.on { background: #7ec850; }
+.sq.on:nth-child(n+5) { background: #f5a623; }
+.sq.tick { outline: 3px solid #ff5a1f; outline-offset: 1px; }
+.slider-num { font-weight: 800; font-size: 0.9rem; min-width: 14px; text-align: right; }
+
+/* ---------- Big friendly Mii character in the header ---------- */
+.mii-hero { display: flex; align-items: flex-end; gap: 12px; margin-bottom: 8px; }
+.mii-hero svg { width: 130px; height: auto; flex: 0 0 auto; }
+.mii-bubble {
+  background: #fff; border: 2px solid var(--line-soft); border-radius: 18px;
+  padding: 10px 14px; font-weight: 800; margin: 0 0 30px;
+  box-shadow: 0 4px 14px rgba(90, 70, 20, 0.12);
+}
+@media (max-width: 640px) { .mii-hero svg { width: 96px; } .mii-bubble { margin-bottom: 18px; } }
+
 /* ---------- Icons: one matching set, 24px, stroke-width 2 ---------- */
 .icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; }
 .icon-small { width: 18px; height: 18px; vertical-align: -3px; }
@@ -347,12 +388,12 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
 .tag-reserved { background: #ede9fe; }
 
 /* ---------- Big hand-coded SVG graphics (no photos, no AI images) ---------- */
-.hero-svg { display: block; width: 100%; max-width: 680px; height: auto; margin: 0 auto 18px; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 5px 0 rgba(28, 28, 28, 0.15); }
+.hero-svg { display: block; width: 100%; max-width: 680px; height: auto; margin: 0 auto 18px; border: 2px solid var(--line-soft); border-radius: 24px; box-shadow: 0 5px 0 rgba(28, 28, 28, 0.15); }
 .mii-svg { flex: 0 0 auto; display: block; }
 .mii-svg-large { width: 88px; height: 88px; }
 .mii-svg-small { width: 56px; height: 56px; }
 .party-card .mii-svg-large { width: 96px; height: 96px; margin-bottom: 6px; }
-.winner-banner { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: var(--cream-dark); border: 3px solid var(--ink); border-radius: 18px; padding: 16px; margin: 14px 0; }
+.winner-banner { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: var(--cream-dark); border: 2px solid var(--line-soft); border-radius: 18px; padding: 16px; margin: 14px 0; }
 .winner-banner h3 { margin: 0; font-size: 1.4rem; flex: 1 1 220px; }
 .trophy-svg { width: 180px; height: 144px; flex: 0 0 auto; }
 .winner-banner .mii-svg-large { width: 110px; height: 110px; }
@@ -372,7 +413,7 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   .button-row { flex-direction: column; align-items: stretch; }
   .button-row .btn, .button-row .file-label { width: 100%; text-align: center; }
   .btn { min-height: 52px; font-size: 1.05rem; padding: 13px 20px; }
-  .islander-list, .preset-grid, .party-grid { grid-template-columns: 1fr; }
+  .islander-list, .preset-grid, .party-grid, .voter-list, .candidate-picker { grid-template-columns: 1fr; }
   .islander-item { flex-direction: row; flex-wrap: wrap; align-items: center; }
   .islander-item .meta { flex: 1 1 160px; }
   .voter-item { flex-direction: column; align-items: stretch; }
