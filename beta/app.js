@@ -140,6 +140,7 @@
       parties: parties,
       voteMode: 'auto',
       votes: {},
+      tieBreaks: {},
       countResult: null
     };
   }
@@ -180,6 +181,7 @@
       });
       if (election.voteMode !== 'manual') election.voteMode = 'auto';
       if (!election.votes || typeof election.votes !== 'object') election.votes = {};
+      if (!election.tieBreaks || typeof election.tieBreaks !== 'object') election.tieBreaks = {};
       if (typeof election.winnerTitle !== 'string' || !election.winnerTitle) election.winnerTitle = 'Mayor';
     });
     if (state.elections.length === 0) {
@@ -295,25 +297,24 @@
     return true;
   }
 
-  function lookBackLoser(tied, rounds) {
-    for (var r = rounds.length - 1; r >= 0; r--) {
-      var counts = rounds[r].counts;
-      var min = Math.min.apply(null, tied.map(function (id) { return counts[id] || 0; }));
-      var losers = tied.filter(function (id) { return (counts[id] || 0) === min; });
-      if (losers.length === 1) return losers[0];
-    }
-    return null;
-  }
-
-  function countPreferential(ballots, candidateIds) {
+  /* Preferential count (instant runoff). A tie for fewest votes is
+     broken by first preferences: the tied candidate with the fewest
+     first-preference votes is eliminated. If the first preferences
+     are tied too, the count pauses (status 'tie') and the user picks
+     the loser of the round, or the winner in a final-two tie.
+     tieBreaks maps a round number to { eliminate: id } or
+     { winner: id }, recorded from the user's choice. */
+  function countPreferential(ballots, candidateIds, tieBreaks) {
+    tieBreaks = tieBreaks || {};
     var remaining = candidateIds.slice();
     var rounds = [];
     var notes = [];
     var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); });
     if (formal.length === 0) {
-      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tcp: null, notes: notes };
+      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tcp: null, notes: notes, tie: null };
     }
     var majorityWinner = null;
+    var firstPrefs = null;
     while (remaining.length > 0) {
       var counts = {};
       remaining.forEach(function (id) { counts[id] = 0; });
@@ -323,6 +324,7 @@
         }
       });
       var total = formal.length;
+      if (!firstPrefs) firstPrefs = Object.assign({}, counts);
       var round = { round: rounds.length + 1, counts: counts, total: total, remaining: remaining.slice(), eliminated: null, winner: null, majority: null };
       var winnerId = null;
       remaining.forEach(function (id) {
@@ -333,35 +335,44 @@
         round.winner = remaining[0];
         rounds.push(round);
         var sole = majorityWinner || remaining[0];
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tcp: null, notes: notes };
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tcp: null, notes: notes, tie: null };
       }
       if (remaining.length === 2) {
         var a = remaining[0], b = remaining[1];
         if (counts[a] === counts[b]) {
-          var loser = lookBackLoser([a, b], rounds);
-          if (loser) {
-            var tcpWinner = loser === a ? b : a;
-            round.eliminated = loser;
-            round.winner = majorityWinner || tcpWinner;
+          var fa = firstPrefs[a] || 0, fb = firstPrefs[b] || 0;
+          if (fa !== fb) {
+            var fpWinner = fa > fb ? a : b;
+            var fpLoser = fpWinner === a ? b : a;
+            notes.push('Tied at ' + counts[a] + ' votes each in the final round. ' + (islanderById(fpLoser) ? islanderById(fpLoser).name : fpLoser) + ' eliminated on first preferences (' + Math.min(fa, fb) + ' against ' + Math.max(fa, fb) + ').');
+            round.eliminated = fpLoser;
+            round.winner = majorityWinner || fpWinner;
             rounds.push(round);
-            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes };
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
           }
-          /* Still tied on every earlier round: decide by first
-             preferences, then by name, so the count always finishes. */
-          var first = rounds.length > 0 ? rounds[0].counts : counts;
-          var fa = first[a] || 0, fb = first[b] || 0;
-          var finalWinner = fa !== fb ? (fa > fb ? a : b) : (a < b ? a : b);
-          var finalLoser = finalWinner === a ? b : a;
-          notes.push('Tied at ' + counts[a] + ' votes each in the final round. ' + (islanderById(finalLoser) ? islanderById(finalLoser).name : finalLoser) + ' eliminated ' + (fa !== fb ? 'on first preferences' : 'by name order') + '.');
-          round.winner = majorityWinner || finalWinner;
-          round.eliminated = finalWinner === a ? b : a;
+          var tb = tieBreaks[String(round.round)] || {};
+          if (tb.winner && (tb.winner === a || tb.winner === b)) {
+            notes.push('Tied at ' + counts[a] + ' votes each in the final round. You picked ' + (islanderById(tb.winner) ? islanderById(tb.winner).name : tb.winner) + ' to win.');
+            round.winner = tb.winner;
+            round.eliminated = tb.winner === a ? b : a;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
+          }
+          if (tb.eliminate && (tb.eliminate === a || tb.eliminate === b)) {
+            var other = tb.eliminate === a ? b : a;
+            notes.push('Tied at ' + counts[a] + ' votes each in the final round. You eliminated ' + (islanderById(tb.eliminate) ? islanderById(tb.eliminate).name : tb.eliminate) + '.');
+            round.eliminated = tb.eliminate;
+            round.winner = majorityWinner || other;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
+          }
           rounds.push(round);
-          return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes };
+          return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tcp: null, notes: notes, tie: { round: round.round, candidates: [a, b], counts: counts, final: true } };
         }
         var tcpW = counts[a] > counts[b] ? a : b;
         round.winner = majorityWinner || tcpW;
         rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes };
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
       }
       var min = Math.min.apply(null, remaining.map(function (id) { return counts[id]; }));
       var lowest = remaining.filter(function (id) { return counts[id] === min; });
@@ -369,23 +380,27 @@
       if (lowest.length === 1) {
         toEliminate = lowest[0];
       } else {
-        var lb = lookBackLoser(lowest, rounds);
-        if (lb) {
-          toEliminate = lb;
+        var fMin = Math.min.apply(null, lowest.map(function (id) { return firstPrefs[id] || 0; }));
+        var fLowest = lowest.filter(function (id) { return (firstPrefs[id] || 0) === fMin; });
+        if (fLowest.length === 1) {
+          toEliminate = fLowest[0];
+          notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + (islanderById(toEliminate) ? islanderById(toEliminate).name : toEliminate) + ' eliminated on first preferences (' + fMin + ' against ' + Math.max.apply(null, lowest.map(function (id) { return firstPrefs[id] || 0; })) + ').');
         } else {
-          var f = rounds.length > 0 ? rounds[0].counts : counts;
-          var fMin = Math.min.apply(null, lowest.map(function (id) { return f[id] || 0; }));
-          var fLowest = lowest.filter(function (id) { return (f[id] || 0) === fMin; });
-          toEliminate = fLowest.slice().sort()[fLowest.length - 1];
-          var elimName = islanderById(toEliminate) ? islanderById(toEliminate).name : toEliminate;
-          notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + elimName + ' eliminated ' + (fLowest.length === 1 ? 'on first preferences' : 'by name order') + '.');
+          var tb2 = tieBreaks[String(round.round)] || {};
+          if (tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) {
+            toEliminate = tb2.eliminate;
+            notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. You eliminated ' + (islanderById(toEliminate) ? islanderById(toEliminate).name : toEliminate) + '.');
+          } else {
+            rounds.push(round);
+            return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tcp: null, notes: notes, tie: { round: round.round, candidates: lowest, counts: counts, final: false } };
+          }
         }
       }
       round.eliminated = toEliminate;
       rounds.push(round);
       remaining = remaining.filter(function (id) { return id !== toEliminate; });
     }
-    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null, notes: notes };
+    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null, notes: notes, tie: null };
   }
 
   /* Count duration from the final two-candidate margin: 30 seconds for
@@ -863,6 +878,8 @@
     var election = getEditingElection();
     if (!election) { showMainPage(); return; }
     $('electionPageTitle').textContent = election.name;
+    $('tieBreakArea').hidden = true;
+    $('countArea').hidden = true;
     $('raceTypeInput').value = election.winnerTitle || 'Mayor';
     var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
     if (countRadio) countRadio.checked = true;
@@ -874,7 +891,7 @@
   function renderParties() {
     var election = getEditingElection();
     if (!election) return;
-    var list = $('partyList');
+    var list = $('electionPartyList');
     list.innerHTML = '';
     election.parties.forEach(function (party, i) {
       var card = document.createElement('div');
@@ -983,6 +1000,12 @@
     var election = getEditingElection();
     if (!election) return;
     election.votes = generateVotes(election);
+    election.countResult = null;
+    election.countedAt = null;
+    election.winnerName = null;
+    election.winnerId = null;
+    election.tieBreaks = {};
+    $('tieBreakArea').hidden = true;
     renderVoteMode();
     renderCountArea();
   }
@@ -1137,8 +1160,19 @@
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
     var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
-    var result = countPreferential(ballots, candidateIds);
-    if (result.status === 'no-ballots' || !result.winner) return;
+    var result = countPreferential(ballots, candidateIds, election.tieBreaks);
+    if (result.status === 'no-ballots' || !result.winner) {
+      if (result.status === 'tie') {
+        showTieBreak(election, result);
+        return;
+      }
+      return;
+    }
+    if (result.status === 'tie') {
+      showTieBreak(election, result);
+      return;
+    }
+    $('tieBreakArea').hidden = true;
     var duration = countDurationMs(result);
     countState = { election: election, result: result, duration: duration, start: Date.now(), shownRound: 0 };
     $('countResult').hidden = true;
@@ -1151,6 +1185,45 @@
     if (countTimerId) clearInterval(countTimerId);
     countTimerId = setInterval(tickCount, 100);
     tickCount();
+  }
+
+  /* A tie the first preferences could not break. Let the user pick
+     the loser of the round (or the winner, in a final-two tie), then
+     run the count again with that choice recorded. */
+  function showTieBreak(election, result) {
+    var tie = result.tie;
+    if (!tie) return;
+    $('countArea').hidden = true;
+    $('countResult').hidden = true;
+    var area = $('tieBreakArea');
+    area.hidden = false;
+    var votes = tie.counts[tie.candidates[0]];
+    $('tieBreakText').textContent = tie.final
+      ? 'Tied at ' + votes + ' votes each in the final round. Choose the winner.'
+      : 'Tied at ' + votes + ' votes each in round ' + tie.round + '. Choose who to eliminate.';
+    var options = $('tieBreakOptions');
+    options.innerHTML = '';
+    tie.candidates.forEach(function (id) {
+      var cand = islanderById(id);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary';
+      btn.textContent = tie.final
+        ? (cand ? cand.name : id) + ' wins'
+        : 'Eliminate ' + (cand ? cand.name : id);
+      btn.addEventListener('click', function () {
+        if (!election.tieBreaks) election.tieBreaks = {};
+        if (tie.final) {
+          election.tieBreaks[String(tie.round)] = { winner: id };
+        } else {
+          election.tieBreaks[String(tie.round)] = { eliminate: id };
+        }
+        save();
+        area.hidden = true;
+        startCount();
+      });
+      options.appendChild(btn);
+    });
   }
 
   function tickCount() {
@@ -1222,6 +1295,7 @@
       election.countedAt = null;
       election.winnerName = null;
       election.winnerId = null;
+      election.tieBreaks = {};
       refreshVotesAfterLeaderChange();
       save();
       renderElectionPage();
