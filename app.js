@@ -599,6 +599,40 @@
     }
   }
 
+  var STEP_NAMES = ['Island setup', 'Add islanders', 'Candidates and parties', 'Voters', 'Count', 'Mii News', 'Results'];
+
+  function renderProgress(states, firstOpen) {
+    var wrap = $('progressWrap');
+    if (!wrap) return;
+    var doneCount = 0;
+    for (var n = 1; n <= 7; n++) if (states[n] && states[n].done) doneCount++;
+    var current = firstOpen; /* null when every step is done */
+    var labelStep = current || 7;
+    var fill = $('progressFill');
+    var bar = $('progressBar');
+    var text = $('progressText');
+    var nameEl = $('progressStepName');
+    if (fill) fill.style.width = Math.round(doneCount / 7 * 100) + '%';
+    if (bar) bar.setAttribute('aria-valuenow', String(doneCount));
+    if (text) text.textContent = 'Step ' + labelStep + ' of 7';
+    if (nameEl) nameEl.textContent = STEP_NAMES[labelStep - 1];
+    document.querySelectorAll('#progressSteps li').forEach(function (li) {
+      var n = Number(li.getAttribute('data-step'));
+      var st = states[n] || { done: false, locked: false };
+      var dot = li.querySelector('.progress-dot');
+      li.classList.toggle('is-done', !!st.done);
+      li.classList.toggle('is-current', current !== null && n === current);
+      li.classList.toggle('is-upcoming', !st.done && !(current !== null && n === current));
+      if (current !== null && n === current) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+      if (dot) {
+        if (st.done) dot.innerHTML = '<svg class="icon icon-small" aria-hidden="true"><use href="#icon-check"/></svg>';
+        else if (current !== null && n === current) dot.textContent = String(n);
+        else dot.textContent = '';
+      }
+    });
+  }
+
   function renderStepNav() {
     var e = activeElection();
     if (!e) return;
@@ -644,6 +678,7 @@
     if (sidebarVr) sidebarVr.hidden = !e.lastCount || countAnimating();
     var status = $('stepNavStatus');
     if (status) status.textContent = (state.islandName || 'Unnamed Island') + ' · ' + state.islanders.length + ' islanders · ' + e.name;
+    renderProgress(states, firstOpen);
     renderElectionHub();
   }
 
