@@ -153,15 +153,17 @@
 .onboarding select { border-radius: 12px; }
 
 /* ---------- Added islanders (completed residents) ---------- */
-.islander-list {
+.resident-list {
   list-style: none;
   padding: 0;
   margin: 0 0 8px;
   display: grid;
+  grid-template-columns: 1fr;
   gap: 8px;
 }
-.islander-item {
+.resident-item {
   display: flex;
+  flex-direction: row;
   align-items: center;
   flex-wrap: nowrap;
   gap: 12px;
@@ -169,16 +171,17 @@
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 12px;
+  box-shadow: none;
 }
-.islander-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
-.islander-item-name { font-weight: 700; overflow-wrap: anywhere; }
+.resident-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
+.resident-item-name { font-weight: 700; overflow-wrap: anywhere; }
 /* Subheading, colour-coded with the islander's personality family. */
-.islander-item-sub { color: var(--muted); font-size: 0.9rem; }
-.islander-item[data-family="Confident"] .islander-item-sub { color: var(--family-confident); }
-.islander-item[data-family="Energetic"] .islander-item-sub { color: var(--family-energetic); }
-.islander-item[data-family="Easy-going"] .islander-item-sub { color: var(--family-easy-going); }
-.islander-item[data-family="Reserved"] .islander-item-sub { color: var(--family-reserved); }
-.islander-remove {
+.resident-item-sub { color: var(--muted); font-size: 0.9rem; }
+.resident-item[data-family="Confident"] .resident-item-sub { color: var(--family-confident); }
+.resident-item[data-family="Energetic"] .resident-item-sub { color: var(--family-energetic); }
+.resident-item[data-family="Easy-going"] .resident-item-sub { color: var(--family-easy-going); }
+.resident-item[data-family="Reserved"] .resident-item-sub { color: var(--family-reserved); }
+.resident-remove {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -192,8 +195,8 @@
   color: var(--muted);
   cursor: pointer;
 }
-.islander-remove:hover { color: var(--red); border-color: var(--red); }
-.islander-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.resident-remove:hover { color: var(--red); border-color: var(--red); }
+.resident-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
 
 /* ---------- Hint and nav ---------- */
 .onboarding-hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; }
