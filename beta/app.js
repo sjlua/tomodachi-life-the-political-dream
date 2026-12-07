@@ -43,6 +43,7 @@
   var editingElectionId = null;
   var editingPartyId = null;
   var addingFamily = null;
+  var editingResidentId = null;
   var countTimerId = null;
   var countState = null;
 
@@ -635,6 +636,16 @@
           sub.textContent = islander.type + ' · ' + islander.family + ' · Level ' + islander.level;
           text.appendChild(nm);
           text.appendChild(sub);
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'resident-edit';
+          editBtn.setAttribute('aria-label', 'Edit ' + islander.name);
+          var editIcon = document.createElement('span');
+          editIcon.className = 'material-symbols-outlined';
+          editIcon.setAttribute('aria-hidden', 'true');
+          editIcon.textContent = 'edit';
+          editBtn.appendChild(editIcon);
+          editBtn.addEventListener('click', function () { openResidentEditForm(islander.id); });
           var remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'resident-remove';
@@ -649,6 +660,7 @@
             renderResidentPage();
           });
           li.appendChild(text);
+          li.appendChild(editBtn);
           li.appendChild(remove);
           list.appendChild(li);
         });
@@ -680,9 +692,43 @@
     $('residentAddName').focus();
   }
 
+  function openResidentEditForm(id) {
+    var islander = islanderById(id);
+    if (!islander) return;
+    editingResidentId = id;
+    addingFamily = islander.family;
+    $('residentAddTitle').textContent = 'Edit ' + islander.name;
+    var select = $('residentAddPersonality');
+    select.innerHTML = '';
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a personality';
+    select.appendChild(placeholder);
+    Object.keys(PERSONALITIES).forEach(function (family) {
+      var group = document.createElement('optgroup');
+      group.label = family;
+      PERSONALITIES[family].forEach(function (type) {
+        var opt = document.createElement('option');
+        opt.value = type;
+        opt.textContent = type;
+        if (type === islander.type) opt.selected = true;
+        group.appendChild(opt);
+      });
+      select.appendChild(group);
+    });
+    $('residentAddName').value = islander.name;
+    $('residentAddLevel').value = String(islander.level);
+    $('residentAddSubmit').textContent = 'Save';
+    $('residentAddError').hidden = true;
+    $('residentAddForm').hidden = false;
+    $('residentAddName').focus();
+  }
+
   function closeResidentAddForm() {
     $('residentAddForm').hidden = true;
     addingFamily = null;
+    editingResidentId = null;
+    $('residentAddSubmit').textContent = 'Add islander';
   }
 
   $('residentBack').addEventListener('click', function () {
@@ -704,7 +750,17 @@
     $('residentAddError').hidden = true;
     if (!isFinite(level) || level < 1) level = 1;
     if (level > 20) level = 20;
-    state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], level: level });
+    if (editingResidentId) {
+      var existing = islanderById(editingResidentId);
+      if (existing) {
+        existing.name = name;
+        existing.type = type;
+        existing.family = TYPE_TO_FAMILY[type];
+        existing.level = level;
+      }
+    } else {
+      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], level: level });
+    }
     save();
     closeResidentAddForm();
     renderResidentPage();
@@ -820,14 +876,35 @@
       members.appendChild(label);
     });
     $('partyFormError').hidden = true;
+    $('deletePartyConfirm').hidden = true;
+    $('partyDeleteZone').hidden = !party;
     $('partyForm').hidden = false;
     $('partyName').focus();
   }
 
   function closePartyForm() {
     $('partyForm').hidden = true;
+    $('partyDeleteZone').hidden = true;
+    $('deletePartyConfirm').hidden = true;
+    $('deletePartyBtn').hidden = false;
     editingPartyId = null;
   }
+
+  /* Delete the party being edited, from the button at the bottom
+     of the party form. */
+  $('deletePartyBtn').addEventListener('click', function () {
+    $('deletePartyConfirm').hidden = false;
+    $('deletePartyBtn').hidden = true;
+  });
+  $('deletePartyCancelBtn').addEventListener('click', function () {
+    $('deletePartyConfirm').hidden = true;
+    $('deletePartyBtn').hidden = false;
+  });
+  $('deletePartyConfirmBtn').addEventListener('click', function () {
+    if (editingPartyId) removeParty(editingPartyId);
+    closePartyForm();
+    renderPartyPage();
+  });
 
   $('partyBack').addEventListener('click', function () {
     closePartyForm();
@@ -910,6 +987,8 @@
     $('electionPageTitle').textContent = election.name;
     $('tieBreakArea').hidden = true;
     $('countArea').hidden = true;
+    $('deleteElectionConfirm').hidden = true;
+    $('deleteElectionBtn').hidden = false;
     $('raceTypeInput').value = election.winnerTitle || 'Mayor';
     var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
     if (countRadio) countRadio.checked = true;
@@ -1301,6 +1380,31 @@
   $('countBtn').addEventListener('click', function () { startCount(); });
 
   $('electionBack').addEventListener('click', function () { showMainPage(); });
+
+  /* Delete this election, from the button at the bottom of its page. */
+  function deleteElection(id) {
+    state.elections = state.elections.filter(function (e) { return e.id !== id; });
+    if (state.activeElectionId === id) {
+      var remaining = state.elections.slice().sort(function (x, y) { return (y.createdAt || 0) - (x.createdAt || 0); });
+      state.activeElectionId = remaining.length > 0 ? remaining[0].id : null;
+    }
+    save();
+  }
+  $('deleteElectionBtn').addEventListener('click', function () {
+    $('deleteElectionConfirm').hidden = false;
+    $('deleteElectionBtn').hidden = true;
+  });
+  $('deleteElectionCancelBtn').addEventListener('click', function () {
+    $('deleteElectionConfirm').hidden = true;
+    $('deleteElectionBtn').hidden = false;
+  });
+  $('deleteElectionConfirmBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (election) deleteElection(election.id);
+    $('deleteElectionConfirm').hidden = true;
+    $('deleteElectionBtn').hidden = false;
+    showMainPage();
+  });
 
   $('raceTypeInput').addEventListener('change', function () {
     var election = getEditingElection();
