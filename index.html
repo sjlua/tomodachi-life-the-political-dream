@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomodachi Life: The Political Life</title>
+<meta name="description" content="Simulate a 3- or 4-party preferential-voting election among your Tomodachi Life: Living the Dream islanders. No politics in the game, so we run the election ourselves.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <p class="eyebrow">A fan-made companion for Tomodachi Life: Living the Dream</p>
+    <h1>Tomodachi Life: The Political Life</h1>
+    <p class="lede">The game has no elections, parties or voting. This little site runs a 3- or 4-party race for your island instead, using Australian preferential voting, just like a House of Representatives election.</p>
+    <p class="island-line">Island: <strong id="islandNameDisplay">Unnamed Island</strong> &middot; <span id="islanderCountDisplay">0</span> islanders &middot; <span id="candidateCountDisplay">0</span> of <span id="candidateTotalDisplay">4</span> candidates</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card" aria-labelledby="setup-heading">
+    <h2 id="setup-heading">1. Island setup</h2>
+    <p>Give your island a name. Everything is saved in your browser only, under local storage. Nothing is sent anywhere.</p>
+    <div class="form-row">
+      <label for="islandName">Island name</label>
+      <input id="islandName" type="text" maxlength="60" placeholder="e.g. Sean's Island">
+      <button type="button" id="saveIslandName" class="btn">Save island name</button>
+    </div>
+    <p class="hint">Maximum 70 islanders, the same as in Living the Dream.</p>
+    <fieldset class="settings-box">
+      <legend>Election settings</legend>
+      <div class="setting-group" role="group" aria-labelledby="candidateCountLabel">
+        <p id="candidateCountLabel"><strong>How many main candidates?</strong></p>
+        <label class="radio-pill"><input type="radio" name="candidateCount" value="3"> 3 candidates</label>
+        <label class="radio-pill"><input type="radio" name="candidateCount" value="4" checked> 4 candidates</label>
+        <p class="hint" id="parkedNote" hidden></p>
+      </div>
+      <div class="setting-group" role="group" aria-labelledby="candidateModeLabel">
+        <p id="candidateModeLabel"><strong>Where do the candidates come from?</strong></p>
+        <label class="radio-pill"><input type="radio" name="candidateMode" value="mix" checked> Mix of new and existing islanders</label>
+        <label class="radio-pill"><input type="radio" name="candidateMode" value="all-new"> All new</label>
+        <label class="radio-pill"><input type="radio" name="candidateMode" value="all-existing"> All existing</label>
+      </div>
+    </fieldset>
+    <div class="button-row">
+      <button type="button" id="loadDemo" class="btn btn-secondary">Load demo island</button>
+      <button type="button" id="clearAll" class="btn btn-danger">Reset everything</button>
+    </div>
+    <p class="hint" id="demoNote">Demo data is clearly labelled DEMO and is not Sean's real island.</p>
+  </section>
+
+  <section class="card" aria-labelledby="islanders-heading">
+    <h2 id="islanders-heading">2. Add islanders</h2>
+    <p>Add the people who live on your island. Mark whether each one is an existing islander or a brand-new candidate you are creating for the race.</p>
+    <form id="addIslanderForm" class="form-grid">
+      <div>
+        <label for="newName">Name</label>
+        <input id="newName" type="text" required maxlength="40" placeholder="e.g. Maya">
+      </div>
+      <div>
+        <label for="newFamily">Personality family</label>
+        <select id="newFamily" required>
+          <option value="Easy-going">Easy-going</option>
+          <option value="Energetic">Energetic</option>
+          <option value="Confident">Confident</option>
+          <option value="Reserved">Reserved</option>
+        </select>
+      </div>
+      <div>
+        <label for="newType">Personality type</label>
+        <select id="newType" required></select>
+      </div>
+      <div>
+        <label for="newLevel">Level (1 to 20)</label>
+        <input id="newLevel" type="number" min="1" max="20" value="1" required>
+      </div>
+      <div>
+        <label for="newSource">Source</label>
+        <select id="newSource">
+          <option value="existing">Existing islander</option>
+          <option value="new">New candidate</option>
+        </select>
+      </div>
+      <div>
+        <label for="newNotes">Notes</label>
+        <input id="newNotes" type="text" maxlength="120" placeholder="e.g. Best friends with Sam, loves pizza">
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="btn">Add islander</button>
+      </div>
+    </form>
+    <p class="hint">Tip: use Level as a rough popularity guide. A higher level usually means you have spent more time with that Mii.</p>
+    <div id="islanderList" class="islander-list" aria-live="polite"></div>
+    <p id="islanderEmpty" class="hint">No islanders yet. Add a few, or load the demo island to try the count straight away.</p>
+  </section>
+
+  <section class="card" aria-labelledby="candidates-heading">
+    <h2 id="candidates-heading">3. Pick your candidates</h2>
+    <p id="candidateIntro">Choose your islanders to run. For the fairest preferential race, pick one from each personality family.</p>
+    <div id="candidateWarning" class="notice" role="alert" hidden></div>
+    <div id="mixStatus" class="notice notice-info" aria-live="polite"></div>
+    <div id="modeWarning" class="notice notice-danger" role="alert" hidden></div>
+    <div id="candidatePicker" class="candidate-picker"></div>
+
+    <h3>New candidate presets</h3>
+    <p>Creating a new Mii in the game? Use these Movement / Speech / Energy / Thinking slider values, on a scale of 1 to 8, to get the personality you want.</p>
+    <div class="preset-grid">
+      <article class="preset">
+        <h4>Leader <span class="tag">Confident</span></h4>
+        <p><strong>Sliders:</strong> 8, 8, 4, 4</p>
+        <p>The serious, big-plans candidate.</p>
+      </article>
+      <article class="preset">
+        <h4>Charmer <span class="tag">Energetic</span></h4>
+        <p><strong>Sliders:</strong> 5, 5, 8, 8</p>
+        <p>The fun, popular candidate.</p>
+      </article>
+      <article class="preset">
+        <h4>Carer <span class="tag">Easy-going</span></h4>
+        <p><strong>Sliders:</strong> 1, 1, 5, 5</p>
+        <p>The kind, community candidate.</p>
+      </article>
+      <article class="preset">
+        <h4>Thinker <span class="tag">Reserved</span></h4>
+        <p><strong>Sliders:</strong> 4, 4, 1, 1</p>
+        <p>The quiet, ideas candidate.</p>
+      </article>
+    </div>
+    <p class="hint">Australian names are used here. In North American copies, Leader is called Visionary, Carer is called Buddy, and the families are called Considerate, Outgoing, Ambitious and Reserved.</p>
+  </section>
+
+  <section class="card" aria-labelledby="parties-heading">
+    <h2 id="parties-heading">4. Party editor</h2>
+    <p>Give each candidate a party, a colour, a slogan and a pledge. The pledge is what they promise everyone if they win, for example free pizza for everyone.</p>
+    <div id="partyEditor" class="party-grid"></div>
+    <p id="partyEmpty" class="hint">Pick your candidates first, then their party cards will appear here.</p>
+  </section>
+
+  <section class="card" aria-labelledby="voters-heading">
+    <h2 id="voters-heading">5. Voters and preferences</h2>
+    <p id="voterIntro">Every non-candidate islander is a voter. Candidates vote too, and they put themselves first. Each voter ranks all parties from 1st to last.</p>
+    <p class="hint"><strong>House rule, not a game rule:</strong> Auto-fill ranks by personality compatibility. A voter puts a candidate from their own family first, then the neighbouring families, in this order: Easy-going voters go Easy-going, Energetic, Confident, Reserved; Energetic voters go Energetic, Confident, Easy-going, Reserved; Confident voters go Confident, Energetic, Reserved, Easy-going; Reserved voters go Reserved, Confident, Easy-going, Energetic. With 3 candidates, only the first 3 families in that order are used. Ties are broken by candidate level, then by name. You can change any ranking afterwards.</p>
+    <div class="button-row">
+      <button type="button" id="autoFill" class="btn">Auto-fill preferences</button>
+      <button type="button" id="clearPreferences" class="btn btn-secondary">Clear preferences</button>
+    </div>
+    <p id="preferenceSummary" class="hint" aria-live="polite"></p>
+    <div id="voterList" class="voter-list"></div>
+    <p id="voterEmpty" class="hint">Pick your candidates first, then voters will appear here.</p>
+  </section>
+
+  <section class="card" aria-labelledby="count-heading">
+    <h2 id="count-heading">6. Preferential count</h2>
+    <p>Australian House of Representatives style: count 1st preferences first. A candidate needs more than 50% of formal votes to win. If no one has it, eliminate the lowest candidate and redistribute their ballots to the next available preference, then repeat.</p>
+    <div class="button-row">
+      <button type="button" id="runCount" class="btn btn-primary">Run the count</button>
+    </div>
+    <div id="tieBreaker" class="notice" hidden></div>
+    <div id="countResults" aria-live="polite"></div>
+  </section>
+
+  <section class="card" aria-labelledby="news-heading">
+    <h2 id="news-heading">7. Mii News generator</h2>
+    <p>Make a bulletin in the style of the game's random Mii News story, "Mayoral Race Heats Up". It uses your candidates and pledges.</p>
+    <div class="button-row">
+      <button type="button" id="generateNews" class="btn">Generate Mii News bulletin</button>
+      <button type="button" id="copyNews" class="btn btn-secondary" disabled>Copy bulletin to clipboard</button>
+    </div>
+    <label for="newsOutput">Mii News bulletin</label>
+    <textarea id="newsOutput" rows="12" readonly placeholder="Your bulletin will appear here."></textarea>
+  </section>
+
+  <section class="card" aria-labelledby="share-heading">
+    <h2 id="share-heading">8. Results and sharing</h2>
+    <p>Save your election, share it, or start again. Exported files stay on your computer.</p>
+    <div class="button-row">
+      <button type="button" id="exportJson" class="btn">Export election as JSON</button>
+      <button type="button" id="exportText" class="btn btn-secondary">Export results as text</button>
+      <label for="importFile" class="btn btn-secondary file-label">Import JSON
+        <input id="importFile" type="file" accept=".json,application/json" hidden>
+      </label>
+      <button type="button" id="resetElection" class="btn btn-danger">Reset election</button>
+    </div>
+    <p class="hint">Import replaces your current island, candidates, parties and preferences, so export first if you want to keep them.</p>
+    <p class="hint">This is a fan-made tool. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation, no endorsement.</p>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Tomodachi Life: The Political Life &middot; Static site, no backend, no account needed. Data lives in your browser.</p>
+  </div>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>

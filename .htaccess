@@ -1,0 +1,23 @@
+# Tomodachi Life: The Political Life — Apache settings
+# Static site only: no PHP, no rewrites, no database.
+# This file is harmless on GitHub Pages, which simply ignores it.
+
+DirectoryIndex index.html
+
+# Sensible caching for the static CSS and JavaScript. index.html is
+# never cached for long, so a new version shows up quickly.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 7 days"
+  ExpiresByType application/javascript "access plus 7 days"
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.(css|js)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  <FilesMatch "index\.html$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
