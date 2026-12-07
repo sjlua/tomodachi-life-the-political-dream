@@ -798,7 +798,8 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   gap: var(--s1);
 }
 .islander-head { display: flex; gap: var(--s2); align-items: center; min-width: 0; }
-.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
+.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.islander-level { font-weight: 700; color: var(--muted); }
 .islander-item .meta > * { margin: 0; }
 .islander-personality { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .islander-item .hint { margin: 0; }
@@ -828,6 +829,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   display: flex;
   flex-direction: column;
   gap: var(--s1);
+  position: relative;
 }
 /* ---------- New candidate presets: the game's own colours ----------
    Sampled from Sean's photo of the Switch "Resident personalities"
@@ -922,11 +924,15 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
   grid-template-columns: auto auto 1fr;
   gap: var(--s2);
   align-items: center;
-  background: var(--cream-dark);
-  border: 2px solid var(--line-soft);
+  background: var(--winner-bg, var(--cream-dark));
+  color: var(--winner-ink, var(--ink));
+  border: 2px solid var(--winner-bg, var(--line-soft));
   border-radius: 18px;
   padding: var(--s2);
 }
+.winner-banner .elected-tag { background: var(--winner-tag-bg, rgba(0,0,0,0.22)); color: var(--winner-ink, #fff); }
+:root[data-theme="dark"] .winner-banner .elected-tag { color: var(--winner-ink, #fff); }
+.winner-banner .share-link { color: inherit; }
 .winner-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .winner-text h3 { font-size: 1.4rem; }
 .winner-title-line { font-size: 1.2rem; font-weight: 800; }
@@ -1074,3 +1080,33 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   input, select, textarea { font-size: 16px; }
   .btn { font-size: 1rem; }
 }
+
+/* ---------- Slogan and pledge tooltips (party editor) ---------- */
+.field-label-row { display: flex; align-items: center; gap: 8px; position: relative; }
+.field-label-row label { margin: 0; }
+.tip-btn {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
+  border: 2px solid var(--line-soft); background: var(--cream-dark);
+  color: var(--ink); font-weight: 800; font-size: 0.85rem; line-height: 1;
+  cursor: pointer; padding: 0;
+}
+.tip-btn[aria-expanded="true"] { background: var(--sky-light); border-color: var(--sky-dark); }
+.tip-bubble {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 5;
+  width: min(340px, 100%);
+  background: var(--card); border: 2px solid var(--line-soft); border-radius: 14px;
+  padding: var(--s1) var(--s2); box-shadow: 0 8px 24px rgba(90, 70, 20, 0.20);
+}
+.tip-bubble p { margin: 0 0 6px; font-size: 0.9rem; }
+.tip-bubble p:last-child { margin-bottom: 0; }
+.tip-preview { color: var(--muted); }
+
+/* ---------- Count progress (round-by-round reveal) ---------- */
+.count-progress { border: 2px solid var(--line-soft); border-radius: 14px; padding: var(--s1) var(--s2); background: var(--card); margin: 0 0 var(--s2); }
+.count-progress p { margin: 0 0 6px; }
+.count-progress p:last-child { margin-bottom: 0; }
+.count-bar { height: 14px; border-radius: 7px; background: var(--cream-dark); border: 2px solid var(--line-soft); overflow: hidden; margin: 0 0 6px; }
+.count-bar-fill { height: 100%; background: var(--sky-dark); width: 0%; }
+
+/* ---------- Sidebar View Results button ---------- */
+#sidebarViewResults { width: 100%; margin-top: var(--s2); }
