@@ -197,6 +197,30 @@
 }
 .resident-remove:hover { color: var(--red); border-color: var(--red); }
 .resident-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.resident-edit {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.resident-edit:hover { color: var(--accent); border-color: var(--accent); }
+.resident-edit .material-symbols-outlined { font-size: 20px; line-height: 1; }
+
+/* Delete buttons: a danger zone at the bottom of a page or form,
+   with an inline confirm so a delete is never one accidental tap. */
+.danger-zone { margin-top: 24px; }
+.danger-zone .btn-danger { width: 100%; }
+.delete-confirm[hidden] { display: none; }
+.delete-confirm { margin-top: 12px; }
+.delete-confirm p { margin: 0 0 8px; font-weight: 700; }
 
 /* ---------- Hint and nav ---------- */
 .onboarding-hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; }
