@@ -1,6 +1,6 @@
 # The Political Dream
 
-**Run a 3- or 4-party election among your own island Miis, using Australian preferential voting.**
+**Run a 2-, 3- or 4-party election among your own island Miis, using Australian preferential voting.**
 
 [![Live site](https://img.shields.io/badge/Live%20site-sjlua.github.io-2ea44f)](https://sjlua.github.io/tomodachi-life-the-political-dream/)
 [![GitHub Pages](https://img.shields.io/badge/Hosted%20on-GitHub%20Pages-181717?logo=github)](https://github.com/sjlua/tomodachi-life-the-political-dream)
@@ -31,7 +31,7 @@ The demo island is built in. Tap "Load demo island" in the app to try it instant
 ## How to play
 
 1. **Name your island** and add up to 70 islanders.
-2. **Pick 3 or 4 candidates**, one from each personality family if you can.
+2. **Pick 2, 3 or 4 candidates**, one from each personality family if you can.
 3. **Rank them.** Every islander votes, or tap "Fill in my votes for me", which scores each candidate by personality family, level and a seeded random nudge, so voters with the same personality do not all vote alike.
 4. **Count the votes** and see who becomes Mayor (or President, Prime Minister, Leader, Captain, you choose the title).
 5. **Run another election** from the Elections panel in the sidebar. Your islanders stay the same; each election has its own candidates, parties, votes and winner.
@@ -52,7 +52,7 @@ After a count, **View full results page** shows a results page for that election
 
 ## Features
 
-- 3 or 4 candidates, with a winner title you choose
+- 2, 3 or 4 candidates, with a winner title you choose
 - Preferential count, round by round, with bar charts
 - Tie look-back, your choice, or decide by lot
 - Final head-to-head, always shown
