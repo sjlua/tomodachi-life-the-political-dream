@@ -239,7 +239,7 @@ html { scroll-behavior: smooth; }
   .app-shell {
     max-width: 1320px;
     display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-columns: 336px minmax(0, 1fr);
     gap: var(--s3);
     align-items: start;
   }
