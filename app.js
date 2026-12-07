@@ -1542,7 +1542,29 @@
     $('viewResults').addEventListener('click', showResultsPage);
     $('backToSetup').addEventListener('click', showSetup);
     document.querySelectorAll('#stepList a').forEach(function (a) {
-      a.addEventListener('click', function () { showSetup(); });
+      a.addEventListener('click', function () { showSetup(); setNavOpen(false); });
+    });
+
+    /* Mobile navigation drawer: hamburger in the sticky top bar opens
+       the sidebar (Elections panel and step list) as a slide-in
+       drawer. Close it from the close button, the backdrop, a step
+       link, or the Escape key. */
+    var menuToggle = $('menuToggle');
+    var menuClose = $('menuClose');
+    var navBackdrop = $('navBackdrop');
+    function setNavOpen(open) {
+      document.body.classList.toggle('nav-open', open);
+      if (menuToggle) menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (menuToggle) menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+      if (navBackdrop) navBackdrop.hidden = !open;
+    }
+    if (menuToggle) menuToggle.addEventListener('click', function () {
+      setNavOpen(!document.body.classList.contains('nav-open'));
+    });
+    if (menuClose) menuClose.addEventListener('click', function () { setNavOpen(false); });
+    if (navBackdrop) navBackdrop.addEventListener('click', function () { setNavOpen(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') setNavOpen(false);
     });
 
     renderAll();
