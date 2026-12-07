@@ -40,7 +40,6 @@
 
     <!-- Page 1: island details -->
     <div class="onboarding-page" id="pageIsland">
-      <p class="onboarding-eyebrow">Step 1 of 2</p>
       <h2 tabindex="-1" id="pageIslandHeading">Your island</h2>
       <p class="onboarding-sub">Give your island a name and choose how many candidates will run in the election.</p>
       <div class="field">
@@ -50,18 +49,18 @@
       </div>
       <fieldset class="field">
         <legend>How many candidates?</legend>
-        <div class="candidate-options">
-          <label class="candidate-option">
+        <div class="candidate-segmented">
+          <label class="candidate-segment">
             <input type="radio" name="candidateCount" value="2">
-            <span class="candidate-option-body"><span class="candidate-num">2</span><span class="candidate-label">candidates</span></span>
+            <span>2</span>
           </label>
-          <label class="candidate-option">
+          <label class="candidate-segment">
             <input type="radio" name="candidateCount" value="3">
-            <span class="candidate-option-body"><span class="candidate-num">3</span><span class="candidate-label">candidates</span></span>
+            <span>3</span>
           </label>
-          <label class="candidate-option">
+          <label class="candidate-segment">
             <input type="radio" name="candidateCount" value="4" checked>
-            <span class="candidate-option-body"><span class="candidate-num">4</span><span class="candidate-label">candidates</span></span>
+            <span>4</span>
           </label>
         </div>
       </fieldset>
@@ -72,7 +71,6 @@
 
     <!-- Page 2: add islanders -->
     <div class="onboarding-page" id="pageIslanders" hidden>
-      <p class="onboarding-eyebrow">Step 2 of 2</p>
       <h2 tabindex="-1" id="pageIslandersHeading">Add your islanders</h2>
       <p class="onboarding-sub">Add the Miis who live on your island. You need at least as many islanders as candidates.</p>
       <form id="islanderForm" class="islander-form">
