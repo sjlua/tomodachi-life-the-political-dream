@@ -683,7 +683,7 @@
         cands.forEach(function (c) {
           var opt = document.createElement('option');
           opt.value = c.id;
-          opt.textContent = candidateLabel(c.id);
+          opt.textContent = (islanderById(c.id) || {}).name || candidateLabel(c.id);
           if (pref[pos] === c.id) opt.selected = true;
           select.appendChild(opt);
         });
