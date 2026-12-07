@@ -1,4 +1,4 @@
-# 🗳️ Tomodachi Life: The Political Life
+# Tomodachi Life: The Political Life
 
 **Run a 3- or 4-party election among your own island Miis, using Australian preferential voting.**
 
@@ -7,15 +7,17 @@
 [![Static site](https://img.shields.io/badge/Static%20site-No%20backend-ff7a1a)](https://github.com/sjlua/tomodachi-life-the-political-life)
 [![Made for fans](https://img.shields.io/badge/Made%20for-Fans%20of%20Tomodachi%20Life-ffd94d)](https://github.com/sjlua/tomodachi-life-the-political-life)
 
-> The game has no parties, elections or voting — just a random Mii News joke, "Mayoral Race Heats Up". This fan-made tool runs the election for you.
+This site was made in collaboration with Muse.
 
-## 🌟 Try it
+> The game has no parties, elections or voting. It has one random Mii News joke, "Mayoral Race Heats Up". This fan-made tool runs the election for you.
 
-**👉 [sjlua.github.io/tomodachi-life-the-political-life](https://sjlua.github.io/tomodachi-life-the-political-life/)**
+## Try it
+
+**[sjlua.github.io/tomodachi-life-the-political-life](https://sjlua.github.io/tomodachi-life-the-political-life/)**
 
 No account. No install. Your island stays saved on this device only.
 
-## 🏝️ The race
+## The race
 
 | Candidate | Party | Slogan |
 |---|---|---|
@@ -24,47 +26,57 @@ No account. No install. Your island stays saved on this device only.
 | Kaos | Kaos Party | Kaos has a plan. |
 | Indiana Jones | Adventure Party | Everyone gets a treasure. |
 
-Sean's preset is in the repo — load it in the app and add your other islanders as voters.
+Sean's preset is in the repo. Load it in the app and add your other islanders as voters.
 
-## 🎮 How to play
+## How to play
 
 1. **Name your island** and add up to 70 islanders.
 2. **Pick 3 or 4 candidates**, one from each personality family if you can.
-3. **Rank them** — every islander votes, or tap "Fill in my votes for me".
-4. **Count the votes** and see who becomes Mayor (or President, Prime Minister, Leader, Captain — you choose the title).
+3. **Rank them.** Every islander votes, or tap "Fill in my votes for me".
+4. **Count the votes** and see who becomes Mayor (or President, Prime Minister, Leader, Captain, you choose the title).
 
-## 🗳️ How voting works
+## How voting works
 
 Rank every candidate from favourite to least favourite. A candidate needs more than half the counted votes to win. If nobody has it, the lowest candidate drops out and their votes move to each voter's next choice, then count again.
 
-**Ties:** if candidates tie for last, the one who was lowest in an earlier round drops out first. If they are still tied, you choose — or decide by lot. The final head-to-head between the last two is always shown, like the Victorian Electoral Commission's full count in the 2026 state election.
+**Ties:** if candidates tie for last, the one who was lowest in an earlier round drops out first. If they are still tied, you choose, or decide by lot. The final head-to-head between the last two is always shown, like the Victorian Electoral Commission's full count in the 2026 state election.
 
-## ✨ Features
+## Features
 
-| | |
-|---|---|
-| ✅ | 3 or 4 candidates, with a winner title you choose |
-| ✅ | Preferential count, round by round, with bar charts |
-| ✅ | Tie look-back, your choice, or decide by lot |
-| ✅ | Final head-to-head, always shown |
-| ✅ | Mii News bulletin generator ("Mayoral Race Heats Up" style) |
-| ✅ | Optional TomodachiShare link per Mii — see below |
-| ✅ | Demo island to try it instantly |
-| ✅ | Save / load / share in plain words, no jargon |
-| ✅ | Mobile friendly, big buttons, hand-drawn pictures only |
+- 3 or 4 candidates, with a winner title you choose
+- Preferential count, round by round, with bar charts
+- Tie look-back, your choice, or decide by lot
+- Final head-to-head, always shown
+- Mii News bulletin generator ("Mayoral Race Heats Up" style)
+- Optional TomodachiShare link per Mii, see below
+- Demo island to try it instantly
+- Save, load and share in plain words, no jargon
+- Mobile friendly, big buttons, hand-drawn pictures only
 
-## 🔗 TomodachiShare links
+## Layout
+
+The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library with no build step. It provides the grid and form system the page is built on: Pico's `.grid` class for equal columns, and its consistent form controls. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
+
+Pico is loaded from the jsDelivr CDN in `index.html`:
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+```
+
+**Offline:** if the CDN is unavailable, the site still works. `styles.css` re-declares the same `.grid` and `.cols-2`, `.cols-3`, `.cols-4` utilities and the same form styling, so the layout is identical without Pico. Only Pico's finer form polish is lost. The hand-coded SVG icons and the count logic do not depend on Pico at all.
+
+## TomodachiShare links
 
 Add a link to a Mii's page on [tomodachishare.com](https://tomodachishare.com) and the app shows a "View on TomodachiShare" link next to them.
 
-Honest limit: TomodachiShare has no public API, so the site can't pull a design from a page link. A direct picture link works — the app shows that picture instead of the drawn face, and falls back to the drawn face if it won't load.
+Honest limit: TomodachiShare has no public API, so the site can't pull a design from a page link. A direct picture link works. The app shows that picture instead of the drawn face, and falls back to the drawn face if it won't load.
 
-## 💻 Hosting
+## Hosting
 
 ### GitHub Pages
 
 1. Upload the files to a repo.
-2. Go to **Settings → Pages**, choose **Deploy from a branch**, `main`, `/ (root)`, then **Save**.
+2. Go to Settings, then Pages, choose Deploy from a branch, `main`, `/ (root)`, then Save.
 3. Wait a minute, then open your Pages link.
 
 ### Apache
@@ -76,7 +88,7 @@ sudo chown -R www-data:www-data /var/www/html/tomodachi-life-the-political-life
 curl -I http://localhost/tomodachi-life-the-political-life/
 ```
 
-No PHP, Node or database needed. Don't forget `.htaccess` — it starts with a dot, so it's easy to miss.
+No PHP, Node or database needed. Don't forget `.htaccess`. It starts with a dot, so it's easy to miss.
 
 ### Run it locally
 
@@ -88,22 +100,24 @@ python3 -m http.server
 
 Then open <http://localhost:8000>.
 
-## 📁 Files
+## Files
 
 | File | What it is |
 |---|---|
 | `index.html` | The page |
-| `styles.css` | The game-style look |
+| `styles.css` | The game-style look, and the offline grid fallback |
 | `app.js` | All the logic |
 | `.htaccess` | Apache settings |
 | `.nojekyll` | Tells GitHub Pages not to use Jekyll |
 
-## 🙌 Credits
+## Credits
 
 **Made for Fans of Tomodachi Life**
 
+This site was made in collaboration with Muse.
+
 - [GitHub](https://github.com/sjlua) · [sjlua.dev](https://sjlua.dev) · [LinkedIn](https://linkedin.com/in/sjlua) · [Threads](https://www.threads.com/@sjlua.dev) · [Email](mailto:seanjlua10@gmail.com)
 
-## ⚠️ Fan-made
+## Fan-made
 
-A fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation or endorsement. All pictures are hand-drawn in code — no photos, no AI pictures, no Nintendo art.
+A fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation or endorsement. All pictures are hand-drawn in code. No photos, no AI pictures, no Nintendo art.

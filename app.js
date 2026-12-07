@@ -478,11 +478,9 @@
     var parked = $('parkedNote');
     if (state.candidateCount === 3 && state.parkedCandidateIds.length > 0) {
       var parkedMii = islanderById(state.parkedCandidateIds[0]);
-      parked.hidden = false;
       parked.textContent = 'Parked, not deleted: ' + (parkedMii ? parkedMii.name : 'a candidate') + ' is sitting out while you run a 3-candidate race. Switch back to 4 candidates to restore them.';
     } else {
-      parked.hidden = true;
-      parked.textContent = '';
+      parked.textContent = 'Switching to 3 parks the 4th candidate. It is not deleted.';
     }
     var intro = $('candidateIntro');
     if (intro) intro.textContent = 'Choose ' + electionSize() + ' islanders to run. For the fairest preferential race, pick one from each personality family.';
@@ -664,17 +662,17 @@
       var pref = state.preferences[voter.id] || [];
       while (pref.length < n) pref.push('');
       var isCandidateVoter = voter.isCandidate;
-      var meta = miiPhotoHTML(voter, 'small') +
+      var meta = '<div class="voter-head">' + miiPhotoHTML(voter, 'small') +
         '<div class="meta"><strong>' + escapeHtml(voter.name) + '</strong>' + shareLinkHTML(voter) +
         (isCandidateVoter ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate, votes self first</span>' : '') +
-        '<br><span class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[voter.family] || '') + '">' + familyIcon(voter.family) + ' ' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + '</span> &middot; Level ' + voter.level + '</span></div>';
+        '<br><span class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[voter.family] || '') + '">' + familyIcon(voter.family) + ' ' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + '</span> &middot; Level ' + voter.level + '</span></div></div>';
       var grid = document.createElement('div');
-      grid.className = 'pref-grid pref-grid-' + n;
+      grid.className = 'pref-grid grid cols-' + n;
       ['1st', '2nd', '3rd', '4th'].slice(0, n).forEach(function (labelText, pos) {
         var field = document.createElement('div');
         field.className = 'pref-field';
         var label = document.createElement('label');
-        label.textContent = labelText + ' preference';
+        label.textContent = labelText;
         label.setAttribute('for', 'pref-' + voter.id + '-' + pos);
         var select = document.createElement('select');
         select.id = 'pref-' + voter.id + '-' + pos;
@@ -758,7 +756,7 @@
 
     count.rounds.forEach(function (round) {
       html += '<h3>Round ' + round.round + '</h3>';
-      html += '<table><thead><tr><th>Candidate</th><th>Party</th><th class="num">Votes</th><th class="num">Share</th><th>Status</th></tr></thead><tbody>';
+      html += '<div class="table-scroll"><table><thead><tr><th>Candidate</th><th>Party</th><th class="num">Votes</th><th class="num">Share</th><th>Status</th></tr></thead><tbody>';
       round.remaining.forEach(function (id) {
         var votes = round.counts[id] || 0;
         var pct = count.formal ? ((votes / count.formal) * 100).toFixed(1) : '0.0';
@@ -767,7 +765,7 @@
         else if (round.eliminated === id) status = 'Eliminated';
         html += '<tr class="' + (round.winner === id ? 'winner' : '') + '"><td>' + escapeHtml(islanderById(id) ? islanderById(id).name : id) + '</td><td>' + escapeHtml(partyFor(id).name || 'No party name') + '</td><td class="num">' + votes + '</td><td class="num">' + pct + '%</td><td>' + status + '</td></tr>';
       });
-      html += '</tbody></table>';
+      html += '</tbody></table></div>';
       // Bar chart for this round.
       var colours = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
       round.remaining.forEach(function (id, i) {
@@ -796,6 +794,8 @@
       var tieHead = document.createElement('p');
       tieHead.innerHTML = '<strong>Tie-breaker, round ' + count.tie.round + ':</strong>';
       tieBox.appendChild(tieHead);
+      var tieActions = document.createElement('div');
+      tieActions.className = 'tie-actions';
       count.tie.candidates.forEach(function (id) {
         var btn = document.createElement('button');
         btn.type = 'button';
@@ -806,27 +806,8 @@
           save();
           runCount();
         });
-        tieBox.appendChild(btn);
-        tieBox.appendChild(document.createTextNode(' '));
+        tieActions.appendChild(btn);
       });
-      if (isFinal) {
-        var winHead = document.createElement('p');
-        winHead.textContent = 'Or pick the winner directly:';
-        tieBox.appendChild(winHead);
-        count.tie.candidates.forEach(function (id) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'btn btn-small';
-          btn.textContent = 'Pick ' + candidateLabel(id) + ' as winner';
-          btn.addEventListener('click', function () {
-            state.tieBreaks[String(count.tie.round)] = { winner: id };
-            save();
-            runCount();
-          });
-          tieBox.appendChild(btn);
-          tieBox.appendChild(document.createTextNode(' '));
-        });
-      }
       var lotBtn = document.createElement('button');
       lotBtn.type = 'button';
       lotBtn.className = 'btn btn-small btn-secondary';
@@ -837,7 +818,28 @@
         save();
         runCount();
       });
-      tieBox.appendChild(lotBtn);
+      tieActions.appendChild(lotBtn);
+      tieBox.appendChild(tieActions);
+      if (isFinal) {
+        var winHead = document.createElement('p');
+        winHead.textContent = 'Or pick the winner directly:';
+        tieBox.appendChild(winHead);
+        var winActions = document.createElement('div');
+        winActions.className = 'tie-actions';
+        count.tie.candidates.forEach(function (id) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-small';
+          btn.textContent = 'Pick ' + candidateLabel(id) + ' as winner';
+          btn.addEventListener('click', function () {
+            state.tieBreaks[String(count.tie.round)] = { winner: id };
+            save();
+            runCount();
+          });
+          winActions.appendChild(btn);
+        });
+        tieBox.appendChild(winActions);
+      }
     }
 
     if (count.status === 'done' && count.winner) {
@@ -846,9 +848,10 @@
       var title = winnerTitle();
       var island = state.islandName || 'the island';
       html += '<div class="winner-banner">' + trophySVG() +
-        (winner ? miiPhotoHTML(winner, 'large') : '') + (winner ? shareLinkHTML(winner) : '') +
-        '<h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
-        '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p></div>';
+        (winner ? miiPhotoHTML(winner, 'large') : '') +
+        '<div class="winner-text"><h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
+        '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p>' +
+        (winner ? shareLinkHTML(winner) : '') + '</div></div>';
       html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> (' + escapeHtml(title) + ' of ' + escapeHtml(island) + ', ' + escapeHtml(winnerParty.name || 'No party name') + '). ' +
         (winnerParty.slogan ? '“' + escapeHtml(winnerParty.slogan) + '” ' : '') +
         (winnerParty.pledge ? 'Pledge: ' + escapeHtml(winnerParty.pledge) + '.' : '') + '</p>';
