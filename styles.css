@@ -79,6 +79,10 @@ main { padding: var(--s3) 0 var(--s4); }
      width, and the three share actions would be 180px each. */
   .dual-panes .preset-grid { grid-template-columns: 1fr; }
   .dual-panes .share-grid { grid-template-columns: 1fr; }
+  /* In a half-width pane, four preference selects in one row are
+     about 130px each, so even "Choose" gets cut off. Two by two
+     gives each select about 280px, room for "Choose" and full names. */
+  .dual-panes .pref-grid { grid-template-columns: repeat(2, 1fr); }
   .dual-panes .bar-row { grid-template-columns: 120px 1fr 60px; }
   .dual-panes .winner-banner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
   .dual-panes .winner-banner .trophy-svg { width: 150px; height: 120px; }
@@ -314,6 +318,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 12px;
+  align-items: start;
 }
 .islander-item {
   border: 2px solid var(--line-soft);
@@ -321,13 +326,16 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   padding: 14px;
   background: #fff;
   box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
-  display: grid;
-  grid-template-columns: 88px 1fr;
-  gap: 12px;
-  align-items: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
-.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.islander-item .actions { grid-column: 1 / -1; display: flex; gap: var(--s1); flex-wrap: wrap; }
+.islander-head { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.islander-item .meta > * { margin: 0; }
+.islander-personality { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.islander-item .hint { margin: 0; }
+.islander-item .actions { display: flex; gap: var(--s1); flex-wrap: wrap; }
 
 .candidate-picker { gap: 12px; }
 .candidate-row {
@@ -377,11 +385,13 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 }
 .pref-grid .pref-field { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pref-grid label { font-size: 0.85rem; white-space: nowrap; }
-.pref-grid select { width: 100%; }
+.pref-grid select { width: 100%; padding: 0 34px 0 12px; }
 
-/* Personality tag pills */
+/* Personality tag pills: sized to their text, never clipped.
+   No white-space: nowrap here: a nowrap pill wider than its column
+   overflows and gets cut off at the card edge. Pills wrap only as a
+   last resort on very narrow screens. */
 .tag {
-  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 4px;

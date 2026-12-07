@@ -498,12 +498,13 @@
       div.className = 'islander-item';
       var isDemo = m.name.indexOf('Demo ') === 0;
       div.innerHTML =
-        miiPhotoHTML(m, 'large') +
+        '<div class="islander-head">' + miiPhotoHTML(m, 'large') +
         '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong>' + shareLinkHTML(m) +
         (isDemo ? ' <span class="tag tag-demo">DEMO</span>' : '') +
         (m.isCandidate ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
-        '<br><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span> &middot; Level ' + m.level +
-        (m.notes ? '<br><span class="hint">' + escapeHtml(m.notes) + '</span>' : '') + '</div>' +
+        '</div></div>' +
+        '<div class="islander-personality"><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span><span> &middot; Level ' + m.level + '</span></div>' +
+        (m.notes ? '<p class="hint">' + escapeHtml(m.notes) + '</p>' : '') +
         '<div class="actions">' +
         '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '">' + icon('edit', 'icon-small') + ' Edit</button>' +
         '<button type="button" class="btn btn-danger btn-small" data-delete="' + m.id + '">' + icon('trash', 'icon-small') + ' Delete</button>' +
