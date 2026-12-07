@@ -32,7 +32,7 @@ The demo island is built in. Tap "Load demo island" in the app to try it instant
 
 1. **Name your island** and add up to 70 islanders.
 2. **Pick 3 or 4 candidates**, one from each personality family if you can.
-3. **Rank them.** Every islander votes, or tap "Fill in my votes for me".
+3. **Rank them.** Every islander votes, or tap "Fill in my votes for me", which scores each candidate by personality family, level and a seeded random nudge, so voters with the same personality do not all vote alike.
 4. **Count the votes** and see who becomes Mayor (or President, Prime Minister, Leader, Captain, you choose the title).
 5. **Run another election** from the Elections panel in the sidebar. Your islanders stay the same; each election has its own candidates, parties, votes and winner.
 
