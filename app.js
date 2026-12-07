@@ -69,7 +69,7 @@
       '<path d="M70 20h60v38a30 30 0 0 1-60 0V20z" fill="#ffd94d"/>' +
       '<path d="M70 30H48a12 12 0 0 0 12 24h10M130 30h22a12 12 0 0 1-12 24h-10"/>' +
       '<path d="M100 88v18M78 128h44M88 106h24" stroke-width="5"/>' +
-      '<path d="m88 42 4 8 9 1-6 6 2 9-9-5-9 5 2-9-6-6 9-1 4-8z" fill="#ff8c1a" stroke="none"/>' +
+      '<path d="m100 30 4 8 9 1-6 6 2 9-9-5-9 5 2-9-6-6 9-1 4-8z" fill="#ff8c1a" stroke="none"/>' +
       '<rect x="128" y="96" width="56" height="40" rx="6" fill="#ffffff"/><rect x="122" y="88" width="68" height="12" rx="4" fill="#0f766e"/>' +
       '<path d="m140 120 6 6 12-12" stroke="#2e7d32" stroke-width="5" stroke-linecap="round"/></g></svg>';
   }
@@ -348,6 +348,7 @@
   var state = load();
   var editingId = null;
   var showingResults = false;
+  var showingVotes = false;
 
   function load() {
     try {
@@ -385,7 +386,8 @@
       tieBreaks: {},
       lastCount: null,
       winnerTitle: 'Mayor',
-      newsText: ''
+      newsText: '',
+      autoFillDone: false
     };
   }
 
@@ -404,7 +406,8 @@
       tieBreaks: e.tieBreaks && typeof e.tieBreaks === 'object' ? e.tieBreaks : {},
       lastCount: e.lastCount && typeof e.lastCount === 'object' ? e.lastCount : null,
       winnerTitle: typeof e.winnerTitle === 'string' && e.winnerTitle.trim() ? e.winnerTitle.trim().slice(0, 40) : 'Mayor',
-      newsText: typeof e.newsText === 'string' ? e.newsText : ''
+      newsText: typeof e.newsText === 'string' ? e.newsText : '',
+      autoFillDone: e.autoFillDone === true
     };
   }
 
@@ -633,6 +636,8 @@
         note.textContent = states[m].locked ? states[m].lockText : '';
       }
     }
+    var sidebarVr = $('sidebarViewResults');
+    if (sidebarVr) sidebarVr.hidden = !e.lastCount || countAnimating();
     var status = $('stepNavStatus');
     if (status) status.textContent = (state.islandName || 'Unnamed Island') + ' · ' + state.islanders.length + ' islanders · ' + e.name;
     renderElectionHub();
@@ -675,9 +680,21 @@
     return null;
   }
 
+  function showVotesPage() {
+    if (!activeElection() || candidates().length !== electionSize()) return;
+    showingVotes = true;
+    showingResults = false;
+    document.querySelectorAll('.step-content > section.card:not(#votesPage)').forEach(function (s) { s.hidden = true; });
+    $('votesPage').hidden = false;
+    $('votesPage').scrollIntoView();
+    var votesHeading = document.getElementById('votes-heading');
+    if (votesHeading) votesHeading.focus();
+  }
+
   function showResultsPage() {
-    if (!activeElection() || !activeElection().lastCount) return;
+    if (!activeElection() || !activeElection().lastCount || countAnimating()) return;
     showingResults = true;
+    showingVotes = false;
     renderResultsPage();
     document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = true; });
     $('resultsPage').hidden = false;
@@ -688,8 +705,10 @@
 
   function showSetup() {
     showingResults = false;
+    showingVotes = false;
     document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = false; });
     $('resultsPage').hidden = true;
+    $('votesPage').hidden = true;
     var firstHeading = document.querySelector('#step-1 h2');
     if (firstHeading) firstHeading.focus();
   }
@@ -715,7 +734,7 @@
     if (count.status === 'done' && count.winner) {
       var winner = islanderById(count.winner);
       var winnerParty = partyFor(count.winner);
-      html += '<div class="winner-banner">' + trophySVG() + (winner ? miiPhotoHTML(winner, 'large') : '') +
+      html += '<div class="winner-banner"' + winnerBannerStyle(winnerParty) + '>' + trophySVG() + (winner ? miiPhotoHTML(winner, 'large') : '') +
         '<div class="winner-text"><p class="elected-tag">Elected</p><h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
         '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p>' +
         (winnerParty.name ? '<p>' + escapeHtml(winnerParty.name) + '</p>' : '') + '</div></div>';
@@ -782,6 +801,41 @@
 
   function uid() {
     return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  /* Slogan and pledge wording. The slogan is shown in quotes on its
+     own line, so it is written like a sentence: capital first letter,
+     full stop at the end. The pledge is also shown on its own line
+     ("Pledge: ...") and inside a sentence in Mii News ("...give
+     everyone <pledge>"), so it is written as a thing to give everyone,
+     lower-case first letter and no full stop. These helpers make every
+     use follow those rules even if the typed text does not. */
+  function withFullStop(s) {
+    s = (s || '').trim();
+    if (!s) return '';
+    return (/[.!?]$/.test(s)) ? s : s + '.';
+  }
+  function asSentenceFragment(s) {
+    s = (s || '').trim().replace(/[.!?]+$/, '');
+    if (!s) return '';
+    return s.charAt(0).toLowerCase() + s.slice(1);
+  }
+
+  /* Ink colour (dark or white) that stays readable on a party colour,
+     used for the winner banner when it takes the winning party's colour. */
+  function contrastInk(hex) {
+    var m = /^#([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return '#1c1c1c';
+    var r = parseInt(m[1].slice(0, 2), 16) / 255, g = parseInt(m[1].slice(2, 4), 16) / 255, b = parseInt(m[1].slice(4, 6), 16) / 255;
+    function lin(c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
+    var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return lum > 0.4 ? '#1c1c1c' : '#ffffff';
+  }
+  function winnerBannerStyle(party) {
+    var colour = (party && party.colour) || '#0f766e';
+    var ink = contrastInk(colour);
+    var tagBg = ink === '#ffffff' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.45)';
+    return ' style="--winner-bg:' + escapeHtml(colour) + ';--winner-ink:' + ink + ';--winner-tag-bg:' + tagBg + '"';
   }
 
   function escapeHtml(s) {
@@ -974,6 +1028,7 @@
       activeElection().preferences[voter.id] = ranked.map(function (c) { return c.id; });
     });
     activeElection().tieBreaks = {};
+    activeElection().autoFillDone = true;
     save();
     return true;
   }
@@ -1053,11 +1108,11 @@
       var isDemo = m.name.indexOf('Demo ') === 0;
       div.innerHTML =
         '<div class="islander-head">' + miiPhotoHTML(m, 'large') +
-        '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong>' + shareLinkHTML(m) +
+        '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong><span class="islander-level">Level ' + m.level + '</span>' + shareLinkHTML(m) +
         (isDemo ? ' <span class="tag tag-demo">DEMO</span>' : '') +
         ((activeElection().candidateIds.indexOf(m.id) !== -1) ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
         '</div></div>' +
-        '<div class="islander-personality"><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span><span> &middot; Level ' + m.level + '</span></div>' +
+        '<div class="islander-personality"><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span></div>' +
         (m.notes ? '<p class="hint">' + escapeHtml(m.notes) + '</p>' : '') +
         '<div class="actions">' +
         '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '" aria-label="Edit ' + escapeHtml(m.name) + '">' + icon('edit', 'icon-small') + ' Edit</button>' +
@@ -1195,6 +1250,22 @@
 
   }
 
+  /* Live preview inside the slogan/pledge tooltips, so the writer sees
+     exactly how each one will appear. */
+  function updatePartyTip(card, cand) {
+    var party = partyFor(cand.id);
+    var sp = card.querySelector('#slogan-preview-' + cand.id);
+    if (sp) sp.textContent = '\u201c' + ((party.slogan || '').trim() || 'More fun, less fuss.') + '\u201d';
+    var pp = card.querySelector('#pledge-preview-' + cand.id);
+    if (pp) pp.textContent = 'Pledge: ' + withFullStop((party.pledge || '').trim() || 'free pizza for everyone on Fridays');
+    var np = card.querySelector('#pledge-news-preview-' + cand.id);
+    if (np) np.textContent = '\u2026give everyone ' + asSentenceFragment((party.pledge || '').trim() || 'free pizza for everyone on Fridays') + '\u2026';
+  }
+  function closePartyTips() {
+    document.querySelectorAll('.tip-bubble').forEach(function (b) { b.hidden = true; });
+    document.querySelectorAll('.tip-btn').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+  }
+
   function renderParties() {
     var grid = $('partyEditor');
     grid.innerHTML = '';
@@ -1213,12 +1284,28 @@
         '<input id="party-name-' + cand.id + '" type="text" maxlength="60" value="' + escapeHtml(party.name) + '" placeholder="e.g. The Fun Party">' +
         '<label for="party-colour-' + cand.id + '">Party colour</label>' +
         '<div class="colour-field" id="party-colour-wrap-' + cand.id + '"><input id="party-colour-' + cand.id + '" class="colour-swatch" type="color" value="' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '" aria-label="Party colour for ' + escapeHtml(cand.name) + '" aria-describedby="party-colour-value-' + cand.id + '"><span class="colour-value" id="party-colour-value-' + cand.id + '">' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '</span></div>' +
-        '<label for="party-slogan-' + cand.id + '">Slogan for ' + escapeHtml(cand.name) + '</label>' +
+        '<div class="field-label-row"><label for="party-slogan-' + cand.id + '">Slogan for ' + escapeHtml(cand.name) + '</label>' +
+        '<button type="button" class="tip-btn" aria-expanded="false" aria-controls="tip-slogan-' + cand.id + '" aria-label="How the slogan is used">?</button></div>' +
+        '<div class="tip-bubble" id="tip-slogan-' + cand.id + '" hidden><p><strong>How it is used:</strong> Your slogan is shown in quotes, on its own line, next to the winner and in the news bulletin.</p><p>Write it like a sentence: start with a capital letter and end with a full stop.</p><p class="tip-preview">Shown as: <span id="slogan-preview-' + cand.id + '"></span></p></div>' +
         '<input id="party-slogan-' + cand.id + '" type="text" maxlength="100" value="' + escapeHtml(party.slogan) + '" placeholder="e.g. More fun, less fuss.">' +
-        '<label for="party-pledge-' + cand.id + '">Pledge for ' + escapeHtml(cand.name) + '</label>' +
+        '<div class="field-label-row"><label for="party-pledge-' + cand.id + '">Pledge for ' + escapeHtml(cand.name) + '</label>' +
+        '<button type="button" class="tip-btn" aria-expanded="false" aria-controls="tip-pledge-' + cand.id + '" aria-label="How the pledge is used">?</button></div>' +
+        '<div class="tip-bubble" id="tip-pledge-' + cand.id + '" hidden><p><strong>How it is used:</strong> Your pledge is shown on its own line, and inside a sentence in Mii News.</p><p>Write it as a thing to give everyone, starting with a lower-case letter and no full stop at the end.</p><p class="tip-preview"><span id="pledge-preview-' + cand.id + '"></span></p><p class="tip-preview">In Mii News: <span id="pledge-news-preview-' + cand.id + '"></span></p></div>' +
         '<input id="party-pledge-' + cand.id + '" type="text" maxlength="140" value="' + escapeHtml(party.pledge) + '" placeholder="e.g. Free pizza for everyone on Fridays">';
       grid.appendChild(card);
       card.querySelector('#party-name-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].name = e.target.value; save(); renderHeader(); renderStepNav(); });
+      updatePartyTip(card, cand);
+      card.querySelectorAll('.tip-btn').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var bubble = card.querySelector('#' + btn.getAttribute('aria-controls'));
+          var willOpen = bubble.hidden;
+          document.querySelectorAll('.tip-bubble').forEach(function (b) { b.hidden = true; });
+          document.querySelectorAll('.tip-btn').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
+          bubble.hidden = !willOpen;
+          btn.setAttribute('aria-expanded', String(willOpen));
+        });
+      });
       var colourInput = card.querySelector('#party-colour-' + cand.id);
       colourInput.addEventListener('input', function (e) {
         ensureParty(cand.id, i);
@@ -1236,8 +1323,8 @@
         if (e.target === colourInput) return;
         if (colourInput.showPicker) colourInput.showPicker(); else colourInput.click();
       });
-      card.querySelector('#party-slogan-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].slogan = e.target.value; save(); });
-      card.querySelector('#party-pledge-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].pledge = e.target.value; save(); });
+      card.querySelector('#party-slogan-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].slogan = e.target.value; save(); updatePartyTip(card, cand); });
+      card.querySelector('#party-pledge-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].pledge = e.target.value; save(); updatePartyTip(card, cand); });
     });
   }
 
@@ -1251,7 +1338,13 @@
     var cands = candidates();
     var n = electionSize();
     $('voterEmpty').hidden = cands.length === n;
+    $('editVotes').disabled = cands.length !== n;
     if (cands.length !== n) return;
+    /* Votes are filled in by default the first time voters are ready.
+       After that, rankings the user made stand: auto-fill never runs
+       again on its own, so a manual ranking is never overwritten. Use
+       "Fill in my votes for me" on the votes page to re-fill. */
+    if (!activeElection().autoFillDone && ballotsFromState().ballots.length === 0) autoFillPreferences();
     sortedIslanders().forEach(function (voter) {
       var div = document.createElement('div');
       div.className = 'voter-item';
@@ -1318,6 +1411,66 @@
     el.textContent = formal + ' of ' + total + ' people have voted so far. ' + (result.informal ? result.informal + ' vote' + (result.informal === 1 ? '' : 's') + ' didn\'t count, because the ranking was incomplete or had a repeat.' : 'Every vote counted.');
   }
 
+  /* ---------- Count display: the count is computed at once, then
+     revealed round by round on a timer, like a real count. The timer
+     runs 30 seconds for a landslide to 4 minutes for the closest race
+     (a tie), based on the final head-to-head margin. */
+  var countAnim = null;
+  function countAnimating() { return !!countAnim; }
+  function stopCountAnimation() {
+    if (countAnim && countAnim.timer) clearInterval(countAnim.timer);
+    countAnim = null;
+  }
+  function countDurationMs(count) {
+    var margin = 0;
+    var last = count.rounds && count.rounds[count.rounds.length - 1];
+    if (last && last.remaining && last.remaining.length === 2) {
+      var x = last.counts[last.remaining[0]] || 0, y = last.counts[last.remaining[1]] || 0;
+      margin = Math.abs(x - y) / (count.formal || 1);
+    }
+    var closeness = 1 - Math.min(margin, 0.5) / 0.5;
+    return Math.round((30 + closeness * 210) * 1000);
+  }
+  function fmtCountTime(ms) {
+    var s = Math.round(ms / 1000);
+    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }
+  function startCountAnimation(count) {
+    stopCountAnimation();
+    if (!count || !count.rounds || !count.rounds.length) return;
+    countAnim = { electionId: activeElection().id, totalMs: countDurationMs(count), startedAt: Date.now(), timer: null };
+    countAnim.timer = setInterval(tickCountAnimation, 250);
+  }
+  function skipCountAnimation() {
+    if (!countAnim) return;
+    stopCountAnimation();
+    renderCountResults();
+    renderStepNav();
+  }
+  function tickCountAnimation() {
+    if (!countAnim) return;
+    var e = activeElection();
+    var count = e && e.lastCount;
+    if (!count || e.id !== countAnim.electionId) { stopCountAnimation(); renderCountResults(); return; }
+    var elapsed = Date.now() - countAnim.startedAt;
+    var total = countAnim.totalMs;
+    var rounds = count.rounds.length;
+    var slice = total / Math.max(rounds, 1);
+    var revealed = Math.min(rounds, Math.floor(elapsed / slice));
+    var finished = elapsed >= total;
+    if (finished) revealed = rounds;
+    var fill = document.getElementById('countBarFill');
+    if (fill) fill.style.width = Math.min(100, (elapsed / total) * 100) + '%';
+    var txt = document.getElementById('countProgressText');
+    if (txt) txt.textContent = finished ? 'Done.' : 'Round ' + Math.min(revealed + 1, rounds) + ' of ' + rounds + '.';
+    var time = document.getElementById('countProgressTime');
+    if (time) time.textContent = fmtCountTime(elapsed) + ' of ' + fmtCountTime(total);
+    document.querySelectorAll('#countResults .count-round').forEach(function (div) {
+      if (Number(div.getAttribute('data-round')) < revealed) div.hidden = false;
+    });
+    if (finished) { stopCountAnimation(); renderCountResults(); renderStepNav(); }
+  }
+
   /* ---------- Count display ---------- */
   function runCount() {
     var cands = candidates();
@@ -1334,6 +1487,8 @@
     var count = countPreferential(result.ballots, activeElection().candidateIds, activeElection().tieBreaks);
     activeElection().lastCount = count;
     save();
+    if (showingResults) showSetup();
+    startCountAnimation(count);
     renderCountResults();
     renderStepNav();
   }
@@ -1344,7 +1499,7 @@
     tieBox.hidden = true;
     tieBox.innerHTML = '';
     var vr = $('viewResults');
-    if (vr) vr.hidden = !activeElection().lastCount;
+    if (vr) vr.hidden = !activeElection().lastCount || countAnimating();
     var countStatus = $('countStatus');
     if (!activeElection().lastCount) { box.innerHTML = ''; if (countStatus) countStatus.textContent = ''; return; }
     var count = activeElection().lastCount;
@@ -1354,8 +1509,18 @@
     }
     var html = '';
     html += '<p><strong>Votes counted:</strong> ' + count.formal + ' &middot; <strong>Votes that didn\'t count:</strong> ' + count.informal + '. To win, a candidate needs more than half the counted votes: more than ' + (count.formal / 2) + ' votes.</p>';
+    var animating = countAnimating() && countAnim.electionId === activeElection().id;
+    var revealed = Infinity;
+    if (animating) {
+      var sliceMs = countAnim.totalMs / Math.max(count.rounds.length, 1);
+      revealed = Math.min(count.rounds.length, Math.floor((Date.now() - countAnim.startedAt) / sliceMs));
+      html += '<div class="count-progress" role="status"><p><strong>Counting the votes…</strong> <span id="countProgressText">Round 1 of ' + count.rounds.length + '.</span></p>' +
+        '<div class="count-bar" role="progressbar" aria-label="Count progress"><div class="count-bar-fill" id="countBarFill" style="width:0%"></div></div>' +
+        '<p class="hint"><span id="countProgressTime">0:00 of ' + fmtCountTime(countAnim.totalMs) + '</span> <button type="button" id="skipCount" class="btn btn-small btn-secondary">Skip to the result</button></p></div>';
+    }
 
-    count.rounds.forEach(function (round) {
+    count.rounds.forEach(function (round, idx) {
+      html += '<div class="count-round" data-round="' + idx + '"' + (idx < revealed ? '' : ' hidden') + '>';
       html += '<h3>Round ' + round.round + '</h3>';
       html += '<div class="table-scroll"><table><thead><tr><th scope="col">Candidate</th><th scope="col">Party</th><th scope="col" class="num">Votes</th><th scope="col" class="num">Share</th><th scope="col">Status</th></tr></thead><tbody>';
       round.remaining.forEach(function (id) {
@@ -1383,6 +1548,7 @@
           (round.eliminatedBy === 'lookback' ? ' (they had the fewest votes in an earlier round, so they drop out first)' : round.eliminatedBy === 'choice' ? ' (you picked them to drop out)' : '') +
           '. Their ballots move to the next available preference.</p>';
       }
+      html += '</div>';
     });
 
     if (count.status === 'tie' && count.tie) {
@@ -1444,18 +1610,19 @@
     }
 
     if (count.status === 'done' && count.winner) {
+      html += '<div class="count-finish"' + (revealed < count.rounds.length ? ' hidden' : '') + '>';
       var winner = islanderById(count.winner);
       var winnerParty = partyFor(count.winner);
       var title = winnerTitle();
       var island = state.islandName || 'the island';
-      html += '<div class="winner-banner">' + trophySVG() +
+      html += '<div class="winner-banner"' + winnerBannerStyle(winnerParty) + '>' + trophySVG() +
         (winner ? miiPhotoHTML(winner, 'large') : '') +
         '<div class="winner-text"><h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
         '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p>' +
         (winner ? shareLinkHTML(winner) : '') + '</div></div>';
       html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> (' + escapeHtml(title) + ' of ' + escapeHtml(island) + ', ' + escapeHtml(winnerParty.name || 'No party name') + '). ' +
         (winnerParty.slogan ? '“' + escapeHtml(winnerParty.slogan) + '” ' : '') +
-        (winnerParty.pledge ? 'Pledge: ' + escapeHtml(winnerParty.pledge) + '.' : '') + '</p>';
+        (winnerParty.pledge ? 'Pledge: ' + escapeHtml(withFullStop(winnerParty.pledge)) : '') + '</p>';
       // Final head-to-head: always shown, even if the winner already had
       // more than half the votes in an earlier round (VEC full distribution).
       var tcp = count.tcp;
@@ -1471,8 +1638,14 @@
             return escapeHtml(candidateLabel(id)) + ' ' + v + ' (' + pct + '%)';
           }).join(' vs ') + '.</p>';
       }
+      html += '</div>';
     }
     box.innerHTML = html;
+    if (animating) {
+      var skipBtn = $('skipCount');
+      if (skipBtn) skipBtn.addEventListener('click', skipCountAnimation);
+      tickCountAnimation();
+    }
     if (countStatus) {
       var winnerName = count.winner ? candidateLabel(count.winner) : null;
       countStatus.textContent = count.status === 'tie'
@@ -1503,13 +1676,13 @@
     lines.push('');
     cands.forEach(function (c) {
       var p = partyFor(c.id);
-      lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan ? '“' + p.slogan + '” ' : '') + (p.pledge ? 'Pledge: ' + p.pledge + '.' : 'No pledge yet.'));
+      lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan ? '“' + p.slogan + '” ' : '') + (p.pledge ? 'Pledge: ' + withFullStop(p.pledge) : 'No pledge yet.'));
     });
     lines.push('');
     var first = cands[0];
     var firstParty = partyFor(first.id);
-    lines.push(first.name + ' is gathering strong support from younger voters, thanks in large part to the campaign pledge to give everyone ' + (firstParty.pledge || 'something nice') + '.');
-    lines.push('The other candidates were caught on live microphones saying, "Not bad. I will pledge that too." So, we guess we will all get ' + (firstParty.pledge || 'something nice') + ' no matter who wins?');
+    lines.push(first.name + ' is gathering strong support from younger voters, thanks in large part to the campaign pledge to give everyone ' + (firstParty.pledge ? asSentenceFragment(firstParty.pledge) : 'something nice') + '.');
+    lines.push('The other candidates were caught on live microphones saying, "Not bad. I will pledge that too." So, we guess we will all get ' + (firstParty.pledge ? asSentenceFragment(firstParty.pledge) : 'something nice') + ' no matter who wins?');
     lines.push('');
     lines.push('Whoever wins becomes the ' + title + ' of ' + island + '.');
     lines.push('');
@@ -1545,7 +1718,7 @@
     lines.push('');
     candidates().forEach(function (c) {
       var p = partyFor(c.id);
-      lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan || '') + ' Pledge: ' + (p.pledge || ''));
+      lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan ? '“' + p.slogan + '” ' : '') + 'Pledge: ' + (p.pledge ? withFullStop(p.pledge) : ''));
     });
     lines.push('');
     if (!activeElection().lastCount) { lines.push('No count has been run yet.'); return lines.join('\n'); }
@@ -1611,6 +1784,10 @@
   function init() {
     initTheme();
     fillTypeOptions();
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('.tip-bubble') && !e.target.closest('.tip-btn')) closePartyTips();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePartyTips(); });
     $('newFamily').addEventListener('change', fillTypeOptions);
     $('islanderSort').addEventListener('change', function () {
       state.islanderSort = $('islanderSort').value;
@@ -1724,6 +1901,7 @@
         activeElection().tieBreaks = {};
         activeElection().lastCount = null;
         activeElection().newsText = '';
+        activeElection().autoFillDone = false;
         save(); renderAll(); renderCountResults();
       });
     });
@@ -1740,6 +1918,7 @@
       activeElection().preferences = {};
       activeElection().tieBreaks = {};
       activeElection().lastCount = null;
+      activeElection().autoFillDone = true;
       save(); renderAll(); renderCountResults();
     });
 
@@ -1757,7 +1936,7 @@
     });
 
     /* Save data and Load data at the top of the sidebar do exactly
-       what Save my election and Load a saved election do in step 8. */
+       what Save my progress and Load saved progress do in step 8. */
     $('saveDataTop').addEventListener('click', function () { $('exportJson').click(); });
     $('loadDataTop').addEventListener('click', function () { $('importFile').click(); });
 
@@ -1802,6 +1981,9 @@
     });
     $('viewResults').addEventListener('click', showResultsPage);
     $('backToSetup').addEventListener('click', showSetup);
+    $('sidebarViewResults').addEventListener('click', showResultsPage);
+    $('editVotes').addEventListener('click', showVotesPage);
+    $('backToSteps').addEventListener('click', showSetup);
     document.querySelectorAll('#stepList a').forEach(function (a) {
       a.addEventListener('click', function () { showSetup(); setNavOpen(false); });
     });
