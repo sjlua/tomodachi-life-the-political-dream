@@ -1046,14 +1046,28 @@
         '<label for="party-name-' + cand.id + '">Party name</label>' +
         '<input id="party-name-' + cand.id + '" type="text" maxlength="60" value="' + escapeHtml(party.name) + '" placeholder="e.g. The Fun Party">' +
         '<label for="party-colour-' + cand.id + '">Party colour</label>' +
-        '<input id="party-colour-' + cand.id + '" type="color" value="' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '">' +
+        '<div class="colour-field" id="party-colour-wrap-' + cand.id + '"><input id="party-colour-' + cand.id + '" class="colour-swatch" type="color" value="' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '" aria-label="Party colour"><span class="colour-value" id="party-colour-value-' + cand.id + '">' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '</span></div>' +
         '<label for="party-slogan-' + cand.id + '">Slogan</label>' +
         '<input id="party-slogan-' + cand.id + '" type="text" maxlength="100" value="' + escapeHtml(party.slogan) + '" placeholder="e.g. More fun, less fuss.">' +
         '<label for="party-pledge-' + cand.id + '">Pledge</label>' +
         '<input id="party-pledge-' + cand.id + '" type="text" maxlength="140" value="' + escapeHtml(party.pledge) + '" placeholder="e.g. Free pizza for everyone on Fridays">';
       grid.appendChild(card);
       card.querySelector('#party-name-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].name = e.target.value; save(); renderHeader(); renderStepNav(); });
-      card.querySelector('#party-colour-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].colour = e.target.value; save(); card.style.borderTopColor = e.target.value; });
+      var colourInput = card.querySelector('#party-colour-' + cand.id);
+      colourInput.addEventListener('input', function (e) {
+        ensureParty(cand.id, i);
+        activeElection().parties[cand.id].colour = e.target.value;
+        save();
+        card.style.borderTopColor = e.target.value;
+        var v = card.querySelector('#party-colour-value-' + cand.id);
+        if (v) v.textContent = e.target.value;
+      });
+      /* Tapping anywhere on the field (the chip or the hex value)
+         opens the picker, the way tapping a text input focuses it. */
+      card.querySelector('#party-colour-wrap-' + cand.id).addEventListener('click', function (e) {
+        if (e.target === colourInput) return;
+        if (colourInput.showPicker) colourInput.showPicker(); else colourInput.click();
+      });
       card.querySelector('#party-slogan-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].slogan = e.target.value; save(); });
       card.querySelector('#party-pledge-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].pledge = e.target.value; save(); });
     });
@@ -1385,7 +1399,41 @@
   }
 
   /* ---------- Wire up ---------- */
+  /* ---------- Appearance: Light / Dark / System ----------
+     The setting lives in step 1, Election settings. The choice is
+     saved under its own key so it survives election saves and
+     loads. System follows the device: the bootstrap script in
+     index.html resolves it before first paint, and this listener
+     keeps it in step if the device theme changes while the page
+     is open. */
+  var THEME_KEY = 'tlpl-theme';
+  var themeMedia = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : { matches: false, addEventListener: function () {}, addListener: function () {} };
+  function storedTheme() {
+    try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; }
+  }
+  function applyTheme(mode) {
+    var dark = mode === 'dark' || (mode === 'system' && themeMedia.matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    document.querySelectorAll('input[name="appearance"]').forEach(function (r) { r.checked = r.value === mode; });
+  }
+  function initTheme() {
+    applyTheme(storedTheme());
+    document.querySelectorAll('input[name="appearance"]').forEach(function (radio) {
+      radio.addEventListener('change', function () {
+        if (!radio.checked) return;
+        try { localStorage.setItem(THEME_KEY, radio.value); } catch (e) {}
+        applyTheme(radio.value);
+      });
+    });
+    var onSystemChange = function () { applyTheme(storedTheme()); };
+    if (themeMedia.addEventListener) themeMedia.addEventListener('change', onSystemChange);
+    else if (themeMedia.addListener) themeMedia.addListener(onSystemChange);
+  }
+
   function init() {
+    initTheme();
     fillTypeOptions();
     $('newFamily').addEventListener('change', fillTypeOptions);
 
