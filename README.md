@@ -166,7 +166,7 @@ The preferential count logic in `app.js` is exported for Node (`module.exports`)
 
 The look is modelled on Tomodachi Life's own UI, as seen on the TomodachiShare fan site (tomodachishare.com): a grid of Mii cards on a pale warm cream background, with black text, sky-blue section headers and orange accents. No external fonts, images or logos are used.
 
-**Icons:** one matching inline SVG icon set, defined once in `index.html` — same 24px viewBox, same stroke width (2), round caps and joins, `currentColor` throughout. It is used for all 8 section headers, the main buttons (run count, auto-fill, generate news, export/import, load demo, reset), the personality-family tags (sun for Easy-going, bolt for Energetic, crown for Confident, book for Reserved) and the party cards. Text labels stay next to every icon, and icons are `aria-hidden`, so nothing depends on the icon alone.
+**Icons:** one matching inline SVG icon set, defined once in `index.html` — same 24px viewBox, same stroke width (2), round caps and joins, `currentColor` throughout. It is used for all 8 section headers, the main buttons (run count, auto-fill, generate news, export/import, load demo, reset), the personality-family tags (sun for Easy-going, bolt for Energetic, crown for Confident, book for Reserved), the party cards, and the footer credits links (GitHub, globe for the portfolio, LinkedIn, @ for Threads, envelope for email). Text labels stay next to every icon, and icons are `aria-hidden`, so nothing depends on the icon alone.
 
 **Graphics — all hand-coded SVG, not AI-generated and not Nintendo art:** there are no external image URLs, no photos and no AI-generated images anywhere in the site.
 - A large hero illustration at the top of the page (sun, clouds, houses, ballot box and simple Mii-style faces), drawn as inline SVG in `index.html`.
@@ -175,7 +175,11 @@ The look is modelled on Tomodachi Life's own UI, as seen on the TomodachiShare f
 
 ## Mobile
 
-The layout is responsive, with breakpoints at 768px and 480px. On phones it is a single column: the islander, preset and party grids stack, the voter rows stack, buttons stretch full-width with at least 44px touch targets, tables scroll horizontally instead of overflowing the page, and form fields use a 16px font so iOS does not zoom in on focus.
+The layout is responsive, with breakpoints at 768px and 480px. On phones it is a single column: the islander, preset and party grids stack, the voter rows stack, buttons stretch full-width with at least 44px touch targets, tables scroll horizontally instead of overflowing the page, and form fields use a 16px font so iOS does not zoom in on focus. The footer credits links also stack full-width on phones, with 52px touch targets.
+
+## Credits
+
+The footer says "Made by Sean Lua" and links to Sean's GitHub (https://github.com/sjlua), portfolio (https://sjlua.dev), LinkedIn (https://linkedin.com/in/sjlua), Threads (https://www.threads.com/@sjlua.dev) and email (seanjlua10@gmail.com). Each link has a matching hand-coded SVG icon and a text label, and opens in a new tab.
 
 ## Disclaimer
 

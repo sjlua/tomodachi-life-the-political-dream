@@ -298,6 +298,31 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
 textarea { min-height: 180px; resize: vertical; }
 
 .site-footer { border-top: 3px solid var(--ink); padding: 18px 0 28px; color: var(--muted); background: var(--cream-dark); }
+.site-footer p { margin: 8px 0; }
+
+/* ---------- Credits: made by Sean Lua, with icon links ---------- */
+.credits { text-align: center; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 2px solid #e8dcc0; }
+.credits-title { margin: 0 0 4px; font-size: 1.3rem; font-weight: 800; color: var(--ink); }
+.credits-sub { margin: 0 0 14px; font-size: 1rem; }
+.credits-links { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.credit-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  background: #fff;
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.credit-link:hover { transform: translateY(-1px); background: var(--sky-light); }
+.credit-link:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.credit-link:focus { outline: 4px solid var(--orange); outline-offset: 2px; }
+.credit-link .icon { margin-right: 0; }
 
 @media (max-width: 640px) {
   .card { padding: 16px; }
@@ -365,6 +390,9 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   .winner-banner h3 { font-size: 1.25rem; }
   .radio-pill { min-height: 44px; padding: 10px 14px; }
   .settings-box { padding: 12px; }
+  .credits-links { flex-direction: column; align-items: stretch; }
+  .credit-link { width: 100%; min-height: 52px; justify-content: center; font-size: 1.05rem; }
+  .credits-title { font-size: 1.2rem; }
   textarea { font-size: 1rem; }
 }
 @media (max-width: 480px) {
