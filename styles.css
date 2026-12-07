@@ -258,13 +258,100 @@ html { scroll-behavior: smooth; }
   .step-content .share-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* ---------- Mobile top bar and navigation drawer ----------
+   Below 1200px the sidebar stops being a strip above the steps and
+   becomes a slide-in drawer, opened from a slim sticky top bar with
+   a hamburger button. On wide screens the top bar and backdrop are
+   hidden and the sidebar is the normal sticky column on the left. */
+.mobile-topbar, .nav-backdrop, .drawer-header { display: none; }
+
 @media (max-width: 1199px) {
-  /* The step list becomes one sideways-scrolling row above the steps,
-     so the sidebar never pushes the content far down the page. */
-  .step-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
-  .step-list li { flex: 0 0 auto; }
-  .step-list a { white-space: nowrap; }
-  .step-nav-hint { display: none; }
+  /* Slim sticky top bar: hamburger on the left, short title next to it. */
+  .mobile-topbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 70;
+    height: 52px;
+    padding: 0 12px;
+    background: var(--yellow);
+    border-bottom: 2px solid var(--line-soft);
+  }
+  .menu-toggle {
+    appearance: none;
+    border: 2px solid var(--line-soft);
+    background: #fff;
+    border-radius: 12px;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  .mobile-topbar-title {
+    font-weight: 800;
+    font-size: 1.05rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* Dark backdrop behind the open drawer. Tap it to close. */
+  .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    background: rgba(28, 28, 28, 0.45);
+  }
+  .nav-backdrop[hidden] { display: none; }
+  /* The sidebar becomes an off-canvas drawer: full height, scrolls
+     on its own, slides in from the left when body has .nav-open.
+     The step list stays in its normal vertical column, so no step
+     is ever cut off mid-label in a sideways-scrolling row. */
+  .sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 90;
+    width: min(336px, 88vw);
+    margin-bottom: 0;
+    padding: var(--s2);
+    overflow-y: auto;
+    background: var(--cream);
+    box-shadow: 4px 0 24px rgba(90, 70, 20, 0.25);
+    transform: translateX(-105%);
+    transition: transform 0.25s ease;
+  }
+  body.nav-open { overflow: hidden; }
+  body.nav-open .sidebar { transform: none; }
+  /* Drawer header: Menu label and a close button, mobile only. */
+  .drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .drawer-title { font-weight: 800; font-size: 1.05rem; }
+  .drawer-close {
+    appearance: none;
+    border: 2px solid var(--line-soft);
+    background: #fff;
+    border-radius: 12px;
+    width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+  /* Anchor jumps clear the sticky top bar instead of hiding the
+     card heading underneath it. */
+  section.card { scroll-margin-top: 68px; }
 }
 
 /* ---------- Header: compact, text left, small Mii right ---------- */
@@ -707,10 +794,11 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
 @media (max-width: 768px) {
   body { font-size: 1.02rem; }
   .wrap { padding: 0 12px; }
-  .site-header { padding: 16px 0 14px; }
+  .site-header { padding: 12px 0 12px; }
   .site-header h1 { font-size: 1.5rem; }
   .header-grid { grid-template-columns: 1fr; gap: var(--s2); }
   .mii-hero { justify-content: center; }
+  .mii-hero svg { width: 56px; }
   .lede { font-size: 1rem; }
   .card { padding: var(--s2); margin-bottom: var(--s2); }
   h2 { font-size: 1.2rem; }

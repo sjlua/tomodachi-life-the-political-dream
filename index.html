@@ -14,7 +14,7 @@
      if the CDN is unavailable the layout is identical and the site
      stays fully usable. Only Pico's finer form polish is lost. -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=15">
 </head>
 <body>
 <!-- One matching inline SVG icon set: same 24x24 viewBox, stroke-width 2,
@@ -64,8 +64,20 @@
     <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
     <symbol id="icon-threads" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
     <symbol id="icon-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   </defs>
 </svg>
+
+<!-- Mobile top bar: only shown below 1200px. A slim sticky bar with a
+     hamburger button that opens the Elections panel and step list as a
+     slide-in drawer, so the sidebar never becomes a strip above the
+     steps on a phone. -->
+<div class="mobile-topbar">
+  <button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
+  <span class="mobile-topbar-title">The Political Life</span>
+</div>
+<div class="nav-backdrop" id="navBackdrop" hidden></div>
 
 <header class="site-header">
   <div class="wrap">
@@ -97,7 +109,11 @@
 </header>
 
 <div class="app-shell">
-  <aside class="sidebar">
+  <aside class="sidebar" id="mobileNav" aria-label="Elections and steps">
+    <div class="drawer-header">
+      <span class="drawer-title">Menu</span>
+      <button type="button" id="menuClose" class="drawer-close" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+    </div>
     <section class="hub" aria-labelledby="hub-heading">
       <h2 class="sidebar-title" id="hub-heading">Elections</h2>
       <div id="electionList" class="election-list"></div>
@@ -344,6 +360,6 @@
   </div>
 </footer>
 
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
