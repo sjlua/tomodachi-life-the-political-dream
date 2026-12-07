@@ -925,10 +925,21 @@
     });
   }
 
+  /* The islander form doubles as the edit form: while editing a Mii
+     its submit button says Save, and it goes back to Add islander
+     once the edit is saved or the form is cleared. */
+  function setIslanderSubmitLabel(editing) {
+    var label = $('islanderSubmitLabel');
+    var icon = $('islanderSubmitIcon');
+    if (label) label.textContent = editing ? 'Save' : 'Add islander';
+    if (icon) icon.setAttribute('href', editing ? '#icon-check' : '#icon-plus');
+  }
+
   function startEdit(id) {
     var m = islanderById(id);
     if (!m) return;
     editingId = id;
+    setIslanderSubmitLabel(true);
     $('newName').value = m.name;
     $('newFamily').value = m.family;
     fillTypeOptions();
@@ -1486,6 +1497,7 @@
         var existing = islanderById(editingId);
         if (existing) Object.assign(existing, data);
         editingId = null;
+        setIslanderSubmitLabel(false);
       } else {
         data.id = uid();
         state.islanders.push(data);
@@ -1500,6 +1512,8 @@
 
     $('loadDemo').addEventListener('click', function () {
       if (state.islanders.length && !window.confirm('Load the DEMO island? This replaces your current island and all your elections. Export first if you want to keep them.')) return;
+      editingId = null;
+      setIslanderSubmitLabel(false);
       state = demoState();
       autoFillPreferences();
       save();
@@ -1511,6 +1525,7 @@
       if (!window.confirm('Reset everything? This clears your island and all your elections.')) return;
       state = emptyState();
       editingId = null;
+      setIslanderSubmitLabel(false);
       save(); renderAll(); renderCountResults();
       $('newsOutput').value = '';
     });
@@ -1551,6 +1566,11 @@
         document.execCommand('copy');
       }
     });
+
+    /* Save data and Load data at the top of the sidebar do exactly
+       what Save my election and Load a saved election do in step 8. */
+    $('saveDataTop').addEventListener('click', function () { $('exportJson').click(); });
+    $('loadDataTop').addEventListener('click', function () { $('importFile').click(); });
 
     $('exportJson').addEventListener('click', function () {
       var clean = JSON.parse(JSON.stringify(state));
