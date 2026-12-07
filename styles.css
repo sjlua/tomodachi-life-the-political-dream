@@ -118,6 +118,13 @@ html { scroll-behavior: smooth; }
   margin: 0;
 }
 
+/* ---------- Sidebar save / load ----------
+   Save and Load sit at the very top of the sidebar so they are
+   always in reach, instead of only living in step 8 at the bottom,
+   which is greyed out until a count exists. */
+.sidebar-save { display: flex; gap: 8px; }
+.sidebar-save .btn { flex: 1 1 0; min-width: 0; }
+
 /* ---------- Election hub ----------
    Lists every election in the hub. The active election is highlighted;
    each row shows its name, how far along it is, and its actions. */
