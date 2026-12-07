@@ -1,11 +1,11 @@
-# Tomodachi Life: The Political Life
+# The Political Dream
 
 **Run a 3- or 4-party election among your own island Miis, using Australian preferential voting.**
 
-[![Live site](https://img.shields.io/badge/Live%20site-sjlua.github.io-2ea44f)](https://sjlua.github.io/tomodachi-life-the-political-life/)
-[![GitHub Pages](https://img.shields.io/badge/Hosted%20on-GitHub%20Pages-181717?logo=github)](https://github.com/sjlua/tomodachi-life-the-political-life)
-[![Static site](https://img.shields.io/badge/Static%20site-No%20backend-ff7a1a)](https://github.com/sjlua/tomodachi-life-the-political-life)
-[![Made for fans](https://img.shields.io/badge/Made%20for-Fans%20of%20Tomodachi%20Life-ffd94d)](https://github.com/sjlua/tomodachi-life-the-political-life)
+[![Live site](https://img.shields.io/badge/Live%20site-sjlua.github.io-2ea44f)](https://sjlua.github.io/tomodachi-life-the-political-dream/)
+[![GitHub Pages](https://img.shields.io/badge/Hosted%20on-GitHub%20Pages-181717?logo=github)](https://github.com/sjlua/tomodachi-life-the-political-dream)
+[![Static site](https://img.shields.io/badge/Static%20site-No%20backend-ff7a1a)](https://github.com/sjlua/tomodachi-life-the-political-dream)
+[![Made for fans](https://img.shields.io/badge/Made%20for-Fans%20of%20Tomodachi%20Life-ffd94d)](https://github.com/sjlua/tomodachi-life-the-political-dream)
 
 This site was built together with Muse.
 
@@ -13,7 +13,7 @@ This site was built together with Muse.
 
 ## Try it
 
-**[sjlua.github.io/tomodachi-life-the-political-life](https://sjlua.github.io/tomodachi-life-the-political-life/)**
+**[sjlua.github.io/tomodachi-life-the-political-dream](https://sjlua.github.io/tomodachi-life-the-political-dream/)**
 
 No account. No install. Your island stays saved on this device only.
 
@@ -68,7 +68,7 @@ After a count, **View full results page** shows a results page for that election
 
 The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library with no build step. It provides the grid and form system the page is built on: Pico's `.grid` class for equal columns, and its consistent form controls.
 
-On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a slide-in drawer instead: a slim sticky top bar with a hamburger button opens it, and it closes from its close button, the dark backdrop behind it, a step link, or the Escape key. The step list stays in its normal vertical order inside the drawer, so no step is ever cut off in a sideways-scrolling row. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. Appearance (Light, Dark or System) is in Election settings in step 1 and follows your device when set to System. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
+On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a slide-in drawer instead: a slim sticky top bar with a hamburger button opens it, and it closes from its close button, the dark backdrop behind it, a step link, or the Escape key. The step list stays in its normal vertical order inside the drawer, so no step is ever cut off in a sideways-scrolling row. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. Appearance (Light, Dark or System) is in Election settings in step 1 and follows your device when set to System. The Political Dream look (pale green and white, rounded pills, big green primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
 
 Pico is loaded from the jsDelivr CDN in `index.html`:
 
@@ -95,10 +95,10 @@ Honest limit: TomodachiShare has no public API, so the site can't pull a design 
 ### Apache
 
 ```bash
-sudo mkdir -p /var/www/html/tomodachi-life-the-political-life
-sudo cp index.html styles.css app.js .htaccess /var/www/html/tomodachi-life-the-political-life/
-sudo chown -R www-data:www-data /var/www/html/tomodachi-life-the-political-life
-curl -I http://localhost/tomodachi-life-the-political-life/
+sudo mkdir -p /var/www/html/tomodachi-life-the-political-dream
+sudo cp index.html styles.css app.js .htaccess /var/www/html/tomodachi-life-the-political-dream/
+sudo chown -R www-data:www-data /var/www/html/tomodachi-life-the-political-dream
+curl -I http://localhost/tomodachi-life-the-political-dream/
 ```
 
 No PHP, Node or database needed. Don't forget `.htaccess`. It starts with a dot, so it's easy to miss.
@@ -106,8 +106,8 @@ No PHP, Node or database needed. Don't forget `.htaccess`. It starts with a dot,
 ### Run it locally
 
 ```bash
-git clone https://github.com/sjlua/tomodachi-life-the-political-life.git
-cd tomodachi-life-the-political-life
+git clone https://github.com/sjlua/tomodachi-life-the-political-dream.git
+cd tomodachi-life-the-political-dream
 python3 -m http.server
 ```
 
@@ -120,6 +120,7 @@ Then open <http://localhost:8000>.
 | `index.html` | The page |
 | `styles.css` | The game-style look, and the offline grid fallback |
 | `app.js` | All the logic |
+| `logo.png` | The logo image (the source file; it is embedded in `index.html` as a data URI, so the site has no separate image file to lose) |
 | `.htaccess` | Apache settings |
 | `.nojekyll` | Tells GitHub Pages not to use Jekyll |
 
@@ -133,4 +134,4 @@ This site was built together with Muse.
 
 ## Fan-made
 
-A fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation or endorsement. All pictures are hand-drawn in code. No photos, no AI pictures, no Nintendo art.
+A fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation or endorsement. All pictures are hand-drawn in code, except the logo. No photos, no AI pictures, no Nintendo art.
