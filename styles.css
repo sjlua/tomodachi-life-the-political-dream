@@ -302,7 +302,7 @@ html { scroll-behavior: smooth; }
 .results-page .winner-banner { margin-top: var(--s1); }
 
 @media (min-width: 1200px) {
-  html { font-size: 14px; }
+  html { font-size: 15px; }
   .wrap { max-width: 1320px; }
   .app-shell {
     max-width: 1320px;
@@ -511,13 +511,6 @@ body.dialog-open { overflow: hidden; }
   font-size: clamp(1.5rem, 3.2vw, 2rem);
   line-height: 1.1;
   letter-spacing: -0.01em;
-}
-.eyebrow {
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.75rem;
-  font-weight: 700;
 }
 .lede { margin: 0; font-size: 1rem; max-width: 640px; }
 .island-line {
