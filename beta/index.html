@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=5">
+  <link rel="stylesheet" href="beta.css?v=6">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -171,6 +171,14 @@
         <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
       </button>
 
+      <button type="button" id="managePartiesCard" class="nav-card">
+        <span class="nav-card-text">
+          <span class="nav-card-title">Manage parties</span>
+          <span class="nav-card-sub" id="managePartiesSub"></span>
+        </span>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </button>
+
       <section class="elections-section" aria-label="Elections">
         <div class="elections-header">
           <h2 class="elections-title">Elections</h2>
@@ -212,6 +220,48 @@
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="residentAddCancel">Cancel</button>
           <button type="submit" class="btn btn-primary">Add islander</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Party management: parties created once, reused in elections. -->
+    <section id="partyPage" class="page" aria-label="Manage parties" hidden>
+      <div class="page-header">
+        <button type="button" id="partyBack" class="back-btn" aria-label="Back to home">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        </button>
+        <h2 class="page-title">Manage parties</h2>
+      </div>
+      <p class="page-sub" id="partyCountSub"></p>
+      <div id="partyList"></div>
+      <button type="button" id="addPartyBtn" class="btn btn-secondary">Add a party</button>
+      <form id="partyForm" class="party-form" hidden>
+        <h3 id="partyFormTitle">New party</h3>
+        <div class="field">
+          <label for="partyName">Party name</label>
+          <input type="text" id="partyName" maxlength="60" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="partyLeader">Leader</label>
+          <select id="partyLeader"></select>
+        </div>
+        <div class="field">
+          <label for="partySlogan">Slogan</label>
+          <input type="text" id="partySlogan" maxlength="80" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="partyPolicy">Key policy</label>
+          <input type="text" id="partyPolicy" maxlength="80" autocomplete="off">
+        </div>
+        <fieldset class="field">
+          <legend>Members</legend>
+          <p class="field-hint">Members always put their own party first when it runs in an election.</p>
+          <div id="partyMembers" class="member-checklist"></div>
+        </fieldset>
+        <p class="field-error" id="partyFormError" hidden></p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="partyFormCancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save party</button>
         </div>
       </form>
     </section>
