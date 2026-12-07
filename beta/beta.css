@@ -358,9 +358,224 @@
 .election-item-status { flex: 0 0 auto; color: var(--muted); font-size: 0.9rem; }
 .election-item-status.is-winner { color: var(--green); font-weight: 700; }
 
+/* ---------- Appearance segmented control ---------- */
+/* The same iOS-style segmented control as the candidate picker, sized
+   for words instead of numbers. */
+.appearance-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--cream-dark);
+}
+.appearance-segment { flex: 1; display: block; }
+.appearance-segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.appearance-segment span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.appearance-segment:has(input:checked) span {
+  background: var(--green);
+  color: #1c1c1c;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.appearance-segment:has(input:focus-visible) span {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ---------- Sub-pages (resident and election management) ---------- */
+.page {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+.page[hidden] { display: none; }
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.back-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+.back-btn .material-symbols-outlined { font-size: 28px; line-height: 1; }
+.page-title {
+  /* Undo the main site's global h2 pill. */
+  align-self: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+.page-sub { margin: 0 0 24px; color: var(--muted); }
+
+/* ---------- Resident management: grouped by family ---------- */
+.family-group { margin-bottom: 24px; }
+.family-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.family-name {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+.family-count { color: var(--muted); font-size: 0.9rem; }
+.family-add-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.family-add-btn .material-symbols-outlined { font-size: 22px; line-height: 1; }
+.family-empty { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+
+/* Add-resident form, shown when a family plus button is tapped. */
+.resident-add-form {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+.resident-add-form[hidden] { display: none; }
+.resident-add-form h3 { margin: 0 0 12px; font-size: 1.15rem; }
+.form-actions { display: flex; gap: 12px; margin-top: 16px; }
+.form-actions .btn { flex: 1; min-height: var(--input-h); }
+
+/* ---------- Election management ---------- */
+.election-card {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.election-card-title { margin: 0 0 12px; font-size: 1.15rem; }
+.election-card .field:last-child { margin-bottom: 0; }
+
+/* Parties: one card per candidate slot. */
+.party-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.party-card:last-child { margin-bottom: 0; }
+.party-card-title { margin: 0 0 12px; font-size: 1rem; }
+.party-card .field:last-child { margin-bottom: 0; }
+
+/* Vote mode: a short summary when generated, full rankings when manual. */
+.vote-summary { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
+.manual-votes[hidden] { display: none; }
+.voter-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-top: 12px;
+}
+.voter-name { margin: 0 0 8px; font-weight: 700; }
+.voter-ranks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.voter-ranks .field { margin-bottom: 0; }
+.voter-ranks select { min-height: 44px; }
+
+/* Count: progress, timer, and the result. */
+.count-status { margin: 16px 0 8px; font-weight: 700; }
+.count-progress {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.count-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--green);
+  border-radius: var(--radius-pill);
+  transition: width 0.3s linear;
+}
+.count-timer { color: var(--muted); font-size: 0.9rem; margin: 8px 0 12px; }
+.count-result[hidden] { display: none; }
+.count-winner {
+  margin: 16px 0 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+.count-detail { color: var(--muted); font-size: 0.95rem; margin: 4px 0 0; }
+.count-rounds { margin: 16px 0 0; }
+.count-rounds-title { font-weight: 700; margin: 0 0 8px; }
+.count-round { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+
+/* Election list: an edit button on elections that have not run. */
+.election-item-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.election-edit-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.election-edit-btn .material-symbols-outlined { font-size: 18px; line-height: 1; }
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .onboarding-page { animation: none; }
   .onboarding-progress-fill { transition: none; }
   .candidate-segment span { transition: none; }
+  .appearance-segment span { transition: none; }
+  .count-progress-fill { transition: none; }
 }
