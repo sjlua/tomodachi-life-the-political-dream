@@ -19,7 +19,7 @@
   --s4: 32px;
   --pad-card: 24px;
   --input-h: 48px;
-  --radius-card: 24px;
+  --radius-card: 16px;
   --radius-item: 16px;
   --radius-pill: 999px;
 
@@ -44,6 +44,8 @@
   --page-top: #c2e3b4;
   --green: #129d00;
   --red: #b3261e;
+  --focus-ring: rgba(18, 157, 0, 0.18);
+  --focus-tint: #eaf6e3;
 }
 
 /* ---------- Dark mode: Light / Dark / System ----------
@@ -76,6 +78,8 @@
   --yellow-light: #8a6d00;
   --green: #7bc47f;
   --red: #ff9d94;
+  --focus-ring: #7bc47f;
+  --focus-tint: #333d31;
 }
 /* White text on the lighter dark-mode green is unreadable, so the
    Elected tag and done step numbers get dark text in dark mode. */
@@ -91,6 +95,7 @@
 :root[data-theme="dark"] .notice-danger { background: #3d2320; }
 :root[data-theme="dark"] .btn-danger:hover { background: #3d2320; }
 :root[data-theme="dark"] .btn-secondary:hover { background: #3a3a3a; }
+:root[data-theme="dark"] .card { box-shadow: none; }
 
 * { box-sizing: border-box; }
 
@@ -130,6 +135,33 @@ main { padding: var(--s3) 0 var(--s4); }
 .app-shell { max-width: 1020px; margin: 0 auto; padding: var(--s3) var(--s2) var(--s4); }
 .sidebar { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; margin-bottom: var(--s3); }
 .step-content { min-width: 0; display: flex; flex-direction: column; }
+/* ---------- Progress: bar plus Step X of 7, and the seven step names
+   on desktop. The fill is the share of steps done; the label is the
+   first step that is neither locked nor done. ---------- */
+.progress-wrap { display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--s3); }
+.progress-label { margin: 0; font-size: 0.95rem; }
+.progress-label strong { font-weight: 800; }
+.progress-step-name { color: var(--muted); }
+.progress-bar { height: 6px; border-radius: 999px; background: var(--cream-dark); border: 1px solid var(--line-soft); overflow: hidden; }
+.progress-fill { height: 100%; width: 0%; background: var(--green); border-radius: 999px; transition: width 0.4s ease; }
+.progress-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.progress-steps li { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; }
+.progress-dot {
+  flex: 0 0 auto;
+  width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid var(--line-soft); background: transparent;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 0.9rem; color: var(--muted);
+}
+.progress-steps li.is-done .progress-dot,
+.progress-steps li.is-current .progress-dot { background: var(--green); border-color: var(--green); color: #fff; }
+.progress-steps li.is-upcoming .progress-name { color: var(--muted); }
+/* White on the lighter dark-mode green is unreadable, so done and
+   current dots get dark text in dark mode. */
+:root[data-theme="dark"] .progress-steps li.is-done .progress-dot,
+:root[data-theme="dark"] .progress-steps li.is-current .progress-dot { color: #1c1c1c; }
+@media (max-width: 1199px) { .progress-steps { display: none; } }
 .step-content .card { margin: 0 0 var(--s3); }
 .step-content .card:last-child { margin-bottom: 0; }
 section.card { scroll-margin-top: 16px; }
@@ -177,7 +209,7 @@ html { scroll-behavior: smooth; }
    each row shows its name, how far along it is, and its actions. */
 .hub, .step-nav {
   background: var(--card);
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-card);
   padding: var(--s2);
   display: flex;
@@ -195,7 +227,7 @@ html { scroll-behavior: smooth; }
   align-items: stretch;
   gap: 8px;
   padding: 10px;
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-item);
   background: var(--card);
 }
@@ -261,13 +293,26 @@ html { scroll-behavior: smooth; }
    A locked card is greyed out and carries a short note saying what
    to do first. This is guidance only: the controls inside still work,
    because the app already handles half-finished states gracefully. */
-.card.step-locked { opacity: 0.55; }
+.card.step-locked { opacity: 0.55; --card-opacity: 0.55; }
+#step-1, #step-2, #step-3, #step-4, #step-5, #step-6, #step-7 {
+  animation: card-in 500ms ease-out backwards;
+}
+#step-2 { animation-delay: 100ms; }
+#step-3 { animation-delay: 200ms; }
+#step-4 { animation-delay: 300ms; }
+#step-5 { animation-delay: 400ms; }
+#step-6 { animation-delay: 500ms; }
+#step-7 { animation-delay: 600ms; }
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: var(--card-opacity, 1); transform: translateY(0); }
+}
 .card.step-locked h2 { filter: grayscale(0.6); }
 .lock-note {
   margin: 0;
   padding: 10px 14px;
   background: var(--cream-dark);
-  border: 2px dashed var(--line-input);
+  border: 1px dashed var(--line-input);
   border-radius: 14px;
   font-weight: 700;
 }
@@ -439,6 +484,7 @@ html { scroll-behavior: smooth; }
   .drawer-title { font-weight: 800; font-size: 1.05rem; }
   .drawer-close {
     appearance: none;
+    margin: 0;
     border: 2px solid var(--line-soft);
     background: var(--card);
     color: var(--ink);
@@ -504,7 +550,7 @@ html { scroll-behavior: smooth; }
 .dialog {
   background: var(--card);
   color: var(--ink);
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-item);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
   padding: var(--s3);
@@ -534,6 +580,22 @@ body.dialog-open { overflow: hidden; }
   align-items: center;
 }
 .header-text { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.site-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.beta-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 4px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--green);
+  color: #1c1c1c;
+  font-weight: 800;
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
 .site-header h1 {
   margin: 0;
   font-size: clamp(1.5rem, 3.2vw, 2rem);
@@ -562,7 +624,7 @@ body.dialog-open { overflow: hidden; }
    stop for people who ask for reduced motion. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
   .btn:hover { transform: none; }
   .btn:active { transform: none; }
   .credit-link:hover { transform: none; }
@@ -570,12 +632,13 @@ body.dialog-open { overflow: hidden; }
 
 /* ---------- Cards: one padding, one uniform gap, no nested boxes ---------- */
 .card {
+  --card-opacity: 1;
   background: var(--card);
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-card);
   padding: var(--pad-card);
   margin: 0 0 var(--s3);
-  box-shadow: 0 6px 20px rgba(90, 70, 20, 0.10);
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -625,6 +688,7 @@ h4 { margin: 0; }
 }
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]), select, textarea {
   width: 100%;
+  margin: 0;
   height: var(--input-h);
   padding: 0 14px;
   font-size: 1rem;
@@ -635,14 +699,34 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
   color: var(--ink);
 }
 textarea { height: auto; min-height: 180px; padding: 12px 14px; resize: vertical; }
-input:focus, select:focus, textarea:focus, button:focus, summary:focus, a:focus {
+/* Triple-signal focus: a green border, a 3px ring, and a light tint.
+   The outline is removed only because the ring replaces it, and only
+   on :focus-visible, so a mouse click does not show the ring as noise.
+   Links and summaries keep the plain outline. */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  background-color: var(--focus-tint);
+}
+a:focus-visible, summary:focus-visible {
   outline: 4px solid var(--focus);
   outline-offset: 2px;
 }
-.radio-pill:focus-within {
-  outline: 4px solid var(--focus);
-  outline-offset: 2px;
+.radio-pill:focus-within, .colour-field:focus-within {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
+/* The label of the field being edited turns green, so the whole
+   field group reads as focused, not just the control. */
+.field:focus-within > label,
+.setting:focus-within > label,
+.setting:focus-within > .field-label,
+.form-grid > div:focus-within > label,
+.dialog-input-wrap:focus-within > label { color: var(--focus); }
 /* Party colour is a normal-looking field with a small colour chip
    and the hex value inside it. The native colour input's swatch
    fills the whole field edge to edge and reads as a big flat slab,
@@ -719,6 +803,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .actions-end { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
 .btn {
   appearance: none;
+  margin: 0;
   border: 2px solid var(--line-soft);
   background: var(--card);
   color: var(--ink);
@@ -735,11 +820,18 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   justify-content: center;
   gap: 6px;
   box-shadow: 0 3px 12px rgba(90, 70, 20, 0.12);
+  transition: transform 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out;
 }
-.btn:hover { transform: translateY(-1px); }
-.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
-.btn-secondary { background: var(--sky-light); }
-.btn-secondary:hover { background: var(--sky); }
+.btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(90, 70, 20, 0.16); }
+.btn:active { transform: translateY(1px) scale(0.98); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
+.btn:disabled { opacity: 0.55; pointer-events: none; }
+.btn:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px var(--focus-ring), 0 3px 12px rgba(90, 70, 20, 0.12);
+}
+.btn-secondary { background: transparent; border-color: var(--line-input); }
+.btn-secondary:hover { background: var(--sky-light); }
 .btn-primary { background: #129d00; color: #1c1c1c; border-color: #0b6e00; }
 .btn-primary:hover { background: #1ab500; }
 .btn-big { font-size: 1.25rem; padding: 0 32px; height: 60px; border-radius: var(--radius-pill); }
@@ -755,7 +847,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .share-cell .btn { width: 100%; height: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
 
 .notice {
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   background: var(--cream-dark);
   border-radius: 14px;
   padding: 12px 14px;
@@ -767,9 +859,9 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 
 /* ---------- Info tooltips: grouped, one consistent place per section ---------- */
 .info-stack { display: flex; flex-direction: column; gap: var(--s1); }
-.info { margin: 0; }
+.info { margin: 0; display: flex; flex-direction: column; }
 .info summary {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
   list-style: none; cursor: pointer;
   background: var(--cream-dark); border: 2px solid var(--line-soft); border-radius: var(--radius-pill);
   padding: 0 14px; height: var(--input-h); font-weight: 700; font-size: 0.95rem;
@@ -799,7 +891,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   align-items: start;
 }
 .islander-item {
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: 18px;
   padding: var(--s2);
   background: var(--card);
@@ -821,7 +913,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   display: flex;
   flex-direction: column;
   gap: var(--s1);
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-item);
   padding: var(--s2);
   background: var(--card);
@@ -832,7 +924,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .preset-grid { gap: 12px; }
 .party-grid { gap: var(--s2); }
 .preset, .party-card {
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: 18px;
   padding: var(--s2);
   background: var(--card);
@@ -867,7 +959,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 
 .voter-list { gap: var(--s2); grid-template-columns: 1fr; }
 .voter-item {
-  border: 2px solid var(--line-soft);
+  border: 1px solid var(--line-soft);
   border-radius: var(--radius-item);
   padding: var(--s2);
   background: var(--card);
@@ -937,7 +1029,7 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
   align-items: center;
   background: var(--winner-bg, var(--cream-dark));
   color: var(--winner-ink, var(--ink));
-  border: 2px solid var(--winner-bg, var(--line-soft));
+  border: 1px solid var(--winner-bg, var(--line-soft));
   border-radius: 18px;
   padding: var(--s2);
 }
@@ -1082,7 +1174,7 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   body { font-size: 1rem; line-height: 1.5; }
   .wrap { padding: 0 10px; }
   .site-header h1 { font-size: 1.35rem; }
-  .card { padding: 14px; border-radius: 16px; }
+  .card { padding: 16px; border-radius: 16px; }
   h2 { font-size: 1.1rem; padding: 8px 12px; }
   .island-line { display: block; border-radius: 16px; }
   .pref-grid { grid-template-columns: 1fr; }
@@ -1098,7 +1190,7 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
 .field-label-row { display: flex; align-items: center; gap: 8px; position: relative; }
 .field-label-row label { margin: 0; }
 .tip-btn {
-  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
+  flex: 0 0 auto; margin: 0; width: 24px; height: 24px; border-radius: 50%;
   border: 2px solid var(--line-soft); background: var(--cream-dark);
   color: var(--ink); font-weight: 800; font-size: 0.85rem; line-height: 1;
   cursor: pointer; padding: 0;
@@ -1115,7 +1207,7 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
 .tip-preview { color: var(--muted); }
 
 /* ---------- Count progress (round-by-round reveal) ---------- */
-.count-progress { border: 2px solid var(--line-soft); border-radius: 14px; padding: var(--s1) var(--s2); background: var(--card); margin: 0 0 var(--s2); }
+.count-progress { border: 1px solid var(--line-soft); border-radius: 14px; padding: var(--s1) var(--s2); background: var(--card); margin: 0 0 var(--s2); }
 .count-progress p { margin: 0 0 6px; }
 .count-progress p:last-child { margin-bottom: 0; }
 .count-bar { height: 14px; border-radius: 7px; background: var(--cream-dark); border: 2px solid var(--line-soft); overflow: hidden; margin: 0 0 6px; }
