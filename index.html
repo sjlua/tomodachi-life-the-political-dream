@@ -25,7 +25,7 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-<link rel="stylesheet" href="styles.css?v=18">
+<link rel="stylesheet" href="styles.css?v=19">
 </head>
 <body>
 <!-- One matching inline SVG icon set: same 24x24 viewBox, stroke-width 2,
@@ -125,6 +125,10 @@
       <span class="drawer-title">Menu</span>
       <button type="button" id="menuClose" class="drawer-close" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
     </div>
+    <div class="sidebar-save">
+      <button type="button" id="saveDataTop" class="btn btn-small"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg> Save data</button>
+      <button type="button" id="loadDataTop" class="btn btn-small btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg> Load data</button>
+    </div>
     <section class="hub" aria-labelledby="hub-heading">
       <h2 class="sidebar-title" id="hub-heading">Elections</h2>
       <div id="electionList" class="election-list"></div>
@@ -196,7 +200,7 @@
       <button type="button" id="clearAll" class="btn btn-danger"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg> Reset everything</button>
     </div>
     <div class="info-stack">
-      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save my election&rdquo; in step 8 to keep a copy as a file.</p></details>
+      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save data&rdquo; at the top of the sidebar, or &ldquo;Save my election&rdquo; in step 8, to keep a copy as a file.</p></details>
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How many islanders can I add?</summary><p>Up to 70, the same as in Living the Dream.</p></details>
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the demo island?</summary><p>The demo is a made-up island with 12 pretend islanders, so you can try the vote straight away. It is clearly labelled DEMO and is not Sean&rsquo;s real island.</p></details>
     </div>
@@ -237,7 +241,7 @@
         <input id="newNotes" type="text" maxlength="120" placeholder="e.g. Best friends with Sam, loves pizza">
       </div>
       <div class="form-actions">
-        <button type="submit" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg> Add islander</button>
+        <button type="submit" class="btn" id="islanderSubmitBtn"><svg class="icon" aria-hidden="true"><use id="islanderSubmitIcon" href="#icon-plus"/></svg> <span id="islanderSubmitLabel">Add islander</span></button>
       </div>
     </form>
     <div class="info-stack">
@@ -380,6 +384,6 @@
   </div>
 </footer>
 
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>
