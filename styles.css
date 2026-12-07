@@ -125,6 +125,14 @@ html { scroll-behavior: smooth; }
 .sidebar-save { display: flex; gap: 8px; }
 .sidebar-save .btn { flex: 1 1 0; min-width: 0; }
 
+/* ---------- Sidebar: island management and appearance ----------
+   Load demo island and Reset everything live in the Elections hub,
+   under New election, so step 1 stays about the island itself.
+   Appearance sits at the bottom of the sidebar. */
+.hub .btn { width: 100%; }
+.sidebar-appearance { margin-top: var(--s3); }
+.sidebar-appearance .theme-radios { display: flex; flex-wrap: wrap; gap: 8px; }
+
 /* ---------- Election hub ----------
    Lists every election in the hub. The active election is highlighted;
    each row shows its name, how far along it is, and its actions. */
