@@ -467,7 +467,20 @@ input:focus, select:focus, textarea:focus, button:focus, summary:focus {
   outline: 4px solid var(--orange);
   outline-offset: 2px;
 }
-input[type="color"] { padding: 4px; height: var(--input-h); }
+/* The native colour swatch fills the whole input edge to edge, so it
+   read as a big flat slab next to the neat text inputs. Inset the swatch
+   with rounded corners so the field matches every other 48px input. */
+input[type="color"] {
+  padding: 6px;
+  height: var(--input-h);
+  background: #fff;
+  border: 2px solid var(--line-input);
+  border-radius: var(--radius-item);
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: none; border-radius: 10px; }
+input[type="color"]::-moz-color-swatch { border: none; border-radius: 10px; }
 input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark); }
 .required { color: var(--red); font-weight: 800; }
 
