@@ -48,12 +48,16 @@
     var seed = 0; for (var i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
     var skin = MII_SKINS[seed % MII_SKINS.length];
     var hair = MII_HAIRS[(seed >> 3) % MII_HAIRS.length];
-    var style = seed % 4;
+    var style = seed % 8;
     var hairPath = '';
     if (style === 0) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/>';
     else if (style === 1) hairPath = '<path d="M12 36q4-28 28-26t28 24l-8 2q-4-16-20-16t-20 14z" fill="' + hair + '"/>';
     else if (style === 2) hairPath = '<path d="M18 30l6-14 6 10 8-12 8 12 6-8 4 14a24 24 0 0 0-38-2z" fill="' + hair + '"/>';
-    else hairPath = '<circle cx="28" cy="22" r="9" fill="' + hair + '"/><circle cx="52" cy="18" r="10" fill="' + hair + '"/><circle cx="70" cy="26" r="8" fill="' + hair + '"/>';
+    else if (style === 3) hairPath = '<circle cx="28" cy="22" r="9" fill="' + hair + '"/><circle cx="52" cy="18" r="10" fill="' + hair + '"/><circle cx="70" cy="26" r="8" fill="' + hair + '"/>';
+    else if (style === 4) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/><rect x="10" y="30" width="10" height="38" rx="5" fill="' + hair + '"/><rect x="60" y="30" width="10" height="38" rx="5" fill="' + hair + '"/>';
+    else if (style === 5) hairPath = '<path d="M28 36l6-24 6 14 6-22 6 20 6-12 6 24a24 24 0 0 0-36 0z" fill="' + hair + '"/>';
+    else if (style === 6) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/><circle cx="40" cy="10" r="9" fill="' + hair + '"/>';
+    else hairPath = '<circle cx="40" cy="14" r="14" fill="' + hair + '"/><circle cx="22" cy="22" r="10" fill="' + hair + '"/><circle cx="58" cy="22" r="10" fill="' + hair + '"/><circle cx="14" cy="34" r="8" fill="' + hair + '"/><circle cx="66" cy="34" r="8" fill="' + hair + '"/>';
     return '<svg class="mii-svg mii-svg-' + (size || 'large') + '" viewBox="0 0 80 80" role="img" aria-label="Drawn face of ' + escapeHtml(name) + '">' +
       '<circle cx="40" cy="42" r="30" fill="' + skin + '" stroke="#1c1c1c" stroke-width="3"/>' + hairPath +
       '<circle cx="30" cy="42" r="3" fill="#1c1c1c"/><circle cx="50" cy="42" r="3" fill="#1c1c1c"/>' +
