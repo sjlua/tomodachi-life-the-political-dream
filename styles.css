@@ -132,6 +132,16 @@ html { scroll-behavior: smooth; }
   margin: 0;
 }
 
+/* ---------- Sidebar intro: island line and voting explainer ----------
+   These used to live in the header, where the page's side padding
+   left them almost flush with the screen edges. At the top of the
+   sidebar they sit inside the sidebar's own padding, grouped with
+   an 8px gap between them and the sidebar's usual 16px gap below. */
+.sidebar-intro { display: flex; flex-direction: column; gap: 8px; }
+/* In the narrow sidebar the island line wraps to two lines instead
+   of cutting off with an ellipsis. */
+.sidebar-intro .island-line { white-space: normal; }
+
 /* ---------- Sidebar save / load ----------
    Save and Load sit at the very top of the sidebar so they are
    always in reach, instead of only living in step 8 at the bottom,
@@ -529,7 +539,6 @@ body.dialog-open { overflow: hidden; }
   text-overflow: ellipsis;
   box-shadow: 0 2px 10px rgba(90, 70, 20, 0.10);
 }
-.site-header .info { max-width: 640px; font-size: 0.9rem; }
 
 /* ---------- Reduced motion ----------
    Smooth scrolling, the drawer slide and button hover lifts all
