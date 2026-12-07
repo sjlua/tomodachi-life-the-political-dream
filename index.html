@@ -13,8 +13,19 @@
      .cols-2/.cols-3/.cols-4 utilities and the same form styling, so
      if the CDN is unavailable the layout is identical and the site
      stays fully usable. Only Pico's finer form polish is lost. -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-<link rel="stylesheet" href="styles.css?v=17">
+<script>
+    /* Appearance: resolve Light / Dark / System before first paint so
+       the page never flashes the wrong theme. */
+    (function () {
+      try {
+        var saved = localStorage.getItem('tlpl-theme') || 'system';
+        var dark = saved === 'dark' || (saved === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) { /* private mode: stay light */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+<link rel="stylesheet" href="styles.css?v=18">
 </head>
 <body>
 <!-- One matching inline SVG icon set: same 24x24 viewBox, stroke-width 2,
@@ -161,6 +172,15 @@
           <label class="field-label" for="winnerTitle"><strong>Winner title</strong></label>
           <input id="winnerTitle" type="text" maxlength="40" list="winnerTitleSuggestions" value="Mayor" placeholder="e.g. Mayor">
           <p class="field-hint">Try Mayor, President, Prime Minister, Leader or Captain. Or type your own.</p>
+        </div>
+        <div class="setting">
+          <p class="field-label" id="appearanceLabel"><strong>Appearance</strong></p>
+          <div class="candidate-count-row" role="radiogroup" aria-labelledby="appearanceLabel">
+            <label class="radio-pill"><input type="radio" name="appearance" value="light"> Light</label>
+            <label class="radio-pill"><input type="radio" name="appearance" value="dark"> Dark</label>
+            <label class="radio-pill"><input type="radio" name="appearance" value="system" checked> System</label>
+          </div>
+          <p class="field-hint">System follows your device. Saved on this device only.</p>
         </div>
       </div>
       <datalist id="winnerTitleSuggestions">
@@ -355,11 +375,11 @@
         <a class="credit-link" href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#icon-threads"/></svg> Threads</a>
       </nav>
     </section>
-    <p class="muse-note">This site was made in collaboration with Muse. No account needed. Your island is saved on this device only.</p>
+    <p class="muse-note">This site was built together with Muse. No account needed. Your island is saved on this device only.</p>
     <p>Fan-made, not affiliated with Nintendo. Tomodachi Life, Mii and Nintendo Switch are trademarks of Nintendo. Pictures are hand-drawn in code. No photos, no AI pictures, no Nintendo art.</p>
   </div>
 </footer>
 
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
