@@ -4,7 +4,8 @@
    box-inside-box. Cards are flex columns with a uniform 16px gap.
    Styled after Tomodachi Life's own UI: bright warm yellow, cream
    cards, pill shapes, soft borders, big orange action button.
-   No external fonts, images or assets. Australian English throughout. */
+   Typeface is Libre Caslon Text, loaded from Google Fonts, with a
+   serif fallback stack. No external images or assets. Australian English throughout. */
 
 :root {
   color-scheme: light;
