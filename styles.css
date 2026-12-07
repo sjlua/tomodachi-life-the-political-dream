@@ -4,9 +4,10 @@
    box-inside-box. Cards are flex columns with a uniform 16px gap.
    Styled after Tomodachi Life's own UI: bright warm yellow, cream
    cards, pill shapes, soft borders, big orange action button.
-   Typeface is Arial Rounded where the device has it, with Fraunces
-   (loaded from Google Fonts) as the fallback where it does not, then
-   the system sans. No external images or assets. Australian English throughout. */
+   Typeface is Arial Rounded where the device has it, then Fraunces
+   (loaded from Google Fonts) where it does not, then the system sans.
+   Headings inherit the same stack. No external images or assets.
+   Australian English throughout. */
 
 :root {
   color-scheme: light;
@@ -99,11 +100,15 @@ html, body { overflow-x: hidden; overflow-x: clip; }
 body {
   margin: 0;
   overflow-wrap: break-word;
-  font-family: "Arial Rounded MT Bold", "Helvetica Rounded", "Trebuchet MS", "Fraunces", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: "Arial Rounded MT Bold", "Helvetica Rounded", "Fraunces", "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   line-height: 1.55;
   color: var(--ink);
   background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 260px);
 }
+
+/* Pico sets its own sans font on every heading, which beats
+   inheritance from body. Headings follow the body stack instead. */
+h1, h2, h3, h4, h5, h6 { font-family: inherit; }
 
 .wrap { max-width: 1020px; margin: 0 auto; padding: 0 var(--s2); }
 main { padding: var(--s3) 0 var(--s4); }
