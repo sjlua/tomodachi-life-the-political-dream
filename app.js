@@ -282,7 +282,8 @@
       islandName: '',
       islanders: [],
       elections: [first],
-      activeElectionId: first.id
+      activeElectionId: first.id,
+      islanderSort: 'created'
     };
   }
 
@@ -440,7 +441,8 @@
     });
     var activeId = parsed.activeElectionId;
     if (!elections.some(function (e) { return e.id === activeId; })) activeId = elections[0].id;
-    return { islandName: islandName, islanders: islanders, elections: elections, activeElectionId: activeId };
+    var islanderSort = (parsed.islanderSort === 'az' || parsed.islanderSort === 'za') ? parsed.islanderSort : 'created';
+    return { islandName: islandName, islanders: islanders, elections: elections, activeElectionId: activeId, islanderSort: islanderSort };
   }
 
   /* ---------- Election hub UI ---------- */
@@ -1029,11 +1031,23 @@
     if ($('islandName').value !== state.islandName) $('islandName').value = state.islandName || '';
   }
 
+  /* Islanders show in creation order unless the user picks a sort.
+     The sort never reorders the stored list, so Creation order always
+     means the order islanders were added. Voters follow the same order. */
+  function sortedIslanders() {
+    var list = state.islanders.slice();
+    var sort = state.islanderSort || 'created';
+    if (sort === 'az') list.sort(function (x, y) { return x.name.localeCompare(y.name); });
+    if (sort === 'za') list.sort(function (x, y) { return y.name.localeCompare(x.name); });
+    return list;
+  }
+
   function renderIslanders() {
     var list = $('islanderList');
     list.innerHTML = '';
+    $('islanderSort').value = state.islanderSort || 'created';
     $('islanderEmpty').hidden = state.islanders.length !== 0;
-    state.islanders.forEach(function (m) {
+    sortedIslanders().forEach(function (m) {
       var div = document.createElement('div');
       div.className = 'islander-item';
       var isDemo = m.name.indexOf('Demo ') === 0;
@@ -1236,7 +1250,7 @@
     var n = electionSize();
     $('voterEmpty').hidden = cands.length === n;
     if (cands.length !== n) return;
-    state.islanders.forEach(function (voter) {
+    sortedIslanders().forEach(function (voter) {
       var div = document.createElement('div');
       div.className = 'voter-item';
       var pref = activeElection().preferences[voter.id] || [];
@@ -1596,6 +1610,12 @@
     initTheme();
     fillTypeOptions();
     $('newFamily').addEventListener('change', fillTypeOptions);
+    $('islanderSort').addEventListener('change', function () {
+      state.islanderSort = $('islanderSort').value;
+      save();
+      renderIslanders();
+      renderVoters();
+    });
 
     document.querySelectorAll('input[name="candidateCount"]').forEach(function (radio) {
       radio.addEventListener('change', function () {
