@@ -6,8 +6,8 @@ The game has no politics system, no parties, no elections and no voting. The onl
 
 ## What it does
 
-1. **Island setup** — name your island and add up to 70 islanders, the same cap as the game. Each islander has a name, personality family and type, level 1–20, notes, and a source: existing islander or new candidate. In Election settings, choose **3 or 4 main candidates** (default 4).
-2. **Candidate picker** — pick 3 or 4 candidates. It warns you if two candidates share the same personality family, and suggests one from each family for a fairer preferential race. Choose a source mode: **Mix of new and existing islanders**, **All new**, or **All existing**. A live tracker shows, for example, "2 existing, 2 new". If your picks do not match the chosen mode, a friendly warning appears, but it never blocks the count. Switching from 4 candidates to 3 parks the 4th candidate instead of deleting them; switch back to 4 to restore them.
+1. **Island setup** — name your island and add up to 70 islanders, the same cap as the game. Each islander has a name, personality family and type, level 1–20 and notes. In Election settings, choose **3 or 4 main candidates** (default 4) and set a **Winner title** (default "Mayor", with suggestions Mayor, President, Prime Minister, Leader and Captain — or type your own). The winner title is used everywhere the winner is announced: the count result ("Kaos wins — Mayor of Sean's Island"), the Mii News headline and body, and the exported results text.
+2. **Candidate picker** — pick 3 or 4 candidates. It warns you if two candidates share the same personality family, and suggests one from each family for a fairer preferential race. Switching from 4 candidates to 3 parks the 4th candidate instead of deleting them; switch back to 4 to restore them.
 3. **New candidate presets** — slider values (Movement / Speech / Energy / Thinking, 1–8) for the four recommended new Miis:
    - Leader (Confident): 8, 8, 4, 4
    - Charmer (Energetic): 5, 5, 8, 8
@@ -16,8 +16,12 @@ The game has no politics system, no parties, no elections and no voting. The onl
 4. **Party editor** — for each candidate, edit party name, colour, slogan and pledge, for example "Free pizza for everyone on Fridays".
 5. **Voters and preferences** — every non-candidate islander is a voter. Candidates vote too, putting themselves first. Each voter ranks all parties 1–3 or 1–4, depending on how many candidates you chose, by dropdown. Auto-fill ranks by personality compatibility (see house rule below). Incomplete or duplicate rankings are informal and excluded from the count, with the count shown.
 6. **Preferential count** — Australian House of Representatives style. Count 1st preferences, need more than 50% of formal votes to win. If no one has it, eliminate the lowest candidate, redistribute their ballots to the next available preference, and repeat. Every round is shown in a table with votes and %, plus a CSS bar chart, the eliminated candidate each round, and the final two-candidate-preferred result. Ties for last place pause the count and ask you to pick which tied candidate to eliminate.
-7. **Mii News generator** — generates a "Mayoral Race Heats Up" style bulletin using your candidates and pledges, plus a random daily headline. Copy it to the clipboard.
+7. **Mii News generator** — generates a "Mayor Race Heats Up" style bulletin (the headline and race wording follow your chosen winner title) using your candidates and pledges, plus a random daily headline. Copy it to the clipboard.
 8. **Results and sharing** — export the election as JSON, import JSON, export results as plain text, and reset the election. Load a clearly labelled DEMO island (12 demo islanders, 4 demo parties, one per family) to test the count instantly. Demo data is not Sean's real island.
+
+## Why there is no "existing vs new" source any more
+
+An earlier version asked whether each islander was an existing islander or a new candidate, and offered Mix / All new / All existing modes. That field was removed because **it never affected the count at all**: the preferential count and the auto-fill only use personality family and type, level, and name (level then name break ties). Keeping it only added a form field and warnings with no effect on the result. Old saved files and exports that still contain a `source` field or a `candidateMode` are imported cleanly — those fields are stripped on import and never written on export.
 
 ## House rule for auto-fill preferences
 
@@ -143,8 +147,9 @@ This is a static site only. It needs **no PHP, no Node.js and no database**. Apa
 ## Files
 
 - `index.html` — the page structure and all sections
-- `styles.css` — Tomodachi Life style theme (warm cream, sky-blue headers, orange accents, Mii-card grid), layout, bar charts, mobile-friendly styles
-- `app.js` — all logic: islanders, candidates (3 or 4), parties, preferences, preferential count, Mii News, import/export
+- `styles.css` — Tomodachi Life style theme (warm cream, sky-blue headers, orange accents, Mii-card grid), layout, bar charts, mobile-friendly styles (breakpoints at 768px and 480px, single-column on phones, minimum 44px touch targets, large chunky buttons)
+- `app.js` — all logic: islanders, candidates (3 or 4), winner title, parties, preferences, preferential count, Mii News, import/export
+- `sean-election.json` — Sean's preset election (Josef, Melinda, Kaos, Indiana Jones), with `winnerTitle: "Mayor"`. Import it from section 8 of the app.
 - `README.md` — this file
 - `.htaccess` — Apache settings: `DirectoryIndex index.html` and sensible caching for CSS/JavaScript. No PHP or rewrites. Ignored by GitHub Pages.
 - `.gitignore` — ignores `.DS_Store` and `node_modules`
@@ -157,9 +162,20 @@ The preferential count logic in `app.js` is exported for Node (`module.exports`)
 - (b) Split needing eliminations: no one passes 50%, the lowest is eliminated (once for 3 candidates, twice for 4), and the winner emerges after redistribution.
 - (c) Tie for last: the count pauses with `status: 'tie'`, lists the tied candidates, and continues once a tie-breaker choice is supplied.
 
-## Theming
+## Theming, icons and graphics
 
-The look is modelled on Tomodachi Life's own UI, as seen on the TomodachiShare fan site (tomodachishare.com): a grid of Mii cards on a pale warm cream background, with black text, sky-blue section headers and orange accents. Mii faces in the app are CSS-drawn initial circles, not Nintendo artwork. No external fonts, images or logos are used.
+The look is modelled on Tomodachi Life's own UI, as seen on the TomodachiShare fan site (tomodachishare.com): a grid of Mii cards on a pale warm cream background, with black text, sky-blue section headers and orange accents. No external fonts, images or logos are used.
+
+**Icons:** one matching inline SVG icon set, defined once in `index.html` — same 24px viewBox, same stroke width (2), round caps and joins, `currentColor` throughout. It is used for all 8 section headers, the main buttons (run count, auto-fill, generate news, export/import, load demo, reset), the personality-family tags (sun for Easy-going, bolt for Energetic, crown for Confident, book for Reserved) and the party cards. Text labels stay next to every icon, and icons are `aria-hidden`, so nothing depends on the icon alone.
+
+**Graphics — all hand-coded SVG, not AI-generated and not Nintendo art:** there are no external image URLs, no photos and no AI-generated images anywhere in the site.
+- A large hero illustration at the top of the page (sun, clouds, houses, ballot box and simple Mii-style faces), drawn as inline SVG in `index.html`.
+- Large code-drawn SVG Mii-face avatars for each islander and candidate (in the islander list, voter list and party cards, plus the winner banner). Skin tone, hair style and hair colour vary deterministically by name, so each candidate looks different. They are simple drawn circles, eyes, smiles and hair shapes — not Nintendo Mii artwork.
+- A big trophy and ballot-box SVG on the results screen, shown with the winner.
+
+## Mobile
+
+The layout is responsive, with breakpoints at 768px and 480px. On phones it is a single column: the islander, preset and party grids stack, the voter rows stack, buttons stretch full-width with at least 44px touch targets, tables scroll horizontally instead of overflowing the page, and form fields use a 16px font so iOS does not zoom in on focus.
 
 ## Disclaimer
 

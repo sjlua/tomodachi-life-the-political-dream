@@ -33,6 +33,43 @@
 
   var DEFAULT_PARTY_COLOURS = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
 
+  var FAMILY_ICONS = { 'Easy-going': 'sun', 'Energetic': 'zap', 'Confident': 'crown', 'Reserved': 'book' };
+  var FAMILY_TAG_CLASS = { 'Easy-going': 'tag-easygoing', 'Energetic': 'tag-energetic', 'Confident': 'tag-confident', 'Reserved': 'tag-reserved' };
+  function icon(name, cls) { return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#icon-' + name + '"></use></svg>'; }
+  function familyIcon(family) { return icon(FAMILY_ICONS[family] || 'users', 'icon-small'); }
+  function winnerTitle() { var t = (state && state.winnerTitle ? String(state.winnerTitle).trim() : ''); return t || 'Mayor'; }
+
+  /* Hand-coded SVG Mii-style faces. No photos, no AI images, no Nintendo art.
+     Skin, hair style and hair colour vary deterministically by name. */
+  var MII_SKINS = ['#ffd9b3', '#f2c89b', '#e8b88a', '#ffe0c2'];
+  var MII_HAIRS = ['#1c1c1c', '#7c3aed', '#92400e', '#0f766e', '#b3261e', '#d97706'];
+  function miiFaceSVG(m, size) {
+    var name = (m && m.name) || '?';
+    var seed = 0; for (var i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
+    var skin = MII_SKINS[seed % MII_SKINS.length];
+    var hair = MII_HAIRS[(seed >> 3) % MII_HAIRS.length];
+    var style = seed % 4;
+    var hairPath = '';
+    if (style === 0) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/>';
+    else if (style === 1) hairPath = '<path d="M12 36q4-28 28-26t28 24l-8 2q-4-16-20-16t-20 14z" fill="' + hair + '"/>';
+    else if (style === 2) hairPath = '<path d="M18 30l6-14 6 10 8-12 8 12 6-8 4 14a24 24 0 0 0-38-2z" fill="' + hair + '"/>';
+    else hairPath = '<circle cx="28" cy="22" r="9" fill="' + hair + '"/><circle cx="52" cy="18" r="10" fill="' + hair + '"/><circle cx="70" cy="26" r="8" fill="' + hair + '"/>';
+    return '<svg class="mii-svg mii-svg-' + (size || 'large') + '" viewBox="0 0 80 80" role="img" aria-label="Drawn face of ' + escapeHtml(name) + '">' +
+      '<circle cx="40" cy="42" r="30" fill="' + skin + '" stroke="#1c1c1c" stroke-width="3"/>' + hairPath +
+      '<circle cx="30" cy="42" r="3" fill="#1c1c1c"/><circle cx="50" cy="42" r="3" fill="#1c1c1c"/>' +
+      '<path d="M30 56q10 8 20 0" fill="none" stroke="#1c1c1c" stroke-width="3" stroke-linecap="round"/></svg>';
+  }
+  function trophySVG() {
+    return '<svg class="trophy-svg" viewBox="0 0 200 160" role="img" aria-label="A trophy and a ballot box">' +
+      '<g stroke="#1c1c1c" stroke-width="4" stroke-linejoin="round" fill="none">' +
+      '<path d="M70 20h60v38a30 30 0 0 1-60 0V20z" fill="#ffd94d"/>' +
+      '<path d="M70 30H48a12 12 0 0 0 12 24h10M130 30h22a12 12 0 0 1-12 24h-10"/>' +
+      '<path d="M100 88v18M78 128h44M88 106h24" stroke-width="5"/>' +
+      '<path d="m88 42 4 8 9 1-6 6 2 9-9-5-9 5 2-9-6-6 9-1 4-8z" fill="#ff8c1a" stroke="none"/>' +
+      '<rect x="128" y="96" width="56" height="40" rx="6" fill="#ffffff"/><rect x="122" y="88" width="68" height="12" rx="4" fill="#0f766e"/>' +
+      '<path d="m140 120 6 6 12-12" stroke="#2e7d32" stroke-width="5" stroke-linecap="round"/></g></svg>';
+  }
+
   var NEWS_HEADLINES = [
     'Warm Fuzzies as a Clean Energy Source?',
     'Islanders Debate the Best Pizza Topping',
@@ -148,7 +185,7 @@
       islanders: [],
       candidateIds: [],
       candidateCount: 4,
-      candidateMode: 'mix',
+      winnerTitle: 'Mayor',
       parkedCandidateIds: [],
       parties: {},
       preferences: {},
@@ -162,32 +199,27 @@
     return state.candidateCount === 3 ? 3 : 4;
   }
 
-  function modeLabel(mode) {
-    return mode === 'all-new' ? 'All new' : mode === 'all-existing' ? 'All existing' : 'Mix of new and existing';
-  }
-
   function demoState() {
     var demo = emptyState();
     demo.islandName = 'Demo Island (DEMO)';
     var people = [
-      ['Demo Maya', 'Confident', 'Leader', 12, 'existing', 'DEMO candidate. Serious and organised.'],
-      ['Demo Leo', 'Energetic', 'Charmer', 9, 'new', 'DEMO candidate. The fun one.'],
-      ['Demo Ruby', 'Easy-going', 'Carer', 10, 'existing', 'DEMO candidate. Looks after everyone.'],
-      ['Demo Finn', 'Reserved', 'Thinker', 7, 'new', 'DEMO candidate. Quiet, full of ideas.'],
-      ['Demo Sam', 'Easy-going', 'Dreamer', 5, 'existing', 'DEMO voter.'],
-      ['Demo Alex', 'Energetic', 'Bubbly', 6, 'existing', 'DEMO voter.'],
-      ['Demo Priya', 'Confident', 'Busy Bee', 8, 'existing', 'DEMO voter.'],
-      ['Demo Tom', 'Reserved', 'Introvert', 4, 'existing', 'DEMO voter.'],
-      ['Demo Jess', 'Easy-going', 'Optimist', 6, 'existing', 'DEMO voter.'],
-      ['Demo Max', 'Energetic', 'Adventurer', 3, 'existing', 'DEMO voter.'],
-      ['Demo Zoe', 'Confident', 'Headstrong', 5, 'existing', 'DEMO voter.'],
-      ['Demo Eli', 'Reserved', 'Patient', 4, 'existing', 'DEMO voter.']
+      ['Demo Maya', 'Confident', 'Leader', 12, 'DEMO candidate. Serious and organised.'],
+      ['Demo Leo', 'Energetic', 'Charmer', 9, 'DEMO candidate. The fun one.'],
+      ['Demo Ruby', 'Easy-going', 'Carer', 10, 'DEMO candidate. Looks after everyone.'],
+      ['Demo Finn', 'Reserved', 'Thinker', 7, 'DEMO candidate. Quiet, full of ideas.'],
+      ['Demo Sam', 'Easy-going', 'Dreamer', 5, 'DEMO voter.'],
+      ['Demo Alex', 'Energetic', 'Bubbly', 6, 'DEMO voter.'],
+      ['Demo Priya', 'Confident', 'Busy Bee', 8, 'DEMO voter.'],
+      ['Demo Tom', 'Reserved', 'Introvert', 4, 'DEMO voter.'],
+      ['Demo Jess', 'Easy-going', 'Optimist', 6, 'DEMO voter.'],
+      ['Demo Max', 'Energetic', 'Adventurer', 3, 'DEMO voter.'],
+      ['Demo Zoe', 'Confident', 'Headstrong', 5, 'DEMO voter.'],
+      ['Demo Eli', 'Reserved', 'Patient', 4, 'DEMO voter.']
     ];
     people.forEach(function (p) {
-      demo.islanders.push({ id: uid(), name: p[0], family: p[1], type: p[2], level: p[3], source: p[4], notes: p[5], isCandidate: false });
+      demo.islanders.push({ id: uid(), name: p[0], family: p[1], type: p[2], level: p[3], notes: p[4], isCandidate: false });
     });
     demo.candidateCount = 4;
-    demo.candidateMode = 'mix';
     demo.parkedCandidateIds = [];
     demo.candidateIds = demo.islanders.slice(0, 4).map(function (m) { return m.id; });
     demo.islanders.forEach(function (m) { m.isCandidate = demo.candidateIds.indexOf(m.id) !== -1; });
@@ -214,9 +246,12 @@
       var parsed = JSON.parse(raw);
       if (!parsed || !Array.isArray(parsed.islanders)) return emptyState();
       parsed.candidateIds = parsed.candidateIds || [];
-      // Migrate states saved before the 3-or-4 and source-mode settings.
+      // Migrate older saves: winnerTitle defaults to Mayor; source and
+      // candidateMode were removed (they never affected the count).
+      parsed.winnerTitle = parsed.winnerTitle && String(parsed.winnerTitle).trim() ? String(parsed.winnerTitle).trim().slice(0, 40) : 'Mayor';
+      delete parsed.candidateMode;
+      parsed.islanders.forEach(function (m) { delete m.source; });
       parsed.candidateCount = parsed.candidateCount === 3 ? 3 : 4;
-      parsed.candidateMode = ['mix', 'all-new', 'all-existing'].indexOf(parsed.candidateMode) !== -1 ? parsed.candidateMode : 'mix';
       parsed.parkedCandidateIds = Array.isArray(parsed.parkedCandidateIds) ? parsed.parkedCandidateIds : [];
       parsed.candidateIds = parsed.candidateIds.slice(0, parsed.candidateCount);
       parsed.parties = parsed.parties || {};
@@ -271,33 +306,6 @@
     state.tieBreaks = {};
     state.lastCount = null;
     save();
-  }
-
-  function sourceCounts() {
-    var cands = candidates();
-    return {
-      existing: cands.filter(function (c) { return c.source !== 'new'; }).length,
-      newCount: cands.filter(function (c) { return c.source === 'new'; }).length,
-      total: cands.length
-    };
-  }
-
-  // Returns a friendly warning string when the picks do not match the
-  // chosen source mode, or '' when they match. Never blocks the count.
-  function modeMismatchWarning() {
-    var counts = sourceCounts();
-    var n = electionSize();
-    if (counts.total < n) return '';
-    if (state.candidateMode === 'all-existing' && counts.newCount > 0) {
-      return 'You chose "All existing", but ' + counts.newCount + ' of your candidates are marked as new. Change the mode to Mix, or change those candidates to existing islanders.';
-    }
-    if (state.candidateMode === 'all-new' && counts.existing > 0) {
-      return 'You chose "All new", but ' + counts.existing + ' of your candidates are marked as existing islanders. Change the mode to Mix, or change those candidates to new.';
-    }
-    if (state.candidateMode === 'mix' && (counts.existing === 0 || counts.newCount === 0)) {
-      return 'You chose "Mix of new and existing", but you currently have ' + counts.existing + ' existing and ' + counts.newCount + ' new. A mix needs at least 1 of each.';
-    }
-    return '';
   }
 
   function partyFor(candidateId) {
@@ -373,7 +381,7 @@
     $('candidateTotalDisplay').textContent = String(electionSize());
     // Keep the settings radios in sync with state.
     document.querySelectorAll('input[name="candidateCount"]').forEach(function (r) { r.checked = Number(r.value) === electionSize(); });
-    document.querySelectorAll('input[name="candidateMode"]').forEach(function (r) { r.checked = r.value === state.candidateMode; });
+    if ($('winnerTitle') && $('winnerTitle').value !== winnerTitle()) $('winnerTitle').value = winnerTitle();
     var parked = $('parkedNote');
     if (state.candidateCount === 3 && state.parkedCandidateIds.length > 0) {
       var parkedMii = islanderById(state.parkedCandidateIds[0]);
@@ -398,17 +406,16 @@
       var div = document.createElement('div');
       div.className = 'islander-item';
       var isDemo = m.name.indexOf('Demo ') === 0;
-      var initial = (m.name || '?').trim().charAt(0).toUpperCase();
       div.innerHTML =
-        '<div class="mii-face" aria-hidden="true">' + escapeHtml(initial) + '</div>' +
+        miiFaceSVG(m, 'large') +
         '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong>' +
         (isDemo ? ' <span class="tag tag-demo">DEMO</span>' : '') +
-        (m.isCandidate ? ' <span class="tag">Candidate</span>' : '') +
-        '<br><span>' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + ' &middot; Level ' + m.level + ' &middot; ' + escapeHtml(m.source === 'new' ? 'New' : 'Existing') + '</span>' +
+        (m.isCandidate ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
+        '<br><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span> &middot; Level ' + m.level +
         (m.notes ? '<br><span class="hint">' + escapeHtml(m.notes) + '</span>' : '') + '</div>' +
         '<div class="actions">' +
-        '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '">Edit</button>' +
-        '<button type="button" class="btn btn-danger btn-small" data-delete="' + m.id + '">Delete</button>' +
+        '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '">' + icon('edit', 'icon-small') + ' Edit</button>' +
+        '<button type="button" class="btn btn-danger btn-small" data-delete="' + m.id + '">' + icon('trash', 'icon-small') + ' Delete</button>' +
         '</div>';
       list.appendChild(div);
     });
@@ -429,7 +436,6 @@
     fillTypeOptions();
     $('newType').value = m.type;
     $('newLevel').value = m.level;
-    $('newSource').value = m.source || 'existing';
     $('newNotes').value = m.notes || '';
     $('newName').focus();
     window.scrollTo({ top: $('addIslanderForm').offsetTop - 20, behavior: 'smooth' });
@@ -469,7 +475,7 @@
         state.islanders.forEach(function (m) {
           var opt = document.createElement('option');
           opt.value = m.id;
-          opt.textContent = m.name + ' — ' + m.family + ' / ' + m.type + ' (Level ' + m.level + ', ' + (m.source === 'new' ? 'new' : 'existing') + ')';
+          opt.textContent = m.name + ' — ' + m.family + ' / ' + m.type + ' (Level ' + m.level + ')';
           if (state.candidateIds[slotIndex] === m.id) opt.selected = true;
           select.appendChild(opt);
         });
@@ -515,19 +521,6 @@
       warning.hidden = true;
     }
 
-    var counts = sourceCounts();
-    var mix = $('mixStatus');
-    mix.textContent = 'Source tracker (' + modeLabel(state.candidateMode) + '): ' + counts.existing + ' existing, ' + counts.newCount + ' new, out of ' + counts.total + ' candidates. ' +
-      (state.candidateMode === 'mix' ? 'A mix needs at least 1 existing and at least 1 new.' : state.candidateMode === 'all-new' ? 'All new means 0 existing.' : 'All existing means 0 new.');
-    var modeWarning = $('modeWarning');
-    var mismatch = modeMismatchWarning();
-    if (mismatch) {
-      modeWarning.hidden = false;
-      modeWarning.textContent = 'Heads up: ' + mismatch + ' This is a warning only, it does not block the count.';
-    } else {
-      modeWarning.hidden = true;
-      modeWarning.textContent = '';
-    }
   }
 
   function renderParties() {
@@ -541,8 +534,9 @@
       card.className = 'party-card';
       card.style.borderTopColor = party.colour || DEFAULT_PARTY_COLOURS[i % 4];
       card.innerHTML =
-        '<h3><span class="party-swatch" style="background:' + escapeHtml(party.colour || '#0f766e') + '"></span> ' + escapeHtml(cand.name) + '</h3>' +
-        '<p class="hint">' + escapeHtml(cand.family) + ' &middot; ' + escapeHtml(cand.type) + ' &middot; Level ' + cand.level + '</p>' +
+        miiFaceSVG(cand, 'large') +
+        '<h3>' + icon('flag', 'icon-small') + ' <span class="party-swatch" style="background:' + escapeHtml(party.colour || '#0f766e') + '"></span> ' + escapeHtml(cand.name) + '</h3>' +
+        '<p class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[cand.family] || '') + '">' + familyIcon(cand.family) + ' ' + escapeHtml(cand.family) + ' &middot; ' + escapeHtml(cand.type) + '</span> &middot; Level ' + cand.level + '</p>' +
         '<label for="party-name-' + cand.id + '">Party name</label>' +
         '<input id="party-name-' + cand.id + '" type="text" maxlength="60" value="' + escapeHtml(party.name) + '" placeholder="e.g. The Fun Party">' +
         '<label for="party-colour-' + cand.id + '">Party colour</label>' +
@@ -576,11 +570,10 @@
       var pref = state.preferences[voter.id] || [];
       while (pref.length < n) pref.push('');
       var isCandidateVoter = voter.isCandidate;
-      var initial = (voter.name || '?').trim().charAt(0).toUpperCase();
-      var meta = '<div class="mii-face mii-face-small" aria-hidden="true">' + escapeHtml(initial) + '</div>' +
+      var meta = miiFaceSVG(voter, 'small') +
         '<div class="meta"><strong>' + escapeHtml(voter.name) + '</strong>' +
-        (isCandidateVoter ? ' <span class="tag">Candidate, votes self first</span>' : '') +
-        '<br><span class="hint">' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + ' &middot; Level ' + voter.level + '</span></div>';
+        (isCandidateVoter ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate, votes self first</span>' : '') +
+        '<br><span class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[voter.family] || '') + '">' + familyIcon(voter.family) + ' ' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + '</span> &middot; Level ' + voter.level + '</span></div>';
       var grid = document.createElement('div');
       grid.className = 'pref-grid pref-grid-' + n;
       ['1st', '2nd', '3rd', '4th'].slice(0, n).forEach(function (labelText, pos) {
@@ -716,8 +709,12 @@
     if (count.status === 'done' && count.winner) {
       var winner = islanderById(count.winner);
       var winnerParty = partyFor(count.winner);
-      html += '<h3>Result</h3>';
-      html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> — ' + escapeHtml(winnerParty.name || 'No party name') + '. ' +
+      var title = winnerTitle();
+      var island = state.islandName || 'the island';
+      html += '<div class="winner-banner">' + trophySVG() +
+        (winner ? miiFaceSVG(winner, 'large') : '') +
+        '<h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins — ' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</h3></div>';
+      html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> — ' + escapeHtml(title) + ' of ' + escapeHtml(island) + ', ' + escapeHtml(winnerParty.name || 'No party name') + '. ' +
         (winnerParty.slogan ? '“' + escapeHtml(winnerParty.slogan) + '” ' : '') +
         (winnerParty.pledge ? 'Pledge: ' + escapeHtml(winnerParty.pledge) + '.' : '') + '</p>';
       // Two-candidate-preferred: the last round with two remaining.
@@ -748,8 +745,9 @@
     lines.push('MII NEWS — ' + island.toUpperCase());
     lines.push('Hello, and welcome to the Mii News bulletin for ' + island + '.');
     lines.push('');
-    lines.push('MAYORAL RACE HEATS UP');
-    lines.push('Now here is a hot topic the entire island is talking about: the ' + island + ' mayoral race.');
+    var title = winnerTitle();
+    lines.push(title.toUpperCase() + ' RACE HEATS UP');
+    lines.push('Now here is a hot topic the entire island is talking about: the ' + island + ' ' + title.toLowerCase() + ' race.');
     lines.push('Today, ' + cands.map(function (c) { return c.name; }).join(', ') + ' all announced their candidacy.');
     lines.push('');
     cands.forEach(function (c) {
@@ -761,6 +759,8 @@
     var firstParty = partyFor(first.id);
     lines.push(first.name + ' is gathering strong support from younger voters, thanks in large part to the campaign pledge to give everyone ' + (firstParty.pledge || 'something nice') + '.');
     lines.push('The other candidates were caught on live microphones saying, "Not bad. I will pledge that too." So, we guess we will all get ' + (firstParty.pledge || 'something nice') + ' no matter who wins?');
+    lines.push('');
+    lines.push('Whoever wins becomes the ' + title + ' of ' + island + '.');
     lines.push('');
     lines.push('ALSO TODAY: ' + headline);
     lines.push('We asked residents for their reactions. Thanks for watching, this has been Mii News.');
@@ -788,6 +788,7 @@
     var lines = [];
     lines.push('Tomodachi Life: The Political Life — Election Results');
     lines.push('Island: ' + (state.islandName || 'Unnamed Island'));
+    lines.push('Winner title: ' + winnerTitle());
     lines.push('');
     candidates().forEach(function (c) {
       var p = partyFor(c.id);
@@ -802,7 +803,7 @@
         return candidateLabel(id) + ' ' + (round.counts[id] || 0);
       }).join(', ') + (round.eliminated ? ' — eliminated: ' + candidateLabel(round.eliminated) : '') + (round.winner ? ' — winner: ' + candidateLabel(round.winner) : ''));
     });
-    if (count.winner) lines.push('Winner: ' + candidateLabel(count.winner));
+    if (count.winner) lines.push('Winner: ' + candidateLabel(count.winner) + ' — ' + winnerTitle() + ' of ' + (state.islandName || 'the island'));
     if (count.status === 'tie') lines.push('Count paused on a tie for last place. Use the tie-breaker in the app to continue.');
     return lines.join('\n');
   }
@@ -830,11 +831,13 @@
         renderAll(); renderCountResults();
       });
     });
-    document.querySelectorAll('input[name="candidateMode"]').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        state.candidateMode = radio.value;
-        save(); renderAll();
-      });
+    $('winnerTitle').addEventListener('input', function () {
+      state.winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
+      save();
+    });
+    $('winnerTitle').addEventListener('change', function () {
+      state.winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
+      save(); renderCountResults();
     });
 
     $('saveIslandName').addEventListener('click', function () {
@@ -856,7 +859,6 @@
         family: $('newFamily').value,
         type: $('newType').value,
         level: level,
-        source: $('newSource').value,
         notes: $('newNotes').value.trim()
       };
       if (editingId) {
@@ -921,7 +923,7 @@
       var text = $('newsOutput').value;
       if (!text) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { $('copyNews').textContent = 'Copied'; setTimeout(function () { $('copyNews').textContent = 'Copy bulletin to clipboard'; }, 2000); });
+        navigator.clipboard.writeText(text).then(function () { $('copyNews').innerHTML = icon('copy', 'icon-small') + ' Copied'; setTimeout(function () { $('copyNews').innerHTML = icon('copy') + ' Copy bulletin to clipboard'; }, 2000); });
       } else {
         $('newsOutput').select();
         document.execCommand('copy');
@@ -929,7 +931,11 @@
     });
 
     $('exportJson').addEventListener('click', function () {
-      download('tomodachi-political-life.json', JSON.stringify(state, null, 2), 'application/json');
+      var clean = JSON.parse(JSON.stringify(state));
+      delete clean.candidateMode;
+      clean.winnerTitle = winnerTitle();
+      clean.islanders.forEach(function (m) { delete m.source; });
+      download('tomodachi-political-life.json', JSON.stringify(clean, null, 2), 'application/json');
     });
 
     $('exportText').addEventListener('click', function () {
@@ -946,7 +952,9 @@
           if (!parsed || !Array.isArray(parsed.islanders)) throw new Error('bad file');
           parsed.candidateIds = parsed.candidateIds || [];
           parsed.candidateCount = parsed.candidateCount === 3 ? 3 : 4;
-          parsed.candidateMode = ['mix', 'all-new', 'all-existing'].indexOf(parsed.candidateMode) !== -1 ? parsed.candidateMode : 'mix';
+          parsed.winnerTitle = parsed.winnerTitle && String(parsed.winnerTitle).trim() ? String(parsed.winnerTitle).trim().slice(0, 40) : 'Mayor';
+          delete parsed.candidateMode;
+          parsed.islanders.forEach(function (m) { delete m.source; });
           parsed.parkedCandidateIds = Array.isArray(parsed.parkedCandidateIds) ? parsed.parkedCandidateIds : [];
           parsed.candidateIds = parsed.candidateIds.slice(0, parsed.candidateCount);
           parsed.parties = parsed.parties || {};

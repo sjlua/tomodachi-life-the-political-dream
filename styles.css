@@ -97,7 +97,9 @@ h4 { margin: 0 0 6px; }
 label { display: block; font-weight: 700; margin-bottom: 4px; }
 input, select, textarea {
   width: 100%;
-  padding: 10px 12px;
+  min-height: 48px;
+  padding: 12px 14px;
+  font-size: 1rem;
   border: 3px solid var(--ink);
   border-radius: 14px;
   font: inherit;
@@ -158,7 +160,8 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
   border: 3px solid var(--ink);
   background: #fff;
   color: var(--ink);
-  padding: 10px 18px;
+  padding: 12px 20px;
+  min-height: 48px;
   border-radius: 999px;
   font: inherit;
   font-weight: 800;
@@ -175,7 +178,7 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 .btn-primary:hover { background: #ffa54d; }
 .btn-danger { background: #fff; color: var(--red); }
 .btn-danger:hover { background: #fdecea; }
-.btn-small { padding: 6px 12px; font-size: 0.9rem; }
+.btn-small { padding: 8px 14px; min-height: 44px; font-size: 0.95rem; }
 .file-label { cursor: pointer; }
 
 .hint { color: var(--muted); font-size: 0.95rem; }
@@ -209,23 +212,6 @@ input[type="radio"] { width: auto; accent-color: var(--orange-dark); }
 .islander-item .meta { flex: 1 1 auto; }
 .islander-item .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-/* CSS-drawn placeholder face: a round Mii-style head with an initial.
-   No Nintendo assets, no copied Mii images. */
-.mii-face {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--cream-deep);
-  border: 3px solid var(--ink);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 2rem;
-  font-weight: 800;
-  color: var(--ink);
-  flex: 0 0 auto;
-}
-.mii-face-small { width: 52px; height: 52px; font-size: 1.5rem; }
 
 .voter-list { display: grid; gap: 10px; margin-top: 12px; }
 .voter-item {
@@ -320,4 +306,80 @@ textarea { min-height: 180px; resize: vertical; }
   .bar-row { grid-template-columns: 110px 1fr 56px; }
   .form-row { flex-direction: column; align-items: stretch; }
   .islander-list { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+}
+
+/* ---------- Icons: one matching set, 24px, stroke-width 2 ---------- */
+.icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; }
+.icon-small { width: 18px; height: 18px; vertical-align: -3px; }
+h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
+.btn .icon { margin-right: 6px; }
+.tag .icon { margin-right: 2px; }
+
+/* Family tag colours */
+.tag-easygoing { background: #fff3c4; }
+.tag-energetic { background: #ffe0b3; }
+.tag-confident { background: #e6f5fc; }
+.tag-reserved { background: #ede9fe; }
+
+/* ---------- Big hand-coded SVG graphics (no photos, no AI images) ---------- */
+.hero-svg { display: block; width: 100%; max-width: 680px; height: auto; margin: 0 auto 18px; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 5px 0 rgba(28, 28, 28, 0.15); }
+.mii-svg { flex: 0 0 auto; display: block; }
+.mii-svg-large { width: 88px; height: 88px; }
+.mii-svg-small { width: 56px; height: 56px; }
+.party-card .mii-svg-large { width: 96px; height: 96px; margin-bottom: 6px; }
+.winner-banner { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; background: var(--cream-dark); border: 3px solid var(--ink); border-radius: 18px; padding: 16px; margin: 14px 0; }
+.winner-banner h3 { margin: 0; font-size: 1.4rem; flex: 1 1 220px; }
+.trophy-svg { width: 180px; height: 144px; flex: 0 0 auto; }
+.winner-banner .mii-svg-large { width: 110px; height: 110px; }
+
+/* ---------- Mobile-first responsive ---------- */
+@media (max-width: 768px) {
+  body { font-size: 1.02rem; }
+  .wrap { padding: 0 12px; }
+  .site-header { padding: 22px 0 20px; }
+  .site-header h1 { font-size: 1.7rem; }
+  .lede { font-size: 1rem; }
+  .card { padding: 16px; margin: 14px 0; }
+  h2 { font-size: 1.2rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .form-grid { grid-template-columns: 1fr; }
+  .form-row { flex-direction: column; align-items: stretch; }
+  .form-row .btn { width: 100%; }
+  .button-row { flex-direction: column; align-items: stretch; }
+  .button-row .btn, .button-row .file-label { width: 100%; text-align: center; }
+  .btn { min-height: 52px; font-size: 1.05rem; padding: 13px 20px; }
+  .islander-list, .preset-grid, .party-grid { grid-template-columns: 1fr; }
+  .islander-item { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .islander-item .meta { flex: 1 1 160px; }
+  .voter-item { flex-direction: column; align-items: stretch; }
+  .voter-item .meta { flex: 1 1 auto; }
+  .pref-grid { grid-template-columns: repeat(2, 1fr); flex: 1 1 auto; width: 100%; }
+  .pref-grid-3 { grid-template-columns: repeat(3, 1fr); }
+  .candidate-row { flex-direction: column; align-items: stretch; }
+  .candidate-row select { width: 100%; }
+  .bar-row { grid-template-columns: 96px 1fr 52px; font-size: 0.9rem; }
+  table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .hero-svg { border-radius: 18px; }
+  .trophy-svg { width: 150px; height: 120px; }
+  .winner-banner .mii-svg-large { width: 88px; height: 88px; }
+  .winner-banner { flex-direction: column; text-align: center; }
+  .winner-banner h3 { font-size: 1.25rem; }
+  .radio-pill { min-height: 44px; padding: 10px 14px; }
+  .settings-box { padding: 12px; }
+  textarea { font-size: 1rem; }
+}
+@media (max-width: 480px) {
+  body { font-size: 1rem; line-height: 1.5; }
+  .wrap { padding: 0 10px; }
+  .site-header h1 { font-size: 1.45rem; }
+  .card { padding: 14px; border-radius: 16px; }
+  h2 { font-size: 1.1rem; padding: 8px 12px; }
+  .island-line { display: block; border-radius: 16px; }
+  .pref-grid, .pref-grid-3 { grid-template-columns: 1fr; }
+  .bar-row { grid-template-columns: 1fr; gap: 4px; }
+  .bar-row span:last-child { text-align: left; }
+  .mii-svg-large { width: 76px; height: 76px; }
+  .mii-svg-small { width: 48px; height: 48px; }
+  .hero-svg { margin-bottom: 12px; }
+  input, select, textarea { font-size: 16px; /* stops iOS zooming on focus */ }
+  .btn { font-size: 1rem; }
 }
