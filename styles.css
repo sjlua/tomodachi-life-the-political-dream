@@ -716,7 +716,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 
 /* Button rows: one gap, one alignment */
 .button-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.actions-end { display: flex; justify-content: flex-end; }
+.actions-end { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
 .btn {
   appearance: none;
   border: 2px solid var(--line-soft);
