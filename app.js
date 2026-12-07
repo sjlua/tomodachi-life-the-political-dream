@@ -324,6 +324,18 @@
     e.candidateIds.forEach(function (id, i) {
       e.parties[id] = { name: partyData[i][0], colour: partyData[i][1], slogan: partyData[i][2], pledge: partyData[i][3] };
     });
+    // Fill the demo votes with the same house-rule auto-fill the
+    // "Fill in my votes for me" button uses, so the demo state itself
+    // counts straight away (Round 1 ties 3-3-3-3) instead of arriving
+    // with empty preferences. autoFillPreferences works on the
+    // module-level state, so point that at the demo, fill, then restore
+    // whatever was there before. demoState is only called from the
+    // Load demo handler, which saves the demo right after, so the
+    // save inside autoFillPreferences is harmless here.
+    var previousState = state;
+    state = demo;
+    autoFillPreferences();
+    state = previousState;
     return demo;
   }
 
@@ -554,9 +566,9 @@
       case 6:
         return { locked: !(allCandidates && allVoted), done: counted, lockText: 'This step is locked. Rank every voter first, in step 5, or use Fill in my votes for me.' };
       case 7:
-        return { locked: !allCandidates, done: !!(e && e.newsText), lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
+        return { locked: !counted, done: !!(e && e.newsText), lockText: 'This step is locked. Run the count first, in step 6.' };
       case 8:
-        return { locked: state.islanders.length === 0, done: counted, lockText: 'This step is locked. Add at least one islander first, in step 2.' };
+        return { locked: !counted, done: counted, lockText: state.islanders.length === 0 ? 'This step is locked. Add at least one islander first, in step 2.' : 'This step is locked. Run the count first, in step 6, to share results. You can still save or load an election.' };
       default:
         return { locked: false, done: false, lockText: '' };
     }
