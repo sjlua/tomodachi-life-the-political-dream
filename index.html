@@ -72,9 +72,9 @@
   <div class="wrap">
     <div class="header-grid">
       <div class="header-text">
-        <p class="eyebrow">A fan-made companion for Tomodachi Life: Living the Dream</p>
+        <p class="eyebrow">A fan-made companion for Tomodachi Life</p>
         <h1>Tomodachi Life: The Political Life</h1>
-        <p class="lede">The game has no elections, so let&rsquo;s run one ourselves. Pick your islanders, let everyone vote, and see who wins.</p>
+        <p class="lede">The game has no elections, so run one yourself. Pick islanders, let everyone vote, see who wins.</p>
         <p class="island-line">Island: <strong id="islandNameDisplay">Unnamed Island</strong> &middot; <span id="islanderCountDisplay">0</span> islanders &middot; <span id="candidateCountDisplay">0</span> of <span id="candidateTotalDisplay">4</span> candidates</p>
       </div>
       <div class="mii-hero" aria-hidden="true">
@@ -93,33 +93,6 @@
         <p class="mii-bubble">Let&rsquo;s pick a winner!</p>
       </div>
     </div>
-    <!-- Big hand-coded inline SVG hero: sun, clouds, houses, ballot box and
-         simple Mii-style faces. No photos, no AI images, no Nintendo art. -->
-    <svg class="hero-svg" viewBox="0 0 640 240" role="img" aria-label="A sunny island with houses, a ballot box and islanders voting">
-      <rect x="0" y="0" width="640" height="240" rx="24" fill="#bfe6f7"/>
-      <circle cx="96" cy="52" r="30" fill="#ffd94d" stroke="#1c1c1c" stroke-width="4"/>
-      <g stroke="#ffd94d" stroke-width="6" stroke-linecap="round"><path d="M96 6v12M96 86v12M50 52H38M142 52h12M64 20l8 8M120 76l8 8M128 20l-8 8M72 76l-8 8"/></g>
-      <g fill="#ffffff" stroke="#1c1c1c" stroke-width="4"><ellipse cx="250" cy="48" rx="44" ry="18"/><ellipse cx="282" cy="40" rx="30" ry="16"/><ellipse cx="470" cy="70" rx="40" ry="16"/><ellipse cx="500" cy="60" rx="26" ry="14"/></g>
-      <path d="M0 190 Q160 140 320 180 T640 175 V240 H0 Z" fill="#7ec850" stroke="#1c1c1c" stroke-width="4"/>
-      <path d="M0 210 Q200 180 400 205 T640 200 V240 H0 Z" fill="#5cb85c" stroke="#1c1c1c" stroke-width="4"/>
-      <!-- houses -->
-      <g stroke="#1c1c1c" stroke-width="4" stroke-linejoin="round">
-        <rect x="52" y="140" width="84" height="56" fill="#ff8c1a"/><path d="M44 142 94 108l50 34z" fill="#d95d00"/><rect x="84" y="164" width="20" height="32" fill="#7c4a21"/>
-        <rect x="180" y="150" width="76" height="46" fill="#ff6b5e"/><path d="M172 152 218 120l46 32z" fill="#b3261e"/><rect x="206" y="170" width="18" height="26" fill="#7c4a21"/>
-        <rect x="470" y="145" width="80" height="51" fill="#fbbf24"/><path d="M462 147 510 114l48 33z" fill="#92400e"/><rect x="500" y="168" width="20" height="28" fill="#7c4a21"/>
-      </g>
-      <!-- ballot box -->
-      <g stroke="#1c1c1c" stroke-width="4" stroke-linejoin="round">
-        <rect x="330" y="130" width="96" height="66" rx="6" fill="#ffffff"/><rect x="322" y="118" width="112" height="18" rx="6" fill="#0f766e"/><path d="M368 118v-14h20l-4 14" fill="#ffffff"/>
-        <path d="m352 168 8 8 14-16" fill="none" stroke="#2e7d32" stroke-width="5" stroke-linecap="round"/>
-      </g>
-      <!-- simple Mii-style faces -->
-      <g stroke="#1c1c1c" stroke-width="4">
-        <circle cx="300" cy="118" r="22" fill="#ffd9b3"/><path d="M280 108a20 20 0 0 1 40-2l-4 2a16 16 0 0 0-32 2z" fill="#1c1c1c"/><circle cx="292" cy="118" r="2.5" fill="#1c1c1c"/><circle cx="308" cy="118" r="2.5" fill="#1c1c1c"/><path d="M292 130q8 6 16 0" fill="none"/>
-        <circle cx="452" cy="122" r="22" fill="#f2c89b"/><path d="M430 118q4-22 22-20t22 18l-6 2q-4-12-16-12t-16 10z" fill="#7c3aed"/><circle cx="444" cy="122" r="2.5" fill="#1c1c1c"/><circle cx="460" cy="122" r="2.5" fill="#1c1c1c"/><path d="M444 134q8 6 16 0" fill="none"/>
-        <circle cx="560" cy="120" r="22" fill="#ffd9b3"/><path d="M538 112q2-16 22-16t22 14l-8 2q-2-8-14-8t-14 8z" fill="#92400e"/><circle cx="552" cy="120" r="2.5" fill="#1c1c1c"/><circle cx="568" cy="120" r="2.5" fill="#1c1c1c"/><path d="M552 132q8 6 16 0" fill="none"/>
-      </g>
-    </svg>
     <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How does voting work here?</summary><p>Everyone ranks the candidates from favourite to least favourite. To win, someone needs more than half the votes. If nobody gets there first go, the candidate with the fewest votes drops out and their votes move to those voters&rsquo; next choice. We keep going until someone has more than half, just like a House of Representatives election in Australia.</p></details>
   </div>
 </header>
@@ -325,7 +298,6 @@
   <div class="wrap footer-stack">
     <section class="credits" aria-labelledby="credits-heading">
       <p class="credits-title" id="credits-heading">Made for Fans of Tomodachi Life</p>
-      <p class="credits-sub">Tomodachi Life: The Political Life. A fan-made tool.</p>
       <nav class="credits-links" aria-label="Sean Lua on the web">
         <a class="credit-link" href="https://github.com/sjlua" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#icon-github"/></svg> GitHub</a>
         <a class="credit-link" href="https://sjlua.dev" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#icon-globe"/></svg> Portfolio</a>
@@ -334,9 +306,8 @@
         <a class="credit-link" href="mailto:seanjlua10@gmail.com" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#icon-mail"/></svg> Email</a>
       </nav>
     </section>
-    <p class="muse-note">This site was made in collaboration with Muse.</p>
-    <p>Tomodachi Life: The Political Life &middot; No account needed. Your island is saved on this device only.</p>
-    <p>About this site: this is a fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation, no endorsement. All pictures here are hand-drawn in code. No photos, no AI pictures, and no Nintendo art.</p>
+    <p class="muse-note">This site was made in collaboration with Muse. No account needed. Your island is saved on this device only.</p>
+    <p>Fan-made, not affiliated with Nintendo. Tomodachi Life, Mii and Nintendo Switch are trademarks of Nintendo. Pictures are hand-drawn in code. No photos, no AI pictures, no Nintendo art.</p>
   </div>
 </footer>
 
