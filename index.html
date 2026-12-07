@@ -28,7 +28,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
-<link rel="stylesheet" href="styles.css?v=40">
+<link rel="stylesheet" href="styles.css?v=41">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -176,11 +176,7 @@
     </div>
     <div class="actions-end">
       <button type="button" id="saveIslandName" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Save island name</button>
-    </div>
-    <div class="info-stack">
-      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. Saving saves everything: your islanders and all your elections, not just the one open now. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save data&rdquo; at the top of the sidebar, or &ldquo;Save my progress&rdquo; in step 7, to keep a copy as a file.</p></details>
-      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How many islanders can I add?</summary><p>Up to 70, the same as in Living the Dream.</p></details>
-      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the demo island?</summary><p>The demo is a made-up island with 12 pretend islanders, so you can try the vote straight away. It is clearly labelled DEMO and is not Sean&rsquo;s real island.</p></details>
+      <details class="info info-inline"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. Saving saves everything: your islanders and all your elections, not just the one open now. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save data&rdquo; at the top of the sidebar, or &ldquo;Save my progress&rdquo; in step 7, to keep a copy as a file.</p></details>
     </div>
   </section>
 
@@ -315,6 +311,7 @@
     <p>For your first election, your votes are filled in automatically once your candidates are picked. A new election starts with no votes: fill them in on the votes page, or use Fill in my votes for me. You can change any ranking afterwards.</p>
     <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How does &ldquo;Fill in my votes for me&rdquo; work?</summary><p>A family is a group of personality types that act in similar ways. There are four: Confident, Energetic, Easy-going and Reserved. This is our own house rule, not a game rule. Each voter scores every candidate: 4 points for their own personality family, 3 for the next closest family, 2, then 1, plus the candidate&rsquo;s level out of 20, plus a random nudge from 0 to 2 that is different for every voter and candidate. So most voters put their own family&rsquo;s candidate first, but about one in six does not. That follows a real finding in psychology: people tend to prefer others who are similar to them. Candidates still put themselves first. You can change any ranking afterwards.</p></details>
     <div class="button-row">
+      <button type="button" id="autoFillMain" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-sparkle"/></svg> Fill in my votes for me</button>
       <button type="button" id="editVotes" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg> Edit votes manually</button>
     </div>
     <p id="preferenceSummary" class="hint" aria-live="polite"></p>
@@ -428,6 +425,6 @@
   </div>
 </div>
 
-<script src="app.js?v=40"></script>
+<script src="app.js?v=41"></script>
 </body>
 </html>
