@@ -314,7 +314,7 @@
       ['Demo Eli', 'Reserved', 'Patient', 4, 'DEMO voter.']
     ];
     people.forEach(function (p) {
-      demo.islanders.push({ id: uid(), name: p[0], family: p[1], type: p[2], level: p[3], notes: p[4] });
+      demo.islanders.push({ id: 'demo-' + slugify(p[0].replace(/^Demo /, '')), name: p[0], family: p[1], type: p[2], level: p[3], notes: p[4] });
     });
     var e = demo.elections[0];
     e.name = 'Demo election';
@@ -805,6 +805,25 @@
 
   function uid() {
     return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  }
+
+  function slugify(text) {
+    return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  /* Islander ids use the island name as a prefix, so a saved file reads
+     as island-person, for example trium-josef. A twin name gets a number
+     so two islanders with the same name still have different ids. If the
+     island has no name yet, fall back to a random id. */
+  function newIslanderId(name) {
+    var islandSlug = slugify(state.islandName);
+    var personSlug = slugify(name);
+    if (!islandSlug || !personSlug) return uid();
+    var base = islandSlug + '-' + personSlug;
+    var id = base;
+    var n = 2;
+    while (islanderById(id)) { id = base + '-' + n; n += 1; }
+    return id;
   }
 
   /* Slogan and pledge wording. The slogan is shown in quotes on its
@@ -1414,10 +1433,10 @@
   function updatePreferenceSummary() {
     var cands = candidates();
     var el = $('preferenceSummary');
-    var autoFillBtn = $('autoFill');
+    var fillBtns = [$('autoFill'), $('autoFillMain')];
     if (cands.length !== electionSize()) {
       el.textContent = '';
-      if (autoFillBtn) autoFillBtn.disabled = true;
+      fillBtns.forEach(function (b) { if (b) b.disabled = true; });
       return;
     }
     var result = ballotsFromState();
@@ -1426,8 +1445,9 @@
     el.textContent = formal + ' of ' + total + ' people have voted so far. ' + (result.informal ? result.informal + ' vote' + (result.informal === 1 ? '' : 's') + ' didn\'t count, because the ranking was incomplete or had a repeat.' : 'Every vote counted.');
     /* Once every vote is in, Fill in my votes for me stays visible but
        greyed out, so it cannot overwrite the rankings by accident.
-       Clearing the votes (Start the votes again) makes it usable again. */
-    if (autoFillBtn) autoFillBtn.disabled = total > 0 && formal === total;
+       Clearing the votes (Start the votes again) makes it usable again.
+       The button is on the main Voters step and on the votes subpage. */
+    fillBtns.forEach(function (b) { if (b) b.disabled = total > 0 && formal === total; });
   }
 
   /* ---------- Count display: the count is computed at once, then
@@ -1534,6 +1554,7 @@
       var sliceMs = countAnim.totalMs / Math.max(count.rounds.length, 1);
       revealed = Math.min(count.rounds.length, Math.floor((Date.now() - countAnim.startedAt) / sliceMs));
       html += '<div class="count-progress" role="status"><p><strong>Counting the votes…</strong> <span id="countProgressText">Round 1 of ' + count.rounds.length + '.</span></p>' +
+        '<p class="hint">The final result will be revealed at the end of the timer.</p>' +
         '<div class="count-bar" role="progressbar" aria-label="Count progress"><div class="count-bar-fill" id="countBarFill" style="width:0%"></div></div>' +
         '<p class="hint"><span id="countProgressTime">0:00 of ' + fmtCountTime(countAnim.totalMs) + '</span> <button type="button" id="skipCount" class="btn btn-small btn-secondary">Skip to the result</button></p></div>';
     }
@@ -1881,7 +1902,7 @@
         editingId = null;
         setIslanderSubmitLabel(false);
       } else {
-        data.id = uid();
+        data.id = newIslanderId(name);
         state.islanders.push(data);
       }
       save();
@@ -1931,13 +1952,15 @@
       });
     });
 
-    $('autoFill').addEventListener('click', function () {
+    function fillVotes() {
       if (!autoFillPreferences()) {
         alertDialog('Pick your candidates first', 'Pick exactly ' + electionSize() + ' candidates first.');
         return;
       }
       renderAll();
-    });
+    }
+    $('autoFill').addEventListener('click', fillVotes);
+    $('autoFillMain').addEventListener('click', fillVotes);
 
     $('clearPreferences').addEventListener('click', function () {
       activeElection().preferences = {};
