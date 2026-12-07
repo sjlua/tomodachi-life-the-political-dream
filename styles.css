@@ -53,43 +53,202 @@ body {
 .wrap { max-width: 1020px; margin: 0 auto; padding: 0 var(--s2); }
 main { padding: var(--s3) 0 var(--s4); }
 
-/* ---------- Dual pane layout, wide screens only ----------
-   Below 1200px the page is a single column, as before. At 1200px and
-   up the eight sections split into two panes: setup (1 to 4) on the
-   left, vote/count/share (5 to 8) on the right. Each pane is a flex
-   column, so cards stack in order with no row-aligned empty slots,
-   and cards never stretch to match a taller neighbour. The page
-   widens to 1320px so a pane is about 640px, the same width the
-   single column used to be. */
-.pane-title {
+/* ---------- App shell: sidebar + single-column main content ----------
+   The page is a WhatGift-style layout. On wide screens a narrow
+   sidebar on the left holds the election hub and the numbered step
+   list, and the main content on the right holds steps 1 to 8 stacked
+   in order in one column, so step 5 can never sit next to step 1.
+   Below 1200px the sidebar becomes a strip above the content, with
+   the step list scrolling sideways. */
+.app-shell { max-width: 1020px; margin: 0 auto; padding: var(--s3) var(--s2) var(--s4); }
+.sidebar { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; margin-bottom: var(--s3); }
+.step-content { min-width: 0; display: flex; flex-direction: column; }
+.step-content .card { margin: 0 0 var(--s3); }
+.step-content .card:last-child { margin-bottom: 0; }
+section.card { scroll-margin-top: 16px; }
+html { scroll-behavior: smooth; }
+
+/* Sidebar headings are plain bold text, not the sky-blue pill h2s
+   used on the step cards. */
+.sidebar-title {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1.05rem;
+  border-radius: 0;
   margin: 0;
-  font-size: 0.85rem;
+}
+
+/* ---------- Election hub ----------
+   Lists every election in the hub. The active election is highlighted;
+   each row shows its name, how far along it is, and its actions. */
+.hub, .step-nav {
+  background: var(--card);
+  border: 2px solid var(--line-soft);
+  border-radius: var(--radius-card);
+  padding: var(--s2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+.election-list { display: flex; flex-direction: column; gap: 8px; }
+.election-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 2px solid var(--line-soft);
+  border-radius: var(--radius-item);
+  background: #fff;
+}
+.election-row.is-active { border-color: var(--sky-dark); background: var(--sky-pale); }
+.election-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.election-info strong { overflow-wrap: anywhere; }
+.election-info span { font-size: 0.85rem; color: var(--muted); }
+.election-actions { display: flex; gap: 4px; flex: 0 0 auto; }
+.btn-small { height: 36px; min-height: 36px; padding: 0 10px; font-size: 0.85rem; }
+
+/* ---------- Step list ----------
+   The eight steps in order. The item for the step the user should do
+   next is highlighted; finished steps get a green number; steps whose
+   prerequisites are not met yet are faded. */
+.step-nav-status { margin: 0; font-size: 0.85rem; color: var(--muted); }
+.step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.step-list a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-item);
+  text-decoration: none;
+  color: var(--ink);
+  font-weight: 700;
+  border: 2px solid transparent;
+}
+.step-list a:hover { background: var(--cream-dark); }
+.step-num {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--sky-light);
+  border: 2px solid var(--line-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+}
+.step-name { flex: 1 1 auto; min-width: 0; }
+.step-count {
+  flex: 0 0 auto;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: var(--cream-dark);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.step-state { flex: 0 0 auto; font-size: 0.75rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.step-list li.is-current a { background: var(--sky-pale); border-color: var(--sky-dark); }
+.step-list li.is-done .step-num { background: var(--green); color: #fff; border-color: var(--green); }
+.step-list li.is-done .step-state { color: var(--green); }
+.step-list li.is-locked { opacity: 0.55; }
+.step-nav-hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
+
+/* ---------- Locked steps ----------
+   A locked card is greyed out and carries a short note saying what
+   to do first. This is guidance only: the controls inside still work,
+   because the app already handles half-finished states gracefully. */
+.card.step-locked { opacity: 0.55; }
+.card.step-locked h2 { filter: grayscale(0.6); }
+.lock-note {
+  margin: 0;
+  padding: 10px 14px;
+  background: var(--cream-dark);
+  border: 2px dashed var(--line-input);
+  border-radius: 14px;
+  font-weight: 700;
+}
+
+/* ---------- Results page ----------
+   A dedicated results view, styled like a real results page: election
+   name and Results banner, an Elected winner banner, a first
+   preference table with party colour bars and swing, a proportional
+   two-candidate-preferred bar, and the round-by-round distribution. */
+.results-page .results-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0;
+}
+.results-page .results-title {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 1.6rem;
+  border-radius: 0;
+  margin: 0;
+}
+.elected-tag {
+  display: inline-block;
+  background: var(--green);
+  color: #fff;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--muted);
+  font-size: 0.8rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin: 0;
 }
+.party-bar {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 6px;
+  vertical-align: baseline;
+}
+.swing-up { color: var(--green); font-weight: 800; }
+.swing-down { color: var(--red); font-weight: 800; }
+.tcp-bar {
+  display: flex;
+  height: 28px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 2px solid var(--line-soft);
+  margin: var(--s1) 0;
+}
+.tcp-seg { height: 100%; }
+.results-page h3 { font-size: 1.1rem; margin: var(--s2) 0 0; }
+.results-page .winner-banner { margin-top: var(--s1); }
+
 @media (min-width: 1200px) {
   .wrap { max-width: 1320px; }
-  .dual-panes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); align-items: start; }
-  .dual-panes .pane { display: flex; flex-direction: column; gap: var(--s3); min-width: 0; }
-  .dual-panes .card { margin: 0; }
-  /* Inside a half-width pane, the widest inner grids go single column
-     so nothing is cramped: preset slider rows need the full card
-     width, and the three share actions would be 180px each. */
-  .dual-panes .preset-grid { grid-template-columns: 1fr; }
-  .dual-panes .share-grid { grid-template-columns: 1fr; }
-  /* In a half-width pane, four preference selects in one row are
-     about 130px each, so even "Choose" gets cut off. Two by two
-     gives each select about 280px, room for "Choose" and full names. */
-  .dual-panes .pref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  /* Islander cards go single column in a pane: at 2 across each card
-     was ~280px wide and the personality pill was clipped at the edge.
-     Full pane width leaves room for the pill, the level and the notes. */
-  .dual-panes .islander-list { grid-template-columns: 1fr; }
-  .dual-panes .bar-row { grid-template-columns: 120px 1fr 60px; }
-  .dual-panes .winner-banner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .dual-panes .winner-banner .trophy-svg { width: 150px; height: 120px; }
+  .app-shell {
+    max-width: 1320px;
+    display: grid;
+    grid-template-columns: 288px minmax(0, 1fr);
+    gap: var(--s3);
+    align-items: start;
+  }
+  .sidebar { position: sticky; top: 16px; margin-bottom: 0; }
+  /* The main column is about 990px wide, so the four preference
+     selects in one row are about 225px each, room for "Choose" and
+     full names, and islander cards get three across with room for
+     the personality pill. */
+  .step-content .share-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 1199px) {
+  /* The step list becomes one sideways-scrolling row above the steps,
+     so the sidebar never pushes the content far down the page. */
+  .step-list { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .step-list li { flex: 0 0 auto; }
+  .step-list a { white-space: nowrap; }
+  .step-nav-hint { display: none; }
 }
 
 /* ---------- Header: compact, text left, small Mii right ---------- */

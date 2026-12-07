@@ -34,12 +34,21 @@ Sean's preset is in the repo. Load it in the app and add your other islanders as
 2. **Pick 3 or 4 candidates**, one from each personality family if you can.
 3. **Rank them.** Every islander votes, or tap "Fill in my votes for me".
 4. **Count the votes** and see who becomes Mayor (or President, Prime Minister, Leader, Captain, you choose the title).
+5. **Run another election** from the Elections panel in the sidebar. Your islanders stay the same; each election has its own candidates, parties, votes and winner.
 
 ## How voting works
 
 Rank every candidate from favourite to least favourite. A candidate needs more than half the counted votes to win. If nobody has it, the lowest candidate drops out and their votes move to each voter's next choice, then count again.
 
 **Ties:** if candidates tie for last, the one who was lowest in an earlier round drops out first. If they are still tied, you choose, or decide by lot. The final head-to-head between the last two is always shown, like the Victorian Electoral Commission's full count in the 2026 state election.
+
+## Election hub and results page
+
+Your islanders are one shared voting pool. The **Elections** panel in the sidebar lists every election, with Switch, Rename and Delete. Each election has its own candidates, parties, votes, count and winner title. Deleting an election never deletes your islanders.
+
+After a count, **View full results page** shows a results page for that election: the winner marked Elected, first preferences with votes and share, a two-candidate-preferred bar, the round-by-round distribution, and a preference flow line per candidate.
+
+**Swing:** if a candidate also ran in an earlier counted election, the table shows the change in their first-preference share, in percentage points, against the most recent such election, with that election named. Candidates who have never run in an earlier counted election are marked New. Swing uses shares, not raw votes, so it stays fair when elections have different numbers of voters.
 
 ## Features
 
@@ -49,13 +58,17 @@ Rank every candidate from favourite to least favourite. A candidate needs more t
 - Final head-to-head, always shown
 - Mii News bulletin generator ("Mayoral Race Heats Up" style)
 - Optional TomodachiShare link per Mii, see below
+- Election hub: many elections, one shared island
+- Results page: first preferences, swing and preference flow
 - Demo island to try it instantly
 - Save, load and share in plain words, no jargon
 - Mobile friendly, big buttons, hand-drawn pictures only
 
 ## Layout
 
-The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library with no build step. It provides the grid and form system the page is built on: Pico's `.grid` class for equal columns, and its consistent form controls. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
+The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library with no build step. It provides the grid and form system the page is built on: Pico's `.grid` class for equal columns, and its consistent form controls.
+
+On wide screens the page has a sidebar on the left (the Elections panel, then the eight steps in order) and the steps stacked in order in one column on the right, so step 5 can never sit next to step 1. Below 1200px the sidebar becomes a strip above the steps, with the step list scrolling sideways. Steps whose prerequisites are not met yet are greyed out, with a short note saying what to do first. The Tomodachi Life look (warm yellow and cream, rounded pills, big orange primary button) is theme overrides in `styles.css` on top of Pico, not a fight with it.
 
 Pico is loaded from the jsDelivr CDN in `index.html`:
 
@@ -116,7 +129,7 @@ Then open <http://localhost:8000>.
 
 This site was made in collaboration with Muse.
 
-- [GitHub](https://github.com/sjlua) · [sjlua.dev](https://sjlua.dev) · [LinkedIn](https://linkedin.com/in/sjlua) · [Threads](https://www.threads.com/@sjlua.dev) · [Email](mailto:seanjlua10@gmail.com)
+- [GitHub](https://github.com/sjlua) · [sjlua.dev](https://sjlua.dev) · [Threads](https://www.threads.com/@sjlua.dev)
 
 ## Fan-made
 

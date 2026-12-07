@@ -1,17 +1,55 @@
 {
-  "candidateCount": 4,
-  "candidateIds": [
-    "sean-josef",
-    "sean-melinda",
-    "sean-kaos",
-    "sean-indy"
+  "activeElectionId": "sean-election",
+  "elections": [
+    {
+      "candidateCount": 4,
+      "candidateIds": [
+        "sean-josef",
+        "sean-melinda",
+        "sean-kaos",
+        "sean-indy"
+      ],
+      "id": "sean-election",
+      "lastCount": null,
+      "name": "Sean's election",
+      "newsText": "",
+      "parkedCandidateIds": [],
+      "parties": {
+        "sean-indy": {
+          "colour": "#92400e",
+          "name": "Adventure Party",
+          "pledge": "Free fedora for every islander",
+          "slogan": "Everyone gets a treasure."
+        },
+        "sean-josef": {
+          "colour": "#d97706",
+          "name": "Busy Bee Party",
+          "pledge": "One new island project finished every week",
+          "slogan": "Get it done."
+        },
+        "sean-kaos": {
+          "colour": "#7c3aed",
+          "name": "Kaos Party",
+          "pledge": "A portal for every islander",
+          "slogan": "Kaos has a plan."
+        },
+        "sean-melinda": {
+          "colour": "#f472b6",
+          "name": "Charm Party",
+          "pledge": "Free ice cream on Fridays",
+          "slogan": "Make every day sparkle."
+        }
+      },
+      "preferences": {},
+      "tieBreaks": {},
+      "winnerTitle": "Mayor"
+    }
   ],
   "islandName": "Sean's Island",
   "islanders": [
     {
       "family": "Confident",
       "id": "sean-josef",
-      "isCandidate": true,
       "level": 10,
       "name": "Josef",
       "notes": "Existing islander. Organised and industrious.",
@@ -20,7 +58,6 @@
     {
       "family": "Energetic",
       "id": "sean-melinda",
-      "isCandidate": true,
       "level": 10,
       "name": "Melinda",
       "notes": "Existing islander. Radiant and popular.",
@@ -29,7 +66,6 @@
     {
       "family": "Reserved",
       "id": "sean-kaos",
-      "isCandidate": true,
       "level": 10,
       "name": "Kaos",
       "notes": "New candidate. Scheming plotter. Sliders Movement/Speech/Energy/Thinking: 4, 4, 1, 1.",
@@ -38,42 +74,10 @@
     {
       "family": "Easy-going",
       "id": "sean-indy",
-      "isCandidate": true,
       "level": 10,
       "name": "Indiana Jones",
       "notes": "New candidate, female. Adventurous, idealistic dreamer. Sliders Movement/Speech/Energy/Thinking: 4, 4, 5, 5.",
       "type": "Dreamer"
     }
-  ],
-  "lastCount": null,
-  "parkedCandidateIds": [],
-  "parties": {
-    "sean-indy": {
-      "colour": "#92400e",
-      "name": "Adventure Party",
-      "pledge": "Free fedora for every islander",
-      "slogan": "Everyone gets a treasure."
-    },
-    "sean-josef": {
-      "colour": "#d97706",
-      "name": "Busy Bee Party",
-      "pledge": "One new island project finished every week",
-      "slogan": "Get it done."
-    },
-    "sean-melinda": {
-      "colour": "#f472b6",
-      "name": "Charm Party",
-      "pledge": "Free ice cream on Fridays",
-      "slogan": "Make every day sparkle."
-    },
-    "sean-kaos": {
-      "colour": "#7c3aed",
-      "name": "Kaos Party",
-      "pledge": "A portal for every islander",
-      "slogan": "Kaos has a plan."
-    }
-  },
-  "preferences": {},
-  "tieBreaks": {},
-  "winnerTitle": "Mayor"
+  ]
 }
