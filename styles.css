@@ -671,27 +671,27 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .islander-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  gap: var(--s2);
   align-items: start;
 }
 .islander-item {
   border: 2px solid var(--line-soft);
   border-radius: 18px;
-  padding: 14px;
+  padding: var(--s2);
   background: var(--card);
   box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s1);
 }
-.islander-head { display: flex; gap: 12px; align-items: center; min-width: 0; }
-.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.islander-head { display: flex; gap: var(--s2); align-items: center; min-width: 0; }
+.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
 .islander-item .meta > * { margin: 0; }
 .islander-personality { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .islander-item .hint { margin: 0; }
 .islander-item .actions { display: flex; gap: var(--s1); flex-wrap: wrap; }
 
-.candidate-picker { gap: 12px; }
+.candidate-picker { gap: var(--s2); }
 .candidate-row {
   display: flex;
   flex-direction: column;
@@ -705,7 +705,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .candidate-row select { width: 100%; }
 
 .preset-grid { gap: 12px; }
-.party-grid { gap: 14px; }
+.party-grid { gap: var(--s2); }
 .preset, .party-card {
   border: 2px solid var(--line-soft);
   border-radius: 18px;
@@ -739,7 +739,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .party-card label { margin-top: var(--s1); }
 .party-swatch { width: 22px; height: 22px; border-radius: 50%; display: inline-block; vertical-align: middle; border: 2px solid var(--ink); }
 
-.voter-list { gap: 12px; grid-template-columns: 1fr; }
+.voter-list { gap: var(--s2); grid-template-columns: 1fr; }
 .voter-item {
   border: 2px solid var(--line-soft);
   border-radius: var(--radius-item);
@@ -748,10 +748,11 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   box-shadow: 0 3px 12px rgba(90, 70, 20, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s2);
 }
-.voter-head { display: flex; gap: 12px; align-items: center; }
-.voter-head .meta { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.voter-head { display: flex; gap: var(--s2); align-items: center; }
+.voter-head .meta { min-width: 0; display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
+.voter-head .meta > * { margin: 0; }
 .pref-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
