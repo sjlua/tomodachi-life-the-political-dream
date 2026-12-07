@@ -772,9 +772,13 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   display: inline-flex; align-items: center; gap: 6px;
   list-style: none; cursor: pointer;
   background: var(--cream-dark); border: 2px solid var(--line-soft); border-radius: var(--radius-pill);
-  padding: 0 14px; height: 44px; font-weight: 700; font-size: 0.95rem;
+  padding: 0 14px; height: var(--input-h); font-weight: 700; font-size: 0.95rem;
 }
 .info summary::-webkit-details-marker { display: none; }
+.info summary::marker { display: none; }
+/* Pico adds a chevron to every summary; it floats to the far right of
+   the pill and makes the row look unbalanced, so it is off here. */
+.info summary::after { display: none; }
 .info summary:hover { background: var(--cream-dark); }
 .info[open] summary { background: var(--cream-dark); }
 .info p { margin: var(--s1) 4px 2px; color: var(--muted); }
