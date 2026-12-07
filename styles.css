@@ -1015,6 +1015,16 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   .actions-end { justify-content: stretch; }
   .actions-end .btn { width: 100%; }
   .btn { height: 52px; font-size: 1.05rem; }
+  /* Icons are 24px boxes everywhere, but the glyphs inside only fill
+     about two-thirds of the box, and mobile text is bigger than
+     desktop text, so on phones the icons read smaller than the words
+     next to them. Grow the boxes on mobile so the visible mark
+     matches the text. The hamburger gets the biggest bump: its three
+     bars are only 10 of the 24 units tall, so in its 44px button it
+     looked lost. */
+  .icon { width: 28px; height: 28px; }
+  .icon-small { width: 20px; height: 20px; }
+  .menu-toggle .icon { width: 30px; height: 30px; }
   .islander-list, .preset-grid, .party-grid, .voter-list, .candidate-picker { grid-template-columns: 1fr; }
   .pref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bar-row { grid-template-columns: 96px 1fr 52px; font-size: 0.9rem; }
