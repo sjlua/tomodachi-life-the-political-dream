@@ -94,21 +94,21 @@
     islanderListEl.innerHTML = '';
     state.islanders.forEach(function (islander, i) {
       var li = document.createElement('li');
-      li.className = 'islander-item';
+      li.className = 'resident-item';
       li.setAttribute('data-family', islander.family);
       var text = document.createElement('div');
-      text.className = 'islander-item-text';
+      text.className = 'resident-item-text';
       var name = document.createElement('div');
-      name.className = 'islander-item-name';
+      name.className = 'resident-item-name';
       name.textContent = islander.name;
       var sub = document.createElement('div');
-      sub.className = 'islander-item-sub';
+      sub.className = 'resident-item-sub';
       sub.textContent = islander.type + ' · ' + islander.family + ' · Level ' + islander.level;
       text.appendChild(name);
       text.appendChild(sub);
       var remove = document.createElement('button');
       remove.type = 'button';
-      remove.className = 'islander-remove';
+      remove.className = 'resident-remove';
       remove.setAttribute('aria-label', 'Remove ' + islander.name);
       var icon = document.createElement('span');
       icon.className = 'material-symbols-outlined';
