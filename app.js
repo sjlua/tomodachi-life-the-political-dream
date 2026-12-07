@@ -1225,6 +1225,8 @@
         activeElection().parties[cand.id].colour = e.target.value;
         save();
         card.style.borderTopColor = e.target.value;
+        var sw = card.querySelector('.party-swatch');
+        if (sw) sw.style.background = e.target.value;
         var v = card.querySelector('#party-colour-value-' + cand.id);
         if (v) v.textContent = e.target.value;
       });
