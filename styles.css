@@ -708,6 +708,24 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   flex-direction: column;
   gap: var(--s1);
 }
+/* ---------- New candidate presets: the game's own colours ----------
+   Sampled from Sean's photo of the Switch "Resident personalities"
+   screen. Each preset card takes its type's colour on the top border
+   and on its slider squares, and its family tag takes the family
+   panel colour with white text, the way the game shows them. */
+.preset-leader { border-top: 10px solid #007de2; }
+.preset-charmer { border-top: 10px solid #f09cb2; }
+.preset-carer { border-top: 10px solid #f6c600; }
+.preset-thinker { border-top: 10px solid #01a43f; }
+.preset .tag-confident { background: #386ec4; color: #fff; border-color: #2a55a0; }
+.preset .tag-energetic { background: #dc3718; color: #fff; border-color: #a92a12; }
+.preset .tag-easygoing { background: #de8201; color: #fff; border-color: #b06a00; }
+.preset .tag-reserved { background: #00925b; color: #fff; border-color: #007244; }
+.preset-leader .sq.on, .preset-leader .sq.on:nth-child(n+5) { background: #007de2; }
+.preset-charmer .sq.on, .preset-charmer .sq.on:nth-child(n+5) { background: #f09cb2; }
+.preset-carer .sq.on, .preset-carer .sq.on:nth-child(n+5) { background: #f6c600; }
+.preset-thinker .sq.on, .preset-thinker .sq.on:nth-child(n+5) { background: #01a43f; }
+
 .preset > *, .party-card > * { margin: 0; }
 .party-card { border-top: 10px solid var(--sky); }
 .party-card label { margin-top: var(--s1); }
