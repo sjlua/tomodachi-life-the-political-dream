@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tomodachi Life: The Political Life</title>
 <meta name="description" content="Simulate a 3- or 4-party preferential-voting election among your Tomodachi Life: Living the Dream islanders. No politics in the game, so we run the election ourselves.">
+<!-- Layout library: Pico CSS v2 (MIT), loaded from the jsDelivr CDN.
+     Pico provides the grid and form system this page is built on
+     (its .grid class, equal columns, consistent form controls).
+     The Tomodachi look is theme overrides in styles.css on top of it.
+     Offline fallback: styles.css re-declares the same .grid and
+     .cols-2/.cols-3/.cols-4 utilities and the same form styling, so
+     if the CDN is unavailable the layout is identical and the site
+     stays fully usable. Only Pico's finer form polish is lost. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -61,6 +70,29 @@
 
 <header class="site-header">
   <div class="wrap">
+    <div class="header-grid">
+      <div class="header-text">
+        <p class="eyebrow">A fan-made companion for Tomodachi Life: Living the Dream</p>
+        <h1>Tomodachi Life: The Political Life</h1>
+        <p class="lede">The game has no elections, so let&rsquo;s run one ourselves. Pick your islanders, let everyone vote, and see who wins.</p>
+        <p class="island-line">Island: <strong id="islandNameDisplay">Unnamed Island</strong> &middot; <span id="islanderCountDisplay">0</span> islanders &middot; <span id="candidateCountDisplay">0</span> of <span id="candidateTotalDisplay">4</span> candidates</p>
+      </div>
+      <div class="mii-hero" aria-hidden="true">
+        <svg viewBox="0 0 200 230" role="img" aria-label="A friendly islander waving">
+          <ellipse cx="100" cy="214" rx="62" ry="10" fill="#f2c94d"/>
+          <path d="M62 214v-38a38 38 0 0 1 76 0v38z" fill="#7ec8e3" stroke="#3d3425" stroke-width="3"/>
+          <path d="M78 176h44" stroke="#3d3425" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="100" cy="102" r="58" fill="#ffd9b3" stroke="#3d3425" stroke-width="3"/>
+          <path d="M44 96a58 58 0 0 1 112-10l-10 4a48 48 0 0 0-92 6z" fill="#1c1c1c"/>
+          <circle cx="80" cy="102" r="5" fill="#1c1c1c"/><circle cx="120" cy="102" r="5" fill="#1c1c1c"/>
+          <circle cx="70" cy="120" r="7" fill="#ffb3a0" opacity=".7"/><circle cx="130" cy="120" r="7" fill="#ffb3a0" opacity=".7"/>
+          <path d="M82 128q18 14 36 0" fill="none" stroke="#3d3425" stroke-width="4" stroke-linecap="round"/>
+          <path d="M40 170q-18-6-14-26" fill="none" stroke="#3d3425" stroke-width="4" stroke-linecap="round"/>
+          <path d="M160 170q18-6 14-26" fill="none" stroke="#3d3425" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+        <p class="mii-bubble">Let&rsquo;s pick a winner!</p>
+      </div>
+    </div>
     <!-- Big hand-coded inline SVG hero: sun, clouds, houses, ballot box and
          simple Mii-style faces. No photos, no AI images, no Nintendo art. -->
     <svg class="hero-svg" viewBox="0 0 640 240" role="img" aria-label="A sunny island with houses, a ballot box and islanders voting">
@@ -88,26 +120,7 @@
         <circle cx="560" cy="120" r="22" fill="#ffd9b3"/><path d="M538 112q2-16 22-16t22 14l-8 2q-2-8-14-8t-14 8z" fill="#92400e"/><circle cx="552" cy="120" r="2.5" fill="#1c1c1c"/><circle cx="568" cy="120" r="2.5" fill="#1c1c1c"/><path d="M552 132q8 6 16 0" fill="none"/>
       </g>
     </svg>
-    <p class="eyebrow">A fan-made companion for Tomodachi Life: Living the Dream</p>
-    <h1>Tomodachi Life: The Political Life</h1>
-    <div class="mii-hero" aria-hidden="true">
-      <svg viewBox="0 0 200 230" role="img" aria-label="A friendly islander waving">
-        <ellipse cx="100" cy="214" rx="62" ry="10" fill="#f2c94d"/>
-        <path d="M62 214v-38a38 38 0 0 1 76 0v38z" fill="#7ec8e3" stroke="#3d3425" stroke-width="3"/>
-        <path d="M78 176h44" stroke="#3d3425" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="100" cy="102" r="58" fill="#ffd9b3" stroke="#3d3425" stroke-width="3"/>
-        <path d="M44 96a58 58 0 0 1 112-10l-10 4a48 48 0 0 0-92 6z" fill="#1c1c1c"/>
-        <circle cx="80" cy="102" r="5" fill="#1c1c1c"/><circle cx="120" cy="102" r="5" fill="#1c1c1c"/>
-        <circle cx="70" cy="120" r="7" fill="#ffb3a0" opacity=".7"/><circle cx="130" cy="120" r="7" fill="#ffb3a0" opacity=".7"/>
-        <path d="M82 128q18 14 36 0" fill="none" stroke="#3d3425" stroke-width="4" stroke-linecap="round"/>
-        <path d="M40 170q-18-6-14-26" fill="none" stroke="#3d3425" stroke-width="4" stroke-linecap="round"/>
-        <path d="M160 170q18-6 14-26" fill="none" stroke="#3d3425" stroke-width="4" stroke-linecap="round"/>
-      </svg>
-      <p class="mii-bubble">Let&rsquo;s pick a winner!</p>
-    </div>
-    <p class="lede">The game has no elections, so let&rsquo;s run one ourselves. Pick your islanders, let everyone vote, and see who wins.</p>
     <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How does voting work here?</summary><p>Everyone ranks the candidates from favourite to least favourite. To win, someone needs more than half the votes. If nobody gets there first go, the candidate with the fewest votes drops out and their votes move to those voters&rsquo; next choice. We keep going until someone has more than half, just like a House of Representatives election in Australia.</p></details>
-    <p class="island-line">Island: <strong id="islandNameDisplay">Unnamed Island</strong> &middot; <span id="islanderCountDisplay">0</span> islanders &middot; <span id="candidateCountDisplay">0</span> of <span id="candidateTotalDisplay">4</span> candidates</p>
   </div>
 </header>
 
@@ -115,49 +128,54 @@
   <section class="card" aria-labelledby="setup-heading">
     <h2 id="setup-heading"><svg class="icon" aria-hidden="true"><use href="#icon-island"/></svg> 1. Island setup</h2>
     <p>Give your island a name. Everything you do here is saved on this device only. Nothing is sent anywhere.</p>
-    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save my election&rdquo; in step 8 to keep a copy as a file.</p></details>
-    <div class="form-row">
+    <div class="field">
       <label for="islandName">Island name</label>
       <input id="islandName" class="island-name-input" type="text" maxlength="60" placeholder="e.g. Sean's Island">
+    </div>
+    <div class="actions-end">
       <button type="button" id="saveIslandName" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-check"/></svg> Save island name</button>
     </div>
-    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How many islanders can I add?</summary><p>Up to 70, the same as in Living the Dream.</p></details>
-    <fieldset class="settings-box settings-grid">
-      <legend>Election settings</legend>
-      <div class="setting-group" role="group" aria-labelledby="candidateCountLabel">
-        <p id="candidateCountLabel"><strong>How many main candidates?</strong></p>
-        <div class="candidate-count-row">
-          <label class="radio-pill"><input type="radio" name="candidateCount" value="3"> 3 candidates</label>
-          <label class="radio-pill"><input type="radio" name="candidateCount" value="4" checked> 4 candidates</label>
+    <div class="subsection">
+      <h3>Election settings</h3>
+      <div class="settings-grid grid cols-2">
+        <div class="setting">
+          <p class="field-label" id="candidateCountLabel"><strong>How many main candidates?</strong></p>
+          <div class="candidate-count-row">
+            <label class="radio-pill"><input type="radio" name="candidateCount" value="3"> 3 candidates</label>
+            <label class="radio-pill"><input type="radio" name="candidateCount" value="4" checked> 4 candidates</label>
+          </div>
+          <p class="field-hint" id="parkedNote">Switching to 3 parks the 4th candidate. It is not deleted.</p>
         </div>
-        <p class="hint" id="parkedNote" hidden></p>
+        <div class="setting">
+          <label class="field-label" for="winnerTitle"><strong>Winner title</strong></label>
+          <input id="winnerTitle" type="text" maxlength="40" list="winnerTitleSuggestions" value="Mayor" placeholder="e.g. Mayor">
+          <p class="field-hint">What does the winner become? Try Mayor, President, Prime Minister, Leader or Captain. Or type your own.</p>
+        </div>
       </div>
-      <div class="setting-group">
-        <label for="winnerTitle"><strong>Winner title</strong></label>
-        <p class="hint">What does the winner become?</p>
-        <input id="winnerTitle" type="text" maxlength="40" list="winnerTitleSuggestions" value="Mayor" placeholder="e.g. Mayor">
-        <datalist id="winnerTitleSuggestions">
-          <option value="Mayor"></option>
-          <option value="President"></option>
-          <option value="Prime Minister"></option>
-          <option value="Leader"></option>
-          <option value="Captain"></option>
-        </datalist>
-        <p class="hint">Try Mayor, President, Prime Minister, Leader or Captain. Or type your own.</p>
-      </div>
-    </fieldset>
+      <datalist id="winnerTitleSuggestions">
+        <option value="Mayor"></option>
+        <option value="President"></option>
+        <option value="Prime Minister"></option>
+        <option value="Leader"></option>
+        <option value="Captain"></option>
+      </datalist>
+    </div>
     <div class="button-row">
       <button type="button" id="loadDemo" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Load demo island</button>
       <button type="button" id="clearAll" class="btn btn-danger"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg> Reset everything</button>
     </div>
-    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the demo island?</summary><p>The demo is a made-up island with 12 pretend islanders, so you can try the vote straight away. It is clearly labelled DEMO and is not Sean&rsquo;s real island.</p></details>
+    <div class="info-stack">
+      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> Where is my island saved?</summary><p>It stays in this browser on this device. If you open the site in a different browser, a private window, or on another device, you&rsquo;ll start fresh. Use &ldquo;Save my election&rdquo; in step 8 to keep a copy as a file.</p></details>
+      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How many islanders can I add?</summary><p>Up to 70, the same as in Living the Dream.</p></details>
+      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the demo island?</summary><p>The demo is a made-up island with 12 pretend islanders, so you can try the vote straight away. It is clearly labelled DEMO and is not Sean&rsquo;s real island.</p></details>
+    </div>
   </section>
 
   <section class="card" aria-labelledby="islanders-heading">
     <h2 id="islanders-heading"><svg class="icon" aria-hidden="true"><use href="#icon-users"/></svg> 2. Add islanders</h2>
     <p>Add the people who live on your island.</p>
     <p class="hint">Fields marked <span class="required" aria-hidden="true">*</span> are needed.</p>
-    <form id="addIslanderForm" class="form-grid">
+    <form id="addIslanderForm" class="form-grid grid cols-2">
       <div>
         <label for="newName">Name <span class="required" aria-hidden="true">*</span></label>
         <input id="newName" type="text" required maxlength="40" placeholder="e.g. Maya">
@@ -191,8 +209,10 @@
         <button type="submit" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg> Add islander</button>
       </div>
     </form>
-    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What does Level mean?</summary><p>Level is a rough popularity guide. A higher level usually means you have spent more time with that Mii. It only matters if two candidates tie. The higher level goes first.</p></details>
-    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the TomodachiShare link for?</summary><p>This Mii&rsquo;s look comes from its TomodachiShare page. Tap the link to see the headshot and how to make it. TomodachiShare has no public API and no direct Mii transfer, so this site cannot pull the design or picture from a page link on its own. If you paste a direct picture link, we show that picture instead of the drawn face. If the picture will not load, we show the drawn face instead.</p></details>
+    <div class="info-stack">
+      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What does Level mean?</summary><p>Level is a rough popularity guide. A higher level usually means you have spent more time with that Mii. It only matters if two candidates tie. The higher level goes first.</p></details>
+      <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the TomodachiShare link for?</summary><p>This Mii&rsquo;s look comes from its TomodachiShare page. Tap the link to see the headshot and how to make it. TomodachiShare has no public API and no direct Mii transfer, so this site cannot pull the design or picture from a page link on its own. If you paste a direct picture link, we show that picture instead of the drawn face. If the picture will not load, we show the drawn face instead.</p></details>
+    </div>
     <div id="islanderList" class="islander-list" aria-live="polite"></div>
     <p id="islanderEmpty" class="hint">No islanders yet. Add a few, or load the demo island to try the count straight away.</p>
   </section>
@@ -203,7 +223,7 @@
     <details class="info info-inline"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> New candidate presets</summary>
     <h3>New candidate presets</h3>
     <p>Use the coloured squares below to copy the Movement, Speech, Energy and Thinking sliders in the game. The tick shows where to set each slider, from 1 to 8.</p>
-    <div class="preset-grid">
+    <div class="preset-grid grid cols-2">
       <article class="preset">
         <h4>Leader <span class="tag tag-confident"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-crown"/></svg> Confident</span></h4>
         <div class="sliders"><div class="slider-row"><span class="slider-label">Movement</span><span class="slider-squares"><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on tick"></span></span><span class="slider-num">8</span></div><div class="slider-row"><span class="slider-label">Speech</span><span class="slider-squares"><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on tick"></span></span><span class="slider-num">8</span></div><div class="slider-row"><span class="slider-label">Energy</span><span class="slider-squares"><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on tick"></span><span class="sq"></span><span class="sq"></span><span class="sq"></span><span class="sq"></span></span><span class="slider-num">4</span></div><div class="slider-row"><span class="slider-label">Thinking</span><span class="slider-squares"><span class="sq on"></span><span class="sq on"></span><span class="sq on"></span><span class="sq on tick"></span><span class="sq"></span><span class="sq"></span><span class="sq"></span><span class="sq"></span></span><span class="slider-num">4</span></div></div>
@@ -229,13 +249,13 @@
     <p>Australian names are used here. In North American copies, Leader is called Visionary, Carer is called Buddy, and the families are called Considerate, Outgoing, Ambitious and Reserved.</p>
     </details></div>
     <div id="candidateWarning" class="notice" role="alert" hidden></div>
-    <div id="candidatePicker" class="candidate-picker"></div>
+    <div id="candidatePicker" class="candidate-picker grid cols-2"></div>
   </section>
 
   <section class="card" aria-labelledby="parties-heading">
     <h2 id="parties-heading"><svg class="icon" aria-hidden="true"><use href="#icon-flag"/></svg> 4. Party editor</h2>
     <p>Give each candidate a party, a colour, a slogan and a pledge. The pledge is what they promise everyone if they win, for example free pizza for everyone.</p>
-    <div id="partyEditor" class="party-grid"></div>
+    <div id="partyEditor" class="party-grid grid cols-2"></div>
     <p id="partyEmpty" class="hint">Pick your candidates first, then their party cards will appear here.</p>
   </section>
 
@@ -248,7 +268,7 @@
       <button type="button" id="clearPreferences" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg> Start the votes again</button>
     </div>
     <p id="preferenceSummary" class="hint" aria-live="polite"></p>
-    <div id="voterList" class="voter-list"></div>
+    <div id="voterList" class="voter-list grid cols-2"></div>
     <p id="voterEmpty" class="hint">Pick your candidates first, then voters will appear here.</p>
   </section>
 
@@ -277,15 +297,23 @@
   <section class="card" aria-labelledby="share-heading">
     <h2 id="share-heading"><svg class="icon" aria-hidden="true"><use href="#icon-share"/></svg> 8. Results and sharing</h2>
     <p>Keep a copy of your election, bring one back later, or share the results. Saved copies stay on your device.</p>
+    <div class="share-grid grid cols-3">
+      <div class="share-cell">
+        <button type="button" id="exportJson" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg> Save my election</button>
+        <p class="hint">Downloads a copy of your election to your device, so you can keep it or share it.</p>
+      </div>
+      <div class="share-cell">
+        <button type="button" id="exportText" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg> Share my results</button>
+        <p class="hint">Downloads the results as a simple text file you can send to anyone.</p>
+      </div>
+      <div class="share-cell">
+        <label for="importFile" class="btn btn-secondary file-label"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg> Load a saved election
+          <input id="importFile" type="file" accept=".json,application/json" hidden>
+        </label>
+        <p class="hint">Picks up a copy you saved earlier. It replaces what&rsquo;s on screen now, so save first if you want to keep it.</p>
+      </div>
+    </div>
     <div class="button-row">
-      <button type="button" id="exportJson" class="btn"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg> Save my election</button>
-      <p class="hint">Downloads a copy of your election to your device, so you can keep it or share it.</p>
-      <button type="button" id="exportText" class="btn btn-secondary"><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg> Share my results</button>
-      <p class="hint">Downloads the results as a simple text file you can send to anyone.</p>
-      <label for="importFile" class="btn btn-secondary file-label"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg> Load a saved election
-        <input id="importFile" type="file" accept=".json,application/json" hidden>
-      </label>
-      <p class="hint">Picks up a copy you saved earlier. It replaces what&rsquo;s on screen now, so save first if you want to keep it.</p>
       <button type="button" id="resetElection" class="btn btn-danger"><svg class="icon" aria-hidden="true"><use href="#icon-reset"/></svg> Reset election</button>
     </div>
     
@@ -294,7 +322,7 @@
 </main>
 
 <footer class="site-footer">
-  <div class="wrap">
+  <div class="wrap footer-stack">
     <section class="credits" aria-labelledby="credits-heading">
       <p class="credits-title" id="credits-heading">Made for Fans of Tomodachi Life</p>
       <p class="credits-sub">Tomodachi Life: The Political Life. A fan-made tool.</p>
@@ -306,6 +334,7 @@
         <a class="credit-link" href="mailto:seanjlua10@gmail.com" target="_blank" rel="noopener"><svg class="icon" aria-hidden="true"><use href="#icon-mail"/></svg> Email</a>
       </nav>
     </section>
+    <p class="muse-note">This site was made in collaboration with Muse.</p>
     <p>Tomodachi Life: The Political Life &middot; No account needed. Your island is saved on this device only.</p>
     <p>About this site: this is a fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation, no endorsement. All pictures here are hand-drawn in code. No photos, no AI pictures, and no Nintendo art.</p>
   </div>
