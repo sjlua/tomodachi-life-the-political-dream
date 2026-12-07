@@ -84,6 +84,9 @@
 /* The slider rows are a pale green chip in light mode; in dark mode
    they take the dark green-grey so the light text on them stays readable. */
 :root[data-theme="dark"] .slider-row { background: var(--orange-soft); }
+/* The logo's black "TOMODACHI LIFE" line is unreadable on the dark
+   grey header, so in dark mode the logo sits on a pale badge. */
+:root[data-theme="dark"] .site-logo { background: #f0f8ec; border-radius: 12px; padding: 6px 10px; }
 /* Light pink danger backgrounds are unreadable in dark mode. */
 :root[data-theme="dark"] .notice-danger { background: #3d2320; }
 :root[data-theme="dark"] .btn-danger:hover { background: #3d2320; }
@@ -937,7 +940,8 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
 .winner-banner .elected-tag { background: var(--winner-tag-bg, rgba(0,0,0,0.22)); color: var(--winner-ink, #fff); }
 :root[data-theme="dark"] .winner-banner .elected-tag { color: var(--winner-ink, #fff); }
 .winner-banner .share-link { color: inherit; }
-.winner-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.winner-banner h3, .winner-banner p { color: var(--winner-ink, var(--ink)); }
+.winner-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
 .winner-text h3 { font-size: 1.4rem; }
 .winner-title-line { font-size: 1.2rem; font-weight: 800; }
 
