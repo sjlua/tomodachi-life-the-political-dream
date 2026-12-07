@@ -580,22 +580,6 @@ body.dialog-open { overflow: hidden; }
   align-items: center;
 }
 .header-text { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-.site-title-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.beta-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  padding: 4px 12px;
-  border-radius: var(--radius-pill);
-  background: var(--green);
-  color: #1c1c1c;
-  font-weight: 800;
-  font-size: 0.85rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
 .site-header h1 {
   margin: 0;
   font-size: clamp(1.5rem, 3.2vw, 2rem);
