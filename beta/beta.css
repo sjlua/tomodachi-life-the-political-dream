@@ -1,0 +1,212 @@
+/* The Political Dream, beta redesign: onboarding stylesheet.
+   A fresh start for the beta, written from scratch and organised by
+   section. Built on Pico CSS (base element styles) and the shared
+   design tokens in ../styles.css (colours, radii, buttons, inputs,
+   the mobile top bar). This file only holds beta-specific styles. */
+
+/* ---------- Tokens: personality family colours ---------- */
+/* The primary colour of each personality family, used to colour-code
+   an islander's subheading in the added-islanders list. The dark-mode
+   values are lighter tints so the text stays readable on dark cards. */
+:root {
+  --family-confident: #386ec4;
+  --family-energetic: #dc3718;
+  --family-easy-going: #de8201;
+  --family-reserved: #00925b;
+}
+:root[data-theme="dark"] {
+  --family-confident: #8ab4f8;
+  --family-energetic: #ff9a80;
+  --family-easy-going: #ffb340;
+  --family-reserved: #5fd6a0;
+}
+
+/* ---------- Top bar icon ---------- */
+/* Material icon in the menu button, sized to match the old 30px SVG. */
+.menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
+
+/* ---------- Visibility ---------- */
+/* Hidden sections stay hidden even when a display rule applies. */
+#onboarding[hidden], #blankPage[hidden] { display: none; }
+.onboarding-page[hidden] { display: none; }
+.field-error[hidden] { display: none; }
+
+/* ---------- Layout ---------- */
+/* Centre the wizard, one focused page at a time. 16px side margins
+   match iOS; 24px top sits below the fixed top bar on mobile. */
+.onboarding {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+/* ---------- Progress ---------- */
+.onboarding-progress { margin-bottom: 24px; }
+.onboarding-progress-bar {
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--line-soft);
+  overflow: hidden;
+}
+.onboarding-progress-fill {
+  height: 100%;
+  width: 50%;
+  background: var(--green);
+  border-radius: var(--radius-pill);
+  transition: width 0.4s ease;
+}
+.onboarding-progress-text {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/* ---------- Pages and headings ---------- */
+/* One wizard page at a time, with a short fade-up on entry. */
+.onboarding-page { animation: onboarding-in 0.3s ease; }
+@keyframes onboarding-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.onboarding-page h2 {
+  /* Undo the main site's global h2 pill (background, border, padding). */
+  align-self: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin: 0 0 8px;
+  font-size: 1.9rem;
+  line-height: 1.15;
+}
+.onboarding-page h2:focus { outline: none; }
+.onboarding-sub { margin: 0 0 24px; color: var(--muted); }
+
+/* ---------- Fields ---------- */
+.onboarding-page .field { margin-bottom: 20px; }
+.onboarding-page fieldset.field { border: 0; padding: 0; margin-bottom: 20px; }
+.onboarding-page fieldset.field legend { margin-bottom: 8px; font-weight: 700; }
+.field-error { margin: 6px 0 0; color: var(--red); font-size: 0.9rem; }
+
+/* ---------- Candidate count: segmented control ---------- */
+/* An iOS-style segmented control (2 / 3 / 4). */
+.candidate-segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--cream-dark);
+}
+.candidate-segment { flex: 1; display: block; }
+.candidate-segment input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.candidate-segment span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  border-radius: 10px;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.candidate-segment:has(input:checked) span {
+  background: var(--green);
+  color: #1c1c1c;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.candidate-segment:has(input:focus-visible) span {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* ---------- Islander form ---------- */
+.islander-form { margin-bottom: 16px; }
+.islander-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px;
+  gap: 12px;
+}
+.islander-form .btn { width: 100%; }
+
+/* ---------- Buttons and fields: iOS-style radius ---------- */
+/* Onboarding controls use a consistent 12px radius, not the shared
+   pill buttons and 16px inputs, so every control matches. */
+.onboarding .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 12px;
+}
+.onboarding .btn .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.onboarding input:not([type=radio]),
+.onboarding select { border-radius: 12px; }
+
+/* ---------- Added islanders (completed residents) ---------- */
+.islander-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 8px;
+  display: grid;
+  gap: 8px;
+}
+.islander-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.islander-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
+.islander-item-name { font-weight: 700; overflow-wrap: anywhere; }
+/* Subheading, colour-coded with the islander's personality family. */
+.islander-item-sub { color: var(--muted); font-size: 0.9rem; }
+.islander-item[data-family="Confident"] .islander-item-sub { color: var(--family-confident); }
+.islander-item[data-family="Energetic"] .islander-item-sub { color: var(--family-energetic); }
+.islander-item[data-family="Easy-going"] .islander-item-sub { color: var(--family-easy-going); }
+.islander-item[data-family="Reserved"] .islander-item-sub { color: var(--family-reserved); }
+.islander-remove {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.islander-remove:hover { color: var(--red); border-color: var(--red); }
+.islander-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
+
+/* ---------- Hint and nav ---------- */
+.onboarding-hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; }
+.onboarding-nav { display: flex; gap: 12px; margin-top: 24px; }
+.onboarding-nav .btn { flex: 1; min-height: var(--input-h); }
+
+/* ---------- Blank page ---------- */
+/* Intentionally empty. The final electoral page will be built here. */
+.blank-page { min-height: 60vh; }
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .onboarding-page { animation: none; }
+  .onboarding-progress-fill { transition: none; }
+  .candidate-segment span { transition: none; }
+}
