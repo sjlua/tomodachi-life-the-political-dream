@@ -25,9 +25,10 @@
     })();
   </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-<link rel="stylesheet" href="styles.css?v=23">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
 <!-- One matching inline SVG icon set: same 24x24 viewBox, stroke-width 2,
      round caps/joins, currentColor. Hand-coded, no external icon font/CDN,
      no emoji. Text labels stay alongside every icon for accessibility. -->
@@ -100,7 +101,7 @@
         <p class="island-line">Island: <strong id="islandNameDisplay">Unnamed Island</strong> &middot; <span id="islanderCountDisplay">0</span> islanders &middot; <span id="candidateCountDisplay">0</span> of <span id="candidateTotalDisplay">4</span> candidates</p>
       </div>
       <div class="mii-hero" aria-hidden="true">
-        <svg viewBox="0 0 200 230" role="img" aria-label="A friendly islander waving">
+        <svg viewBox="0 0 200 230" aria-hidden="true">
           <ellipse cx="100" cy="214" rx="62" ry="10" fill="#f2c94d"/>
           <path d="M62 214v-38a38 38 0 0 1 76 0v38z" fill="#7ec8e3" stroke="#3d3425" stroke-width="3"/>
           <path d="M78 176h44" stroke="#3d3425" stroke-width="3" stroke-linecap="round"/>
@@ -161,9 +162,9 @@
       <p class="field-hint">System follows your device. Saved on this device only.</p>
     </section>
   </aside>
-  <main class="step-content">
+  <main class="step-content" id="main">
   <section class="card" id="step-1" aria-labelledby="setup-heading">
-    <h2 id="setup-heading"><svg class="icon" aria-hidden="true"><use href="#icon-island"/></svg> 1. Island setup</h2>
+    <h2 id="setup-heading" tabindex="-1"><svg class="icon" aria-hidden="true"><use href="#icon-island"/></svg> 1. Island setup</h2>
     <p>Give your island a name. Everything you do here is saved on this device only. Nothing is sent anywhere.</p>
     <div class="field">
       <label for="islandName">Island name</label>
@@ -177,7 +178,7 @@
       <div class="settings-grid grid cols-2">
         <div class="setting">
           <p class="field-label" id="candidateCountLabel"><strong>How many main candidates?</strong></p>
-          <div class="candidate-count-row">
+          <div class="candidate-count-row" role="radiogroup" aria-labelledby="candidateCountLabel">
             <label class="radio-pill"><input type="radio" name="candidateCount" value="3"> 3 candidates</label>
             <label class="radio-pill"><input type="radio" name="candidateCount" value="4" checked> 4 candidates</label>
           </div>
@@ -246,7 +247,7 @@
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What does Level mean?</summary><p>Level is a rough popularity guide. A higher level usually means you have spent more time with that Mii. It only matters if two candidates tie. The higher level goes first.</p></details>
       <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> What is the TomodachiShare link for?</summary><p>This Mii&rsquo;s look comes from its TomodachiShare page. Tap the link to see the headshot and how to make it. TomodachiShare has no public API and no direct Mii transfer, so this site cannot pull the design or picture from a page link on its own. If you paste a direct picture link, we show that picture instead of the drawn face. If the picture will not load, we show the drawn face instead.</p></details>
     </div>
-    <div id="islanderList" class="islander-list" aria-live="polite"></div>
+    <div id="islanderList" class="islander-list"></div>
     <p id="islanderEmpty" class="hint">No islanders yet. Add a few, or load the demo island to try the count straight away.</p>
   </section>
 
@@ -311,13 +312,14 @@
     <h2 id="count-heading"><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg> 6. Preferential count</h2>
     <p class="lock-note" id="lock-note-6" hidden></p>
     <p>We count everyone&rsquo;s first choice first. If nobody has more than half, we keep going until someone does.</p>
-    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How is the winner worked out?</summary><p>It works like a House of Representatives election in Australia. We count first choices first. A candidate needs more than half the votes to win. If no one has it, the candidate with the fewest votes drops out and their votes move to those voters&rsquo; next choice, and we count again.</p><h4>What if two candidates tie?</h4><p>First we look back at earlier rounds. The tied candidate who had the fewest votes in an earlier round drops out first. If they are still tied on every earlier round, the count pauses and asks you to pick one to drop out, pick a winner directly, or decide by lot. That is the same idea the Victorian Electoral Commission uses, and the count always finishes with a final head-to-head between the last two, even if the winner already had more than half the votes.</p></details>
+    <details class="info"><summary><svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg> How is the winner worked out?</summary><p>It works like a House of Representatives election in Australia. We count first choices first. A candidate needs more than half the votes to win. If no one has it, the candidate with the fewest votes drops out and their votes move to those voters&rsquo; next choice, and we count again.</p><h3>What if two candidates tie?</h3><p>First we look back at earlier rounds. The tied candidate who had the fewest votes in an earlier round drops out first. If they are still tied on every earlier round, the count pauses and asks you to pick one to drop out, pick a winner directly, or decide by lot. That is the same idea the Victorian Electoral Commission uses, and the count always finishes with a final head-to-head between the last two, even if the winner already had more than half the votes.</p></details>
     <div class="button-row">
       <button type="button" id="runCount" class="btn btn-primary btn-big"><svg class="icon" aria-hidden="true"><use href="#icon-play"/></svg> Count the votes</button>
       <button type="button" id="viewResults" class="btn btn-secondary" hidden><svg class="icon" aria-hidden="true"><use href="#icon-chart"/></svg> View full results page</button>
     </div>
     <div id="tieBreaker" class="notice" hidden></div>
-    <div id="countResults" aria-live="polite"></div>
+    <div id="countResults"></div>
+    <p class="visually-hidden" id="countStatus" aria-live="polite"></p>
   </section>
 
   <section class="card" id="step-7" aria-labelledby="news-heading">
@@ -347,7 +349,7 @@
       </div>
       <div class="share-cell">
         <label for="importFile" class="btn btn-secondary file-label"><svg class="icon" aria-hidden="true"><use href="#icon-upload"/></svg> Load a saved election
-          <input id="importFile" type="file" accept=".json,application/json" hidden>
+          <input id="importFile" type="file" accept=".json,application/json" class="visually-hidden">
         </label>
         <p class="hint">Picks up a copy you saved earlier. It replaces what&rsquo;s on screen now, so save first if you want to keep it.</p>
       </div>
@@ -382,6 +384,24 @@
   </div>
 </footer>
 
-<script src="app.js?v=23"></script>
+<!-- In-page dialog: replaces the browser's native confirm, alert and
+     prompt pop-ups, so confirmations look the same in every browser,
+     can be styled to match the site, and work with a keyboard. -->
+<div class="dialog-backdrop" id="dialogBackdrop" hidden>
+  <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="dialogTitle" aria-describedby="dialogMessage">
+    <h2 id="dialogTitle"></h2>
+    <p id="dialogMessage"></p>
+    <div class="dialog-input-wrap" id="dialogInputWrap" hidden>
+      <label for="dialogInput" id="dialogInputLabel"></label>
+      <input id="dialogInput" type="text" maxlength="60">
+    </div>
+    <div class="dialog-actions">
+      <button type="button" id="dialogCancel" class="btn btn-secondary">Cancel</button>
+      <button type="button" id="dialogConfirm" class="btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=24"></script>
 </body>
 </html>

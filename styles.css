@@ -26,6 +26,7 @@
   --muted: #4d4d4d;
   --orange: #ff8c1a;
   --orange-dark: #d95d00;
+  --focus: #d95d00;
   --orange-soft: #ffe0b3;
   --sky: #7ec8e3;
   --sky-light: #bfe6f7;
@@ -58,6 +59,7 @@
   --muted: #c4b99c;
   --orange: #ff9a3d;
   --orange-dark: #ffb066;
+  --focus: #ff9a3d;
   --orange-soft: #4a2c10;
   --sky: #5aa9c9;
   --sky-light: #2c4a5a;
@@ -66,7 +68,7 @@
   --card: #2b261c;
   --line-soft: #4d4433;
   --line-input: #5d5340;
-  --yellow: #8a6d00;
+  --yellow: #6b5500;
   --yellow-light: #6b5500;
   --green: #7bc47f;
   --red: #ff9d94;
@@ -78,6 +80,10 @@
 /* The slider rows are a pale cream chip in light mode; in dark mode
    they take the warm brown so the dark text on them stays readable. */
 :root[data-theme="dark"] .slider-row { background: var(--orange-soft); }
+/* Light pink danger backgrounds are unreadable in dark mode. */
+:root[data-theme="dark"] .notice-danger { background: #3d2320; }
+:root[data-theme="dark"] .btn-danger:hover { background: #3d2320; }
+:root[data-theme="dark"] .btn-secondary:hover { background: #2c4a5a; }
 
 * { box-sizing: border-box; }
 
@@ -166,7 +172,6 @@ html { scroll-behavior: smooth; }
 .election-info span { font-size: 0.85rem; color: var(--muted); }
 .election-actions { display: flex; gap: 4px; }
 .election-actions .btn-small { flex: 1 1 0; min-width: 0; }
-.btn-small { height: 36px; min-height: 36px; padding: 0 10px; font-size: 0.85rem; }
 
 /* ---------- Step list ----------
    The eight steps in order. The item for the step the user should do
@@ -321,20 +326,24 @@ html { scroll-behavior: smooth; }
 
 @media (max-width: 1199px) {
   /* Slim sticky top bar: hamburger on the left, short title next to it. */
+  body { padding-top: 56px; }
   .mobile-topbar {
     display: flex;
     align-items: center;
     gap: 10px;
-    position: sticky;
+    position: fixed;
     top: 0;
+    left: 0;
+    right: 0;
     z-index: 70;
-    height: 52px;
+    height: 56px;
     padding: 0 12px;
     background: var(--yellow);
     border-bottom: 2px solid var(--line-soft);
   }
   .menu-toggle {
     appearance: none;
+    margin: 0;
     border: 2px solid var(--line-soft);
     background: var(--card);
     color: var(--ink);
@@ -407,8 +416,72 @@ html { scroll-behavior: smooth; }
   }
   /* Anchor jumps clear the sticky top bar instead of hiding the
      card heading underneath it. */
-  section.card { scroll-margin-top: 68px; }
+  section.card { scroll-margin-top: 72px; }
 }
+
+/* ---------- Skip link + visually-hidden text ----------
+   The skip link is the first thing in the body and only appears
+   when focused; visually-hidden text stays available to screen
+   readers (unlike hidden, which also removes keyboard focus). */
+.skip-link {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 200;
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  padding: 10px 16px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: top 0.15s ease;
+}
+.skip-link:focus { top: 12px; }
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- In-page dialog ----------
+   Centred modal over a dark backdrop. Sits above the drawer (90)
+   and the top bar (70). */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(28, 28, 28, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.dialog-backdrop[hidden] { display: none; }
+.dialog {
+  background: var(--card);
+  color: var(--ink);
+  border: 2px solid var(--line-soft);
+  border-radius: var(--radius-item);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  padding: var(--s3);
+  width: min(440px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.dialog h2 { margin: 0; font-size: 1.25rem; }
+.dialog p { margin: 0; }
+.dialog-input-wrap { display: flex; flex-direction: column; gap: 4px; }
+.dialog-input-wrap[hidden] { display: none; }
+.dialog-actions { display: flex; gap: var(--s1); justify-content: flex-end; flex-wrap: wrap; }
+body.dialog-open { overflow: hidden; }
 
 /* ---------- Header: compact, text left, small Mii right ---------- */
 .site-header {
@@ -452,6 +525,17 @@ html { scroll-behavior: smooth; }
   box-shadow: 0 2px 10px rgba(90, 70, 20, 0.10);
 }
 .site-header .info { max-width: 640px; font-size: 0.9rem; }
+
+/* ---------- Reduced motion ----------
+   Smooth scrolling, the drawer slide and button hover lifts all
+   stop for people who ask for reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
+  .btn:hover { transform: none; }
+  .btn:active { transform: none; }
+  .credit-link:hover { transform: none; }
+}
 
 /* ---------- Cards: one padding, one uniform gap, no nested boxes ---------- */
 .card {
@@ -519,8 +603,12 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):
   color: var(--ink);
 }
 textarea { height: auto; min-height: 180px; padding: 12px 14px; resize: vertical; }
-input:focus, select:focus, textarea:focus, button:focus, summary:focus {
-  outline: 4px solid var(--orange);
+input:focus, select:focus, textarea:focus, button:focus, summary:focus, a:focus {
+  outline: 4px solid var(--focus);
+  outline-offset: 2px;
+}
+.radio-pill:focus-within {
+  outline: 4px solid var(--focus);
   outline-offset: 2px;
 }
 /* Party colour is a normal-looking field with a small colour chip
@@ -620,7 +708,7 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 .btn-secondary { background: var(--sky-light); }
 .btn-secondary:hover { background: var(--sky); }
-.btn-primary { background: #ff7a1a; color: #fff; border-color: #e85d00; }
+.btn-primary { background: #ff7a1a; color: #1c1c1c; border-color: #e85d00; }
 .btn-primary:hover { background: #ff8c3d; }
 .btn-big { font-size: 1.25rem; padding: 0 32px; height: 60px; border-radius: var(--radius-pill); }
 .btn-danger { background: var(--card); color: var(--red); }
@@ -727,8 +815,8 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 .preset-thinker { border-top: 10px solid #01a43f; }
 .preset .tag-confident { background: #386ec4; color: #fff; border-color: #2a55a0; }
 .preset .tag-energetic { background: #dc3718; color: #fff; border-color: #a92a12; }
-.preset .tag-easygoing { background: #de8201; color: #fff; border-color: #b06a00; }
-.preset .tag-reserved { background: #00925b; color: #fff; border-color: #007244; }
+.preset .tag-easygoing { background: #de8201; color: #1c1c1c; border-color: #b06a00; }
+.preset .tag-reserved { background: #00925b; color: #1c1c1c; border-color: #007244; }
 .preset-leader .sq.on, .preset-leader .sq.on:nth-child(n+5) { background: #007de2; }
 .preset-charmer .sq.on, .preset-charmer .sq.on:nth-child(n+5) { background: #f09cb2; }
 .preset-carer .sq.on, .preset-carer .sq.on:nth-child(n+5) { background: #f6c600; }
@@ -825,7 +913,7 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
 .credits { display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .credits-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--ink); }
 .credits-links { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; width: 100%; }
-.credit-link {
+.credit-link { min-height: 44px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
