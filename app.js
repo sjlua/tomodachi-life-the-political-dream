@@ -82,6 +82,32 @@
   ];
 
   /* ---------- Pure preferential count logic (also tested in Node) ---------- */
+  /* Tie rule, following the Victorian Electoral Commission approach:
+     when candidates tie for last, first look back through earlier rounds:
+     the tied candidate who had the fewest votes in the most recent earlier
+     round drops out, then the round before that, back to Round 1. Only if
+     they are still tied on every earlier round do we ask the user to choose
+     (standing in for the returning officer), or let them decide by lot.
+     The VEC also does a full distribution to the last 2 candidates in every
+     seat, even when one candidate already has more than half the votes, so
+     this count always finishes with a final head-to-head table too. */
+  function lookBackLoser(tied, rounds) {
+    for (var r = rounds.length - 1; r >= 0; r--) {
+      var counts = rounds[r].counts;
+      var min = Math.min.apply(null, tied.map(function (id) { return counts[id] || 0; }));
+      var losers = tied.filter(function (id) { return (counts[id] || 0) === min; });
+      if (losers.length === 1) return losers[0];
+    }
+    return null;
+  }
+
+  function normaliseTieBreak(tb) {
+    if (!tb) return null;
+    if (typeof tb === 'string') return { eliminate: tb, winner: null };
+    if (typeof tb === 'object') return { eliminate: tb.eliminate || null, winner: tb.winner || null };
+    return null;
+  }
+
   function countPreferential(ballots, candidateIds, tieBreaks) {
     tieBreaks = tieBreaks || {};
     var remaining = candidateIds.slice();
@@ -89,9 +115,10 @@
     var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); });
 
     if (formal.length === 0) {
-      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tie: null };
+      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tie: null, tcp: null };
     }
 
+    var majorityWinner = null;
     while (remaining.length > 0) {
       var counts = {};
       remaining.forEach(function (id) { counts[id] = 0; });
@@ -107,59 +134,125 @@
         total: total,
         remaining: remaining.slice(),
         eliminated: null,
-        winner: null
+        eliminatedBy: null,
+        winner: null,
+        majority: null
       };
 
-      // Winner: more than 50% of formal votes.
+      // Majority: more than 50% of formal votes. Record it, but do NOT stop:
+      // like the VEC, keep distributing to the final 2 so the final
+      // head-to-head is always shown.
       var winnerId = null;
       remaining.forEach(function (id) {
         if (counts[id] > total / 2) winnerId = id;
       });
-      if (winnerId) {
-        round.winner = winnerId;
-        rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: winnerId, tie: null };
-      }
-
-      // Two left: the higher vote wins, even if neither passed 50% on a
-      // redistributed count where ballots have exhausted. That is the
-      // two-candidate-preferred result.
-      if (remaining.length === 2) {
-        var a = remaining[0], b = remaining[1];
-        if (counts[a] === counts[b]) {
-          return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: { round: round.round, candidates: [a, b], counts: counts } };
-        }
-        var tcpWinner = counts[a] > counts[b] ? a : b;
-        round.winner = tcpWinner;
-        rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: tcpWinner, tie: null };
-      }
+      if (winnerId && !majorityWinner) { majorityWinner = winnerId; round.majority = winnerId; }
 
       if (remaining.length === 1) {
         round.winner = remaining[0];
         rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: remaining[0], tie: null };
+        var sole = majorityWinner || remaining[0];
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tie: null, tcp: null };
       }
 
-      // Find lowest.
+      // Final 2: the head-to-head round.
+      if (remaining.length === 2) {
+        var a = remaining[0], b = remaining[1];
+        if (counts[a] === counts[b]) {
+          var loser = lookBackLoser([a, b], rounds);
+          if (loser) {
+            var tcpWinner = loser === a ? b : a;
+            round.eliminated = loser;
+            round.eliminatedBy = 'lookback';
+            round.winner = majorityWinner || tcpWinner;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
+          }
+          var tb = normaliseTieBreak(tieBreaks[String(round.round)]);
+          if (tb && tb.winner && (tb.winner === a || tb.winner === b)) {
+            round.winner = tb.winner;
+            round.eliminated = tb.winner === a ? b : a;
+            round.eliminatedBy = 'choice';
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: tb.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
+          }
+          if (tb && tb.eliminate && (tb.eliminate === a || tb.eliminate === b)) {
+            var other = tb.eliminate === a ? b : a;
+            round.eliminated = tb.eliminate;
+            round.eliminatedBy = 'choice';
+            round.winner = majorityWinner || other;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
+          }
+          // Still tied on every earlier round: show this round, then pause.
+          round.tie = [a, b];
+          rounds.push(round);
+          return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: { round: round.round, candidates: [a, b], counts: counts, final: true } };
+        }
+        var tcpW = counts[a] > counts[b] ? a : b;
+        round.winner = majorityWinner || tcpW;
+        rounds.push(round);
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
+      }
+
+      // More than 2 left: eliminate the lowest.
       var min = Math.min.apply(null, remaining.map(function (id) { return counts[id]; }));
       var lowest = remaining.filter(function (id) { return counts[id] === min; });
       var toEliminate = null;
+      var elimBy = null;
       if (lowest.length === 1) {
         toEliminate = lowest[0];
       } else {
-        var chosen = tieBreaks[String(round.round)];
-        if (chosen && lowest.indexOf(chosen) !== -1) {
-          toEliminate = chosen;
-        } else {
-          return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: { round: round.round, candidates: lowest, counts: counts } };
+        var lb = lookBackLoser(lowest, rounds);
+        if (lb) { toEliminate = lb; elimBy = 'lookback'; }
+        else {
+          var tb2 = normaliseTieBreak(tieBreaks[String(round.round)]);
+          if (tb2 && tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) { toEliminate = tb2.eliminate; elimBy = 'choice'; }
+          else {
+            round.tie = lowest.slice();
+            rounds.push(round);
+            return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: { round: round.round, candidates: lowest, counts: counts, final: false } };
+          }
         }
       }
       round.eliminated = toEliminate;
+      round.eliminatedBy = elimBy;
       rounds.push(round);
       remaining = remaining.filter(function (id) { return id !== toEliminate; });
     }
-    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: null };
+    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tie: null, tcp: null };
+  }
+
+  /* TomodachiShare links (item 11). No public API, no direct Mii transfer:
+     a page link is a recreation guide, so the site cannot pull a design or
+     picture from it. A direct picture link can be shown as the Mii's photo. */
+  function isTomodachiShareUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    try { return /(^|\.)tomodachishare\.com$/i.test(new URL(url).hostname); } catch (e) { return false; }
+  }
+  function isShareImageUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    return /\.(png|jpe?g|webp)(\?|#|$)/i.test(url.trim());
+  }
+  function validShareUrl(url) {
+    if (!url) return true;
+    return /^https?:\/\//i.test(url.trim());
+  }
+  function miiPhotoHTML(m, size) {
+    var name = (m && m.name) || '?';
+    var url = (m && m.shareUrl) ? String(m.shareUrl).trim() : '';
+    var face = miiFaceSVG(m, size);
+    if (url && isShareImageUrl(url)) {
+      return '<span class="mii-photo">' +
+        '<img class="mii-img mii-img-' + (size || 'large') + '" src="' + escapeHtml(url) + '" alt="Photo of ' + escapeHtml(name) + ' from TomodachiShare" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'">' +
+        '<span class="mii-fallback" style="display:none">' + face + '</span></span>';
+    }
+    return face;
+  }
+  function shareLinkHTML(m) {
+    var url = (m && m.shareUrl) ? String(m.shareUrl).trim() : '';
+    if (!url) return '';
+    return ' <a class="share-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + icon('globe', 'icon-small') + ' View on TomodachiShare</a>';
   }
 
   function isFormalBallot(ballot, candidateIds) {
@@ -175,7 +268,7 @@
 
   // Expose for Node testing without breaking the browser.
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot };
+    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot, lookBackLoser: lookBackLoser, isTomodachiShareUrl: isTomodachiShareUrl, isShareImageUrl: isShareImageUrl, validShareUrl: validShareUrl };
   }
 
   /* ---------- State ---------- */
@@ -407,8 +500,8 @@
       div.className = 'islander-item';
       var isDemo = m.name.indexOf('Demo ') === 0;
       div.innerHTML =
-        miiFaceSVG(m, 'large') +
-        '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong>' +
+        miiPhotoHTML(m, 'large') +
+        '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong>' + shareLinkHTML(m) +
         (isDemo ? ' <span class="tag tag-demo">DEMO</span>' : '') +
         (m.isCandidate ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
         '<br><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span> &middot; Level ' + m.level +
@@ -437,6 +530,7 @@
     $('newType').value = m.type;
     $('newLevel').value = m.level;
     $('newNotes').value = m.notes || '';
+    $('newShareUrl').value = m.shareUrl || '';
     $('newName').focus();
     window.scrollTo({ top: $('addIslanderForm').offsetTop - 20, behavior: 'smooth' });
   }
@@ -475,7 +569,7 @@
         state.islanders.forEach(function (m) {
           var opt = document.createElement('option');
           opt.value = m.id;
-          opt.textContent = m.name + ' — ' + m.family + ' / ' + m.type + ' (Level ' + m.level + ')';
+          opt.textContent = m.name + ', ' + m.family + ' / ' + m.type + ' (Level ' + m.level + ')';
           if (state.candidateIds[slotIndex] === m.id) opt.selected = true;
           select.appendChild(opt);
         });
@@ -534,7 +628,7 @@
       card.className = 'party-card';
       card.style.borderTopColor = party.colour || DEFAULT_PARTY_COLOURS[i % 4];
       card.innerHTML =
-        miiFaceSVG(cand, 'large') +
+        miiPhotoHTML(cand, 'large') + shareLinkHTML(cand) +
         '<h3>' + icon('flag', 'icon-small') + ' <span class="party-swatch" style="background:' + escapeHtml(party.colour || '#0f766e') + '"></span> ' + escapeHtml(cand.name) + '</h3>' +
         '<p class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[cand.family] || '') + '">' + familyIcon(cand.family) + ' ' + escapeHtml(cand.family) + ' &middot; ' + escapeHtml(cand.type) + '</span> &middot; Level ' + cand.level + '</p>' +
         '<label for="party-name-' + cand.id + '">Party name</label>' +
@@ -570,8 +664,8 @@
       var pref = state.preferences[voter.id] || [];
       while (pref.length < n) pref.push('');
       var isCandidateVoter = voter.isCandidate;
-      var meta = miiFaceSVG(voter, 'small') +
-        '<div class="meta"><strong>' + escapeHtml(voter.name) + '</strong>' +
+      var meta = miiPhotoHTML(voter, 'small') +
+        '<div class="meta"><strong>' + escapeHtml(voter.name) + '</strong>' + shareLinkHTML(voter) +
         (isCandidateVoter ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate, votes self first</span>' : '') +
         '<br><span class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[voter.family] || '') + '">' + familyIcon(voter.family) + ' ' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + '</span> &middot; Level ' + voter.level + '</span></div>';
       var grid = document.createElement('div');
@@ -682,28 +776,68 @@
         var colour = (partyFor(id).colour || colours[i % 4]);
         html += '<div class="bar-row"><span>' + escapeHtml(islanderById(id) ? islanderById(id).name : id) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.max(pct, 2) + '%;background:' + escapeHtml(colour) + '"></div></div><span>' + votes + ' votes</span></div>';
       });
+      if (round.majority) {
+        html += '<p><strong>' + escapeHtml(candidateLabel(round.majority)) + '</strong> has more than half the votes. The count keeps going so you can see the final head-to-head.</p>';
+      }
       if (round.eliminated) {
-        html += '<p>Eliminated this round: <strong>' + escapeHtml(candidateLabel(round.eliminated)) + '</strong>. Their ballots move to the next available preference.</p>';
+        html += '<p>Eliminated this round: <strong>' + escapeHtml(candidateLabel(round.eliminated)) + '</strong>' +
+          (round.eliminatedBy === 'lookback' ? ' (they had the fewest votes in an earlier round, so they drop out first)' : round.eliminatedBy === 'choice' ? ' (you picked them to drop out)' : '') +
+          '. Their ballots move to the next available preference.</p>';
       }
     });
 
     if (count.status === 'tie' && count.tie) {
-      html += '<p class="notice"><strong>Tie for last place.</strong> The count has paused. Pick which tied candidate to eliminate to continue.</p>';
+      var isFinal = !!count.tie.final;
+      html += '<p class="notice"><strong>' + (isFinal ? 'Final two are tied.' : 'Tie for last place.') + '</strong> The count has paused. ' +
+        (isFinal ? 'Both candidates have the same votes, and they were tied on every earlier round too, so the look-back could not split them.' : 'They were tied on every earlier round too, so the look-back could not split them.') +
+        ' Pick what happens next.</p>';
       tieBox.hidden = false;
-      tieBox.innerHTML = '<strong>Tie-breaker, round ' + count.tie.round + ':</strong> ';
+      tieBox.innerHTML = '';
+      var tieHead = document.createElement('p');
+      tieHead.innerHTML = '<strong>Tie-breaker, round ' + count.tie.round + ':</strong>';
+      tieBox.appendChild(tieHead);
       count.tie.candidates.forEach(function (id) {
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-small';
         btn.textContent = 'Eliminate ' + candidateLabel(id) + ' (' + (count.tie.counts[id] || 0) + ' votes)';
         btn.addEventListener('click', function () {
-          state.tieBreaks[String(count.tie.round)] = id;
+          state.tieBreaks[String(count.tie.round)] = { eliminate: id };
           save();
           runCount();
         });
         tieBox.appendChild(btn);
         tieBox.appendChild(document.createTextNode(' '));
       });
+      if (isFinal) {
+        var winHead = document.createElement('p');
+        winHead.textContent = 'Or pick the winner directly:';
+        tieBox.appendChild(winHead);
+        count.tie.candidates.forEach(function (id) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn btn-small';
+          btn.textContent = 'Pick ' + candidateLabel(id) + ' as winner';
+          btn.addEventListener('click', function () {
+            state.tieBreaks[String(count.tie.round)] = { winner: id };
+            save();
+            runCount();
+          });
+          tieBox.appendChild(btn);
+          tieBox.appendChild(document.createTextNode(' '));
+        });
+      }
+      var lotBtn = document.createElement('button');
+      lotBtn.type = 'button';
+      lotBtn.className = 'btn btn-small btn-secondary';
+      lotBtn.textContent = 'Decide by lot (pick one at random)';
+      lotBtn.addEventListener('click', function () {
+        var pick = count.tie.candidates[Math.floor(Math.random() * count.tie.candidates.length)];
+        state.tieBreaks[String(count.tie.round)] = { eliminate: pick };
+        save();
+        runCount();
+      });
+      tieBox.appendChild(lotBtn);
     }
 
     if (count.status === 'done' && count.winner) {
@@ -712,17 +846,23 @@
       var title = winnerTitle();
       var island = state.islandName || 'the island';
       html += '<div class="winner-banner">' + trophySVG() +
-        (winner ? miiFaceSVG(winner, 'large') : '') +
-        '<h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins — ' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</h3></div>';
-      html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> — ' + escapeHtml(title) + ' of ' + escapeHtml(island) + ', ' + escapeHtml(winnerParty.name || 'No party name') + '. ' +
+        (winner ? miiPhotoHTML(winner, 'large') : '') + (winner ? shareLinkHTML(winner) : '') +
+        '<h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
+        '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p></div>';
+      html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> (' + escapeHtml(title) + ' of ' + escapeHtml(island) + ', ' + escapeHtml(winnerParty.name || 'No party name') + '). ' +
         (winnerParty.slogan ? '“' + escapeHtml(winnerParty.slogan) + '” ' : '') +
         (winnerParty.pledge ? 'Pledge: ' + escapeHtml(winnerParty.pledge) + '.' : '') + '</p>';
-      // Two-candidate-preferred: the last round with two remaining.
-      var lastRound = count.rounds[count.rounds.length - 1];
-      if (lastRound && lastRound.remaining.length === 2) {
-        html += '<p><strong>Two-candidate-preferred:</strong> ' +
-          lastRound.remaining.map(function (id) {
-            var v = lastRound.counts[id] || 0;
+      // Final head-to-head: always shown, even if the winner already had
+      // more than half the votes in an earlier round (VEC full distribution).
+      var tcp = count.tcp;
+      if (!tcp) {
+        var lastRound = count.rounds[count.rounds.length - 1];
+        if (lastRound && lastRound.remaining.length === 2) tcp = { candidates: lastRound.remaining, counts: lastRound.counts };
+      }
+      if (tcp) {
+        html += '<h3>Final head-to-head</h3><p>' +
+          tcp.candidates.map(function (id) {
+            var v = tcp.counts[id] || 0;
             var pct = count.formal ? ((v / count.formal) * 100).toFixed(1) : '0.0';
             return escapeHtml(candidateLabel(id)) + ' ' + v + ' (' + pct + '%)';
           }).join(' vs ') + '.</p>';
@@ -742,7 +882,7 @@
     var island = state.islandName || 'the island';
     var headline = NEWS_HEADLINES[Math.floor(Math.random() * NEWS_HEADLINES.length)];
     var lines = [];
-    lines.push('MII NEWS — ' + island.toUpperCase());
+    lines.push('MII NEWS: ' + island.toUpperCase());
     lines.push('Hello, and welcome to the Mii News bulletin for ' + island + '.');
     lines.push('');
     var title = winnerTitle();
@@ -786,7 +926,7 @@
 
   function resultsText() {
     var lines = [];
-    lines.push('Tomodachi Life: The Political Life — Election Results');
+    lines.push('Tomodachi Life: The Political Life: Election Results');
     lines.push('Island: ' + (state.islandName || 'Unnamed Island'));
     lines.push('Winner title: ' + winnerTitle());
     lines.push('');
@@ -801,9 +941,10 @@
     count.rounds.forEach(function (round) {
       lines.push('Round ' + round.round + ': ' + round.remaining.map(function (id) {
         return candidateLabel(id) + ' ' + (round.counts[id] || 0);
-      }).join(', ') + (round.eliminated ? ' — eliminated: ' + candidateLabel(round.eliminated) : '') + (round.winner ? ' — winner: ' + candidateLabel(round.winner) : ''));
+      }).join(', ') + (round.eliminated ? ', eliminated: ' + candidateLabel(round.eliminated) : '') + (round.winner ? ', winner: ' + candidateLabel(round.winner) : ''));
     });
-    if (count.winner) lines.push('Winner: ' + candidateLabel(count.winner) + ' — ' + winnerTitle() + ' of ' + (state.islandName || 'the island'));
+    if (count.winner) lines.push('Winner: ' + candidateLabel(count.winner) + ' (' + winnerTitle() + ' of ' + (state.islandName || 'the island') + ')');
+    if (count.tcp) lines.push('Final head-to-head: ' + count.tcp.candidates.map(function (id) { return candidateLabel(id) + ' ' + (count.tcp.counts[id] || 0); }).join(' vs '));
     if (count.status === 'tie') lines.push('Count paused on a tie for last place. Use the tie-breaker in the app to continue.');
     return lines.join('\n');
   }
@@ -854,12 +995,21 @@
         return;
       }
       var level = Math.max(1, Math.min(20, parseInt($('newLevel').value, 10) || 1));
+      var shareUrl = $('newShareUrl').value.trim();
+      if (shareUrl && !validShareUrl(shareUrl)) {
+        window.alert('That TomodachiShare link does not look right. Links need to start with http:// or https://');
+        return;
+      }
+      if (shareUrl && !isTomodachiShareUrl(shareUrl) && !isShareImageUrl(shareUrl)) {
+        if (!window.confirm('That link is not a TomodachiShare link. Save it anyway?')) return;
+      }
       var data = {
         name: name,
         family: $('newFamily').value,
         type: $('newType').value,
         level: level,
-        notes: $('newNotes').value.trim()
+        notes: $('newNotes').value.trim(),
+        shareUrl: shareUrl
       };
       if (editingId) {
         var existing = islanderById(editingId);
@@ -873,6 +1023,7 @@
       save();
       e.target.reset();
       $('newLevel').value = '1';
+      $('newShareUrl').value = '';
       fillTypeOptions();
       renderAll();
     });
@@ -923,7 +1074,7 @@
       var text = $('newsOutput').value;
       if (!text) return;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { $('copyNews').innerHTML = icon('copy', 'icon-small') + ' Copied'; setTimeout(function () { $('copyNews').innerHTML = icon('copy') + ' Copy bulletin to clipboard'; }, 2000); });
+        navigator.clipboard.writeText(text).then(function () { $('copyNews').innerHTML = icon('copy', 'icon-small') + ' Copied'; setTimeout(function () { $('copyNews').innerHTML = icon('copy', 'icon-small') + ' Copy my bulletin'; }, 2000); });
       } else {
         $('newsOutput').select();
         document.execCommand('copy');
@@ -954,7 +1105,7 @@
           parsed.candidateCount = parsed.candidateCount === 3 ? 3 : 4;
           parsed.winnerTitle = parsed.winnerTitle && String(parsed.winnerTitle).trim() ? String(parsed.winnerTitle).trim().slice(0, 40) : 'Mayor';
           delete parsed.candidateMode;
-          parsed.islanders.forEach(function (m) { delete m.source; });
+          parsed.islanders.forEach(function (m) { delete m.source; if (m.shareUrl && typeof m.shareUrl !== 'string') delete m.shareUrl; });
           parsed.parkedCandidateIds = Array.isArray(parsed.parkedCandidateIds) ? parsed.parkedCandidateIds : [];
           parsed.candidateIds = parsed.candidateIds.slice(0, parsed.candidateCount);
           parsed.parties = parsed.parties || {};
