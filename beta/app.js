@@ -308,9 +308,10 @@
   function countPreferential(ballots, candidateIds) {
     var remaining = candidateIds.slice();
     var rounds = [];
+    var notes = [];
     var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); });
     if (formal.length === 0) {
-      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tcp: null };
+      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tcp: null, notes: notes };
     }
     var majorityWinner = null;
     while (remaining.length > 0) {
@@ -332,7 +333,7 @@
         round.winner = remaining[0];
         rounds.push(round);
         var sole = majorityWinner || remaining[0];
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tcp: null };
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tcp: null, notes: notes };
       }
       if (remaining.length === 2) {
         var a = remaining[0], b = remaining[1];
@@ -343,22 +344,24 @@
             round.eliminated = loser;
             round.winner = majorityWinner || tcpWinner;
             rounds.push(round);
-            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts } };
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes };
           }
           /* Still tied on every earlier round: decide by first
              preferences, then by name, so the count always finishes. */
           var first = rounds.length > 0 ? rounds[0].counts : counts;
           var fa = first[a] || 0, fb = first[b] || 0;
           var finalWinner = fa !== fb ? (fa > fb ? a : b) : (a < b ? a : b);
+          var finalLoser = finalWinner === a ? b : a;
+          notes.push('Tied at ' + counts[a] + ' votes each in the final round. ' + (islanderById(finalLoser) ? islanderById(finalLoser).name : finalLoser) + ' eliminated ' + (fa !== fb ? 'on first preferences' : 'by name order') + '.');
           round.winner = majorityWinner || finalWinner;
           round.eliminated = finalWinner === a ? b : a;
           rounds.push(round);
-          return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts } };
+          return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes };
         }
         var tcpW = counts[a] > counts[b] ? a : b;
         round.winner = majorityWinner || tcpW;
         rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts } };
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes };
       }
       var min = Math.min.apply(null, remaining.map(function (id) { return counts[id]; }));
       var lowest = remaining.filter(function (id) { return counts[id] === min; });
@@ -374,13 +377,15 @@
           var fMin = Math.min.apply(null, lowest.map(function (id) { return f[id] || 0; }));
           var fLowest = lowest.filter(function (id) { return (f[id] || 0) === fMin; });
           toEliminate = fLowest.slice().sort()[fLowest.length - 1];
+          var elimName = islanderById(toEliminate) ? islanderById(toEliminate).name : toEliminate;
+          notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + elimName + ' eliminated ' + (fLowest.length === 1 ? 'on first preferences' : 'by name order') + '.');
         }
       }
       round.eliminated = toEliminate;
       rounds.push(round);
       remaining = remaining.filter(function (id) { return id !== toEliminate; });
     }
-    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null };
+    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null, notes: notes };
   }
 
   /* Count duration from the final two-candidate margin: 30 seconds for
@@ -1101,6 +1106,12 @@
     d.className = 'count-detail';
     d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '');
     area.appendChild(d);
+    (result.notes || []).forEach(function (note) {
+      var n = document.createElement('p');
+      n.className = 'count-detail';
+      n.textContent = note;
+      area.appendChild(n);
+    });
     var roundsTitle = document.createElement('p');
     roundsTitle.className = 'count-rounds-title';
     roundsTitle.textContent = 'Round by round';
