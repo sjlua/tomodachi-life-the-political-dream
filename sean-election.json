@@ -1,83 +1,251 @@
 {
-  "activeElectionId": "sean-election",
-  "elections": [
-    {
-      "candidateCount": 4,
-      "candidateIds": [
-        "sean-josef",
-        "sean-melinda",
-        "sean-kaos",
-        "sean-indy"
-      ],
-      "id": "sean-election",
-      "lastCount": null,
-      "name": "Sean's election",
-      "newsText": "",
-      "parkedCandidateIds": [],
-      "parties": {
-        "sean-indy": {
-          "colour": "#92400e",
-          "name": "Adventure Party",
-          "pledge": "Free fedora for every islander",
-          "slogan": "Everyone gets a treasure."
-        },
-        "sean-josef": {
-          "colour": "#d97706",
-          "name": "Busy Bee Party",
-          "pledge": "One new island project finished every week",
-          "slogan": "Get it done."
-        },
-        "sean-kaos": {
-          "colour": "#7c3aed",
-          "name": "Kaos Party",
-          "pledge": "A portal for every islander",
-          "slogan": "Kaos has a plan."
-        },
-        "sean-melinda": {
-          "colour": "#f472b6",
-          "name": "Charm Party",
-          "pledge": "Free ice cream on Fridays",
-          "slogan": "Make every day sparkle."
-        }
-      },
-      "preferences": {},
-      "tieBreaks": {},
-      "winnerTitle": "Mayor"
+ "activeElectionId": "sean-election",
+ "elections": [
+  {
+   "candidateCount": 4,
+   "candidateIds": [
+    "sean-josef",
+    "sean-melinda",
+    "sean-kaos",
+    "sean-indy"
+   ],
+   "id": "sean-election",
+   "lastCount": null,
+   "name": "Sean's election",
+   "newsText": "",
+   "parkedCandidateIds": [],
+   "parties": {
+    "sean-indy": {
+     "colour": "#92400e",
+     "name": "Adventure Party",
+     "pledge": "Free fedora for every islander",
+     "slogan": "Everyone gets a treasure."
+    },
+    "sean-josef": {
+     "colour": "#d97706",
+     "name": "Busy Bee Party",
+     "pledge": "One new island project finished every week",
+     "slogan": "Get it done."
+    },
+    "sean-kaos": {
+     "colour": "#7c3aed",
+     "name": "Kaos Party",
+     "pledge": "A portal for every islander",
+     "slogan": "Kaos has a plan."
+    },
+    "sean-melinda": {
+     "colour": "#f472b6",
+     "name": "Charm Party",
+     "pledge": "Free ice cream on Fridays",
+     "slogan": "Make every day sparkle."
     }
-  ],
-  "islandName": "Sean's Island",
-  "islanders": [
-    {
-      "family": "Confident",
-      "id": "sean-josef",
-      "level": 10,
-      "name": "Josef",
-      "notes": "Existing islander. Organised and industrious.",
-      "type": "Busy Bee"
-    },
-    {
-      "family": "Energetic",
-      "id": "sean-melinda",
-      "level": 10,
-      "name": "Melinda",
-      "notes": "Existing islander. Radiant and popular.",
-      "type": "Charmer"
-    },
-    {
-      "family": "Reserved",
-      "id": "sean-kaos",
-      "level": 10,
-      "name": "Kaos",
-      "notes": "New candidate. Scheming plotter. Sliders Movement/Speech/Energy/Thinking: 4, 4, 1, 1.",
-      "type": "Thinker"
-    },
-    {
-      "family": "Easy-going",
-      "id": "sean-indy",
-      "level": 10,
-      "name": "Indiana Jones",
-      "notes": "New candidate, female. Adventurous, idealistic dreamer. Sliders Movement/Speech/Energy/Thinking: 4, 4, 5, 5.",
-      "type": "Dreamer"
-    }
-  ]
+   },
+   "preferences": {},
+   "tieBreaks": {},
+   "winnerTitle": "Mayor"
+  }
+ ],
+ "islandName": "Sean's Island",
+ "islanders": [
+  {
+   "family": "Confident",
+   "id": "sean-josef",
+   "level": 10,
+   "name": "Josef",
+   "notes": "Existing islander. Organised and industrious.",
+   "type": "Busy Bee"
+  },
+  {
+   "family": "Energetic",
+   "id": "sean-melinda",
+   "level": 10,
+   "name": "Melinda",
+   "notes": "Existing islander. Radiant and popular.",
+   "type": "Charmer"
+  },
+  {
+   "family": "Reserved",
+   "id": "sean-kaos",
+   "level": 10,
+   "name": "Kaos",
+   "notes": "New candidate. Scheming plotter. Sliders Movement/Speech/Energy/Thinking: 4, 4, 1, 1.",
+   "type": "Thinker"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-indy",
+   "level": 10,
+   "name": "Indiana Jones",
+   "notes": "New candidate, female. Adventurous, idealistic dreamer. Sliders Movement/Speech/Energy/Thinking: 4, 4, 5, 5.",
+   "type": "Dreamer"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-emily",
+   "level": 1,
+   "name": "Emily",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-larry",
+   "level": 1,
+   "name": "Larry",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-narcissa",
+   "level": 1,
+   "name": "Narcissa",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-steve",
+   "level": 1,
+   "name": "Steve",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-king-arthur",
+   "level": 1,
+   "name": "King Arthur",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-jane",
+   "level": 1,
+   "name": "Jane",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-mr-gold",
+   "level": 1,
+   "name": "Mr. Gold",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-wanda",
+   "level": 1,
+   "name": "Wanda",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-stephen",
+   "level": 1,
+   "name": "Stephen",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-agatha",
+   "level": 1,
+   "name": "Agatha",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-loki",
+   "level": 1,
+   "name": "Loki",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-storm",
+   "level": 1,
+   "name": "Storm",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-gamora",
+   "level": 1,
+   "name": "Gamora",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-miles",
+   "level": 1,
+   "name": "Miles",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-paris",
+   "level": 1,
+   "name": "Paris",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-shohei",
+   "level": 1,
+   "name": "Shohei",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-peter-pan",
+   "level": 1,
+   "name": "Peter Pan",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-stephanie",
+   "level": 1,
+   "name": "Stephanie",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-master-eon",
+   "level": 1,
+   "name": "Master Eon",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-lord-ozai",
+   "level": 1,
+   "name": "Lord Ozai",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  },
+  {
+   "family": "Easy-going",
+   "id": "sean-shrek",
+   "level": 1,
+   "name": "Shrek",
+   "notes": "Personality and level not set yet, edit in the app.",
+   "type": "Softie"
+  }
+ ]
 }
