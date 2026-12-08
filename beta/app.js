@@ -577,7 +577,7 @@
   }
 
   /* Count duration from the final two-candidate margin: 30 seconds for
-     a landslide, up to 4 minutes for a tie or the closest result. */
+     a landslide, up to 2 minutes for a tie or the closest result. */
   function countDurationMs(result) {
     var margin = 0;
     if (result.tcp) {
@@ -590,7 +590,7 @@
       if (vals.length >= 2) margin = (vals[0] - vals[1]) / result.formal;
     }
     var closeness = 1 - Math.min(margin, 0.5) / 0.5;
-    return Math.round((30 + closeness * 210) * 1000);
+    return Math.round((30 + closeness * 90) * 1000);
   }
 
   /* ---------- Pages ---------- */
@@ -2075,19 +2075,23 @@
       body.hidden = !isOpen;
       card.appendChild(body);
 
-      /* Pick a party first: choosing a pre-made party prefills the
-         name, colour, leader, slogan and policy below. "Create a new
-         party" clears the slot to a blank party so a new one can be
-         typed in right here. */
+      /* Choose a saved party or explicitly start a new one before
+         showing the party details form. */
       var partyField = document.createElement('div');
       partyField.className = 'field';
       var partyLabel = document.createElement('label');
-      partyLabel.textContent = 'Party';
+      partyLabel.textContent = 'Choose a party';
       var partySelect = document.createElement('select');
       partySelect.className = 'party-picker';
+      var hasDraftDetails = !!(party.name || party.leaderId || party.slogan || party.policy ||
+        (party.memberIds || []).length || party.colour);
+      var isNewDraft = !party.partyId && (!!party.isDraft || hasDraftDetails);
+      var hasPartyChoice = !!party.partyId || isNewDraft;
       var partyNone = document.createElement('option');
       partyNone.value = '';
-      partyNone.textContent = state.parties.length === 0 ? 'No parties yet' : 'Choose a party';
+      partyNone.textContent = state.parties.length === 0 ? 'Choose how to add a party' : 'Choose a saved party or create one';
+      partyNone.selected = !hasPartyChoice;
+      partyNone.disabled = hasPartyChoice;
       partySelect.appendChild(partyNone);
       state.parties.forEach(function (savedParty) {
         /* A party can only run once in an election. Skip parties
@@ -2106,8 +2110,8 @@
       });
       var partyNew = document.createElement('option');
       partyNew.value = '__new__';
-      partyNew.textContent = !party.partyId && isOpen ? 'New party (edit details below)' : 'Create a new party';
-      partyNew.selected = !party.partyId && isOpen;
+      partyNew.textContent = isNewDraft ? 'New party' : 'Create a new party';
+      partyNew.selected = isNewDraft;
       partySelect.appendChild(partyNew);
       partySelect.addEventListener('change', function () {
         if (partySelect.value === '__new__') {
@@ -2122,6 +2126,7 @@
           party.memberIds = [];
           party.colour = '';
           party.swing = {};
+          party.isDraft = true;
           expandedPartySlots[i] = true;
           refreshVotesAfterLeaderChange();
           save();
@@ -2135,14 +2140,10 @@
         }
         var savedParty = partyById(partySelect.value);
         if (!savedParty) {
-          /* Cleared back to "Choose a party": drop the link but keep
-             the name and other fields, so they stay editable here. */
-          party.partyId = '';
-          save();
-          renderParties();
           return;
         }
         party.partyId = savedParty.id;
+        party.isDraft = false;
         party.name = savedParty.name;
         party.leaderId = savedParty.leaderId;
         party.slogan = savedParty.slogan;
@@ -2157,12 +2158,20 @@
       partyField.appendChild(partyLabel);
       partyField.appendChild(partySelect);
       body.appendChild(partyField);
+      var choicePrompt = document.createElement('p');
+      choicePrompt.className = 'party-choice-prompt';
+      choicePrompt.hidden = hasPartyChoice;
+      choicePrompt.textContent = state.parties.length === 0
+        ? 'Create a new party to enter its details.'
+        : 'Choose a saved party above, or select “Create a new party” to enter its details.';
+      body.appendChild(choicePrompt);
+      var details = document.createElement('div');
+      details.className = 'party-details';
+      details.hidden = !hasPartyChoice;
+      body.appendChild(details);
 
-      /* The party name, set here in the election screen. Picking a
-         pre-made party prefills it; clearing the picker leaves the
-         name editable, since the slot keeps its own name. The slot
-         is linked to the standalone party by partyId, so the name
-         can change without breaking the link. */
+      /* These fields edit the election's copy of the selected party.
+         New parties can also be saved to Manage Parties from here. */
       var nameField = document.createElement('div');
       nameField.className = 'field';
       var nameLabel = document.createElement('label');
@@ -2175,7 +2184,7 @@
       nameInput.addEventListener('change', function () { party.name = nameInput.value.trim(); save(); renderParties(); });
       nameField.appendChild(nameLabel);
       nameField.appendChild(nameInput);
-      body.appendChild(nameField);
+      details.appendChild(nameField);
 
       var colourField = document.createElement('div');
       colourField.className = 'field';
@@ -2200,7 +2209,7 @@
       colourWrap.appendChild(colourValue);
       colourField.appendChild(colourLabel);
       colourField.appendChild(colourWrap);
-      body.appendChild(colourField);
+      details.appendChild(colourField);
 
       var leaderField = document.createElement('div');
       leaderField.className = 'field';
@@ -2228,7 +2237,7 @@
       });
       leaderField.appendChild(leaderLabel);
       leaderField.appendChild(leaderSelect);
-      body.appendChild(leaderField);
+      details.appendChild(leaderField);
 
       var sloganField = document.createElement('div');
       sloganField.className = 'field';
@@ -2242,7 +2251,7 @@
       sloganInput.addEventListener('change', function () { party.slogan = sloganInput.value.trim(); save(); });
       sloganField.appendChild(sloganLabel);
       sloganField.appendChild(sloganInput);
-      body.appendChild(sloganField);
+      details.appendChild(sloganField);
 
       var policyField = document.createElement('div');
       policyField.className = 'field';
@@ -2256,7 +2265,7 @@
       policyInput.addEventListener('change', function () { party.policy = policyInput.value.trim(); save(); });
       policyField.appendChild(policyLabel);
       policyField.appendChild(policyInput);
-      body.appendChild(policyField);
+      details.appendChild(policyField);
 
       var saveActions = document.createElement('div');
       saveActions.className = 'party-save-actions';
@@ -2309,6 +2318,7 @@
           savedParty.memberIds = memberIds;
         }
         party.partyId = savedParty.id;
+        party.isDraft = false;
         party.swing = Object.assign({}, savedParty.swing || {});
         save();
         renderParties();
@@ -2318,7 +2328,7 @@
       });
       saveActions.appendChild(saveButton);
       saveActions.appendChild(saveStatus);
-      body.appendChild(saveActions);
+      details.appendChild(saveActions);
 
       list.appendChild(card);
     });
@@ -2637,36 +2647,71 @@
     area.hidden = false;
     var winner = islanderById(result.winner);
     var winnerName = winner ? winner.name : (election.winnerName || '');
+    var winnerCard = document.createElement('div');
+    winnerCard.className = 'count-winner-card';
+    winnerCard.appendChild(svgIcon('trophy', 'count-winner-icon'));
+    var winnerCopy = document.createElement('div');
+    winnerCopy.className = 'count-winner-copy';
+    var winnerKicker = document.createElement('p');
+    winnerKicker.className = 'count-winner-kicker';
+    winnerKicker.textContent = 'Election complete';
+    winnerCopy.appendChild(winnerKicker);
     var w = document.createElement('p');
     w.className = 'count-winner';
     w.textContent = winnerName + ' wins';
-    area.appendChild(w);
+    winnerCopy.appendChild(w);
     var d = document.createElement('p');
     d.className = 'count-detail';
     d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '');
-    area.appendChild(d);
+    winnerCopy.appendChild(d);
+    winnerCard.appendChild(winnerCopy);
+    area.appendChild(winnerCard);
     (result.notes || []).forEach(function (note) {
       var n = document.createElement('p');
-      n.className = 'count-detail';
+      n.className = 'count-result-note';
       n.textContent = note;
       area.appendChild(n);
     });
-    var roundsTitle = document.createElement('p');
+    var roundsTitle = document.createElement('h4');
     roundsTitle.className = 'count-rounds-title';
-    roundsTitle.appendChild(svgIcon('list', 'icon-small'));
-    roundsTitle.appendChild(document.createTextNode(' Round by round'));
+    roundsTitle.textContent = 'Round-by-round count';
     area.appendChild(roundsTitle);
     var roundsWrap = document.createElement('div');
     roundsWrap.className = 'count-rounds';
     result.rounds.forEach(function (round) {
-      var line = document.createElement('p');
-      line.className = 'count-round';
-      var parts = round.remaining.map(function (id) {
+      var roundCard = document.createElement('section');
+      roundCard.className = 'count-round';
+      var roundHeader = document.createElement('div');
+      roundHeader.className = 'count-round-header';
+      var roundLabel = document.createElement('h5');
+      roundLabel.className = 'count-round-label';
+      roundLabel.textContent = 'Round ' + round.round;
+      roundHeader.appendChild(roundLabel);
+      if (round.eliminated) {
+        var eliminated = document.createElement('span');
+        eliminated.className = 'count-eliminated';
+        eliminated.textContent = ((islanderById(round.eliminated) || {}).name || 'Candidate') + ' eliminated';
+        roundHeader.appendChild(eliminated);
+      }
+      roundCard.appendChild(roundHeader);
+      var voteRows = document.createElement('div');
+      voteRows.className = 'count-round-votes';
+      round.remaining.forEach(function (id) {
         var cand = islanderById(id);
-        return (cand ? cand.name : id) + ' ' + (round.counts[id] || 0);
+        var voteRow = document.createElement('div');
+        voteRow.className = 'count-round-vote';
+        var candidateName = document.createElement('span');
+        candidateName.className = 'count-round-candidate';
+        candidateName.textContent = cand ? cand.name : id;
+        var candidateVotes = document.createElement('span');
+        candidateVotes.className = 'count-round-vote-total';
+        candidateVotes.textContent = String(round.counts[id] || 0);
+        voteRow.appendChild(candidateName);
+        voteRow.appendChild(candidateVotes);
+        voteRows.appendChild(voteRow);
       });
-      line.textContent = 'Round ' + round.round + ': ' + parts.join(' · ') + (round.eliminated ? ' - ' + (islanderById(round.eliminated) || {}).name + ' eliminated' : '');
-      roundsWrap.appendChild(line);
+      roundCard.appendChild(voteRows);
+      roundsWrap.appendChild(roundCard);
     });
     area.appendChild(roundsWrap);
     /* Once the results are in, a card-wide button leads to the MNN
@@ -2699,7 +2744,7 @@
     }
     $('tieBreakArea').hidden = true;
     var duration = countDurationMs(result);
-    countState = { election: election, result: result, duration: duration, start: Date.now(), shownRound: 0 };
+    countState = { election: election, result: result, duration: duration, start: Date.now(), shownRound: -1 };
     $('countResult').hidden = true;
     $('countResult').innerHTML = '';
     $('countArea').hidden = false;
@@ -2756,9 +2801,10 @@
     var elapsed = Date.now() - countState.start;
     var progress = Math.min(elapsed / countState.duration, 1);
     $('countProgressFill').style.width = Math.round(progress * 100) + '%';
-    var totalSeconds = Math.round(countState.duration / 1000);
-    var elapsedSeconds = Math.min(Math.floor(elapsed / 1000), totalSeconds);
-    $('countTimer').textContent = elapsedSeconds + 's in, about ' + totalSeconds + 's in total. The final result will be revealed at the end of the timer.';
+    var remainingSeconds = Math.max(0, Math.ceil((countState.duration - elapsed) / 1000));
+    var minutes = Math.floor(remainingSeconds / 60);
+    var seconds = remainingSeconds % 60;
+    $('countTimer').textContent = minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' remaining';
     var roundIndex = Math.min(Math.floor(progress * countState.result.rounds.length), countState.result.rounds.length - 1);
     if (roundIndex > countState.shownRound) {
       countState.shownRound = roundIndex;

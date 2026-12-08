@@ -851,6 +851,10 @@ body {
 }
 .party-card-body > .field { margin: 0; }
 .party-card-body[hidden] { display: none; }
+.party-choice-prompt { margin: 0; padding: 12px; border-radius: 12px; background: var(--focus-tint); color: var(--muted); font-size: 0.9rem; }
+.party-details:not([hidden]) { display: flex; flex-direction: column; gap: 12px; }
+.party-details[hidden] { display: none; }
+.party-details > .field { margin: 0; }
 .party-card .field:last-child { margin-bottom: 0; }
 .party-save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 0; }
 .party-save-actions .btn { margin: 0; }
@@ -978,14 +982,15 @@ body {
 .voter-rank-item:focus-within { border-color: var(--focus); }
 
 /* Count: progress, timer, and the result. */
-.count-status { margin: 16px 0 8px; font-weight: 700; }
+#countArea:not([hidden]) { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.count-status { margin: 0; font-weight: 700; }
 .tie-break-area[hidden] { display: none; }
 .tie-break-area { margin-top: 16px; }
 .tie-break-text { font-weight: 700; margin: 0 0 8px; }
 .tie-break-options { display: flex; flex-direction: column; gap: 8px; }
 .tie-break-options .btn { width: 100%; }
 .count-progress {
-  height: 6px;
+  height: 8px;
   border-radius: var(--radius-pill);
   background: var(--line-soft);
   overflow: hidden;
@@ -995,23 +1000,45 @@ body {
   width: 0%;
   background: var(--green);
   border-radius: var(--radius-pill);
-  transition: width 0.3s linear;
+  transition: width 0.15s linear;
 }
-.count-timer { color: var(--muted); font-size: 0.9rem; margin: 8px 0 12px; }
+.count-timer { align-self: flex-start; margin: 0; padding: 5px 10px; border-radius: var(--radius-pill); background: var(--cream-dark); color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+#skipCountBtn { align-self: flex-start; margin: 0; }
 /* Once the results are in, a card-wide button leads to the MNN
    results page for that election. */
-.count-results-btn { width: 100%; margin-top: 16px; }
+.count-results-btn { width: 100%; margin-top: 8px; }
 .count-result[hidden] { display: none; }
-.count-winner {
-  margin: 16px 0 0;
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-size: 1.35rem;
-  font-weight: 700;
+.count-result:not([hidden]) { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.count-winner-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--focus-tint);
 }
-.count-detail { color: var(--muted); font-size: 0.95rem; margin: 4px 0 0; }
-.count-rounds { margin: 16px 0 0; }
-.count-rounds-title { font-weight: 700; margin: 0 0 8px; }
-.count-round { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+.count-winner-icon { flex: 0 0 30px; width: 30px; height: 30px; color: var(--green-ink); }
+.count-winner-copy { min-width: 0; }
+.count-winner-kicker { margin: 0 0 2px; color: var(--green-ink); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.count-winner {
+  margin: 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.count-detail { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+.count-result-note { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.count-rounds-title { margin: 4px 0 0; font-size: 1.05rem; }
+.count-rounds { display: grid; gap: 8px; }
+.count-round { margin: 0; padding: 12px; border-radius: 12px; background: var(--cream-dark); }
+.count-round-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.count-round-label { margin: 0; font-size: 0.9rem; font-weight: 800; }
+.count-eliminated { padding: 3px 8px; border-radius: var(--radius-pill); background: var(--card); color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+.count-round-votes { display: flex; flex-wrap: wrap; gap: 6px; }
+.count-round-vote { display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 110px; padding: 6px 9px; border-radius: 9px; background: var(--card); }
+.count-round-candidate { overflow-wrap: anywhere; font-size: 0.85rem; font-weight: 600; }
+.count-round-vote-total { color: var(--green-ink); font-variant-numeric: tabular-nums; font-weight: 800; }
 .election-card > * { margin-block: 0; }
 
 /* Election list: an edit button on elections that have not run. */
