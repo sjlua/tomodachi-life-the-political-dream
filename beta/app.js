@@ -164,14 +164,14 @@
 
   /* ---------- Elections ---------- */
 
-  function createElection(candidateCount) {
+  function createElection(candidateCount, name) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
       parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
     }
     return {
       id: uid('e'),
-      name: 'Election ' + (state.elections.length + 1),
+      name: name || ('Election ' + (state.elections.length + 1)),
       candidateCount: candidateCount,
       createdAt: Date.now(),
       countedAt: null,
@@ -764,9 +764,11 @@
     });
     content.appendChild(roundsCard);
 
-    /* Resident reactions, the MNN signoff segment: two voters and who
-       they put first, straight from their ballots. One backed the
-       winner, one backed the runner-up, when both exist. */
+    /* Resident reactions, the MNN signoff segment: a randomised mix
+       of candidate reactions and resident reactions, drawn from the
+       real result. Candidates react to how they finished; residents
+       react to who they backed. The pick is seeded from the election
+       so the same broadcast shows the same reactions each time. */
     var reactCard = document.createElement('div');
     reactCard.className = 'results-card';
     var reactTitle = document.createElement('h3');
@@ -779,38 +781,79 @@
     reactCard.appendChild(reactIntro);
     var reactList = document.createElement('div');
     reactList.className = 'mnn-reactions';
-    var reactPicks = [];
-    function firstVoterFor(candidateId) {
-      for (var i = 0; i < state.islanders.length; i++) {
-        var v = state.islanders[i];
-        var ranking = election.votes[v.id] || [];
-        if (ranking[0] === candidateId) return v;
+    /* Where each candidate finished, from the rounds. */
+    function candidateFinish(id) {
+      if (id === result.winner) return { outcome: 'won', votes: (result.tcp && result.tcp.counts) ? (result.tcp.counts[id] || 0) : (firstCounts[id] || 0) };
+      if (runnerId && id === runnerId) return { outcome: 'second', votes: (result.tcp && result.tcp.counts) ? (result.tcp.counts[id] || 0) : (firstCounts[id] || 0) };
+      for (var r = 0; r < result.rounds.length; r++) {
+        if (result.rounds[r].eliminated === id) {
+          return { outcome: 'eliminated', round: result.rounds[r].round, votes: result.rounds[r].counts[id] || 0 };
+        }
       }
-      return null;
+      return { outcome: 'eliminated', round: result.rounds.length, votes: firstCounts[id] || 0 };
     }
-    var winBacker = firstVoterFor(result.winner);
-    var runBacker = runnerId ? firstVoterFor(runnerId) : null;
-    if (winBacker) reactPicks.push({ voter: winBacker, pick: result.winner });
-    if (runBacker && (!winBacker || runBacker.id !== winBacker.id)) reactPicks.push({ voter: runBacker, pick: runnerId });
-    /* Fill with any other voters if one side has no backer. */
-    for (var ri = 0; ri < state.islanders.length && reactPicks.length < 2; ri++) {
-      var cand = state.islanders[ri];
-      var rk = election.votes[cand.id] || [];
-      if (!rk[0]) continue;
-      var already = reactPicks.some(function (rp) { return rp.voter.id === cand.id; });
-      if (!already) reactPicks.push({ voter: cand, pick: rk[0] });
+    var reactPool = [];
+    candidateIds.forEach(function (id) {
+      var cand = islanderById(id);
+      if (!cand) return;
+      var fin = candidateFinish(id);
+      var line;
+      if (fin.outcome === 'won') {
+        line = cand.name + ' takes the win with ' + fin.votes + ' of ' + result.formal + ' formal votes.';
+      } else if (fin.outcome === 'second') {
+        var winName = winner ? winner.name : election.winnerName;
+        var winVotes = (result.tcp && result.tcp.counts) ? (result.tcp.counts[result.winner] || 0) : 0;
+        line = cand.name + ' finished second, ' + fin.votes + ' votes to ' + winName + (winVotes ? "'s " + winVotes : '') + '.';
+      } else {
+        line = cand.name + ' was eliminated in round ' + fin.round + ' with ' + fin.votes + ' votes.';
+      }
+      reactPool.push({ name: cand.name, line: line });
+    });
+    state.islanders.forEach(function (voter) {
+      if (candidateIds.indexOf(voter.id) !== -1) return;
+      var ranking = election.votes[voter.id] || [];
+      var pick = ranking[0] ? islanderById(ranking[0]) : null;
+      if (!pick) return;
+      var line2 = pick.id === result.winner
+        ? voter.name + ' backed ' + pick.name + ' from the start.'
+        : voter.name + ' voted for ' + pick.name + ' first.';
+      reactPool.push({ name: voter.name, line: line2 });
+    });
+    /* Seeded shuffle: the same election always shows the same four
+       reactions, but different elections get a different mix. The
+       two finalists always appear, so a candidate reaction is never
+       crowded out by residents; the other two slots are shuffled. */
+    var seedStr = election.id + '|' + (election.countedAt || 0);
+    var seed = 0;
+    for (var si = 0; si < seedStr.length; si++) seed = ((seed * 31) + seedStr.charCodeAt(si)) >>> 0;
+    function seededRandom() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
     }
-    reactPicks.slice(0, 2).forEach(function (rp) {
-      var pick = islanderById(rp.pick);
+    function shuffle(arr) {
+      for (var sh = arr.length - 1; sh > 0; sh--) {
+        var j = Math.floor(seededRandom() * (sh + 1));
+        var tmp = arr[sh];
+        arr[sh] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    }
+    var finalists = reactPool.filter(function (rp) {
+      return rp.name === (winner ? winner.name : election.winnerName) || (runner && rp.name === runner.name);
+    });
+    var rest = shuffle(reactPool.filter(function (rp) { return finalists.indexOf(rp) === -1; }));
+    var shown = finalists.concat(rest).slice(0, 4);
+    shown.forEach(function (rp) {
       var row = document.createElement('div');
       row.className = 'mnn-reaction';
       var who = document.createElement('p');
       who.className = 'mnn-reaction-name';
-      who.textContent = rp.voter.name;
+      who.textContent = rp.name;
       row.appendChild(who);
       var what = document.createElement('p');
       what.className = 'mnn-reaction-text';
-      what.textContent = 'Voted for ' + (pick ? pick.name : rp.pick) + ' first.';
+      what.textContent = rp.line;
       row.appendChild(what);
       reactList.appendChild(row);
     });
@@ -822,6 +865,34 @@
     signoff.className = 'mnn-signoff';
     signoff.textContent = 'Thanks for watching! This has been Mii News.';
     content.appendChild(signoff);
+
+    /* Rename the election from the broadcast itself. */
+    var renameCard = document.createElement('div');
+    renameCard.className = 'results-card mnn-rename-card';
+    var renameLabel = document.createElement('label');
+    renameLabel.className = 'mnn-rename-label';
+    renameLabel.textContent = 'Election name';
+    renameLabel.setAttribute('for', 'resultsRenameInput');
+    renameCard.appendChild(renameLabel);
+    var renameInput = document.createElement('input');
+    renameInput.type = 'text';
+    renameInput.id = 'resultsRenameInput';
+    renameInput.maxLength = 60;
+    renameInput.autocomplete = 'off';
+    renameInput.value = election.name;
+    renameInput.addEventListener('change', function () {
+      var name = renameInput.value.trim();
+      if (!name) {
+        renameInput.value = election.name;
+        return;
+      }
+      election.name = name;
+      save();
+      renderResultsPage();
+      renderMainPage();
+    });
+    renameCard.appendChild(renameInput);
+    content.appendChild(renameCard);
 
     /* Vote breakdown: minimised by default. Expand it to see and
        change each voter's ranking, then rerun the count. */
@@ -1571,6 +1642,7 @@
     $('countArea').hidden = true;
     $('deleteElectionConfirm').hidden = true;
     $('deleteElectionBtn').hidden = false;
+    $('electionNameInput').value = election.name;
     $('raceTypeInput').value = election.winnerTitle || 'Mayor';
     var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
     if (countRadio) countRadio.checked = true;
@@ -2014,6 +2086,21 @@
     showMainPage();
   });
 
+  /* The election name is editable here, so an election can be
+     renamed after it was created. */
+  $('electionNameInput').addEventListener('change', function () {
+    var election = getEditingElection();
+    if (!election) return;
+    var name = $('electionNameInput').value.trim();
+    if (!name) {
+      $('electionNameInput').value = election.name;
+      return;
+    }
+    election.name = name;
+    $('electionPageTitle').textContent = name;
+    save();
+  });
+
   $('raceTypeInput').addEventListener('change', function () {
     var election = getEditingElection();
     if (!election) return;
@@ -2241,11 +2328,25 @@
     showResidentPage();
   });
 
+  /* The plus button opens a small form so the election can be named
+     as it is created, instead of always starting as "Election N". */
   $('addElectionBtn').addEventListener('click', function () {
-    var election = createElection(state.candidateCount);
+    $('newElectionName').value = 'Election ' + (state.elections.length + 1);
+    $('newElectionForm').hidden = false;
+    $('newElectionName').focus();
+    $('newElectionName').select();
+  });
+  $('newElectionCancel').addEventListener('click', function () {
+    $('newElectionForm').hidden = true;
+  });
+  $('newElectionForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var name = $('newElectionName').value.trim() || ('Election ' + (state.elections.length + 1));
+    var election = createElection(state.candidateCount, name);
     state.elections.push(election);
     state.activeElectionId = election.id;
     save();
+    $('newElectionForm').hidden = true;
     renderMainPage();
   });
 
