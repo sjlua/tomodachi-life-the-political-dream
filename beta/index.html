@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=16">
+  <link rel="stylesheet" href="beta.css?v=17">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -246,6 +246,13 @@
           <input type="text" id="partyName" maxlength="60" autocomplete="off">
         </div>
         <div class="field">
+          <label for="partyColour">Colour</label>
+          <div class="colour-field">
+            <input type="color" id="partyColour" class="colour-swatch" value="#0f766e" aria-label="Party colour">
+            <span class="colour-value" id="partyColourValue">#0f766e</span>
+          </div>
+        </div>
+        <div class="field">
           <label for="partyLeader">Leader</label>
           <select id="partyLeader"></select>
         </div>
@@ -365,8 +372,18 @@
         </div>
       </div>
     </section>
+
+    <section id="resultsPage" class="page" aria-label="Election results" hidden>
+      <div class="page-header">
+        <button type="button" id="resultsBack" class="back-btn" aria-label="Back to home">
+          <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+        </button>
+        <h2 class="page-title" id="resultsPageTitle">Results</h2>
+      </div>
+      <div id="resultsContent"></div>
+    </section>
   </main>
 </div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
