@@ -269,6 +269,30 @@ body {
   main, .app-shell { padding-top: 0; }
 }
 
+@media (min-width: 1200px) {
+  /* Both columns stretch to the same height, so the main content's
+     background card ends at the sidebar's height. */
+  .app-shell { align-items: stretch; }
+
+  main { display: flex; flex-direction: column; }
+
+  /* Rounded background card behind the main-page cards. It fills
+     the column, so its bottom lines up with the sidebar. The tint
+     sits between the page background and the white cards inside,
+     so they stand out. */
+  .main-page {
+    flex: 1;
+    background: var(--cream-dark);
+    border: 1px solid var(--line-soft);
+    border-radius: 24px;
+    padding: 20px;
+  }
+
+  /* In dark mode the cream-dark token equals the card colour, so
+     use the darker cream for the panel instead. */
+  :root[data-theme="dark"] .main-page { background: var(--cream); }
+}
+
 /* Sidebar buttons use the beta's 12px radius, not the shared pill. */
 .sidebar .btn { border-radius: 12px; }
 
