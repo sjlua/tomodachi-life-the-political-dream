@@ -231,6 +231,38 @@
 /* Centre the sidebar + main column. The shared stylesheet makes this
    a two-column grid on desktop; on mobile it is a plain block and
    the sidebar becomes the slide-in drawer. */
+/* Background stretches to fit the whole screen, instead of the
+   shared 260px fade. The body is at least the viewport tall, so the
+   gradient runs top to bottom of the screen. */
+body {
+  min-height: 100vh;
+  background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 100%);
+}
+
+/* Text version of the logo at the top of the sidebar: the small
+   uppercase TOMODACHI LIFE line in the body font, and The Political
+   Dream in green Fraunces, matching the PNG logo. */
+.sidebar-logo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 4px 0;
+}
+.sidebar-logo-eyebrow {
+  font-weight: 800;
+  font-size: 0.78rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.sidebar-logo-title {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-weight: 800;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  color: var(--green);
+}
+
 .app-shell { max-width: 1320px; margin: 0 auto; }
 
 @media (max-width: 1199px) {
