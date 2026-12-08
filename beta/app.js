@@ -78,6 +78,20 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* Icons use the main site's hand-coded SVG sprite (copied into
+     beta/index.html), not Material Symbols. icon-back is a left
+     chevron; pass 'icon-flip' for right, 'icon-up' for up and
+     'icon-down' for down. */
+  function svgIcon(name, extraClass) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon' + (extraClass ? ' ' + extraClass : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#icon-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
   function uid(prefix) {
     return (prefix || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
@@ -765,7 +779,8 @@
     tableCard.className = 'results-card';
     var tableTitle = document.createElement('h3');
     tableTitle.className = 'results-card-title';
-    tableTitle.textContent = 'First preferences';
+    tableTitle.appendChild(svgIcon('chart', 'icon-small'));
+    tableTitle.appendChild(document.createTextNode(' First preferences'));
     tableCard.appendChild(tableTitle);
     var fpHead = document.createElement('div');
     fpHead.className = 'fp-head';
@@ -857,7 +872,8 @@
       tcpCard.className = 'results-card';
       var tcpTitle = document.createElement('h3');
       tcpTitle.className = 'results-card-title';
-      tcpTitle.textContent = 'Two-candidate preferred';
+      tcpTitle.appendChild(svgIcon('chart', 'icon-small'));
+      tcpTitle.appendChild(document.createTextNode(' Two-candidate preferred'));
       tcpCard.appendChild(tcpTitle);
       var a = result.tcp.candidates[0];
       var b = result.tcp.candidates[1];
@@ -892,7 +908,8 @@
     roundsCard.className = 'results-card';
     var roundsTitle = document.createElement('h3');
     roundsTitle.className = 'results-card-title';
-    roundsTitle.textContent = 'Round by round';
+    roundsTitle.appendChild(svgIcon('list', 'icon-small'));
+    roundsTitle.appendChild(document.createTextNode(' Round by round'));
     roundsCard.appendChild(roundsTitle);
     var roundsTable = document.createElement('table');
     roundsTable.className = 'results-table';
@@ -949,7 +966,8 @@
     reactCard.className = 'results-card';
     var reactTitle = document.createElement('h3');
     reactTitle.className = 'results-card-title';
-    reactTitle.textContent = 'Resident reactions';
+    reactTitle.appendChild(svgIcon('news', 'icon-small'));
+    reactTitle.appendChild(document.createTextNode(' Resident reactions'));
     reactCard.appendChild(reactTitle);
     var reactIntro = document.createElement('p');
     reactIntro.className = 'mnn-reactions-intro';
@@ -1050,11 +1068,9 @@
     votesToggle.type = 'button';
     votesToggle.className = 'results-votes-toggle';
     var votesToggleText = document.createElement('span');
-    votesToggleText.textContent = 'Vote breakdown';
-    var votesToggleIcon = document.createElement('span');
-    votesToggleIcon.className = 'material-symbols-outlined';
-    votesToggleIcon.setAttribute('aria-hidden', 'true');
-    votesToggleIcon.textContent = 'expand_more';
+    votesToggleText.appendChild(svgIcon('ballot', 'icon-small'));
+    votesToggleText.appendChild(document.createTextNode(' Vote breakdown'));
+    var votesToggleIcon = svgIcon('back', 'icon-down');
     votesToggle.appendChild(votesToggleText);
     votesToggle.appendChild(votesToggleIcon);
     votesCard.appendChild(votesToggle);
@@ -1063,7 +1079,7 @@
     votesBody.hidden = true;
     votesToggle.addEventListener('click', function () {
       votesBody.hidden = !votesBody.hidden;
-      votesToggleIcon.textContent = votesBody.hidden ? 'expand_more' : 'expand_less';
+      votesToggleIcon.setAttribute('class', 'icon ' + (votesBody.hidden ? 'icon-down' : 'icon-up'));
     });
     var votesHint = document.createElement('p');
     votesHint.className = 'page-sub';
@@ -1305,10 +1321,7 @@
         var edit = document.createElement('button');
         edit.type = 'button';
         edit.className = 'election-edit-btn';
-        var icon = document.createElement('span');
-        icon.className = 'material-symbols-outlined';
-        icon.setAttribute('aria-hidden', 'true');
-        icon.textContent = 'edit';
+        var icon = svgIcon('edit');
         edit.appendChild(icon);
         edit.appendChild(document.createTextNode('Edit'));
         edit.addEventListener('click', function () { showElectionPage(election.id); });
@@ -1367,10 +1380,7 @@
       addBtn.type = 'button';
       addBtn.className = 'family-add-btn';
       addBtn.setAttribute('aria-label', 'Add a ' + family + ' islander');
-      var addIcon = document.createElement('span');
-      addIcon.className = 'material-symbols-outlined';
-      addIcon.setAttribute('aria-hidden', 'true');
-      addIcon.textContent = 'add';
+      var addIcon = svgIcon('plus');
       addBtn.appendChild(addIcon);
       addBtn.addEventListener('click', function () { openResidentAddForm(family); });
       header.appendChild(name);
@@ -1404,20 +1414,14 @@
           editBtn.type = 'button';
           editBtn.className = 'resident-edit';
           editBtn.setAttribute('aria-label', 'Edit ' + islander.name);
-          var editIcon = document.createElement('span');
-          editIcon.className = 'material-symbols-outlined';
-          editIcon.setAttribute('aria-hidden', 'true');
-          editIcon.textContent = 'edit';
+          var editIcon = svgIcon('edit');
           editBtn.appendChild(editIcon);
           editBtn.addEventListener('click', function () { openResidentEditForm(islander.id); });
           var remove = document.createElement('button');
           remove.type = 'button';
           remove.className = 'resident-remove';
           remove.setAttribute('aria-label', 'Remove ' + islander.name);
-          var icon = document.createElement('span');
-          icon.className = 'material-symbols-outlined';
-          icon.setAttribute('aria-hidden', 'true');
-          icon.textContent = 'close';
+          var icon = svgIcon('close');
           remove.appendChild(icon);
           remove.addEventListener('click', function () {
             removeIslander(islander.id);
@@ -1611,10 +1615,7 @@
       var edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'party-edit-btn';
-      var editIcon = document.createElement('span');
-      editIcon.className = 'material-symbols-outlined';
-      editIcon.setAttribute('aria-hidden', 'true');
-      editIcon.textContent = 'edit';
+      var editIcon = svgIcon('edit');
       edit.appendChild(editIcon);
       edit.appendChild(document.createTextNode('Edit'));
       edit.addEventListener('click', function () { openPartyForm(party.id); });
@@ -1622,10 +1623,7 @@
       remove.type = 'button';
       remove.className = 'party-remove';
       remove.setAttribute('aria-label', 'Delete ' + (party.name || 'party'));
-      var removeIcon = document.createElement('span');
-      removeIcon.className = 'material-symbols-outlined';
-      removeIcon.setAttribute('aria-hidden', 'true');
-      removeIcon.textContent = 'close';
+      var removeIcon = svgIcon('close');
       remove.appendChild(removeIcon);
       remove.addEventListener('click', function () {
         removeParty(party.id);
@@ -1864,10 +1862,7 @@
       var leader = party.leaderId ? islanderById(party.leaderId) : null;
       toggleTitle.textContent = 'Party ' + (i + 1) + (leader ? ' · ' + leader.name : (party.name ? ' · ' + party.name : ''));
       toggle.appendChild(toggleTitle);
-      var chevron = document.createElement('span');
-      chevron.className = 'material-symbols-outlined';
-      chevron.setAttribute('aria-hidden', 'true');
-      chevron.textContent = isOpen ? 'expand_less' : 'expand_more';
+      var chevron = svgIcon('back', isOpen ? 'icon-up' : 'icon-down');
       toggle.appendChild(chevron);
       toggle.addEventListener('click', function () {
         if (expandedPartySlots[i]) delete expandedPartySlots[i]; else expandedPartySlots[i] = true;
@@ -2199,7 +2194,8 @@
     });
     var roundsTitle = document.createElement('p');
     roundsTitle.className = 'count-rounds-title';
-    roundsTitle.textContent = 'Round by round';
+    roundsTitle.appendChild(svgIcon('list', 'icon-small'));
+    roundsTitle.appendChild(document.createTextNode(' Round by round'));
     area.appendChild(roundsTitle);
     var roundsWrap = document.createElement('div');
     roundsWrap.className = 'count-rounds';
@@ -2450,10 +2446,7 @@
       remove.type = 'button';
       remove.className = 'resident-remove';
       remove.setAttribute('aria-label', 'Remove ' + islander.name);
-      var icon = document.createElement('span');
-      icon.className = 'material-symbols-outlined';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = 'close';
+      var icon = svgIcon('close');
       remove.appendChild(icon);
       remove.addEventListener('click', function () {
         state.islanders.splice(i, 1);
