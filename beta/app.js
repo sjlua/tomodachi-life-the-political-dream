@@ -542,29 +542,81 @@
     var winParty = winningPartyOf(election);
     var winColour = winParty ? partyColour(winParty) : DEFAULT_PARTY_COLOURS[0];
     var winInk = inkOn(winColour);
+    var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
 
-    /* Winner banner in the winning party's colour. */
-    var banner = document.createElement('div');
-    banner.className = 'results-winner';
-    banner.style.background = winColour;
-    banner.style.borderColor = winColour;
-    banner.style.color = winInk;
-    var elected = document.createElement('p');
-    elected.className = 'results-elected';
-    elected.textContent = 'Elected';
-    banner.appendChild(elected);
-    var wname = document.createElement('p');
-    wname.className = 'results-winner-name';
-    wname.textContent = winner ? winner.name : election.winnerName;
-    banner.appendChild(wname);
-    var wdetail = document.createElement('p');
-    wdetail.className = 'results-winner-detail';
-    wdetail.textContent = election.winnerTitle + ' · ' + election.name + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '');
-    banner.appendChild(wdetail);
-    content.appendChild(banner);
+    /* MNN broadcast: a blue studio masthead, a red breaking banner,
+       and the top story. The winner is the headline, and the lede is
+       written from the real count, not invented. */
+    var masthead = document.createElement('div');
+    masthead.className = 'mnn-masthead';
+    var bug = document.createElement('div');
+    bug.className = 'mnn-bug';
+    var bugName = document.createElement('span');
+    bugName.className = 'mnn-bug-name';
+    bugName.textContent = 'Mii News';
+    bug.appendChild(bugName);
+    var bugNet = document.createElement('span');
+    bugNet.className = 'mnn-bug-net';
+    bugNet.textContent = 'MNN';
+    bug.appendChild(bugNet);
+    masthead.appendChild(bug);
+    var clock = document.createElement('div');
+    clock.className = 'mnn-clock';
+    var counted = election.countedAt ? new Date(election.countedAt) : null;
+    var clockText = counted ? counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + counted.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : '';
+    clock.textContent = clockText;
+    masthead.appendChild(clock);
+    content.appendChild(masthead);
+
+    var breaking = document.createElement('div');
+    breaking.className = 'mnn-breaking';
+    breaking.textContent = 'Election result';
+    content.appendChild(breaking);
+
+    /* Top story: the winner as the headline, with a lede built from
+       the count and the winning party's slogan. */
+    var story = document.createElement('div');
+    story.className = 'mnn-story';
+    var headline = document.createElement('h3');
+    headline.className = 'mnn-headline';
+    headline.textContent = (winner ? winner.name : election.winnerName) + ' wins ' + election.name;
+    story.appendChild(headline);
+    var standfirst = document.createElement('p');
+    standfirst.className = 'mnn-standfirst';
+    var winSlot = null;
+    election.parties.forEach(function (p) { if (p.leaderId === result.winner) winSlot = p; });
+    var runnerId = null;
+    if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
+      runnerId = result.tcp.candidates[0] === result.winner ? result.tcp.candidates[1] : result.tcp.candidates[0];
+    }
+    var runner = runnerId ? islanderById(runnerId) : null;
+    var winVotes = result.tcp && result.tcp.counts ? (result.tcp.counts[result.winner] || 0) : (firstCounts[result.winner] || 0);
+    var runVotes = runnerId && result.tcp && result.tcp.counts ? (result.tcp.counts[runnerId] || 0) : 0;
+    var lede = (winner ? winner.name : election.winnerName) + ' has won ' + election.name + ' and will be ' + election.winnerTitle + ' of ' + (state.islandName || 'the island') + '.';
+    if (runner && runVotes > 0) {
+      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' formal votes in the final count, ahead of ' + runner.name + ' on ' + runVotes + '.';
+    } else {
+      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' formal votes.';
+    }
+    if (winSlot && winSlot.slogan) {
+      var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
+      lede += ' The ' + (savedWinParty ? savedWinParty.name : 'winning party') + ' promised "' + winSlot.slogan + '"';
+    }
+    standfirst.textContent = lede;
+    story.appendChild(standfirst);
+    var storyMeta = document.createElement('p');
+    storyMeta.className = 'mnn-story-meta';
+    var sw2 = document.createElement('span');
+    sw2.className = 'party-swatch';
+    sw2.style.background = winColour;
+    sw2.setAttribute('aria-hidden', 'true');
+    storyMeta.appendChild(sw2);
+    var savedParty2 = winSlot && winSlot.partyId ? partyById(winSlot.partyId) : null;
+    storyMeta.appendChild(document.createTextNode(' ' + (savedParty2 ? savedParty2.name : '') + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '')));
+    story.appendChild(storyMeta);
+    content.appendChild(story);
 
     /* Candidate table: first preferences and share. */
-    var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
     var ordered = candidateIds.slice().sort(function (a, b) { return (firstCounts[b] || 0) - (firstCounts[a] || 0); });
     var tableCard = document.createElement('div');
     tableCard.className = 'results-card';
@@ -711,6 +763,65 @@
       roundsCard.appendChild(n);
     });
     content.appendChild(roundsCard);
+
+    /* Resident reactions, the MNN signoff segment: two voters and who
+       they put first, straight from their ballots. One backed the
+       winner, one backed the runner-up, when both exist. */
+    var reactCard = document.createElement('div');
+    reactCard.className = 'results-card';
+    var reactTitle = document.createElement('h3');
+    reactTitle.className = 'results-card-title';
+    reactTitle.textContent = 'Resident reactions';
+    reactCard.appendChild(reactTitle);
+    var reactIntro = document.createElement('p');
+    reactIntro.className = 'mnn-reactions-intro';
+    reactIntro.textContent = 'We asked residents for their reactions.';
+    reactCard.appendChild(reactIntro);
+    var reactList = document.createElement('div');
+    reactList.className = 'mnn-reactions';
+    var reactPicks = [];
+    function firstVoterFor(candidateId) {
+      for (var i = 0; i < state.islanders.length; i++) {
+        var v = state.islanders[i];
+        var ranking = election.votes[v.id] || [];
+        if (ranking[0] === candidateId) return v;
+      }
+      return null;
+    }
+    var winBacker = firstVoterFor(result.winner);
+    var runBacker = runnerId ? firstVoterFor(runnerId) : null;
+    if (winBacker) reactPicks.push({ voter: winBacker, pick: result.winner });
+    if (runBacker && (!winBacker || runBacker.id !== winBacker.id)) reactPicks.push({ voter: runBacker, pick: runnerId });
+    /* Fill with any other voters if one side has no backer. */
+    for (var ri = 0; ri < state.islanders.length && reactPicks.length < 2; ri++) {
+      var cand = state.islanders[ri];
+      var rk = election.votes[cand.id] || [];
+      if (!rk[0]) continue;
+      var already = reactPicks.some(function (rp) { return rp.voter.id === cand.id; });
+      if (!already) reactPicks.push({ voter: cand, pick: rk[0] });
+    }
+    reactPicks.slice(0, 2).forEach(function (rp) {
+      var pick = islanderById(rp.pick);
+      var row = document.createElement('div');
+      row.className = 'mnn-reaction';
+      var who = document.createElement('p');
+      who.className = 'mnn-reaction-name';
+      who.textContent = rp.voter.name;
+      row.appendChild(who);
+      var what = document.createElement('p');
+      what.className = 'mnn-reaction-text';
+      what.textContent = 'Voted for ' + (pick ? pick.name : rp.pick) + ' first.';
+      row.appendChild(what);
+      reactList.appendChild(row);
+    });
+    reactCard.appendChild(reactList);
+    content.appendChild(reactCard);
+
+    /* Signoff, as the broadcast closes. */
+    var signoff = document.createElement('p');
+    signoff.className = 'mnn-signoff';
+    signoff.textContent = 'Thanks for watching! This has been Mii News.';
+    content.appendChild(signoff);
 
     /* Vote breakdown: minimised by default. Expand it to see and
        change each voter's ranking, then rerun the count. */
