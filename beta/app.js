@@ -133,6 +133,61 @@
     return DEFAULT_PARTY_COLOURS[0];
   }
 
+  function personalityColour(family) {
+    var tokens = {
+      'Confident': '--family-confident',
+      'Energetic': '--family-energetic',
+      'Easy-going': '--family-easy-going',
+      'Reserved': '--family-reserved'
+    };
+    var token = tokens[family];
+    return token ? getComputedStyle(document.documentElement).getPropertyValue(token).trim() : '';
+  }
+
+  function partyColourForPerson(person) {
+    if (!person || !person.id) return '';
+    for (var i = 0; i < state.parties.length; i++) {
+      var party = state.parties[i];
+      if (party.leaderId === person.id || (party.memberIds || []).indexOf(person.id) !== -1) return partyColour(party);
+    }
+    return '';
+  }
+
+  function createTemplateAvatar(person, size, preferredColour) {
+    var name = person && person.name ? person.name : '?';
+    /* Send only a stable hash of the local ID to DiceBear, never resident details. */
+    var id = String((person && person.id) || 'resident');
+    var background = preferredColour || partyColourForPerson(person) || personalityColour(person && person.family);
+    background = /^#[0-9a-f]{6}$/i.test(background) ? background.slice(1) : 'e5eaff';
+    var hash = 2166136261;
+    for (var i = 0; i < id.length; i++) {
+      hash ^= id.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    var avatar = document.createElement('span');
+    avatar.className = 'template-avatar template-avatar-' + (size || 'regular');
+    avatar.style.backgroundColor = '#' + background;
+    var image = document.createElement('img');
+    image.alt = '';
+    image.setAttribute('aria-hidden', 'true');
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.src = 'https://api.dicebear.com/11.x/micah/svg?seed=resident-' + (hash >>> 0).toString(36) + '&backgroundColor=' + background;
+    image.addEventListener('error', function () {
+      avatar.classList.add('template-avatar-unavailable');
+    }, { once: true });
+
+    var fallback = document.createElement('span');
+    fallback.className = 'template-avatar-fallback';
+    fallback.setAttribute('aria-hidden', 'true');
+    fallback.textContent = name.trim().charAt(0).toUpperCase() || '?';
+    avatar.appendChild(image);
+    avatar.appendChild(fallback);
+    return avatar;
+  }
+
   /* Text ink on a party colour: dark ink on light colours, white on
      dark ones, using the same luminance crossover as the main site. */
   function inkOn(colour) {
@@ -930,6 +985,7 @@
     winnerMark.style.background = winColour;
     winnerMark.appendChild(svgIcon('trophy'));
     storyHeading.appendChild(winnerMark);
+    if (winner) storyHeading.appendChild(createTemplateAvatar(winner, 'large', winColour));
     var storyHeadingCopy = document.createElement('div');
     storyHeadingCopy.className = 'mnn-story-heading-copy';
     var storyKicker = document.createElement('p');
@@ -1067,6 +1123,7 @@
       row.appendChild(bar);
       var body = document.createElement('div');
       body.className = 'fp-body';
+      if (cand) body.appendChild(createTemplateAvatar(cand, 'small', colour));
       var names = document.createElement('div');
       names.className = 'fp-names';
       var candName = document.createElement('div');
@@ -1731,6 +1788,7 @@
           li.className = 'resident-item';
           li.setAttribute('data-islander-id', islander.id);
           li.setAttribute('data-family', islander.family);
+          li.appendChild(createTemplateAvatar(islander, 'regular'));
           var text = document.createElement('div');
           text.className = 'resident-item-text';
           var nm = document.createElement('div');
@@ -2629,6 +2687,7 @@
 
       var cardSummary = document.createElement('summary');
       cardSummary.className = 'manual-voter-summary';
+      cardSummary.appendChild(createTemplateAvatar(voter, 'small'));
       var summaryCopy = document.createElement('span');
       summaryCopy.className = 'manual-voter-summary-copy';
       var name = document.createElement('span');
@@ -3172,6 +3231,7 @@
       var li = document.createElement('li');
       li.className = 'resident-item';
       li.setAttribute('data-family', islander.family);
+      li.appendChild(createTemplateAvatar(islander, 'regular'));
       var text = document.createElement('div');
       text.className = 'resident-item-text';
       var name = document.createElement('div');
