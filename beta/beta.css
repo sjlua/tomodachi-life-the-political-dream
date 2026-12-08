@@ -13,12 +13,18 @@
   --family-energetic: #dc3718;
   --family-easy-going: #de8201;
   --family-reserved: #00925b;
+  /* A green dark enough for WCAG AA both as text on white (6.5:1)
+     and as a background for white text (6.5:1). The brand green
+     #129d00 is only about 3.6:1 either way, so it is kept for large
+     and decorative use only. */
+  --green-ink: #0b6e00;
 }
 :root[data-theme="dark"] {
   --family-confident: #8ab4f8;
   --family-energetic: #ff9a80;
   --family-easy-going: #ffb340;
   --family-reserved: #5fd6a0;
+  --green-ink: #8fd694;
 }
 
 /* ---------- Top bar icon ---------- */
@@ -342,9 +348,10 @@ body {
 }
 .leader-detail { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
 /* When the leader card takes the winning party's colour, its label
-   and detail inherit the card's ink instead of the muted tone. */
+   and detail inherit the card's ink at full strength. No opacity here:
+   fading the text would drop it below WCAG AA on the party colour. */
 .leader-card.has-colour .leader-label,
-.leader-card.has-colour .leader-detail { color: inherit; opacity: 0.85; }
+.leader-card.has-colour .leader-detail { color: inherit; }
 
 /* Party colour picker: a colour chip plus its hex value. */
 .colour-field {
@@ -441,7 +448,9 @@ body {
 .election-item-name { font-weight: 700; overflow-wrap: anywhere; }
 .election-item-sub { color: var(--muted); font-size: 0.9rem; }
 .election-item-status { flex: 0 0 auto; color: var(--muted); font-size: 0.9rem; }
-.election-item-status.is-winner { color: var(--green); font-weight: 700; }
+/* The winner name uses the accessible green: the brand green on white
+   is only about 3.6:1, below WCAG AA for normal text. */
+.election-item-status.is-winner { color: var(--green-ink); font-weight: 700; }
 
 /* ---------- Appearance segmented control ---------- */
 /* The same iOS-style segmented control as the candidate picker, sized
@@ -516,7 +525,7 @@ body {
 .back-btn .material-symbols-outlined { font-size: 28px; line-height: 1; }
 .page-title {
   /* Undo the main site's global h2 pill. */
-  align-self: auto;
+  align-self: center;
   display: block;
   padding: 0;
   background: transparent;
@@ -524,7 +533,10 @@ body {
   border-radius: 0;
   margin: 0;
   font-size: 1.9rem;
-  line-height: 1.15;
+  /* A tight line box keeps the glyphs close to the row centre, so the
+     title centres on the back button instead of sitting low in a
+     tall line box. */
+  line-height: 1.05;
 }
 .page-sub { margin: 0 0 16px; color: var(--muted); }
 
@@ -694,7 +706,6 @@ body {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.85;
 }
 .results-winner-name {
   margin: 0;
@@ -703,7 +714,7 @@ body {
   font-weight: 700;
   line-height: 1.15;
 }
-.results-winner-detail { margin: 6px 0 0; font-size: 0.95rem; opacity: 0.85; }
+.results-winner-detail { margin: 6px 0 0; font-size: 0.95rem; }
 .results-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
@@ -720,7 +731,9 @@ body {
   display: inline-block;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: var(--green);
+  /* Fixed accessible green, not the brand green: white on #129d00 is
+     only about 3.6:1, while white on #0b6e00 is about 6.5:1. */
+  background: #0b6e00;
   color: #fff;
   font-size: 0.75rem;
   font-weight: 800;
@@ -752,6 +765,9 @@ body {
 }
 .results-votes-body { margin-top: 12px; }
 .results-votes-body .btn { margin-top: 12px; }
+/* The rerun button uses the accessible green: white on the brand
+   green is only about 3.6:1, below WCAG AA for normal text. */
+.results-votes-body .btn-primary { background: #0b6e00; border-color: #0b6e00; }
 .results-votes-list { margin-top: 4px; }
 
 /* ---------- Party management ---------- */
