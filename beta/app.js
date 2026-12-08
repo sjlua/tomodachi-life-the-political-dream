@@ -1280,7 +1280,9 @@
   function renderMainPage() {
     $('statsIslandName').textContent = state.islandName || 'Your island';
     $('statsResidents').textContent = String(state.islanders.length);
+    $('statsResidentsLabel').textContent = state.islanders.length === 1 ? 'Resident' : 'Residents';
     $('statsElections').textContent = String(state.elections.length);
+    $('statsElectionsLabel').textContent = state.elections.length === 1 ? 'Election' : 'Elections';
     $('statsFirstUsed').textContent = state.createdAt ? formatMonthYear(state.createdAt) : '-';
     $('manageIslandersSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
@@ -1964,7 +1966,16 @@
       var toggleTitle = document.createElement('span');
       toggleTitle.className = 'party-card-title';
       var leader = party.leaderId ? islanderById(party.leaderId) : null;
-      toggleTitle.textContent = 'Party ' + (i + 1) + (leader ? ' · ' + leader.name : (party.name ? ' · ' + party.name : ''));
+      /* Collapsed: the leader and their party, so the slot reads
+         like "Party 1 · Melinda of the Elite Party". */
+      var title = 'Party ' + (i + 1);
+      if (leader) {
+        title += ' · ' + leader.name;
+        if (party.name) title += ' of the ' + party.name;
+      } else if (party.name) {
+        title += ' · ' + party.name;
+      }
+      toggleTitle.textContent = title;
       toggle.appendChild(toggleTitle);
       var chevron = svgIcon('back', isOpen ? 'icon-up' : 'icon-down');
       toggle.appendChild(chevron);
@@ -1993,6 +2004,14 @@
       partyNone.textContent = state.parties.length === 0 ? 'No parties yet' : 'Choose a party';
       partySelect.appendChild(partyNone);
       state.parties.forEach(function (savedParty) {
+        /* A party can only run once in an election. Skip parties
+           already in another slot, but always list this slot's own
+           party so it can be kept or changed away (an older save may
+           hold the same party in two slots). */
+        var usedElsewhere = election.parties.some(function (other, j) {
+          return j !== i && other.partyId === savedParty.id;
+        });
+        if (usedElsewhere && savedParty.id !== party.partyId) return;
         var opt = document.createElement('option');
         opt.value = savedParty.id;
         opt.textContent = savedParty.name;
@@ -2264,6 +2283,16 @@
     var countBtn = $('countBtn');
     var ready = candidateIds.length === election.candidateCount && formal > 0;
     countBtn.disabled = !ready;
+    /* The card has no title (the button says it), so a short summary
+       fills the space instead: how many formal votes are ready. */
+    var summary = $('countSummary');
+    if (ready) {
+      summary.textContent = formal + ' formal vote' + (formal === 1 ? '' : 's') + ' · ' + candidateIds.length + ' candidate' + (candidateIds.length === 1 ? '' : 's');
+    } else if (candidateIds.length < election.candidateCount) {
+      summary.textContent = 'Choose a leader for every party first.';
+    } else {
+      summary.textContent = 'No formal votes yet.';
+    }
     if (election.countResult) {
       showCountResult(election);
     } else {
