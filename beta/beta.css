@@ -703,6 +703,28 @@ body {
   padding: 16px;
   margin-bottom: 12px;
 }
+.election-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.election-card-heading .election-card-title { margin: 0; }
+.manage-parties-pill {
+  flex: 0 0 auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.manage-parties-pill:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .election-card-title { margin: 0 0 12px; font-size: 1.15rem; }
 .election-card .field:last-child { margin-bottom: 0; }
 
@@ -735,6 +757,9 @@ body {
 .party-card-body { margin-top: 12px; }
 .party-card-body[hidden] { display: none; }
 .party-card .field:last-child { margin-bottom: 0; }
+.party-save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.party-save-actions .btn { margin: 0; }
+.party-save-status { color: var(--muted); font-size: 0.9rem; }
 
 /* Vote mode: a short summary when generated, full rankings when manual. */
 .vote-summary { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }

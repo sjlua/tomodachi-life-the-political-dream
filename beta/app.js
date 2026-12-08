@@ -48,6 +48,7 @@
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
+  var returnToElectionAfterPartyPage = false;
   function isValidCandidateCount(count) {
     return Number.isInteger(count) && count >= 2 && count <= 8;
   }
@@ -643,6 +644,32 @@
     partyPageEl.hidden = false;
     renderPartyPage();
     window.scrollTo(0, 0);
+  }
+
+  function syncElectionSwingFromManagedParties() {
+    var election = getEditingElection();
+    if (!election) return;
+    var changed = false;
+    election.parties.forEach(function (slot) {
+      if (!slot.partyId) return;
+      var savedParty = partyById(slot.partyId);
+      if (!savedParty) return;
+      var swing = savedParty.swing || {};
+      if (JSON.stringify(slot.swing || {}) !== JSON.stringify(swing)) {
+        slot.swing = Object.assign({}, swing);
+        changed = true;
+      }
+    });
+    if (!changed) return;
+    if (election.voteMode === 'auto') {
+      election.votes = generateVotes(election);
+      election.countResult = null;
+      election.countedAt = null;
+      election.winnerName = null;
+      election.winnerId = null;
+      election.tieBreaks = {};
+    }
+    save();
   }
 
   function showElectionPage(electionId) {
@@ -1851,9 +1878,23 @@
 
   $('partyBack').addEventListener('click', function () {
     closePartyForm();
-    showMainPage();
+    if (returnToElectionAfterPartyPage && getEditingElection()) {
+      returnToElectionAfterPartyPage = false;
+      syncElectionSwingFromManagedParties();
+      showElectionPage(editingElectionId);
+    } else {
+      returnToElectionAfterPartyPage = false;
+      showMainPage();
+    }
   });
-  $('managePartiesCard').addEventListener('click', function () { showPartyPage(); });
+  $('managePartiesCard').addEventListener('click', function () {
+    returnToElectionAfterPartyPage = false;
+    showPartyPage();
+  });
+  $('managePartiesFromElection').addEventListener('click', function () {
+    returnToElectionAfterPartyPage = true;
+    showPartyPage();
+  });
   $('addPartyBtn').addEventListener('click', function () { openPartyForm(null); });
   $('partyFormCancel').addEventListener('click', function () { closePartyForm(); });
   /* One person, one party. Returns the first person in this party
@@ -2030,7 +2071,8 @@
       });
       var partyNew = document.createElement('option');
       partyNew.value = '__new__';
-      partyNew.textContent = 'Create a new party';
+      partyNew.textContent = !party.partyId && isOpen ? 'New party (edit details below)' : 'Create a new party';
+      partyNew.selected = !party.partyId && isOpen;
       partySelect.appendChild(partyNew);
       partySelect.addEventListener('change', function () {
         if (partySelect.value === '__new__') {
@@ -2044,6 +2086,7 @@
           party.policy = '';
           party.memberIds = [];
           party.colour = '';
+          party.swing = {};
           expandedPartySlots[i] = true;
           refreshVotesAfterLeaderChange();
           save();
@@ -2179,6 +2222,68 @@
       policyField.appendChild(policyLabel);
       policyField.appendChild(policyInput);
       body.appendChild(policyField);
+
+      var saveActions = document.createElement('div');
+      saveActions.className = 'party-save-actions';
+      var saveButton = document.createElement('button');
+      saveButton.type = 'button';
+      saveButton.className = 'btn btn-secondary';
+      saveButton.textContent = party.partyId ? 'Save changes' : 'Save party';
+      saveButton.title = 'Save this party to Manage Parties so you can adjust its swing there.';
+      saveButton.setAttribute('aria-label', 'Save this party to Manage Parties, where you can adjust its swing.');
+      var saveStatus = document.createElement('span');
+      saveStatus.className = 'party-save-status';
+      saveStatus.setAttribute('role', 'status');
+      saveStatus.setAttribute('aria-live', 'polite');
+      saveButton.addEventListener('click', function () {
+        var name = (party.name || '').trim();
+        if (!name || !party.leaderId) {
+          saveStatus.className = 'party-save-status field-error';
+          saveStatus.textContent = !name ? 'Give the party a name before saving.' : 'Choose a leader before saving.';
+          return;
+        }
+        var memberIds = (party.memberIds || []).slice();
+        if (memberIds.indexOf(party.leaderId) === -1) memberIds.push(party.leaderId);
+        var savedParty = party.partyId ? partyById(party.partyId) : null;
+        var conflict = findPartyConflict(party.leaderId, memberIds, savedParty ? savedParty.id : null);
+        if (conflict) {
+          var conflictPerson = islanderById(conflict.personId);
+          saveStatus.className = 'party-save-status field-error';
+          saveStatus.textContent = (conflictPerson ? conflictPerson.name : 'That person') + ' is already in ' + conflict.otherPartyName + '. A person can only be in one party.';
+          return;
+        }
+        var isNew = !savedParty;
+        if (!savedParty) {
+          savedParty = {
+            id: uid('p'),
+            name: name,
+            leaderId: party.leaderId,
+            slogan: party.slogan || '',
+            policy: party.policy || '',
+            colour: partyColour(party),
+            memberIds: memberIds,
+            swing: {}
+          };
+          state.parties.push(savedParty);
+        } else {
+          savedParty.name = name;
+          savedParty.leaderId = party.leaderId;
+          savedParty.slogan = party.slogan || '';
+          savedParty.policy = party.policy || '';
+          savedParty.colour = partyColour(party);
+          savedParty.memberIds = memberIds;
+        }
+        party.partyId = savedParty.id;
+        party.swing = Object.assign({}, savedParty.swing || {});
+        save();
+        renderParties();
+        var updatedCard = list.children[i];
+        var updatedStatus = updatedCard && updatedCard.querySelector('.party-save-status');
+        if (updatedStatus) updatedStatus.textContent = isNew ? 'Saved to Manage Parties.' : 'Changes saved.';
+      });
+      saveActions.appendChild(saveButton);
+      saveActions.appendChild(saveStatus);
+      body.appendChild(saveActions);
 
       list.appendChild(card);
     });
