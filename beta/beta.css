@@ -258,6 +258,26 @@
 .onboarding-hint { color: var(--muted); font-size: 0.95rem; margin: 0 0 8px; }
 .onboarding-nav { display: flex; gap: 12px; margin-top: 16px; }
 .onboarding-nav .btn { flex: 1; min-height: var(--input-h); }
+/* The first screen also offers a demo or a saved island, like a
+   login page: two full-width options with an OR divider between. */
+.onboarding-alt { margin-top: 24px; }
+.onboarding-alt .btn { width: 100%; min-height: var(--input-h); }
+.onboarding-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.onboarding-divider::before,
+.onboarding-divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line-soft);
+}
 
 /* ---------- App shell ---------- */
 /* Centre the sidebar + main column. The shared stylesheet makes this
@@ -515,7 +535,10 @@ body {
 
 /* ---------- Appearance segmented control ---------- */
 /* The same iOS-style segmented control as the candidate picker, sized
-   for words instead of numbers. */
+   for words instead of numbers. The heading needs a gap above the
+   control: the shared .sidebar-title has margin 0, so without this
+   the heading sits right on the control's top edge. */
+.sidebar-appearance .sidebar-title { margin-bottom: 8px; }
 .appearance-segmented {
   display: flex;
   gap: 2px;
@@ -872,10 +895,6 @@ body {
   font-size: 0.95rem;
   font-style: italic;
 }
-/* Rename the election from the broadcast. */
-.mnn-rename-card { display: flex; align-items: center; gap: 12px; }
-.mnn-rename-label { flex: 0 0 auto; font-weight: 700; font-size: 0.95rem; }
-.mnn-rename-card input { flex: 1 1 auto; min-width: 0; }
 /* MNN broadcast tables: the header row is the studio blue with
    white text, like an on-screen results graphic. White on #1565c0
    is 5.75:1, above WCAG AA. */
