@@ -53,7 +53,7 @@
 
 /* ---------- Top bar icon ---------- */
 /* Material icon in the menu button, sized to match the old 30px SVG. */
-.menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
+.menu-toggle .icon { width: 30px; height: 30px; }
 
 /* ---------- Visibility ---------- */
 /* Hidden sections stay hidden even when a display rule applies. */
@@ -180,7 +180,7 @@
   gap: 8px;
   border-radius: 12px;
 }
-.onboarding .btn .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.onboarding .btn .icon { width: 20px; height: 20px; }
 .onboarding input:not([type=radio]),
 .onboarding select { border-radius: 12px; }
 
@@ -228,7 +228,7 @@
   cursor: pointer;
 }
 .resident-remove:hover { color: var(--red); border-color: var(--red); }
-.resident-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.resident-remove .icon { width: 20px; height: 20px; }
 .resident-edit {
   flex: 0 0 auto;
   display: inline-flex;
@@ -244,7 +244,7 @@
   cursor: pointer;
 }
 .resident-edit:hover { color: var(--accent); border-color: var(--accent); }
-.resident-edit .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.resident-edit .icon { width: 20px; height: 20px; }
 
 /* Delete buttons: a danger zone at the bottom of a page or form,
    with an inline confirm so a delete is never one accidental tap. */
@@ -460,7 +460,7 @@ body {
 .nav-card-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav-card-title { font-weight: 700; font-size: 1.05rem; }
 .nav-card-sub { color: var(--muted); font-size: 0.9rem; }
-.nav-card .material-symbols-outlined { color: var(--muted); font-size: 24px; line-height: 1; }
+.nav-card .icon { color: var(--muted); width: 24px; height: 24px; }
 
 /* Elections list, most recent first. */
 .elections-header {
@@ -495,7 +495,7 @@ body {
   color: var(--ink);
   cursor: pointer;
 }
-.add-election-btn .material-symbols-outlined { font-size: 24px; line-height: 1; }
+.add-election-btn .icon { width: 24px; height: 24px; }
 .election-list {
   list-style: none;
   padding: 0;
@@ -558,6 +558,11 @@ body {
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   background: var(--cream-dark);
+  /* The control fills the 336px sidebar exactly, so its 3px solid
+     ring has nowhere to go left and right and is cut at the sidebar
+     edges. Inset it 4px each side so the ring lands inside the
+     column and is complete on all four sides. */
+  margin: 0 4px;
 }
 .appearance-segment { flex: 1; display: block; }
 .appearance-segment input {
@@ -620,7 +625,7 @@ body {
   color: var(--ink);
   cursor: pointer;
 }
-.back-btn .material-symbols-outlined { font-size: 28px; line-height: 1; }
+.back-btn .icon { width: 28px; height: 28px; }
 .page-title {
   /* Undo the main site's global h2 pill. */
   align-self: center;
@@ -667,7 +672,7 @@ body {
   color: var(--ink);
   cursor: pointer;
 }
-.family-add-btn .material-symbols-outlined { font-size: 22px; line-height: 1; }
+.family-add-btn .icon { width: 22px; height: 22px; }
 .family-empty { color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
 
 /* Add-resident form, shown when a family plus button is tapped. */
@@ -724,7 +729,7 @@ body {
   cursor: pointer;
 }
 .party-card-title { margin: 0; font-size: 1rem; font-weight: 700; text-align: left; }
-.party-card-toggle .material-symbols-outlined { font-size: 24px; line-height: 1; }
+.party-card-toggle .icon { width: 24px; height: 24px; }
 .party-card-body { margin-top: 12px; }
 .party-card-body[hidden] { display: none; }
 .party-card .field:last-child { margin-bottom: 0; }
@@ -804,7 +809,7 @@ body {
   font-size: 0.9rem;
   cursor: pointer;
 }
-.election-edit-btn .material-symbols-outlined { font-size: 18px; line-height: 1; }
+.election-edit-btn .icon { width: 18px; height: 18px; }
 
 /* See results button on counted elections, beside the winner. */
 .election-results-btn {
@@ -982,6 +987,23 @@ body {
   .fp-row .results-winner-tag { font-size: 0.7rem; padding: 2px 7px; }
 }
 
+
+/* ---------- Icons (SVG sprite from the main site) ---------- */
+/* The main site's hand-coded SVG sprite, so the beta uses the same
+   iconset instead of Material Symbols. icon-back is a left chevron;
+   flip it for right, up and down. */
+.icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; }
+.icon-small { width: 18px; height: 18px; vertical-align: -3px; }
+.icon-flip { transform: rotate(180deg); }
+.icon-up { transform: rotate(90deg); }
+.icon-down { transform: rotate(-90deg); }
+/* Icons that sit inline before a heading or button label get a gap
+   so they do not touch the text. */
+.election-card-title .icon,
+.results-card-title .icon,
+.sidebar-title .icon,
+.results-votes-toggle .icon { margin-right: 6px; }
+
 /* iPhone layout (Apple HIG): the HIG's table-view pattern is that the
    container runs near edge-to-edge while the text inside stays inset.
    Below 1200px the page side margin drops from 16px to 8px, so the
@@ -1130,7 +1152,7 @@ body {
   font-size: 0.9rem;
   cursor: pointer;
 }
-.party-edit-btn .material-symbols-outlined { font-size: 18px; line-height: 1; }
+.party-edit-btn .icon { width: 18px; height: 18px; }
 .party-remove {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1145,7 +1167,7 @@ body {
   color: var(--muted);
   cursor: pointer;
 }
-.party-remove .material-symbols-outlined { font-size: 20px; line-height: 1; }
+.party-remove .icon { width: 20px; height: 20px; }
 .party-form {
   background: var(--card);
   border: 1px solid var(--line-soft);
