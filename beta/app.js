@@ -202,6 +202,54 @@
     };
   }
 
+  /* The demo island for "Try a demo election" on the first setup
+     screen. It mirrors the main site demo: 12 residents, four
+     candidates and parties, and one election with votes already
+     generated, so the count can run straight away. Loading it
+     replaces the current island, so it is only offered on the
+     first screen before any island is set up. */
+  function loadDemo() {
+    var demoIslanders = [
+      { id: 'demo-maya', name: 'Maya', type: 'Leader', family: 'Confident', level: 12 },
+      { id: 'demo-leo', name: 'Leo', type: 'Charmer', family: 'Energetic', level: 9 },
+      { id: 'demo-ruby', name: 'Ruby', type: 'Carer', family: 'Easy-going', level: 10 },
+      { id: 'demo-finn', name: 'Finn', type: 'Thinker', family: 'Reserved', level: 7 },
+      { id: 'demo-sam', name: 'Sam', type: 'Dreamer', family: 'Easy-going', level: 5 },
+      { id: 'demo-alex', name: 'Alex', type: 'Bubbly', family: 'Energetic', level: 6 },
+      { id: 'demo-priya', name: 'Priya', type: 'Busy Bee', family: 'Confident', level: 8 },
+      { id: 'demo-tom', name: 'Tom', type: 'Introvert', family: 'Reserved', level: 4 },
+      { id: 'demo-jess', name: 'Jess', type: 'Optimist', family: 'Easy-going', level: 6 },
+      { id: 'demo-max', name: 'Max', type: 'Adventurer', family: 'Energetic', level: 3 },
+      { id: 'demo-zoe', name: 'Zoe', type: 'Headstrong', family: 'Confident', level: 5 },
+      { id: 'demo-eli', name: 'Eli', type: 'Patient', family: 'Reserved', level: 4 }
+    ];
+    var demoParties = [
+      { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', slogan: 'Let us build it properly.', policy: 'Free community hall upgrades for everyone', memberIds: [], colour: '#0f766e' },
+      { id: 'demo-p2', name: 'The Fun Party', leaderId: 'demo-leo', slogan: 'More fun, less fuss.', policy: 'Free pizza for everyone on Fridays', memberIds: [], colour: '#ff6b5e' },
+      { id: 'demo-p3', name: 'The Kind Island Party', leaderId: 'demo-ruby', slogan: 'Look after each other.', policy: 'Free warm fuzzies for every neighbour', memberIds: [], colour: '#fbbf24' },
+      { id: 'demo-p4', name: 'The Quiet Ideas Party', leaderId: 'demo-finn', slogan: 'Think first, then act.', policy: 'A new library corner in every home', memberIds: [], colour: '#7c5cbf' }
+    ];
+    var election = createElection(4, 'Demo Election');
+    election.parties = demoParties.map(function (p) {
+      return { partyId: p.id, name: p.name, leaderId: p.leaderId, slogan: p.slogan, policy: p.policy, memberIds: [], colour: p.colour };
+    });
+    state = {
+      islandName: 'Demo Island',
+      candidateCount: 4,
+      islanders: demoIslanders,
+      parties: demoParties,
+      elections: [election],
+      activeElectionId: election.id,
+      createdAt: Date.now()
+    };
+    /* Votes are generated after the demo islanders are in state,
+       since generateVotes ranks a candidate for every islander. */
+    election.votes = generateVotes(election);
+    normaliseState();
+    save();
+    showMainPage();
+  }
+
   /* Make sure the state has a first-used date, a first election, and
      an active election. Used after loading an older save and on Finish. */
   function normaliseState() {
@@ -560,6 +608,40 @@
 
   /* ---------- Results page ---------- */
 
+  /* Resident reactions: add yours here.
+     The results page shows four reactions, picked from a pool built
+     from the real count: one line per candidate (how they finished)
+     and one per resident (who they backed first). The two finalists
+     always appear; the other two slots are a seeded shuffle of the
+     rest, so the same election shows the same four reactions.
+     To add a new reaction, add a small function to REACTION_LINES
+     below, then use it where the pool is built in renderResultsPage
+     (search for REACTION_LINES). Each function takes the people and
+     numbers it needs and returns one plain sentence. Keep it factual
+     and grounded in the count: no made-up quotes, and no emojis. */
+  var REACTION_LINES = {
+    /* The winner, e.g. "Melinda takes the win with 14 of 25 votes." */
+    won: function (cand, votes, formal) {
+      return cand.name + ' takes the win with ' + votes + ' of ' + formal + ' votes.';
+    },
+    /* The runner-up, e.g. "Josef finished second, 11 votes to Melinda's 14." */
+    second: function (cand, votes, winName, winVotes) {
+      return cand.name + ' finished second, ' + votes + ' votes to ' + winName + (winVotes ? "'s " + winVotes : '') + '.';
+    },
+    /* A candidate eliminated in a round, e.g. "Kaos was eliminated in round 1 with 4 votes." */
+    eliminated: function (cand, round, votes) {
+      return cand.name + ' was eliminated in round ' + round + ' with ' + votes + ' votes.';
+    },
+    /* A resident whose first preference won, e.g. "Wanda backed Melinda from the start." */
+    backedWinner: function (voter, pick) {
+      return voter.name + ' backed ' + pick.name + ' from the start.';
+    },
+    /* A resident whose first preference did not win, e.g. "Larry voted for Josef first." */
+    votedFirst: function (voter, pick) {
+      return voter.name + ' voted for ' + pick.name + ' first.';
+    }
+  };
+
   var resultsTieNote = '';
 
   function renderResultsPage() {
@@ -633,9 +715,9 @@
     var runVotes = runnerId && result.tcp && result.tcp.counts ? (result.tcp.counts[runnerId] || 0) : 0;
     var lede = (winner ? winner.name : election.winnerName) + ' has won ' + election.name + ' and will be ' + election.winnerTitle + ' of ' + (state.islandName || 'the island') + '.';
     if (runner && runVotes > 0) {
-      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' formal votes in the final count, ahead of ' + runner.name + ' on ' + runVotes + '.';
+      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes in the final count, ahead of ' + runner.name + ' on ' + runVotes + '.';
     } else {
-      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' formal votes.';
+      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes.';
     }
     if (winSlot && winSlot.slogan) {
       var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
@@ -653,7 +735,7 @@
     storyMeta.appendChild(sw2);
     var savedParty2 = winSlot && winSlot.partyId ? partyById(winSlot.partyId) : null;
     var winPartyName2 = (winSlot && winSlot.name) ? winSlot.name : (savedParty2 ? savedParty2.name : '');
-    storyMeta.appendChild(document.createTextNode(' ' + winPartyName2 + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '')));
+    storyMeta.appendChild(document.createTextNode(' ' + winPartyName2 + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '')));
     story.appendChild(storyMeta);
     content.appendChild(story);
 
@@ -893,13 +975,13 @@
       var fin = candidateFinish(id);
       var line;
       if (fin.outcome === 'won') {
-        line = cand.name + ' takes the win with ' + fin.votes + ' of ' + result.formal + ' formal votes.';
+        line = REACTION_LINES.won(cand, fin.votes, result.formal);
       } else if (fin.outcome === 'second') {
         var winName = winner ? winner.name : election.winnerName;
         var winVotes = (result.tcp && result.tcp.counts) ? (result.tcp.counts[result.winner] || 0) : 0;
-        line = cand.name + ' finished second, ' + fin.votes + ' votes to ' + winName + (winVotes ? "'s " + winVotes : '') + '.';
+        line = REACTION_LINES.second(cand, fin.votes, winName, winVotes);
       } else {
-        line = cand.name + ' was eliminated in round ' + fin.round + ' with ' + fin.votes + ' votes.';
+        line = REACTION_LINES.eliminated(cand, fin.round, fin.votes);
       }
       reactPool.push({ name: cand.name, line: line });
     });
@@ -909,8 +991,8 @@
       var pick = ranking[0] ? islanderById(ranking[0]) : null;
       if (!pick) return;
       var line2 = pick.id === result.winner
-        ? voter.name + ' backed ' + pick.name + ' from the start.'
-        : voter.name + ' voted for ' + pick.name + ' first.';
+        ? REACTION_LINES.backedWinner(voter, pick)
+        : REACTION_LINES.votedFirst(voter, pick);
       reactPool.push({ name: voter.name, line: line2 });
     });
     /* Seeded shuffle: the same election always shows the same four
@@ -959,34 +1041,6 @@
     signoff.className = 'mnn-signoff';
     signoff.textContent = 'Thanks for watching! This has been Mii News.';
     content.appendChild(signoff);
-
-    /* Rename the election from the broadcast itself. */
-    var renameCard = document.createElement('div');
-    renameCard.className = 'results-card mnn-rename-card';
-    var renameLabel = document.createElement('label');
-    renameLabel.className = 'mnn-rename-label';
-    renameLabel.textContent = 'Election name';
-    renameLabel.setAttribute('for', 'resultsRenameInput');
-    renameCard.appendChild(renameLabel);
-    var renameInput = document.createElement('input');
-    renameInput.type = 'text';
-    renameInput.id = 'resultsRenameInput';
-    renameInput.maxLength = 60;
-    renameInput.autocomplete = 'off';
-    renameInput.value = election.name;
-    renameInput.addEventListener('change', function () {
-      var name = renameInput.value.trim();
-      if (!name) {
-        renameInput.value = election.name;
-        return;
-      }
-      election.name = name;
-      save();
-      renderResultsPage();
-      renderMainPage();
-    });
-    renameCard.appendChild(renameInput);
-    content.appendChild(renameCard);
 
     /* Vote breakdown: minimised by default. Expand it to see and
        change each voter's ranking, then rerun the count. */
@@ -2069,7 +2123,7 @@
     area.appendChild(w);
     var d = document.createElement('p');
     d.className = 'count-detail';
-    d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '');
+    d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '');
     area.appendChild(d);
     (result.notes || []).forEach(function (note) {
       var n = document.createElement('p');
@@ -2521,6 +2575,17 @@
   });
   islandNameInput.addEventListener('input', function () {
     islandNameError.hidden = true;
+  });
+
+  /* The first screen also offers a demo or a saved island, like a
+     login page. "Try a demo election" loads a ready-made island so
+     the election can be counted straight away; "Load saved island
+     data" opens the same file picker as the sidebar Load data. */
+  document.getElementById('tryDemoBtn').addEventListener('click', function () {
+    loadDemo();
+  });
+  document.getElementById('onboardingLoadBtn').addEventListener('click', function () {
+    $('loadDataFile').click();
   });
 
   /* Page 2 -> Page 1. */
