@@ -1603,6 +1603,16 @@ body {
 .count-summary { margin: 0 0 12px; color: var(--muted); }
 .results-votes-list { display: grid; gap: 8px; margin-top: 4px; }
 .results-card-title .icon { margin-right: 0; }
+.share-image-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.share-image-button[hidden] { display: none; }
+#resultsContent > .share-image-button { grid-column: 1 / -1; margin-top: 0; }
 
 @media (min-width: 920px) {
   #resultsContent { grid-template-columns: repeat(2, minmax(0, 1fr)); }

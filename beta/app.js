@@ -1026,9 +1026,10 @@
     return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null, notes: notes, tie: null };
   }
 
-  /* Count duration from the final two-candidate margin: 30 seconds for
-     a landslide, up to 2 minutes for a tie or the closest result. */
+  /* Two-candidate races get one short reveal because first preferences
+     are already the final count. Longer counts scale with the final margin. */
   function countDurationMs(result) {
+    if (result.rounds.length === 1 && result.rounds[0].remaining.length === 2) return 8000;
     var margin = 0;
     if (result.tcp) {
       var a = result.tcp.counts[result.tcp.candidates[0]];
@@ -1160,6 +1161,285 @@
   };
 
   var resultsTieNote = '';
+
+  function escapeShareText(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[character];
+    });
+  }
+
+  function wrapShareText(value, maxChars, maxLines) {
+    var words = String(value || '').trim().split(/\s+/).filter(Boolean);
+    var lines = [];
+    var line = '';
+    words.forEach(function (word) {
+      if (word.length > maxChars) {
+        if (line) lines.push(line);
+        line = '';
+        lines.push(word.slice(0, maxChars - 1) + '…');
+        return;
+      }
+      var next = line ? line + ' ' + word : word;
+      if (next.length > maxChars && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    });
+    if (line) lines.push(line);
+    if (!lines.length) lines.push('');
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      var last = lines[maxLines - 1];
+      lines[maxLines - 1] = last.slice(0, Math.max(0, maxChars - 1)).replace(/\s+$/, '') + '…';
+    }
+    return lines;
+  }
+
+  function shareSvgText(value, x, y, fontSize, fill, weight, maxChars, maxLines, anchor) {
+    var lines = wrapShareText(value, maxChars, maxLines);
+    var tspans = lines.map(function (line, index) {
+      return '<tspan x="' + x + '" dy="' + (index ? Math.round(fontSize * 1.15) : 0) + '">' + escapeShareText(line) + '</tspan>';
+    }).join('');
+    return '<text x="' + x + '" y="' + y + '" fill="' + fill + '" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="' + weight + '" text-anchor="' + (anchor || 'start') + '">' + tspans + '</text>';
+  }
+
+  function shareSvgAsset(svg, x, y, width, height) {
+    svg.setAttribute('x', String(x));
+    svg.setAttribute('y', String(y));
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
+    return new XMLSerializer().serializeToString(svg);
+  }
+
+  function shareSafeColour(colour) {
+    return /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
+  }
+
+  function createMnnShareSvg(election) {
+    var result = election && election.countResult;
+    if (!result || !result.winner) throw new Error('Election results are not available.');
+    var winner = islanderById(result.winner);
+    var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
+    var winnerParty = election.parties.filter(function (party) { return party.leaderId === result.winner; })[0] || null;
+    var winnerColour = shareSafeColour(partyColour(winnerParty));
+    var winnerPartyName = winnerParty ? (winnerParty.name || 'Winning party') : 'Winning party';
+    var resultRounds = Array.isArray(result.rounds) ? result.rounds : [];
+    var firstCounts = resultRounds[0] && resultRounds[0].counts ? resultRounds[0].counts : {};
+    var totalVotes = Number(result.formal) || 0;
+    var ranked = getCandidateIds(election).map(function (id) {
+      var person = islanderById(id);
+      return { id: id, name: person ? person.name : 'Candidate', votes: Number(firstCounts[id]) || 0, party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
+    }).sort(function (a, b) { return b.votes - a.votes; }).slice(0, 3);
+    var counted = election.countedAt ? new Date(election.countedAt) : new Date();
+    var dateLabel = counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+    var islandLabel = state.islandName || 'Your island';
+    var winnerTitle = election.winnerTitle || 'Mayor';
+    var winnerLogo = winnerParty ? shareSvgAsset(createPartyLogo(winnerColour, winnerParty.logoId), 88, 215, 72, 72) : '';
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
+    var parts = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">',
+      '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient></defs>',
+      '<rect width="1200" height="720" fill="url(#share-bg)"/>',
+      '<rect width="1200" height="102" fill="#1565c0"/>',
+      shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18, 1),
+      '<rect x="260" y="34" width="74" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
+      shareSvgText('MNN', 297, 57, 18, '#ffffff', 800, 6, 1, 'middle'),
+      shareSvgText(islandLabel, 1045, 58, 19, '#ffffff', 700, 22, 1, 'end'),
+      islandFlag,
+      '<rect y="102" width="1200" height="44" fill="#c62828"/>',
+      shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28, 1),
+      shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
+      '<rect x="52" y="174" width="1096" height="500" rx="24" fill="#ffffff"/>',
+      '<rect x="52" y="174" width="10" height="500" rx="5" fill="' + winnerColour + '"/>',
+      winnerLogo,
+      shareSvgText('ELECTION WINNER', 180, 236, 15, winnerColour, 800, 24, 1),
+      shareSvgText(winnerName, 180, 282, 38, '#142033', 800, 27, 2),
+      shareSvgText('Elected ' + (winnerTitle ? 'as ' + winnerTitle : '') + ' of ' + islandLabel, 180, 365, 19, '#536174', 600, 48, 1),
+      shareSvgText(winnerPartyName, 180, 392, 18, winnerColour, 700, 36, 1),
+      shareSvgText('FIRST-PREFERENCE LEADERS', 88, 423, 14, '#536174', 800, 28, 1),
+      '<rect x="805" y="210" width="310" height="428" rx="20" fill="#f3f6fb"/>',
+      shareSvgText('COUNT SNAPSHOT', 835, 246, 14, '#536174', 800, 24, 1)
+    ];
+    ranked.forEach(function (candidate, index) {
+      var y = 454 + index * 64;
+      var percentage = totalVotes ? candidate.votes / totalVotes * 100 : 0;
+      var colour = shareSafeColour(partyColour(candidate.party));
+      var barWidth = Math.max(0, Math.min(640, 640 * percentage / 100));
+      parts.push(shareSvgText(candidate.name, 88, y, 17, '#142033', 700, 26, 1));
+      parts.push(shareSvgText(candidate.votes + ' · ' + percentage.toFixed(1) + '%', 760, y, 16, '#536174', 700, 18, 1, 'end'));
+      parts.push('<rect x="88" y="' + (y + 10) + '" width="640" height="12" rx="6" fill="#e7edf5"/>');
+      parts.push('<rect x="88" y="' + (y + 10) + '" width="' + barWidth.toFixed(1) + '" height="12" rx="6" fill="' + colour + '"/>');
+    });
+    [
+      { y: 282, value: String(totalVotes), label: 'FORMAL VOTES' },
+      { y: 366, value: String(getCandidateIds(election).length), label: 'CANDIDATES' },
+      { y: 450, value: String(resultRounds.length), label: 'COUNT ROUNDS' }
+    ].forEach(function (stat) {
+      parts.push('<rect x="835" y="' + (stat.y - 20) + '" width="250" height="66" rx="14" fill="#ffffff"/>');
+      parts.push(shareSvgText(stat.label, 855, stat.y, 12, '#68778d', 800, 20, 1));
+      parts.push(shareSvgText(stat.value, 855, stat.y + 28, 24, '#142033', 800, 12, 1));
+    });
+    var finalists = result.tcp && result.tcp.candidates ? result.tcp.candidates : [];
+    var runnerId = finalists.length === 2 ? (finalists[0] === result.winner ? finalists[1] : finalists[0]) : null;
+    var runner = runnerId ? islanderById(runnerId) : null;
+    if (runner) {
+      var runnerVotes = Number(result.tcp.counts[runnerId]) || 0;
+      parts.push(shareSvgText('FINAL COUNT', 835, 548, 12, '#68778d', 800, 18, 1));
+      parts.push(shareSvgText('Runner-up: ' + runner.name, 835, 577, 16, '#142033', 700, 27, 1));
+      parts.push(shareSvgText(runnerVotes + ' votes', 835, 606, 14, '#536174', 600, 16, 1));
+    }
+    parts.push(shareSvgText('Mii News Network · The Political Dream', 600, 702, 13, '#68778d', 600, 42, 1, 'middle'));
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
+  function createLineupShareSvg(election) {
+    if (!election || !hasCompleteCandidateLineup(election)) throw new Error('The candidate lineup is incomplete.');
+    var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
+      var leader = islanderById(party.leaderId);
+      return {
+        number: index + 1,
+        name: leader ? leader.name : 'Candidate',
+        partyName: party.name || 'Party ' + (index + 1),
+        colour: shareSafeColour(partyColour(party)),
+        logoId: party.logoId
+      };
+    });
+    var rows = Math.ceil(candidates.length / 2);
+    var rowHeight = 178;
+    var rowGap = 18;
+    var contentHeight = rows * rowHeight + Math.max(0, rows - 1) * rowGap;
+    var height = lineupShareHeight(candidates.length);
+    var cardTop = 264 + Math.max(0, Math.round((height - (264 + contentHeight + 104)) / 2));
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 22, 86, 58);
+    var parts = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="' + height + '" viewBox="0 0 1200 ' + height + '">',
+      '<defs><linearGradient id="lineup-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101e42"/><stop offset="1" stop-color="#172b55"/></linearGradient></defs>',
+      '<rect width="1200" height="' + height + '" fill="#eef2f8"/>',
+      '<rect width="1200" height="236" fill="url(#lineup-bg)"/>',
+      shareSvgText('MII NEWS NETWORK', 58, 50, 16, '#9fc5ff', 800, 24, 1),
+      islandFlag,
+      shareSvgText(state.islandName || 'Your island', 1048, 102, 18, '#ffffff', 700, 22, 1, 'end'),
+      shareSvgText('THE RACE IS ON', 58, 118, 44, '#ffffff', 800, 28, 1),
+      shareSvgText(election.name, 58, 166, 25, '#dbe7ff', 700, 42, 1),
+      shareSvgText((election.winnerTitle || 'Mayor') + ' · ' + candidates.length + ' candidates', 58, 208, 16, '#9fc5ff', 700, 38, 1)
+    ];
+    candidates.forEach(function (candidate, index) {
+      var column = index % 2;
+      var row = Math.floor(index / 2);
+      var x = 56 + column * 556;
+      var y = cardTop + row * (rowHeight + rowGap);
+      var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 24, y + 54, 72, 72);
+      parts.push('<rect x="' + x + '" y="' + y + '" width="532" height="' + rowHeight + '" rx="22" fill="#ffffff"/>');
+      parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.colour + '"/>');
+      parts.push(logo);
+      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 120, y + 40, 13, candidate.colour, 800, 18, 1));
+      parts.push(shareSvgText(candidate.name, x + 120, y + 79, 27, '#172033', 800, 26, 2));
+      parts.push(shareSvgText(candidate.partyName, x + 120, y + 143, 17, '#58677d', 700, 36, 1));
+    });
+    parts.push(shareSvgText('The candidates are set. Who will win?', 600, height - 46, 16, '#52627a', 700, 42, 1, 'middle'));
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
+  function lineupShareHeight(candidateCount) {
+    var rows = Math.ceil(candidateCount / 2);
+    return Math.max(720, 264 + rows * 178 + Math.max(0, rows - 1) * 18 + 104);
+  }
+
+  function renderShareSvgToPng(svgMarkup, width, height) {
+    return new Promise(function (resolve, reject) {
+      var svgUrl = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }));
+      var image = new Image();
+      var settled = false;
+      var timeoutId = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        URL.revokeObjectURL(svgUrl);
+        reject(new Error('Share image rendering timed out.'));
+      }, 12000);
+      image.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        URL.revokeObjectURL(svgUrl);
+        var canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        try {
+          var context = canvas.getContext('2d');
+          if (!context) throw new Error('Canvas is unavailable.');
+          context.drawImage(image, 0, 0, width, height);
+          var dataUrl = canvas.toDataURL('image/png');
+          var encoded = dataUrl.slice(dataUrl.indexOf(',') + 1);
+          var binary = window.atob(encoded);
+          var bytes = new Uint8Array(binary.length);
+          for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          resolve(new Blob([bytes], { type: 'image/png' }));
+        } catch (error) {
+          reject(error);
+        }
+      };
+      image.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        URL.revokeObjectURL(svgUrl);
+        reject(new Error('Share image could not be rendered.'));
+      };
+      image.src = svgUrl;
+    });
+  }
+
+  function downloadSharePng(blob, fileName) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+
+  function safeShareFileName(value) {
+    var name = String(value || 'election').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return name || 'election';
+  }
+
+  function shareSvgImage(svgMarkup, width, height, fileName, title, caption) {
+    setDataStatus('Preparing share image…', false);
+    renderShareSvgToPng(svgMarkup, width, height).then(function (blob) {
+      setDataStatus('Opening share options…', false);
+      if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        var file = new File([blob], fileName, { type: 'image/png' });
+        var canShareFile = false;
+        try {
+          canShareFile = navigator.canShare({ files: [file] });
+        } catch (error) {
+          console.error(error);
+        }
+        if (canShareFile) {
+          return navigator.share({ files: [file], title: title, text: caption }).then(function () {
+            setDataStatus('Share image ready.', false);
+          }, function (error) {
+            if (error && error.name === 'AbortError') return;
+            console.error(error);
+            downloadSharePng(blob, fileName);
+            setDataStatus('Sharing was unavailable; the PNG was downloaded instead.', false);
+          });
+        }
+      }
+      downloadSharePng(blob, fileName);
+      setDataStatus('PNG downloaded. Attach it to your post.', false);
+    }).catch(function (error) {
+      if (error && error.name === 'AbortError') return;
+      console.error(error);
+      setDataStatus('Could not create or share the image. Please try again.', true);
+    });
+  }
 
   function renderResultsPage() {
     var election = electionById(resultsElectionId);
@@ -1640,6 +1920,27 @@
     signoff.appendChild(svgIcon('news', 'icon-small'));
     signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News.'));
     content.appendChild(signoff);
+    var shareResultsButton = document.createElement('button');
+    shareResultsButton.type = 'button';
+    shareResultsButton.className = 'btn btn-secondary share-image-button';
+    shareResultsButton.appendChild(svgIcon('share', 'icon-small'));
+    shareResultsButton.appendChild(document.createTextNode(' Share MNN report'));
+    shareResultsButton.addEventListener('click', function () {
+      try {
+        shareSvgImage(
+          createMnnShareSvg(election),
+          1200,
+          720,
+          safeShareFileName(election.name) + '-mnn-results.png',
+          'MNN results: ' + election.name,
+          (winner ? winner.name : election.winnerName) + ' wins ' + election.name + ' on ' + (state.islandName || 'the island') + '.'
+        );
+      } catch (error) {
+        console.error(error);
+        setDataStatus('Could not prepare the MNN report image.', true);
+      }
+    });
+    content.appendChild(shareResultsButton);
 
     /* Vote breakdown: minimised by default. Expand it to see and
        change each voter's ranking, then rerun the count. */
@@ -2635,6 +2936,14 @@
     renderCountArea();
   }
 
+  function hasCompleteCandidateLineup(election) {
+    if (!election || !isValidCandidateCount(election.candidateCount)) return false;
+    var candidateIds = getCandidateIds(election);
+    return candidateIds.length === election.candidateCount && candidateIds.every(function (id, index) {
+      return !!islanderById(id) && candidateIds.indexOf(id) === index;
+    });
+  }
+
   function renderParties() {
     var election = getEditingElection();
     if (!election) return;
@@ -2946,6 +3255,7 @@
 
       list.appendChild(card);
     });
+    $('shareLineupBtn').hidden = !hasCompleteCandidateLineup(election);
   }
 
   /* When leaders or the candidate count change, the stored votes can
@@ -3432,11 +3742,15 @@
     if (roundIndex > countState.shownRound) {
       countState.shownRound = roundIndex;
       var round = countState.result.rounds[roundIndex];
-      var parts = round.remaining.map(function (id) {
-        var cand = islanderById(id);
-        return (cand ? cand.name : id) + ' ' + (round.counts[id] || 0);
-      });
-      $('countStatus').textContent = 'Round ' + round.round + ': ' + parts.join(' · ');
+      if (countState.result.rounds.length === 1 && round.remaining.length === 2) {
+        $('countStatus').textContent = 'Counting first preferences…';
+      } else {
+        var parts = round.remaining.map(function (id) {
+          var cand = islanderById(id);
+          return (cand ? cand.name : id) + ' ' + (round.counts[id] || 0);
+        });
+        $('countStatus').textContent = 'Round ' + round.round + ': ' + parts.join(' · ');
+      }
     }
     if (progress >= 1) finishCount();
   }
@@ -3463,6 +3777,26 @@
 
   $('skipCountBtn').addEventListener('click', function () { finishCount(); });
   $('countBtn').addEventListener('click', function () { startCount(); });
+  $('shareLineupBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (!hasCompleteCandidateLineup(election)) {
+      setDataStatus('Select each candidate before sharing the lineup.', true);
+      return;
+    }
+    try {
+      shareSvgImage(
+        createLineupShareSvg(election),
+        1200,
+        lineupShareHeight(election.candidateCount),
+        safeShareFileName(election.name) + '-candidate-lineup.png',
+        'The race is on: ' + election.name,
+        'The candidates are set for ' + election.name + ' on ' + (state.islandName || 'the island') + '. Who will win?'
+      );
+    } catch (error) {
+      console.error(error);
+      setDataStatus('Could not prepare the candidate lineup image.', true);
+    }
+  });
 
   $('electionBack').addEventListener('click', function () { showMainPage(); });
 
