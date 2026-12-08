@@ -1340,6 +1340,6 @@ textarea,
    and the word for the current value. */
 .swing-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 180px) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
 .swing-row:last-child { border-bottom: 0; }
-.swing-row label { margin: 0; font-weight: 600; }
+.swing-row label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .swing-row input[type="range"] { margin: 0; }
 .swing-value { font-size: 0.9rem; color: var(--muted); min-width: 110px; text-align: right; }

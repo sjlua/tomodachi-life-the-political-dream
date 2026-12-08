@@ -369,11 +369,11 @@
   }
 
   /* Level does not shape preferences; only the personality family,
-     the party swing and the seeded jitter do. */
+     the party swing and the jitter do. */
   function scoreCandidateForVoter(cand, voter) {
     var prio = FAMILY_PRIORITY[voter.family] || Object.keys(PERSONALITIES);
     var familyScore = 4 - prio.indexOf(cand.family);
-    var jitter = seededRandom(voter.name + '|' + cand.name) * 2;
+    var jitter = seededRandom(voter.name + '|' + cand.name) * 2 + Math.random() * 2;
     return familyScore + jitter;
   }
 
@@ -410,11 +410,8 @@
      comes first: if the voter leads a party in this election, they put
      themselves first; if they are a member of a running party, that
      party's candidate goes first, regardless of personality family.
-     Everyone else is scored by family closeness, level, and a seeded
-     jitter, so the same island always fills the same way. The top
-     choice uses that score, but the lower preferences get an extra
-     seeded jitter on top, so two voters from the same family do not
-     end up with near-identical ballots below the top spot. */
+     Everyone else is scored by family closeness and party swing, with
+     seeded and random jitters to vary generated ballots. */
   function generateVotes(election) {
     var candidateIds = getCandidateIds(election);
     var candidates = candidateIds.map(islanderById).filter(function (c) { return !!c; });
@@ -434,13 +431,14 @@
           if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; ownSlot = slot; break; }
         }
       }
-      /* Family score plus the party swing towards each candidate's
-         party. The swing only nudges further preferences; the own
-         party candidate is still forced first, and the jitter can
-         still outweigh a swing. */
-      function scoreWithSwing(cand) {
-        return scoreCandidateForVoter(cand, voter) + swingBonus(ownSlot, cand, election);
-      }
+      /* Cache one randomised score per candidate so sorting stays
+         consistent while regenerating votes can still vary. */
+      var scoreByCandidate = {};
+      candidates.forEach(function (cand) {
+        scoreByCandidate[cand.id] =
+          scoreCandidateForVoter(cand, voter) + swingBonus(ownSlot, cand, election);
+      });
+      function scoreWithSwing(cand) { return scoreByCandidate[cand.id]; }
       function byScore(a, b) {
         if (ownPartyCandidate) {
           if (a.id === ownPartyCandidate) return -1;
@@ -452,8 +450,8 @@
         return a.name.localeCompare(b.name);
       }
       ranked.sort(byScore);
-      /* Re-order everything below the top choice with an extra
-         seeded jitter, so the lower preferences differ more. */
+      /* Re-order everything below the top choice with extra seeded
+         jitter, so the lower preferences differ more. */
       var top = ranked[0];
       var rest = ranked.slice(1);
       rest.sort(function (a, b) {
@@ -1784,7 +1782,14 @@
         var row = document.createElement('div');
         row.className = 'swing-row';
         var label = document.createElement('label');
-        label.textContent = other.name;
+        var swatch = document.createElement('span');
+        swatch.className = 'party-swatch';
+        swatch.style.background = partyColour(other);
+        swatch.setAttribute('aria-hidden', 'true');
+        var labelText = document.createElement('span');
+        labelText.textContent = other.name;
+        label.appendChild(swatch);
+        label.appendChild(labelText);
         var slider = document.createElement('input');
         slider.type = 'range';
         slider.min = '-2';
@@ -2200,21 +2205,25 @@
     var hint = $('voteModeHint');
     var summary = $('voteSummary');
     var manual = $('manualVotes');
+    var draftButton = $('generateDraftVotesBtn');
     if (candidateIds.length < election.candidateCount) {
       hint.textContent = 'Choose a leader for every party first, then the votes can be set.';
       summary.textContent = '';
       manual.hidden = true;
+      draftButton.hidden = true;
       return;
     }
     if (election.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated from each islander\'s personality, party swing, and a seeded random order, so the same island always votes the same way. Party members vote along party lines, putting their party\'s candidate first.';
+      hint.textContent = 'Votes are generated from each islander\'s personality and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.';
       var formal = Object.keys(election.votes).length;
       summary.textContent = formal > 0 ? formal + ' islander' + (formal === 1 ? '' : 's') + ' voting.' : '';
       manual.hidden = true;
+      draftButton.hidden = true;
     } else {
       hint.textContent = 'Set each islander\'s ranking below. A ranking must list every candidate once to count.';
       summary.textContent = '';
       manual.hidden = false;
+      draftButton.hidden = false;
       renderManualVotes();
     }
   }
@@ -2225,9 +2234,6 @@
     var candidateIds = getCandidateIds(election);
     var manual = $('manualVotes');
     manual.innerHTML = '';
-    if (Object.keys(election.votes).length === 0) {
-      election.votes = generateVotes(election);
-    }
     state.islanders.forEach(function (voter) {
       var ranking = election.votes[voter.id] || [];
       var card = document.createElement('div');
@@ -2556,6 +2562,21 @@
       renderVoteMode();
       renderCountArea();
     });
+  });
+
+  $('generateDraftVotesBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (!election) return;
+    election.votes = generateVotes(election);
+    election.countResult = null;
+    election.countedAt = null;
+    election.winnerName = null;
+    election.winnerId = null;
+    election.tieBreaks = {};
+    $('tieBreakArea').hidden = true;
+    save();
+    renderVoteMode();
+    renderCountArea();
   });
 
   /* ---------- Onboarding: islanders ---------- */
