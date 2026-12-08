@@ -1130,6 +1130,43 @@
     }
     votesCard.appendChild(votesBody);
     content.appendChild(votesCard);
+
+    /* A counted election can be deleted too, from its results page.
+       The confirm is inline, as on the election page. */
+    var danger = document.createElement('div');
+    danger.className = 'danger-zone';
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger';
+    delBtn.textContent = 'Delete election';
+    var delConfirm = document.createElement('div');
+    delConfirm.className = 'delete-confirm';
+    delConfirm.hidden = true;
+    var delText = document.createElement('p');
+    delText.textContent = 'Delete this election? This cannot be undone.';
+    delConfirm.appendChild(delText);
+    var delActions = document.createElement('div');
+    delActions.className = 'form-actions';
+    var delCancel = document.createElement('button');
+    delCancel.type = 'button';
+    delCancel.className = 'btn btn-secondary';
+    delCancel.textContent = 'Cancel';
+    var delConfirmBtn = document.createElement('button');
+    delConfirmBtn.type = 'button';
+    delConfirmBtn.className = 'btn btn-danger';
+    delConfirmBtn.textContent = 'Delete';
+    delActions.appendChild(delCancel);
+    delActions.appendChild(delConfirmBtn);
+    delConfirm.appendChild(delActions);
+    danger.appendChild(delBtn);
+    danger.appendChild(delConfirm);
+    content.appendChild(danger);
+    delBtn.addEventListener('click', function () { delConfirm.hidden = false; delBtn.hidden = true; });
+    delCancel.addEventListener('click', function () { delConfirm.hidden = true; delBtn.hidden = false; });
+    delConfirmBtn.addEventListener('click', function () {
+      deleteElection(election.id);
+      showMainPage();
+    });
   }
 
   /* Rerun the count from the results page, without the timer: the
@@ -1842,26 +1879,10 @@
       body.hidden = !isOpen;
       card.appendChild(body);
 
-      /* The party name, set here in the election screen. Picking a
-         pre-made party prefills it; clearing the picker leaves the
-         name editable, since the slot keeps its own name. The slot
-         is linked to the standalone party by partyId, so the name
-         can change without breaking the link. */
-      var nameField = document.createElement('div');
-      nameField.className = 'field';
-      var nameLabel = document.createElement('label');
-      nameLabel.textContent = 'Party name';
-      var nameInput = document.createElement('input');
-      nameInput.type = 'text';
-      nameInput.maxLength = 60;
-      nameInput.placeholder = 'e.g. Build Party';
-      nameInput.value = party.name || '';
-      nameInput.addEventListener('change', function () { party.name = nameInput.value.trim(); save(); renderParties(); });
-      nameField.appendChild(nameLabel);
-      nameField.appendChild(nameInput);
-      body.appendChild(nameField);
-
-      /* Pick a pre-made party to prefill this slot. */
+      /* Pick a party first: choosing a pre-made party prefills the
+         name, colour, leader, slogan and policy below. "Create a new
+         party" clears the slot to a blank party so a new one can be
+         typed in right here. */
       var partyField = document.createElement('div');
       partyField.className = 'field';
       var partyLabel = document.createElement('label');
@@ -1879,7 +1900,33 @@
         if (savedParty.id === party.partyId) opt.selected = true;
         partySelect.appendChild(opt);
       });
+      var partyNew = document.createElement('option');
+      partyNew.value = '__new__';
+      partyNew.textContent = 'Create a new party';
+      partySelect.appendChild(partyNew);
       partySelect.addEventListener('change', function () {
+        if (partySelect.value === '__new__') {
+          /* Make a new party right here: clear the slot to a blank
+             party, open the card, and focus the name field so the
+             new party can be typed in. */
+          party.partyId = '';
+          party.name = '';
+          party.leaderId = '';
+          party.slogan = '';
+          party.policy = '';
+          party.memberIds = [];
+          party.colour = '';
+          expandedPartySlots[i] = true;
+          refreshVotesAfterLeaderChange();
+          save();
+          renderParties();
+          var cardEl = $('electionPartyList').children[i];
+          if (cardEl) {
+            var nameInputEl = cardEl.querySelector('.party-card-body input[type="text"]');
+            if (nameInputEl) nameInputEl.focus();
+          }
+          return;
+        }
         var savedParty = partyById(partySelect.value);
         if (!savedParty) {
           /* Cleared back to "Choose a party": drop the link but keep
@@ -1903,6 +1950,25 @@
       partyField.appendChild(partyLabel);
       partyField.appendChild(partySelect);
       body.appendChild(partyField);
+
+      /* The party name, set here in the election screen. Picking a
+         pre-made party prefills it; clearing the picker leaves the
+         name editable, since the slot keeps its own name. The slot
+         is linked to the standalone party by partyId, so the name
+         can change without breaking the link. */
+      var nameField = document.createElement('div');
+      nameField.className = 'field';
+      var nameLabel = document.createElement('label');
+      nameLabel.textContent = 'Party name';
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 60;
+      nameInput.placeholder = 'e.g. Build Party';
+      nameInput.value = party.name || '';
+      nameInput.addEventListener('change', function () { party.name = nameInput.value.trim(); save(); renderParties(); });
+      nameField.appendChild(nameLabel);
+      nameField.appendChild(nameInput);
+      body.appendChild(nameField);
 
       var colourField = document.createElement('div');
       colourField.className = 'field';
@@ -2148,6 +2214,14 @@
       roundsWrap.appendChild(line);
     });
     area.appendChild(roundsWrap);
+    /* Once the results are in, a card-wide button leads to the MNN
+       results page for this election. */
+    var resultsBtn = document.createElement('button');
+    resultsBtn.type = 'button';
+    resultsBtn.className = 'btn btn-primary count-results-btn';
+    resultsBtn.textContent = 'See the MNN results';
+    resultsBtn.addEventListener('click', function () { showResultsPage(election.id); });
+    area.appendChild(resultsBtn);
   }
 
   function startCount() {
@@ -2229,7 +2303,7 @@
     $('countProgressFill').style.width = Math.round(progress * 100) + '%';
     var totalSeconds = Math.round(countState.duration / 1000);
     var elapsedSeconds = Math.min(Math.floor(elapsed / 1000), totalSeconds);
-    $('countTimer').textContent = elapsedSeconds + 's of about ' + totalSeconds + 's. The final result will be revealed at the end of the timer.';
+    $('countTimer').textContent = elapsedSeconds + 's in, about ' + totalSeconds + 's in total. The final result will be revealed at the end of the timer.';
     var roundIndex = Math.min(Math.floor(progress * countState.result.rounds.length), countState.result.rounds.length - 1);
     if (roundIndex > countState.shownRound) {
       countState.shownRound = roundIndex;
@@ -2500,6 +2574,27 @@
       loadDataFile.value = '';
     };
     reader.readAsText(file);
+  });
+
+  /* Clear data sits under Save and Load. It asks twice over, in the
+     button's own warning: clearing deletes the island, residents,
+     parties and every election, and it cannot be undone. */
+  $('clearDataBtn').addEventListener('click', function () {
+    $('clearDataConfirm').hidden = false;
+    $('clearDataBtn').hidden = true;
+  });
+  $('clearDataCancelBtn').addEventListener('click', function () {
+    $('clearDataConfirm').hidden = true;
+    $('clearDataBtn').hidden = false;
+  });
+  $('clearDataConfirmBtn').addEventListener('click', function () {
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* already gone */ }
+    state = { islandName: '', candidateCount: 4, islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+    $('clearDataConfirm').hidden = true;
+    $('clearDataBtn').hidden = false;
+    setNav(false);
+    prefillWizard();
+    showOnboarding(1);
   });
 
   /* ---------- Appearance ---------- */
