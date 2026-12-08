@@ -3397,7 +3397,10 @@
       openVoterIds[card.dataset.voterId] = true;
     });
     manual.innerHTML = '';
-    state.islanders.forEach(function (voter, voterIndex) {
+    var voters = state.islanders.slice().sort(function (a, b) {
+      return a.name.localeCompare(b.name, 'en-AU', { sensitivity: 'base' });
+    });
+    voters.forEach(function (voter, voterIndex) {
       var savedRanking = Array.isArray(election.votes[voter.id]) ? election.votes[voter.id] : [];
       var ranking = [];
       savedRanking.forEach(function (id) {
