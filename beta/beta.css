@@ -400,12 +400,14 @@ body {
   top: 12px;
   right: 16px;
   padding: 2px 6px;
-  border: 2px solid #fff;
+  /* The badge follows the card's ink, so it stays readable on any
+     party colour: dark on light colours, white on dark ones. */
+  border: 2px solid currentColor;
   border-radius: 4px;
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.08em;
-  color: #fff;
+  color: inherit;
 }
 .leader-label {
   display: block;
@@ -1003,6 +1005,11 @@ body {
 .results-card-title .icon,
 .sidebar-title .icon,
 .results-votes-toggle .icon { margin-right: 6px; }
+/* Title icons sit next to large bold headings, so they use the full
+   24px icon size instead of the 18px small size used in buttons. */
+.election-card-title .icon,
+.results-card-title .icon,
+.sidebar-title .icon { width: 24px; height: 24px; vertical-align: -5px; }
 
 /* iPhone layout (Apple HIG): the HIG's table-view pattern is that the
    container runs near edge-to-edge while the text inside stays inset.
