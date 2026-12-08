@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=50">
+  <link rel="stylesheet" href="beta.css?v=52">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -286,6 +286,11 @@
           <label for="residentAddPersonality">Personality <span class="required-star" aria-hidden="true">*</span></label>
           <select id="residentAddPersonality"></select>
         </div>
+        <div class="field">
+          <label for="residentAddMiiShareUrl">Tomodachi Share Mii URL (optional)</label>
+          <input type="url" id="residentAddMiiShareUrl" maxlength="300" autocomplete="url" placeholder="https://tomodachishare.com/mii/48640">
+          <p class="field-hint">Use a Mii page link or its direct image URL. If it cannot load, the Micah portrait is used instead.</p>
+        </div>
         <p class="field-error" id="residentAddError" hidden></p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="residentAddCancel">Cancel</button>
@@ -479,6 +484,6 @@
     </section>
   </main>
 </div>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

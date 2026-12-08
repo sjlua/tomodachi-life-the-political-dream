@@ -153,6 +153,32 @@
     return '';
   }
 
+  function parseTomodachiShareMiiUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    var url;
+    try { url = new URL(value.trim()); } catch (e) { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
+
+    var match;
+    if (url.hostname === 'tomodachishare.com') {
+      match = url.pathname.match(/^\/mii\/([0-9]+)\/?$/);
+      if (!match) return null;
+      var pageUrl = 'https://tomodachishare.com/mii/' + match[1];
+      return {
+        value: pageUrl,
+        imageUrl: 'https://api.tomodachishare.com/mii/' + match[1] + '/image?type=mii'
+      };
+    }
+    if (url.hostname === 'api.tomodachishare.com') {
+      match = url.pathname.match(/^\/mii\/([0-9]+)\/image\/?$/);
+      var params = Array.from(url.searchParams.entries());
+      if (!match || params.length !== 1 || params[0][0] !== 'type' || params[0][1] !== 'mii') return null;
+      var imageUrl = 'https://api.tomodachishare.com/mii/' + match[1] + '/image?type=mii';
+      return { value: imageUrl, imageUrl: imageUrl };
+    }
+    return null;
+  }
+
   function createTemplateAvatar(person, size, preferredColour) {
     var name = person && person.name ? person.name : '?';
     /* Send only a stable hash of the local ID to DiceBear, never resident details. */
@@ -174,10 +200,18 @@
     image.loading = 'lazy';
     image.decoding = 'async';
     image.referrerPolicy = 'no-referrer';
-    image.src = 'https://api.dicebear.com/11.x/micah/svg?seed=resident-' + (hash >>> 0).toString(36) + '&backgroundColor=' + background;
+    var micahUrl = 'https://api.dicebear.com/11.x/micah/svg?seed=resident-' + (hash >>> 0).toString(36) + '&backgroundColor=' + background;
+    var shareMii = person && person.miiShareUrl ? parseTomodachiShareMiiUrl(person.miiShareUrl) : null;
+    var usingShareMii = !!shareMii;
+    image.src = shareMii ? shareMii.imageUrl : micahUrl;
     image.addEventListener('error', function () {
+      if (usingShareMii) {
+        usingShareMii = false;
+        image.src = micahUrl;
+        return;
+      }
       avatar.classList.add('template-avatar-unavailable');
-    }, { once: true });
+    });
 
     var fallback = document.createElement('span');
     fallback.className = 'template-avatar-fallback';
@@ -399,6 +433,13 @@
       islander.name = islander.name.trim();
       islander.family = TYPE_TO_FAMILY[islander.type];
       setUniqueId(islander, 'm', islanderIds);
+      if (typeof islander.miiShareUrl !== 'string') islander.miiShareUrl = '';
+      islander.miiShareUrl = islander.miiShareUrl.trim();
+      if (islander.miiShareUrl) {
+        var miiShare = parseTomodachiShareMiiUrl(islander.miiShareUrl);
+        if (!miiShare) throw new Error('Resident ' + (index + 1) + ' has an invalid Tomodachi Share Mii URL.');
+        islander.miiShareUrl = miiShare.value;
+      }
       delete islander.level;
     });
 
@@ -1894,6 +1935,7 @@
       select.appendChild(opt);
     });
     $('residentAddName').value = '';
+    $('residentAddMiiShareUrl').value = '';
     $('residentAddError').hidden = true;
     $('residentAddForm').hidden = false;
     placeResidentForm();
@@ -1925,6 +1967,7 @@
       select.appendChild(group);
     });
     $('residentAddName').value = islander.name;
+    $('residentAddMiiShareUrl').value = islander.miiShareUrl || '';
     $('residentAddSubmit').textContent = 'Save';
     $('residentAddError').hidden = true;
     $('residentAddForm').hidden = false;
@@ -1949,12 +1992,21 @@
     e.preventDefault();
     var name = $('residentAddName').value.trim();
     var type = $('residentAddPersonality').value;
+    var miiShareInput = $('residentAddMiiShareUrl').value.trim();
     if (!name || !type) {
       $('residentAddError').textContent = !name ? 'Give the islander a name.' : 'Choose a personality.';
       $('residentAddError').hidden = false;
       if (!name) $('residentAddName').focus(); else $('residentAddPersonality').focus();
       return;
     }
+    var miiShare = miiShareInput ? parseTomodachiShareMiiUrl(miiShareInput) : null;
+    if (miiShareInput && !miiShare) {
+      $('residentAddError').textContent = 'Use a Tomodachi Share Mii page URL or its direct Mii image URL.';
+      $('residentAddError').hidden = false;
+      $('residentAddMiiShareUrl').focus();
+      return;
+    }
+    var miiShareUrl = miiShare ? miiShare.value : '';
     $('residentAddError').hidden = true;
     if (editingResidentId) {
       var existing = islanderById(editingResidentId);
@@ -1962,9 +2014,10 @@
         existing.name = name;
         existing.type = type;
         existing.family = TYPE_TO_FAMILY[type];
+        existing.miiShareUrl = miiShareUrl;
       }
     } else {
-      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type] });
+      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], miiShareUrl: miiShareUrl });
     }
     save();
     closeResidentAddForm();
@@ -1972,6 +2025,7 @@
   });
   $('residentAddName').addEventListener('input', function () { $('residentAddError').hidden = true; });
   $('residentAddPersonality').addEventListener('change', function () { $('residentAddError').hidden = true; });
+  $('residentAddMiiShareUrl').addEventListener('input', function () { $('residentAddError').hidden = true; });
 
   /* ---------- Party management ---------- */
 
@@ -2118,19 +2172,52 @@
     $('partyPolicy').value = party ? party.policy : '';
     var members = $('partyMembers');
     members.innerHTML = '';
-    state.islanders.forEach(function (isl) {
-      var label = document.createElement('label');
-      label.className = 'member-check';
-      var box = document.createElement('input');
-      box.type = 'checkbox';
-      box.value = isl.id;
-      if (party && (party.memberIds || []).indexOf(isl.id) !== -1) box.checked = true;
-      var text = document.createElement('span');
-      text.textContent = isl.name;
-      label.appendChild(box);
-      label.appendChild(text);
-      members.appendChild(label);
+    var hasResidents = false;
+    Object.keys(PERSONALITIES).forEach(function (family) {
+      var residents = state.islanders.filter(function (islander) { return islander.family === family; });
+      if (residents.length === 0) return;
+      hasResidents = true;
+      var group = document.createElement('section');
+      group.className = 'member-family-group';
+      group.dataset.family = family;
+      var heading = document.createElement('div');
+      heading.className = 'member-family-heading';
+      var familyName = document.createElement('h4');
+      familyName.className = 'member-family-title';
+      familyName.textContent = family;
+      var count = document.createElement('span');
+      count.textContent = residents.length + (residents.length === 1 ? ' resident' : ' residents');
+      heading.appendChild(familyName);
+      heading.appendChild(count);
+      group.appendChild(heading);
+      var options = document.createElement('div');
+      options.className = 'member-family-options';
+      residents.forEach(function (islander) {
+        var label = document.createElement('label');
+        label.className = 'member-check';
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = islander.id;
+        if (party && (party.memberIds || []).indexOf(islander.id) !== -1) box.checked = true;
+        var text = document.createElement('span');
+        text.className = 'member-check-copy';
+        var residentName = document.createElement('strong');
+        residentName.className = 'member-check-name';
+        residentName.textContent = islander.name;
+        var personality = document.createElement('span');
+        personality.className = 'member-check-personality';
+        personality.textContent = islander.type;
+        text.appendChild(residentName);
+        text.appendChild(personality);
+        label.appendChild(box);
+        label.appendChild(createTemplateAvatar(islander, 'small'));
+        label.appendChild(text);
+        options.appendChild(label);
+      });
+      group.appendChild(options);
+      members.appendChild(group);
     });
+    if (!hasResidents) members.textContent = 'Add islanders first to choose party members.';
     syncLeaderMember();
 
     /* Swing: one slider per other party, -2 to +2, default neutral.

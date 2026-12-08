@@ -1598,13 +1598,31 @@ body {
 #partyList .party-form { margin-top: 0; margin-bottom: 12px; }
 .party-form h3 { margin: 0; font-size: 1.15rem; }
 .member-checklist {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 16px;
+}
+.member-family-group { display: grid; width: 100%; min-width: 0; gap: 8px; }
+.member-family-heading { display: flex; align-items: baseline; gap: 8px; }
+.member-family-title { margin: 0; font-size: 0.95rem; }
+.member-family-heading > span { color: var(--muted); font-size: 0.8rem; }
+.member-family-group[data-family="Confident"] .member-family-title { color: var(--family-confident); }
+.member-family-group[data-family="Energetic"] .member-family-title { color: var(--family-energetic); }
+.member-family-group[data-family="Easy-going"] .member-family-title { color: var(--family-easy-going); }
+.member-family-group[data-family="Reserved"] .member-family-title { color: var(--family-reserved); }
+.member-family-options {
   display: grid;
+  width: 100%;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
 .member-check {
   display: flex;
   align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   gap: 8px;
   padding: 8px 10px;
   border: 1px solid var(--line-soft);
@@ -1613,6 +1631,13 @@ body {
   cursor: pointer;
 }
 .member-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
+.member-check .template-avatar { width: 38px; height: 38px; }
+.member-check-copy { display: flex; flex-direction: column; min-width: 0; }
+.member-check-name { overflow-wrap: anywhere; }
+.member-check-personality { color: var(--muted); font-size: 0.8rem; }
+@media (max-width: 600px) {
+  .member-family-options { grid-template-columns: 1fr; }
+}
 
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
