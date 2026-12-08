@@ -99,6 +99,8 @@
 /* ---------- Pages and headings ---------- */
 /* One wizard page at a time, with a short fade-up on entry. */
 .onboarding-page { animation: onboarding-in 0.3s ease; }
+.main-page:not([hidden]),
+.page:not([hidden]) { animation: onboarding-in 0.3s ease; }
 @keyframes onboarding-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -366,7 +368,10 @@ body {
 }
 
 /* Sidebar buttons use the beta's 12px radius, not the shared pill. */
-.sidebar .btn { border-radius: 12px; }
+.sidebar .btn {
+  border: 3px solid var(--line-soft);
+  border-radius: 12px;
+}
 
 /* ---------- Main page ---------- */
 .main-page {
@@ -578,22 +583,26 @@ body {
    for words instead of numbers. The heading needs a gap above the
    control: the shared .sidebar-title has margin 0, so without this
    the heading sits right on the control's top edge. */
+.sidebar-appearance {
+  margin-top: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+}
 .sidebar-appearance .sidebar-title { margin-bottom: 8px; }
 .sidebar-credits {
-  /* Keep the solid ring inside the sidebar's scrollport, which clips
-     shadows at its left and right edges. */
   margin: 0 4px;
-  padding: 12px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--card);
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  background: transparent;
   color: var(--muted);
   font-size: 0.8rem;
 }
 .sidebar-credits-title { margin: 8px 0 0; color: var(--ink); font-weight: 700; }
 .sidebar-credits-note { margin: 4px 0 0; font-size: 0.75rem; line-height: 1.35; }
-.sidebar-credits-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
-.sidebar-credits-links .credit-link { min-height: 32px; height: 32px; gap: 4px; padding: 0 8px; border-width: 1px; border-radius: 12px; font-size: 0.78rem; box-shadow: none; }
+.sidebar-credits-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.sidebar-credits-links .credit-link { width: 100%; min-height: 32px; height: 32px; gap: 4px; justify-content: center; padding: 0 8px; border-width: 1px; border-radius: 12px; font-size: 0.78rem; box-shadow: none; }
 .sidebar-credits-links .icon { width: 15px; height: 15px; }
 /* Clear data sits on its own row under Save and Load, full width,
    with its warning below it. The save row wraps so the confirm
@@ -1312,6 +1321,8 @@ body {
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .onboarding-page { animation: none; }
+  .main-page:not([hidden]),
+  .page:not([hidden]) { animation: none; }
   .onboarding-progress-fill { transition: none; }
   .candidate-segment span { transition: none; }
   .appearance-segment span { transition: none; }
@@ -1341,7 +1352,8 @@ body {
     max-width: 1800px;
     min-height: calc(100vh - 48px);
     margin: 24px auto;
-    padding: 20px;
+    padding: 0;
+    gap: 0;
     /* Near-white panel with the same soft green glow layered
        over it, so it stays visible inside the panel. */
     background:
@@ -1356,9 +1368,7 @@ body {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    /* Drop the shared main padding on desktop, or the content sits
-       lower than the sidebar at the top and higher at the bottom. */
-    padding: 0;
+    padding: 20px;
   }
 
   /* Main page and subpages fill the right column. They are
@@ -1372,11 +1382,24 @@ body {
     padding: 0;
   }
 
-  /* The sidebar reads as its own pane against the main content. */
+  /* Dock the sidebar to the shell edge instead of presenting it as
+     a separate floating pane. */
   .sidebar {
-    max-height: none;
-    padding: 16px;
-    border-radius: 16px;
+    position: sticky;
+    top: 24px;
+    align-self: start;
+    height: calc(100vh - 48px);
+    max-height: calc(100vh - 48px);
+    margin: 0;
+    padding: 20px;
+    overflow-y: auto;
+    border-right: 1px solid var(--line-soft);
+    border-radius: 24px 0 0 24px;
+    scrollbar-width: thin;
+  }
+
+  .onboarding {
+    padding: 16px 0 32px;
   }
 
   /* Use a distinct charcoal surface for the shell in dark mode. */
@@ -1413,8 +1436,7 @@ body {
 .party-form,
 .resident-add-form,
 .new-election-form,
-.member-check,
-.sidebar-credits {
+.member-check {
   border: 0;
   box-shadow: var(--solid-ring);
 }
