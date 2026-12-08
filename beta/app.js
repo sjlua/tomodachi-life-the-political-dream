@@ -1873,6 +1873,8 @@
         party.leaderId = leaderSelect.value;
         refreshVotesAfterLeaderChange();
         save();
+        /* Re-render so the card header picks up the new leader name. */
+        renderParties();
       });
       leaderField.appendChild(leaderLabel);
       leaderField.appendChild(leaderSelect);
