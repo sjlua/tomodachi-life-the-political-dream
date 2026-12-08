@@ -282,6 +282,8 @@
       if (typeof party.slogan !== 'string') party.slogan = '';
       if (typeof party.policy !== 'string') party.policy = '';
       if (!Array.isArray(party.memberIds)) party.memberIds = [];
+      /* The leader is always a member. */
+      if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
       if (typeof party.colour !== 'string' || !party.colour) party.colour = DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
     });
     state.elections.forEach(function (election) {
@@ -305,6 +307,7 @@
         if (typeof p.policy !== 'string') p.policy = '';
         if (typeof p.leaderId !== 'string') p.leaderId = '';
         if (!Array.isArray(p.memberIds)) p.memberIds = [];
+        if (p.leaderId && p.memberIds.indexOf(p.leaderId) === -1) p.memberIds.push(p.leaderId);
         if (typeof p.colour !== 'string' || !p.colour) {
           var linked = p.partyId ? partyById(p.partyId) : null;
           p.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
@@ -1674,6 +1677,24 @@
     save();
   }
 
+  /* The leader is always a member, so their box is checked and locked
+     while they lead. Anyone who stops leading keeps their member tick
+     and the box unlocks, so they stay a member unless unchecked. */
+  function syncLeaderMember() {
+    var leaderId = $('partyLeader').value;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#partyMembers input[type="checkbox"]'),
+      function (box) {
+        if (leaderId && box.value === leaderId) {
+          box.checked = true;
+          box.disabled = true;
+        } else {
+          box.disabled = false;
+        }
+      }
+    );
+  }
+
   function openPartyForm(partyId) {
     editingPartyId = partyId || null;
     var party = partyId ? partyById(partyId) : null;
@@ -1712,6 +1733,7 @@
       label.appendChild(text);
       members.appendChild(label);
     });
+    syncLeaderMember();
     $('partyFormError').hidden = true;
     $('deletePartyConfirm').hidden = true;
     $('partyDeleteZone').hidden = !party;
@@ -1786,6 +1808,8 @@
       document.querySelectorAll('#partyMembers input[type="checkbox"]:checked'),
       function (box) { return box.value; }
     );
+    /* The leader is always a member, even if the box state is stale. */
+    if (leaderId && memberIds.indexOf(leaderId) === -1) memberIds.push(leaderId);
     if (!name || !leaderId) {
       $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a leader.';
       $('partyFormError').hidden = false;
@@ -1818,7 +1842,7 @@
     renderPartyPage();
   });
   $('partyName').addEventListener('input', function () { $('partyFormError').hidden = true; });
-  $('partyLeader').addEventListener('change', function () { $('partyFormError').hidden = true; });
+  $('partyLeader').addEventListener('change', function () { $('partyFormError').hidden = true; syncLeaderMember(); });
   $('partyColour').addEventListener('input', function () { $('partyColourValue').textContent = $('partyColour').value; });
 
   /* ---------- Election management ---------- */
