@@ -147,18 +147,35 @@
     return lum > 0.179 ? '#1c1c1c' : '#ffffff';
   }
 
-  /* A light tint of a party colour, for the first-preference bars:
-     mix the colour with white so dark text stays readable on it. */
-  function tintColour(colour, whiteMix) {
+  /* Blend party colours into the active theme's surface so their
+     overlaid text remains legible in both light and dark modes. */
+  function tintColour(colour, lightMix) {
     var c = (colour || '').replace('#', '');
     if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
     var r = parseInt(c.substr(0, 2), 16);
     var g = parseInt(c.substr(2, 2), 16);
     var b = parseInt(c.substr(4, 2), 16);
     if (isNaN(r) || isNaN(g) || isNaN(b)) return '#eef2ee';
-    function mix(v) { return Math.round(v + (255 - v) * whiteMix); }
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var target = dark ? 0 : 255;
+    var amount = dark ? 0.55 : lightMix;
+    function mix(v) { return Math.round(v + (target - v) * amount); }
     function hex(v) { var h = v.toString(16); return h.length === 1 ? '0' + h : h; }
     return '#' + hex(mix(r)) + hex(mix(g)) + hex(mix(b));
+  }
+
+  function refreshTintedSurfaces() {
+    Array.prototype.forEach.call(document.querySelectorAll('.fp-bar[data-party-colour], .party-card[data-party-colour]'), function (el) {
+      var colour = el.dataset.partyColour;
+      if (el.classList.contains('fp-bar')) {
+        el.style.background = tintColour(colour, 0.85);
+      } else {
+        var toggle = el.querySelector('.party-card-toggle');
+        el.style.background = toggle && toggle.getAttribute('aria-expanded') === 'true'
+          ? ''
+          : tintColour(colour, 0.85);
+      }
+    });
   }
 
   /* The party that won an election: the slot whose leader is the winner. */
@@ -1039,10 +1056,11 @@
       var swing = swingFor(id);
       var row = document.createElement('div');
       row.className = 'fp-row';
-      /* The bar fills to the vote share, in a light tint of the party
-         colour, with a solid stripe of the full colour at the left. */
+      /* The bar fills to the vote share in a theme-matched party tint,
+         with a solid stripe of the full colour at the left. */
       var bar = document.createElement('div');
       bar.className = 'fp-bar';
+      bar.dataset.partyColour = colour;
       bar.style.width = Math.max(share, 0) + '%';
       bar.style.background = tintColour(colour, 0.85);
       bar.style.borderLeftColor = colour;
@@ -2242,10 +2260,11 @@
       card.className = 'party-card';
       /* Collapsible by default: the header shows the slot and its
          leader, and the fields hide until it is opened. A collapsed
-         card carries a light tint of its party colour, so the party
+         card carries a theme-matched tint of its party colour, so the party
          is recognisable even before it is opened. */
       var isOpen = !!expandedPartySlots[i];
-      if (!isOpen) card.style.background = tintColour(partyColour(party), 0.85);
+      card.dataset.partyColour = partyColour(party);
+      if (!isOpen) card.style.background = tintColour(card.dataset.partyColour, 0.85);
       var toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'party-card-toggle';
@@ -3339,6 +3358,7 @@
   function applyTheme(mode) {
     var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    refreshTintedSurfaces();
   }
 
   function storedTheme() {

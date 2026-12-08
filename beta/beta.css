@@ -48,8 +48,12 @@
   --family-reserved: #5fd6a0;
   --green-ink: #8fd694;
   --row-grey: #2b2b2b;
+  --cream: #202020;
+  --cream-dark: #363636;
   --sidebar-surface: #2b2b2b;
   --shell-surface: #2b2b2b;
+  --line-soft: #444444;
+  --line-input: #555555;
   /* In dark mode the solid ring is light, so it reads on dark cards. */
   --solid-ring: 0 0 0 3px rgba(255, 255, 255, 0.35);
   --solid-ring-strong: 0 0 0 2px rgba(255, 255, 255, 0.45);
