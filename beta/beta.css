@@ -357,15 +357,38 @@ body {
 /* Current leader sub-card, shown once an election has been run.
    MNN branded: the studio blue with white text, like the broadcast
    masthead. White on #1565c0 is 5.75:1, above WCAG AA. */
+/* The Current leader card is a button: tapping it opens the results
+   of the election that was won. The MNN badge marks it as MNN
+   branding, so the studio blue is not mistaken for a party colour. */
 .leader-card {
+  position: relative;
+  display: block;
+  width: 100%;
   margin-top: 16px;
   padding: 12px 16px;
   background: #1565c0;
   border: 1px solid #1565c0;
   border-radius: 12px;
   color: #fff;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  appearance: none;
+}
+.leader-badge {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  padding: 2px 6px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff;
 }
 .leader-label {
+  display: block;
   margin: 0 0 2px;
   color: #fff;
   font-size: 0.8rem;
@@ -374,13 +397,14 @@ body {
   text-transform: uppercase;
 }
 .leader-name {
+  display: block;
   margin: 0;
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
   font-size: 1.25rem;
   font-weight: 700;
   color: #fff;
 }
-.leader-detail { margin: 2px 0 0; color: #fff; font-size: 0.9rem; }
+.leader-detail { display: block; margin: 2px 0 0; color: #fff; font-size: 0.9rem; }
 
 /* Party colour picker: a colour chip plus its hex value. The chip is
    the shared 24px chip inside the 48px field, not a 48px swatch:
@@ -877,6 +901,7 @@ body {
   font-weight: 800;
   font-size: 0.95rem;
 }
+.fp-head-candidate { flex: 1 1 auto; text-align: left; }
 .fp-head-vote { min-width: 64px; text-align: right; }
 .fp-head-swing { min-width: 64px; text-align: right; }
 .fp-list { display: grid; gap: 8px; }
@@ -1156,8 +1181,7 @@ body {
 .party-form,
 .resident-add-form,
 .new-election-form,
-.family-group,
-.resident-card {
+.member-check {
   border: 0;
   box-shadow: var(--solid-ring);
 }
