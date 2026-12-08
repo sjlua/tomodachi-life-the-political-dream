@@ -707,42 +707,93 @@ body {
   cursor: pointer;
 }
 
-/* ---------- Results page ---------- */
-.results-winner {
-  padding: 20px;
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  margin-bottom: 12px;
+/* ---------- Results page: MNN broadcast ---------- */
+/* The studio masthead: bright MNN blue, white Mii News wordmark with
+   the MNN bug, and the count date and time as the broadcast clock.
+   White on #1565c0 is 5.75:1, above WCAG AA. */
+.mnn-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: #1565c0;
+  color: #fff;
+  border-radius: 16px 16px 0 0;
+  padding: 14px 16px;
 }
-.results-elected {
-  margin: 0 0 4px;
-  font-size: 0.8rem;
+.mnn-bug { display: flex; align-items: baseline; gap: 8px; }
+.mnn-bug-name {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+}
+.mnn-bug-net {
+  padding: 2px 6px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #fff;
+}
+.mnn-clock { font-size: 0.85rem; font-weight: 700; color: #fff; text-align: right; }
+/* The red breaking banner under the masthead. White on #c62828 is
+   5.62:1, above WCAG AA. */
+.mnn-breaking {
+  background: #c62828;
+  color: #fff;
+  border-radius: 0 0 16px 16px;
+  padding: 8px 16px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.results-winner-name {
-  /* Undo the main site's global h2 pill, as for .page-title. */
-  align-self: auto;
-  display: block;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  border-radius: 0;
-  margin: 0;
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-size: 1.9rem;
-  font-weight: 700;
-  line-height: 1.15;
+/* Top story: the winner as the headline, with a lede written from
+   the count. */
+.mnn-story {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 16px;
+  margin-bottom: 12px;
 }
-.results-winner-detail { margin: 6px 0 0; font-size: 0.95rem; }
-/* The banner sets its ink inline from the winning party's colour.
-   Every line inherits it: Pico sets a colour on p and h2 elements,
-   which would otherwise beat the inherited ink and leave dark text
-   on a dark party colour. */
-.results-winner .results-elected,
-.results-winner .results-winner-name,
-.results-winner .results-winner-detail { color: inherit; }
+.mnn-headline {
+  margin: 0 0 8px;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.6rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.mnn-standfirst { margin: 0; font-size: 1rem; line-height: 1.5; }
+.mnn-story-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.mnn-reactions-intro { margin: 0 0 12px; color: var(--muted); font-size: 0.95rem; }
+.mnn-reactions { display: grid; gap: 8px; }
+.mnn-reaction {
+  padding: 12px;
+  background: var(--cream-dark);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.mnn-reaction-name { margin: 0 0 2px; font-weight: 800; }
+.mnn-reaction-text { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.mnn-signoff {
+  margin: 4px 0 12px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-style: italic;
+}
 .results-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
