@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=42">
+  <link rel="stylesheet" href="beta.css?v=43">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -159,12 +159,12 @@
         <p class="onboarding-sub">Add the Miis who live on your island. You need at least as many islanders as candidates.</p>
         <form id="islanderForm" class="islander-form">
           <div class="field">
-            <label for="islanderName">Name</label>
+            <label for="islanderName">Name <span class="required-star" aria-hidden="true">*</span></label>
             <input type="text" id="islanderName" placeholder="e.g. Josef" autocomplete="off" maxlength="60">
           </div>
           <div class="islander-form-row">
             <div class="field">
-              <label for="islanderPersonality">Personality</label>
+              <label for="islanderPersonality">Personality <span class="required-star" aria-hidden="true">*</span></label>
               <select id="islanderPersonality">
                 <option value="">Choose a personality</option>
               </select>
@@ -267,12 +267,12 @@
       <form id="residentAddForm" class="resident-add-form" hidden>
         <h3 id="residentAddTitle">Add islander</h3>
         <div class="field">
-          <label for="residentAddName">Name</label>
+          <label for="residentAddName">Name <span class="required-star" aria-hidden="true">*</span></label>
           <input type="text" id="residentAddName" maxlength="60" autocomplete="off">
         </div>
         <div class="islander-form-row">
           <div class="field">
-            <label for="residentAddPersonality">Personality</label>
+            <label for="residentAddPersonality">Personality <span class="required-star" aria-hidden="true">*</span></label>
             <select id="residentAddPersonality"></select>
           </div>
           <div class="field">
@@ -328,6 +328,11 @@
           <legend>Members</legend>
           <p class="field-hint">The leader is always a member. Members always put their own party first when it runs in an election.</p>
           <div id="partyMembers" class="member-checklist"></div>
+        </fieldset>
+        <fieldset class="field">
+          <legend>Swing</legend>
+          <p class="field-hint">How this party leans towards the other parties in further preferences. This nudges generated votes, it does not guarantee them.</p>
+          <div id="partySwing" class="swing-list"></div>
         </fieldset>
         <p class="field-error" id="partyFormError" hidden></p>
         <div class="form-actions">

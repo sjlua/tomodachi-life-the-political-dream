@@ -1328,3 +1328,15 @@ textarea,
   border-color: transparent;
   box-shadow: var(--solid-ring-strong);
 }
+
+/* A red asterisk marks the fields that must be filled in. Only name
+   and personality are necessary for an islander; level is optional. */
+.required-star { color: #c62828; }
+
+/* Party swing rows: the other party's name, a favourability slider,
+   and the word for the current value. */
+.swing-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 180px) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-soft); }
+.swing-row:last-child { border-bottom: 0; }
+.swing-row label { margin: 0; font-weight: 600; }
+.swing-row input[type="range"] { margin: 0; }
+.swing-value { font-size: 0.9rem; color: var(--muted); min-width: 110px; text-align: right; }
