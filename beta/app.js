@@ -687,6 +687,10 @@
     tableCard.appendChild(tableTitle);
     var fpHead = document.createElement('div');
     fpHead.className = 'fp-head';
+    var fpHeadCandidate = document.createElement('span');
+    fpHeadCandidate.className = 'fp-head-candidate';
+    fpHeadCandidate.textContent = 'Candidate';
+    fpHead.appendChild(fpHeadCandidate);
     var fpHeadVote = document.createElement('span');
     fpHeadVote.className = 'fp-head-vote';
     fpHeadVote.textContent = 'Vote';
@@ -1141,16 +1145,32 @@
     if (leader) {
       leaderCard.hidden = false;
       var winner = leader.islander;
-      $('leaderName').textContent = winner ? winner.name : leader.election.winnerName;
-      /* Only the key details: the title and the election name. The
-         card itself is MNN branded in CSS. */
-      $('leaderDetail').textContent = leader.election.winnerTitle + ' · ' + leader.election.name;
+      var winnerName = winner ? winner.name : leader.election.winnerName;
+      /* The main line is the title and the winner, and the detail
+         line is the winning party and the election name. The MNN
+         badge on the card marks it as MNN branding, so the blue is
+         not mistaken for a party colour. */
+      $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
+      var winParty = winningPartyOf(leader.election);
+      var partyName = '';
+      if (winParty) {
+        partyName = winParty.name || '';
+        if (!partyName && winParty.partyId) {
+          var linked = partyById(winParty.partyId);
+          if (linked) partyName = linked.name;
+        }
+      }
+      $('leaderDetail').textContent = (partyName ? partyName + ' - ' : '') + leader.election.name;
       leaderCard.style.background = '';
       leaderCard.style.borderColor = '';
       leaderCard.style.color = '';
       leaderCard.classList.remove('has-colour');
+      /* The whole card opens the results of the election that was won. */
+      leaderCard.setAttribute('aria-label', 'See results for ' + leader.election.name);
+      leaderCard.onclick = function () { showResultsPage(leader.election.id); };
     } else {
       leaderCard.hidden = true;
+      leaderCard.onclick = null;
     }
 
     renderElections();
@@ -1739,8 +1759,11 @@
       var card = document.createElement('div');
       card.className = 'party-card';
       /* Collapsible by default: the header shows the slot and its
-         leader, and the fields hide until it is opened. */
+         leader, and the fields hide until it is opened. A collapsed
+         card carries a light tint of its party colour, so the party
+         is recognisable even before it is opened. */
       var isOpen = !!expandedPartySlots[i];
+      if (!isOpen) card.style.background = tintColour(partyColour(party), 0.85);
       var toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'party-card-toggle';
