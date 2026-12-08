@@ -45,7 +45,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
   var editingElectionId = null;
   var electionEditMode = false;
   var editingPartyId = null;
@@ -174,28 +174,46 @@
 
   /* ---------- Storage ---------- */
 
+  var dataStatusTimer = null;
+  function setDataStatus(message, isError) {
+    var status = $('dataStatus');
+    status.textContent = message;
+    status.className = 'data-status' + (isError ? ' is-error' : '');
+    status.hidden = !message;
+    if (dataStatusTimer) clearTimeout(dataStatusTimer);
+    if (message) {
+      dataStatusTimer = setTimeout(function () { status.hidden = true; }, 6000);
+    }
+  }
+
   function loadSaved() {
+    var raw;
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return null;
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {
+      setDataStatus('Browser storage is unavailable. Use Save data to download a backup.', true);
+      return null;
+    }
+    if (!raw) return null;
+    try {
       var data = JSON.parse(raw);
-      if (!data || typeof data !== 'object') return null;
-      if (typeof data.islandName !== 'string') data.islandName = '';
-      if (!Array.isArray(data.islanders)) data.islanders = [];
-      if (!Array.isArray(data.parties)) data.parties = [];
-      if (!Array.isArray(data.elections)) data.elections = [];
-      if (typeof data.createdAt !== 'number') data.createdAt = null;
-      if (typeof data.activeElectionId !== 'string') data.activeElectionId = null;
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Saved data must be a JSON object.');
       return data;
     } catch (e) {
+      setDataStatus('Saved data could not be read: ' + e.message, true);
       return null;
     }
   }
 
   function save() {
     try {
+      normaliseState();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (e) { /* private mode: the wizard still works, it just is not saved */ }
+      return true;
+    } catch (e) {
+      setDataStatus('Changes could not be saved in this browser: ' + e.message, true);
+      return false;
+    }
   }
 
   /* ---------- Elections ---------- */
@@ -271,60 +289,178 @@
   /* Make sure the state has a first-used date and a valid active
      election. Used after loading a save and on Finish. */
   function normaliseState() {
-    if (!Array.isArray(state.elections)) state.elections = [];
-    if (!state.createdAt) state.createdAt = Date.now();
-    /* Islanders get a stable id so twin names and party leaders stay
-       distinct. Older saves have no ids; give them one now. */
-    state.islanders.forEach(function (isl) {
-      if (!isl.id) isl.id = uid('m');
-      delete isl.level;
+    function isRecord(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+    function ensureArray(record, key, label) {
+      if (typeof record[key] === 'undefined' || record[key] === null) record[key] = [];
+      if (!Array.isArray(record[key])) throw new Error(label + ' must be a list.');
+      return record[key];
+    }
+    function setUniqueId(record, prefix, seen) {
+      if (typeof record.id !== 'string' || !record.id || seen[record.id]) record.id = uid(prefix);
+      seen[record.id] = true;
+    }
+    function validColour(colour) {
+      return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour);
+    }
+
+    if (!isRecord(state)) throw new Error('The data file must contain a JSON object.');
+    if (Number(state.formatVersion) > 1) throw new Error('This data file was made by a newer version of the app.');
+    state.formatVersion = 1;
+    if (typeof state.islandName !== 'string') state.islandName = '';
+    if (typeof state.createdAt !== 'number' || !isFinite(state.createdAt) || state.createdAt <= 0) state.createdAt = Date.now();
+    if (typeof state.activeElectionId !== 'string') state.activeElectionId = null;
+    ensureArray(state, 'islanders', 'Islanders');
+    ensureArray(state, 'parties', 'Parties');
+    ensureArray(state, 'elections', 'Elections');
+
+    var islanderIds = Object.create(null);
+    state.islanders.forEach(function (islander, index) {
+      if (!isRecord(islander)) throw new Error('Resident ' + (index + 1) + ' must be an object.');
+      if (typeof islander.name !== 'string' || !islander.name.trim()) {
+        throw new Error('Resident ' + (index + 1) + ' needs a name.');
+      }
+      if (typeof islander.type !== 'string' || !TYPE_TO_FAMILY[islander.type]) {
+        throw new Error('Resident ' + (index + 1) + ' needs a valid personality.');
+      }
+      islander.name = islander.name.trim();
+      islander.family = TYPE_TO_FAMILY[islander.type];
+      setUniqueId(islander, 'm', islanderIds);
+      delete islander.level;
     });
-    if (!Array.isArray(state.parties)) state.parties = [];
-    state.parties.forEach(function (party, idx) {
-      if (!party.id) party.id = uid('p');
+
+    var partyIds = Object.create(null);
+    state.parties.forEach(function (party, index) {
+      if (!isRecord(party)) throw new Error('Party ' + (index + 1) + ' must be an object.');
+      setUniqueId(party, 'p', partyIds);
       if (typeof party.name !== 'string') party.name = '';
-      if (typeof party.leaderId !== 'string') party.leaderId = '';
+      if (typeof party.leaderId !== 'string' || !islanderIds[party.leaderId]) party.leaderId = '';
       if (typeof party.slogan !== 'string') party.slogan = '';
       if (typeof party.policy !== 'string') party.policy = '';
-      if (!Array.isArray(party.memberIds)) party.memberIds = [];
-      /* The leader is always a member. */
-      if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
-      if (!party.swing || typeof party.swing !== 'object') party.swing = {};
-      if (typeof party.colour !== 'string' || !party.colour) party.colour = DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
-    });
-    state.elections.forEach(function (election) {
-      if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = DEFAULT_CANDIDATE_COUNT;
-      if (!Array.isArray(election.parties)) election.parties = [];
-      while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
-      }
-      if (election.parties.length > election.candidateCount) {
-        election.parties.length = election.candidateCount;
-      }
-      election.parties.forEach(function (p, idx) {
-        if (typeof p.partyId !== 'string') p.partyId = '';
-        if (typeof p.name !== 'string') p.name = '';
-        if (!p.name && p.partyId) {
-          /* Older saves have no slot name; prefill it from the linked
-             party so the election screen shows it. */
-          var linkedName = partyById(p.partyId);
-          if (linkedName) p.name = linkedName.name;
-        }
-        if (typeof p.slogan !== 'string') p.slogan = '';
-        if (typeof p.policy !== 'string') p.policy = '';
-        if (typeof p.leaderId !== 'string') p.leaderId = '';
-        if (!Array.isArray(p.memberIds)) p.memberIds = [];
-        if (p.leaderId && p.memberIds.indexOf(p.leaderId) === -1) p.memberIds.push(p.leaderId);
-        if (!p.swing || typeof p.swing !== 'object') p.swing = {};
-        if (typeof p.colour !== 'string' || !p.colour) {
-          var linked = p.partyId ? partyById(p.partyId) : null;
-          p.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
-        }
+      ensureArray(party, 'memberIds', 'Party members');
+      party.memberIds = party.memberIds.filter(function (id, memberIndex, members) {
+        return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
       });
-      if (election.voteMode !== 'manual') election.voteMode = 'auto';
-      if (!election.votes || typeof election.votes !== 'object') election.votes = {};
-      if (!election.tieBreaks || typeof election.tieBreaks !== 'object') election.tieBreaks = {};
+      if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
+      if (!isRecord(party.swing)) party.swing = {};
+      if (!validColour(party.colour)) party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+    });
+
+    state.parties.forEach(function (party) {
+      var swing = {};
+      Object.keys(party.swing).forEach(function (targetId) {
+        if (!partyIds[targetId]) return;
+        var value = Number(party.swing[targetId]);
+        if (!isFinite(value)) return;
+        swing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
+      });
+      party.swing = swing;
+    });
+
+    var electionIds = Object.create(null);
+    state.elections.forEach(function (election, electionIndex) {
+      if (!isRecord(election)) throw new Error('Election ' + (electionIndex + 1) + ' must be an object.');
+      setUniqueId(election, 'e', electionIds);
+      if (typeof election.name !== 'string' || !election.name.trim()) election.name = 'Election ' + (electionIndex + 1);
+      if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = DEFAULT_CANDIDATE_COUNT;
+      if (typeof election.createdAt !== 'number' || !isFinite(election.createdAt) || election.createdAt <= 0) election.createdAt = state.createdAt;
+      if (typeof election.countedAt !== 'number' || !isFinite(election.countedAt) || election.countedAt <= 0) election.countedAt = null;
       if (typeof election.winnerTitle !== 'string' || !election.winnerTitle) election.winnerTitle = 'Mayor';
+      if (typeof election.voteMode !== 'string' || (election.voteMode !== 'manual' && election.voteMode !== 'auto')) election.voteMode = 'auto';
+      ensureArray(election, 'parties', 'Election parties');
+      while (election.parties.length < election.candidateCount) {
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', swing: {} });
+      }
+      if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
+
+      var candidateIds = [];
+      var usedPartyIds = Object.create(null);
+      var usedLeaderIds = Object.create(null);
+      election.parties.forEach(function (slot, index) {
+        if (!isRecord(slot)) throw new Error('Party slot ' + (index + 1) + ' in ' + election.name + ' must be an object.');
+        if (typeof slot.partyId !== 'string' || !partyIds[slot.partyId] || usedPartyIds[slot.partyId]) slot.partyId = '';
+        if (slot.partyId) usedPartyIds[slot.partyId] = true;
+        if (typeof slot.name !== 'string') slot.name = '';
+        if (!slot.name && slot.partyId) {
+          var linkedName = partyById(slot.partyId);
+          if (linkedName) slot.name = linkedName.name;
+        }
+        if (typeof slot.slogan !== 'string') slot.slogan = '';
+        if (typeof slot.policy !== 'string') slot.policy = '';
+        if (typeof slot.leaderId !== 'string' || !islanderIds[slot.leaderId] || usedLeaderIds[slot.leaderId]) slot.leaderId = '';
+        if (slot.leaderId) {
+          usedLeaderIds[slot.leaderId] = true;
+          candidateIds.push(slot.leaderId);
+        }
+        ensureArray(slot, 'memberIds', 'Election party members');
+        slot.memberIds = slot.memberIds.filter(function (id, memberIndex, members) {
+          return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
+        });
+        if (slot.leaderId && slot.memberIds.indexOf(slot.leaderId) === -1) slot.memberIds.push(slot.leaderId);
+        if (!isRecord(slot.swing)) slot.swing = {};
+        var slotSwing = {};
+        Object.keys(slot.swing).forEach(function (targetId) {
+          if (!partyIds[targetId]) return;
+          var value = Number(slot.swing[targetId]);
+          if (!isFinite(value)) return;
+          slotSwing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
+        });
+        slot.swing = slotSwing;
+        var linked = slot.partyId ? partyById(slot.partyId) : null;
+        if (!validColour(slot.colour)) slot.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+        if (typeof slot.isDraft !== 'boolean') {
+          slot.isDraft = !slot.partyId && !!(slot.name || slot.leaderId || slot.slogan || slot.policy || slot.memberIds.length);
+        }
+        if (slot.partyId) slot.isDraft = false;
+      });
+
+      if (!isRecord(election.votes)) election.votes = {};
+      var normalizedVotes = {};
+      Object.keys(election.votes).forEach(function (voterId) {
+        if (!islanderIds[voterId] || !Array.isArray(election.votes[voterId])) return;
+        normalizedVotes[voterId] = election.votes[voterId].slice(0, election.candidateCount).map(function (id) {
+          return typeof id === 'string' && candidateIds.indexOf(id) !== -1 ? id : '';
+        });
+      });
+      election.votes = normalizedVotes;
+      if (!isRecord(election.tieBreaks)) election.tieBreaks = {};
+      var savedResult = election.countResult;
+      if (!isRecord(savedResult) || typeof savedResult.winner !== 'string' ||
+          candidateIds.indexOf(savedResult.winner) === -1 ||
+          !Array.isArray(savedResult.rounds) || savedResult.rounds.length === 0 ||
+          typeof savedResult.formal !== 'number' || !isFinite(savedResult.formal) ||
+          typeof savedResult.informal !== 'number' || !isFinite(savedResult.informal)) {
+        election.countResult = null;
+      } else {
+        var validResult = savedResult.rounds.every(function (round) {
+          return isRecord(round) && Array.isArray(round.remaining) && isRecord(round.counts) &&
+            typeof round.round === 'number' && isFinite(round.round) &&
+            round.remaining.every(function (id) {
+              return candidateIds.indexOf(id) !== -1 && typeof round.counts[id] === 'number' && isFinite(round.counts[id]);
+            });
+        });
+        if (validResult && savedResult.tcp) {
+          validResult = isRecord(savedResult.tcp) && Array.isArray(savedResult.tcp.candidates) &&
+            savedResult.tcp.candidates.length === 2 && isRecord(savedResult.tcp.counts) &&
+            savedResult.tcp.candidates.every(function (id) {
+              return candidateIds.indexOf(id) !== -1 && typeof savedResult.tcp.counts[id] === 'number' && isFinite(savedResult.tcp.counts[id]);
+            });
+        }
+        if (!validResult) election.countResult = null;
+      }
+      if (election.countResult) {
+        if (!Array.isArray(election.countResult.notes)) election.countResult.notes = [];
+        else election.countResult.notes = election.countResult.notes.filter(function (note) { return typeof note === 'string'; });
+        election.winnerId = election.countResult.winner;
+        var winner = islanderById(election.winnerId);
+        election.winnerName = winner ? winner.name : '';
+        if (!election.countedAt) election.countedAt = Date.now();
+      } else {
+        election.winnerId = null;
+        election.winnerName = null;
+        election.countedAt = null;
+      }
     });
     if (!electionById(state.activeElectionId)) {
       state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
@@ -3108,10 +3244,13 @@
     var a = document.createElement('a');
     a.href = url;
     a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    try {
+      document.body.appendChild(a);
+      a.click();
+    } finally {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
   }
 
   function saveFileTimestamp(date) {
@@ -3121,9 +3260,15 @@
   }
 
   $('saveDataBtn').addEventListener('click', function () {
-    save();
-    download('tomodachi-political-dream-beta-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
-    setNav(false);
+    var savedLocally = save();
+    try {
+      normaliseState();
+      download('tomodachi-political-dream-beta-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
+      setDataStatus(savedLocally ? 'Backup downloaded.' : 'Backup downloaded, but browser storage is unavailable.', !savedLocally);
+      setNav(false);
+    } catch (e) {
+      setDataStatus('Could not export data: ' + e.message, true);
+    }
   });
 
   var loadDataFile = $('loadDataFile');
@@ -3133,25 +3278,33 @@
     if (!file) return;
     var reader = new FileReader();
     reader.onload = function () {
+      var previousState = state;
       try {
         var data = JSON.parse(reader.result);
-        if (!data || typeof data !== 'object') throw new Error('bad file');
-        if (typeof data.islandName !== 'string') data.islandName = '';
-        if (!Array.isArray(data.islanders)) data.islanders = [];
-        if (!Array.isArray(data.parties)) data.parties = [];
-        if (!Array.isArray(data.elections)) data.elections = [];
-        if (typeof data.createdAt !== 'number') data.createdAt = null;
-        if (typeof data.activeElectionId !== 'string') data.activeElectionId = null;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('The selected file must contain a JSON object.');
         state = data;
         normaliseState();
-        save();
         prefillWizard();
+        var savedLocally = save();
         showMainPage();
         setNav(false);
-      } catch (e) { /* not a valid beta save: leave the current data alone */ }
+        setDataStatus(savedLocally ? 'Data loaded successfully.' : 'Data loaded, but could not be saved in browser storage.', !savedLocally);
+      } catch (e) {
+        state = previousState;
+        setDataStatus('Could not load data: ' + e.message, true);
+      }
       loadDataFile.value = '';
     };
-    reader.readAsText(file);
+    reader.onerror = function () {
+      setDataStatus('Could not read the selected data file.', true);
+      loadDataFile.value = '';
+    };
+    try {
+      reader.readAsText(file);
+    } catch (e) {
+      setDataStatus('Could not read the selected data file: ' + e.message, true);
+      loadDataFile.value = '';
+    }
   });
 
   /* Clear data sits under Save and Load. It asks twice over, in the
@@ -3166,13 +3319,19 @@
     $('clearDataBtn').hidden = false;
   });
   $('clearDataConfirmBtn').addEventListener('click', function () {
-    try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* already gone */ }
-    state = { islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      setDataStatus('Could not clear saved data from this browser: ' + e.message, true);
+      return;
+    }
+    state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
     $('clearDataConfirm').hidden = true;
     $('clearDataBtn').hidden = false;
     setNav(false);
     prefillWizard();
     showOnboarding(1);
+    setDataStatus('Saved data cleared.');
   });
 
   /* ---------- Appearance ---------- */
@@ -3324,10 +3483,17 @@
   var forceOnboarding = new URLSearchParams(window.location.search).has('onboarding');
   var saved = loadSaved();
   if (saved) {
-    state = saved;
-    normaliseState();
-    prefillWizard();
-    save();
+    var initialState = state;
+    try {
+      state = saved;
+      normaliseState();
+      prefillWizard();
+      save();
+    } catch (e) {
+      state = initialState;
+      saved = null;
+      setDataStatus('Saved data could not be loaded: ' + e.message, true);
+    }
   }
   if (saved && !forceOnboarding) {
     showMainPage();

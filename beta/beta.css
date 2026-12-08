@@ -627,6 +627,23 @@ body {
 .sidebar-save { flex-wrap: wrap; }
 .sidebar-save #clearDataBtn { flex: 1 1 100%; }
 .sidebar-save #clearDataConfirm { flex: 1 1 100%; }
+.data-status {
+  position: fixed;
+  z-index: 10000;
+  right: 16px;
+  bottom: 16px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--solid-ring);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.data-status[hidden] { display: none; }
+.data-status.is-error { background: #fff0ee; color: #9f2018; }
+:root[data-theme="dark"] .data-status.is-error { background: #47211e; color: #ffb4aa; }
 /* A hint that follows a segmented control directly (the vote mode
    hint under Generate/Manual) has no gap: the shared .field-hint
    rule sets margin 0, and the control is a plain div, not a form
