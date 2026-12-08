@@ -269,60 +269,6 @@ body {
   main, .app-shell { padding-top: 0; }
 }
 
-@media (min-width: 1200px) {
-  /* Both columns stretch to the same height, so the main content's
-     background card ends at the sidebar's height. The shell uses
-     the wide screen instead of capping at 1320px, and fills the
-     viewport height so the panels are not a small box in empty space. */
-  .app-shell {
-    align-items: stretch;
-    width: calc(100% - 48px);
-    max-width: 1800px;
-    min-height: 100vh;
-  }
-
-  main {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    /* Drop the shared main padding on desktop, or the panel sits
-       24px lower than the sidebar at the top and 32px higher at
-       the bottom. */
-    padding: 0;
-  }
-
-  /* Rounded background card behind the main-page cards. It fills
-     the column, so its bottom lines up with the sidebar. The tint
-     sits between the page background and the white cards inside,
-     so they stand out. margin: 0 is required: the base rule's
-     auto margins centre the page and stop it stretching. */
-  .main-page {
-    flex: 1;
-    max-width: none;
-    margin: 0;
-    background: var(--cream-dark);
-    border: 1px solid var(--line-soft);
-    border-radius: 24px;
-    padding: 20px;
-  }
-
-  /* The sidebar gets the same panel treatment, so it has a defined
-     bottom edge for the main panel to line up with. Without it the
-     sidebar has no visible bottom and the alignment cannot be seen. */
-  .sidebar {
-    background: var(--cream-dark);
-    border: 1px solid var(--line-soft);
-    border-radius: 24px;
-    padding: 20px;
-    max-height: none;
-  }
-
-  /* In dark mode the cream-dark token equals the card colour, so
-     use the darker cream for the panel instead. */
-  :root[data-theme="dark"] .main-page { background: var(--cream); }
-  :root[data-theme="dark"] .sidebar { background: var(--cream); }
-}
-
 /* Sidebar buttons use the beta's 12px radius, not the shared pill. */
 .sidebar .btn { border-radius: 12px; }
 
@@ -769,4 +715,56 @@ body {
   .candidate-segment span { transition: none; }
   .appearance-segment span { transition: none; }
   .count-progress-fill { transition: none; }
+}
+
+/* ---------- Desktop: one full-width background card ---------- */
+/* This block lives at the end of the file on purpose. The base
+   .main-page and .page rules (max-width 600px, auto margins) come
+   earlier, and with equal specificity the later rule wins, so an
+   earlier desktop block was silently overridden by them and the
+   panel stayed a narrow centred box. Keep desktop overrides here. */
+@media (min-width: 1200px) {
+  /* The shell itself is the background card: it stretches from the
+     sidebar's left edge to the screen's right edge, inset 24px on
+     every side (the same as the vertical), and fills the height
+     between those insets. Sidebar and pages sit inside it. */
+  .app-shell {
+    align-items: stretch;
+    width: calc(100% - 48px);
+    max-width: 1800px;
+    min-height: calc(100vh - 48px);
+    margin: 24px auto;
+    padding: 20px;
+    background: var(--cream-dark);
+    border: 1px solid var(--line-soft);
+    border-radius: 24px;
+  }
+
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    /* Drop the shared main padding on desktop, or the content sits
+       lower than the sidebar at the top and higher at the bottom. */
+    padding: 0;
+  }
+
+  /* Main page and subpages fill the right column. They are
+     transparent: the shell is the card, so they need no panel of
+     their own. */
+  .main-page,
+  .page {
+    flex: 1;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Let the sidebar stretch to the row height. It stays transparent
+     inside the shell card. */
+  .sidebar { max-height: none; }
+
+  /* In dark mode the cream-dark token equals the card colour, so
+     use the darker cream for the shell instead. */
+  :root[data-theme="dark"] .app-shell { background: var(--cream); }
 }
