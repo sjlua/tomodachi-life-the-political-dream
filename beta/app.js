@@ -76,7 +76,6 @@
   var islandNameError = document.getElementById('islandNameError');
   var islanderNameInput = document.getElementById('islanderName');
   var islanderPersonalitySelect = document.getElementById('islanderPersonality');
-  var islanderLevelInput = document.getElementById('islanderLevel');
   var islanderForm = document.getElementById('islanderForm');
   var islanderFormError = document.getElementById('islanderFormError');
   var islanderListEl = document.getElementById('islanderList');
@@ -230,18 +229,18 @@
      first screen before any island is set up. */
   function loadDemo() {
     var demoIslanders = [
-      { id: 'demo-maya', name: 'Maya', type: 'Leader', family: 'Confident', level: 12 },
-      { id: 'demo-leo', name: 'Leo', type: 'Charmer', family: 'Energetic', level: 9 },
-      { id: 'demo-ruby', name: 'Ruby', type: 'Carer', family: 'Easy-going', level: 10 },
-      { id: 'demo-finn', name: 'Finn', type: 'Thinker', family: 'Reserved', level: 7 },
-      { id: 'demo-sam', name: 'Sam', type: 'Dreamer', family: 'Easy-going', level: 5 },
-      { id: 'demo-alex', name: 'Alex', type: 'Bubbly', family: 'Energetic', level: 6 },
-      { id: 'demo-priya', name: 'Priya', type: 'Busy Bee', family: 'Confident', level: 8 },
-      { id: 'demo-tom', name: 'Tom', type: 'Introvert', family: 'Reserved', level: 4 },
-      { id: 'demo-jess', name: 'Jess', type: 'Optimist', family: 'Easy-going', level: 6 },
-      { id: 'demo-max', name: 'Max', type: 'Adventurer', family: 'Energetic', level: 3 },
-      { id: 'demo-zoe', name: 'Zoe', type: 'Headstrong', family: 'Confident', level: 5 },
-      { id: 'demo-eli', name: 'Eli', type: 'Patient', family: 'Reserved', level: 4 }
+      { id: 'demo-maya', name: 'Maya', type: 'Leader', family: 'Confident' },
+      { id: 'demo-leo', name: 'Leo', type: 'Charmer', family: 'Energetic' },
+      { id: 'demo-ruby', name: 'Ruby', type: 'Carer', family: 'Easy-going' },
+      { id: 'demo-finn', name: 'Finn', type: 'Thinker', family: 'Reserved' },
+      { id: 'demo-sam', name: 'Sam', type: 'Dreamer', family: 'Easy-going' },
+      { id: 'demo-alex', name: 'Alex', type: 'Bubbly', family: 'Energetic' },
+      { id: 'demo-priya', name: 'Priya', type: 'Busy Bee', family: 'Confident' },
+      { id: 'demo-tom', name: 'Tom', type: 'Introvert', family: 'Reserved' },
+      { id: 'demo-jess', name: 'Jess', type: 'Optimist', family: 'Easy-going' },
+      { id: 'demo-max', name: 'Max', type: 'Adventurer', family: 'Energetic' },
+      { id: 'demo-zoe', name: 'Zoe', type: 'Headstrong', family: 'Confident' },
+      { id: 'demo-eli', name: 'Eli', type: 'Patient', family: 'Reserved' }
     ];
     var demoParties = [
       { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', slogan: 'Let us build it properly.', policy: 'Free community hall upgrades for everyone', memberIds: [], colour: '#0f766e' },
@@ -278,6 +277,7 @@
        distinct. Older saves have no ids; give them one now. */
     state.islanders.forEach(function (isl) {
       if (!isl.id) isl.id = uid('m');
+      delete isl.level;
     });
     if (!Array.isArray(state.parties)) state.parties = [];
     state.parties.forEach(function (party, idx) {
@@ -360,8 +360,7 @@
     return (h >>> 0) / 4294967296;
   }
 
-  /* Level does not shape preferences; only the personality family,
-     the party swing and the jitter do. */
+  /* Personality family, party swing and jitter shape preferences. */
   function scoreCandidateForVoter(cand, voter) {
     var prio = FAMILY_PRIORITY[voter.family] || Object.keys(PERSONALITIES);
     var familyScore = 4 - prio.indexOf(cand.family);
@@ -1520,7 +1519,7 @@
           nm.textContent = islander.name;
           var sub = document.createElement('div');
           sub.className = 'resident-item-sub';
-          sub.textContent = islander.type + ' · ' + islander.family + ' · Level ' + islander.level;
+          sub.textContent = islander.type + ' · ' + islander.family;
           text.appendChild(nm);
           text.appendChild(sub);
           var editBtn = document.createElement('button');
@@ -1599,7 +1598,6 @@
       select.appendChild(opt);
     });
     $('residentAddName').value = '';
-    $('residentAddLevel').value = '1';
     $('residentAddError').hidden = true;
     $('residentAddForm').hidden = false;
     placeResidentForm();
@@ -1631,7 +1629,6 @@
       select.appendChild(group);
     });
     $('residentAddName').value = islander.name;
-    $('residentAddLevel').value = String(islander.level);
     $('residentAddSubmit').textContent = 'Save';
     $('residentAddError').hidden = true;
     $('residentAddForm').hidden = false;
@@ -1656,7 +1653,6 @@
     e.preventDefault();
     var name = $('residentAddName').value.trim();
     var type = $('residentAddPersonality').value;
-    var level = parseInt($('residentAddLevel').value, 10);
     if (!name || !type) {
       $('residentAddError').textContent = !name ? 'Give the islander a name.' : 'Choose a personality.';
       $('residentAddError').hidden = false;
@@ -1664,18 +1660,15 @@
       return;
     }
     $('residentAddError').hidden = true;
-    if (!isFinite(level) || level < 1) level = 1;
-    if (level > 20) level = 20;
     if (editingResidentId) {
       var existing = islanderById(editingResidentId);
       if (existing) {
         existing.name = name;
         existing.type = type;
         existing.family = TYPE_TO_FAMILY[type];
-        existing.level = level;
       }
     } else {
-      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], level: level });
+      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type] });
     }
     save();
     closeResidentAddForm();
@@ -1821,7 +1814,7 @@
     state.islanders.forEach(function (isl) {
       var opt = document.createElement('option');
       opt.value = isl.id;
-      opt.textContent = isl.name + ' · ' + isl.type + ' · Level ' + isl.level;
+      opt.textContent = isl.name + ' · ' + isl.type;
       if (party && isl.id === party.leaderId) opt.selected = true;
       leaderSelect.appendChild(opt);
     });
@@ -2222,7 +2215,7 @@
       state.islanders.forEach(function (isl) {
         var opt = document.createElement('option');
         opt.value = isl.id;
-        opt.textContent = isl.name + ' · ' + isl.type + ' · Level ' + isl.level;
+        opt.textContent = isl.name + ' · ' + isl.type;
         if (isl.id === party.leaderId) opt.selected = true;
         leaderSelect.appendChild(opt);
       });
@@ -2372,7 +2365,7 @@
       manual.hidden = true;
       draftButton.hidden = true;
     } else {
-      hint.textContent = 'Set each islander\'s ranking below. A ranking must list every candidate once to count.';
+      hint.textContent = 'Set each islander\'s ranking below. Drag candidates to reorder, or use the arrow buttons. Every candidate must be ranked once for the ballot to count.';
       summary.textContent = '';
       manual.hidden = false;
       draftButton.hidden = false;
@@ -2385,49 +2378,223 @@
     if (!election) return;
     var candidateIds = getCandidateIds(election);
     var manual = $('manualVotes');
+    var hasRenderedCards = !!manual.querySelector('.manual-voter-card');
+    var openVoterIds = {};
+    Array.prototype.forEach.call(manual.querySelectorAll('.manual-voter-card[open]'), function (card) {
+      openVoterIds[card.dataset.voterId] = true;
+    });
     manual.innerHTML = '';
-    state.islanders.forEach(function (voter) {
-      var ranking = election.votes[voter.id] || [];
-      var card = document.createElement('div');
-      card.className = 'voter-card';
-      var name = document.createElement('p');
-      name.className = 'voter-name';
-      name.textContent = voter.name;
-      card.appendChild(name);
-      var ranks = document.createElement('div');
-      ranks.className = 'voter-ranks';
-      candidateIds.forEach(function (candidateId, rank) {
-        var field = document.createElement('div');
-        field.className = 'field';
-        var label = document.createElement('label');
-        label.textContent = (rank + 1) + (rank === 0 ? 'st' : rank === 1 ? 'nd' : rank === 2 ? 'rd' : 'th') + ' preference';
-        var select = document.createElement('select');
-        var none = document.createElement('option');
-        none.value = '';
-        none.textContent = 'Choose';
-        select.appendChild(none);
-        candidateIds.forEach(function (id) {
-          var cand = islanderById(id);
-          if (!cand) return;
-          var opt = document.createElement('option');
-          opt.value = id;
-          opt.textContent = cand.name;
-          if (ranking[rank] === id) opt.selected = true;
-          select.appendChild(opt);
-        });
-        select.addEventListener('change', function () {
-          var next = (election.votes[voter.id] || []).slice();
-          while (next.length < candidateIds.length) next.push('');
-          next[rank] = select.value;
-          election.votes[voter.id] = next;
-          save();
-          renderCountArea();
-        });
-        field.appendChild(label);
-        field.appendChild(select);
-        ranks.appendChild(field);
+    state.islanders.forEach(function (voter, voterIndex) {
+      var savedRanking = Array.isArray(election.votes[voter.id]) ? election.votes[voter.id] : [];
+      var ranking = [];
+      savedRanking.forEach(function (id) {
+        if (candidateIds.indexOf(id) !== -1 && ranking.indexOf(id) === -1) ranking.push(id);
       });
-      card.appendChild(ranks);
+      var unrankedIds = candidateIds.filter(function (id) { return ranking.indexOf(id) === -1; });
+
+      var card = document.createElement('details');
+      card.className = 'manual-voter-card';
+      card.dataset.voterId = voter.id;
+      card.open = hasRenderedCards ? !!openVoterIds[voter.id] : voterIndex === 0;
+
+      var cardSummary = document.createElement('summary');
+      cardSummary.className = 'manual-voter-summary';
+      var summaryCopy = document.createElement('span');
+      summaryCopy.className = 'manual-voter-summary-copy';
+      var name = document.createElement('span');
+      name.className = 'manual-voter-name';
+      name.textContent = voter.name;
+      summaryCopy.appendChild(name);
+      var profile = document.createElement('span');
+      profile.className = 'voter-profile';
+      var personality = document.createElement('span');
+      personality.className = 'voter-personality';
+      var family = voter.family || TYPE_TO_FAMILY[voter.type] || '';
+      personality.dataset.family = family;
+      personality.textContent = [voter.type, family].filter(Boolean).join(' · ');
+      profile.appendChild(personality);
+      var voterParties = state.parties.filter(function (party) {
+        return (party.memberIds || []).indexOf(voter.id) !== -1 || party.leaderId === voter.id;
+      });
+      if (voterParties.length === 0) {
+        var independent = document.createElement('span');
+        independent.className = 'voter-party-chip';
+        independent.textContent = 'Independent';
+        profile.appendChild(independent);
+      } else {
+        voterParties.forEach(function (party) {
+          var partyChip = document.createElement('span');
+          partyChip.className = 'voter-party-chip';
+          var partySwatch = document.createElement('span');
+          partySwatch.className = 'voter-party-swatch';
+          partySwatch.style.background = partyColour(party);
+          partySwatch.setAttribute('aria-hidden', 'true');
+          var partyName = document.createElement('span');
+          partyName.textContent = party.name || 'Unnamed party';
+          partyChip.appendChild(partySwatch);
+          partyChip.appendChild(partyName);
+          profile.appendChild(partyChip);
+        });
+      }
+      summaryCopy.appendChild(profile);
+      var rankCount = document.createElement('span');
+      rankCount.className = 'voter-rank-count' + (ranking.length === candidateIds.length ? ' is-complete' : '');
+      rankCount.textContent = ranking.length + ' of ' + candidateIds.length + ' ranked';
+      var disclosureIcon = svgIcon('back', 'icon-down');
+      cardSummary.appendChild(summaryCopy);
+      cardSummary.appendChild(rankCount);
+      cardSummary.appendChild(disclosureIcon);
+      card.appendChild(cardSummary);
+
+      var editor = document.createElement('div');
+      editor.className = 'voter-editor';
+      var editorHeading = document.createElement('div');
+      editorHeading.className = 'voter-editor-heading';
+      var rankingTitle = document.createElement('h4');
+      rankingTitle.textContent = 'Preferences';
+      editorHeading.appendChild(rankingTitle);
+      var rankedList = document.createElement('ol');
+      rankedList.className = 'manual-voter-ranks';
+      rankedList.setAttribute('aria-label', voter.name + '\'s ranked preferences');
+
+      function saveRanking(nextRanking, focusCandidateId, focusAction) {
+        election.votes[voter.id] = nextRanking;
+        save();
+        renderCountArea();
+        renderManualVotes();
+        if (!focusCandidateId) return;
+        var updatedCard = Array.prototype.find.call(manual.querySelectorAll('.manual-voter-card'), function (item) {
+          return item.dataset.voterId === voter.id;
+        });
+        var updatedRow = updatedCard && Array.prototype.find.call(updatedCard.querySelectorAll('.voter-rank-item'), function (item) {
+          return item.dataset.candidateId === focusCandidateId;
+        });
+        var focusButton = updatedRow && updatedRow.querySelector('[data-move="' + focusAction + '"]');
+        if (!focusButton || focusButton.disabled) focusButton = updatedRow && updatedRow.querySelector('button:not(:disabled)');
+        if (focusButton) focusButton.focus();
+        else if (updatedCard) updatedCard.querySelector('.manual-voter-summary').focus();
+      }
+
+      function makeCandidateRow(candidateId, rankIndex) {
+        var candidate = islanderById(candidateId);
+        var candidateParty = election.parties.filter(function (party) { return party.leaderId === candidateId; })[0];
+        var savedParty = candidateParty && candidateParty.partyId ? partyById(candidateParty.partyId) : null;
+        var candidatePartyName = candidateParty
+          ? (candidateParty.name || (savedParty && savedParty.name) || 'Unnamed party')
+          : 'Independent';
+        var row = document.createElement('li');
+        row.className = 'voter-rank-item';
+        row.dataset.candidateId = candidateId;
+        row.draggable = true;
+        var position = document.createElement('span');
+        position.className = 'voter-rank-number';
+        position.textContent = rankIndex === null ? '—' : String(rankIndex + 1);
+        var candidateInfo = document.createElement('span');
+        candidateInfo.className = 'voter-candidate-info';
+        var candidateName = document.createElement('span');
+        candidateName.className = 'voter-candidate-name';
+        candidateName.textContent = candidate ? candidate.name : 'Unknown candidate';
+        var candidatePartyLabel = document.createElement('span');
+        candidatePartyLabel.className = 'voter-candidate-party';
+        if (candidateParty) {
+          var candidateSwatch = document.createElement('span');
+          candidateSwatch.className = 'voter-party-swatch';
+          candidateSwatch.style.background = partyColour(candidateParty);
+          candidateSwatch.setAttribute('aria-hidden', 'true');
+          candidatePartyLabel.appendChild(candidateSwatch);
+        }
+        candidatePartyLabel.appendChild(document.createTextNode(candidatePartyName));
+        candidateInfo.appendChild(candidateName);
+        candidateInfo.appendChild(candidatePartyLabel);
+        row.appendChild(position);
+        row.appendChild(candidateInfo);
+        var dragHandle = document.createElement('span');
+        dragHandle.className = 'voter-drag-handle';
+        dragHandle.setAttribute('aria-hidden', 'true');
+        dragHandle.appendChild(svgIcon('list', 'icon-small'));
+        row.appendChild(dragHandle);
+
+        var actions = document.createElement('span');
+        actions.className = 'voter-rank-actions';
+        if (rankIndex === null) {
+          var addButton = document.createElement('button');
+          addButton.type = 'button';
+          addButton.className = 'voter-add-rank-btn';
+          addButton.setAttribute('aria-label', 'Add ' + (candidate ? candidate.name : 'candidate') + ' to the ranking');
+          addButton.appendChild(svgIcon('plus', 'icon-small'));
+          addButton.addEventListener('click', function () {
+            var next = ranking.concat([candidateId]);
+            saveRanking(next, candidateId, 'up');
+          });
+          actions.appendChild(addButton);
+        } else {
+          ['up', 'down'].forEach(function (direction) {
+            var moveButton = document.createElement('button');
+            moveButton.type = 'button';
+            moveButton.className = 'voter-move-btn';
+            moveButton.dataset.move = direction;
+            moveButton.disabled = direction === 'up' ? rankIndex === 0 : rankIndex === ranking.length - 1;
+            moveButton.setAttribute('aria-label', 'Move ' + (candidate ? candidate.name : 'candidate') + ' ' + direction);
+            moveButton.appendChild(svgIcon('back', direction === 'up' ? 'icon-up' : 'icon-down'));
+            moveButton.addEventListener('click', function () {
+              var next = ranking.slice();
+              var nextIndex = rankIndex + (direction === 'up' ? -1 : 1);
+              var moved = next.splice(rankIndex, 1)[0];
+              next.splice(nextIndex, 0, moved);
+              saveRanking(next, candidateId, direction);
+            });
+            actions.appendChild(moveButton);
+          });
+        }
+        row.appendChild(actions);
+
+        row.addEventListener('dragstart', function (event) {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', candidateId);
+          row.classList.add('is-dragging');
+        });
+        row.addEventListener('dragend', function () { row.classList.remove('is-dragging'); });
+        return row;
+      }
+
+      ranking.forEach(function (candidateId, rankIndex) {
+        rankedList.appendChild(makeCandidateRow(candidateId, rankIndex));
+      });
+      rankedList.addEventListener('dragover', function (event) { event.preventDefault(); });
+      rankedList.addEventListener('drop', function (event) {
+        event.preventDefault();
+        var draggedId = event.dataTransfer.getData('text/plain');
+        if (candidateIds.indexOf(draggedId) === -1) return;
+        var target = event.target.closest('.voter-rank-item');
+        if (target && target.dataset.candidateId === draggedId) return;
+        var next = ranking.filter(function (id) { return id !== draggedId; });
+        var insertAt = next.length;
+        if (target) {
+          var targetIndex = next.indexOf(target.dataset.candidateId);
+          if (targetIndex !== -1) {
+            var targetBounds = target.getBoundingClientRect();
+            insertAt = targetIndex + (event.clientY > targetBounds.top + targetBounds.height / 2 ? 1 : 0);
+          }
+        }
+        next.splice(insertAt, 0, draggedId);
+        saveRanking(next);
+      });
+
+      editor.appendChild(editorHeading);
+      editor.appendChild(rankedList);
+      if (unrankedIds.length > 0) {
+        var unrankedTitle = document.createElement('h4');
+        unrankedTitle.className = 'voter-unranked-title';
+        unrankedTitle.textContent = 'Not ranked yet';
+        var unrankedList = document.createElement('ul');
+        unrankedList.className = 'manual-voter-ranks voter-unranked-list';
+        unrankedIds.forEach(function (candidateId) {
+          unrankedList.appendChild(makeCandidateRow(candidateId, null));
+        });
+        editor.appendChild(unrankedTitle);
+        editor.appendChild(unrankedList);
+      }
+      card.appendChild(editor);
       manual.appendChild(card);
     });
   }
@@ -2746,7 +2913,7 @@
       name.textContent = islander.name;
       var sub = document.createElement('div');
       sub.className = 'resident-item-sub';
-      sub.textContent = islander.type + ' · ' + islander.family + ' · Level ' + islander.level;
+      sub.textContent = islander.type + ' · ' + islander.family;
       text.appendChild(name);
       text.appendChild(sub);
       var remove = document.createElement('button');
@@ -3006,7 +3173,6 @@
     e.preventDefault();
     var name = islanderNameInput.value.trim();
     var type = islanderPersonalitySelect.value;
-    var level = parseInt(islanderLevelInput.value, 10);
     if (!name || !type) {
       islanderFormError.textContent = !name ? 'Give the islander a name.' : 'Choose a personality.';
       islanderFormError.hidden = false;
@@ -3014,12 +3180,9 @@
       return;
     }
     islanderFormError.hidden = true;
-    if (!isFinite(level) || level < 1) level = 1;
-    if (level > 20) level = 20;
-    state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], level: level });
+    state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type] });
     islanderNameInput.value = '';
     islanderPersonalitySelect.value = '';
-    islanderLevelInput.value = '1';
     renderIslanders();
     updateFinishState();
     islanderNameInput.focus();

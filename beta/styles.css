@@ -115,11 +115,6 @@
 
 /* Islander form. */
 .islander-form { margin-bottom: 16px; }
-.islander-form-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px;
-  gap: 12px;
-}
 .islander-form .btn { width: 100%; }
 .onboarding .btn {
   display: inline-flex;

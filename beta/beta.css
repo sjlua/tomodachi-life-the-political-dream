@@ -200,11 +200,6 @@
 
 /* ---------- Islander form ---------- */
 .islander-form { margin-bottom: 16px; }
-.islander-form-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px;
-  gap: 12px;
-}
 .islander-form .btn { width: 100%; }
 
 /* ---------- Buttons and fields: iOS-style radius ---------- */
@@ -864,6 +859,7 @@ body {
 /* Vote mode: a short summary when generated, full rankings when manual. */
 .vote-summary { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
 .manual-votes[hidden] { display: none; }
+#manualVotes:not([hidden]) { display: grid; gap: 12px; }
 .voter-card {
   border: 1px solid var(--line-soft);
   border-radius: 12px;
@@ -878,6 +874,108 @@ body {
 }
 .voter-ranks .field { margin-bottom: 0; }
 .voter-ranks select { min-height: 44px; }
+.manual-voter-card {
+  overflow: hidden;
+  background: var(--card);
+  border-radius: 12px;
+  padding: 0;
+  margin: 0;
+}
+.manual-voter-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.manual-voter-summary::-webkit-details-marker { display: none; }
+.manual-voter-summary::marker,
+.manual-voter-summary::after { content: ""; display: none; }
+.manual-voter-summary-copy { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+.manual-voter-name { font-weight: 700; }
+.voter-profile { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.voter-personality,
+.voter-party-chip { color: var(--muted); font-size: 0.85rem; }
+.voter-personality[data-family="Confident"] { color: var(--family-confident); }
+.voter-personality[data-family="Energetic"] { color: var(--family-energetic); }
+.voter-personality[data-family="Easy-going"] { color: var(--family-easy-going); }
+.voter-personality[data-family="Reserved"] { color: var(--family-reserved); }
+.voter-party-chip { display: inline-flex; align-items: center; gap: 5px; }
+.voter-party-swatch { flex: 0 0 10px; width: 10px; height: 10px; border: 1px solid var(--line-soft); border-radius: 50%; }
+.voter-rank-count {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--cream-dark);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.voter-rank-count.is-complete { background: var(--focus-tint); color: var(--green-ink); }
+.manual-voter-summary > .icon { flex: 0 0 20px; width: 20px; height: 20px; color: var(--muted); }
+.manual-voter-card[open] .manual-voter-summary > .icon { transform: rotate(90deg); }
+.voter-editor { display: flex; flex-direction: column; gap: 12px; padding: 12px 16px 16px; border-top: 1px solid var(--line-soft); }
+.voter-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.voter-editor-heading h4,
+.voter-unranked-title { margin: 0; font-size: 0.95rem; }
+.manual-voter-ranks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.voter-rank-item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) 20px auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+  cursor: grab;
+}
+.voter-rank-item:hover { background: var(--cream-dark); }
+.voter-rank-item.is-dragging { opacity: 0.45; }
+.voter-rank-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--cream-dark);
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.voter-candidate-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.voter-candidate-name { overflow-wrap: anywhere; font-weight: 700; }
+.voter-candidate-party { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.85rem; }
+.voter-drag-handle { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); cursor: grab; }
+.voter-drag-handle .icon { width: 18px; height: 18px; }
+.voter-rank-actions { display: flex; align-items: center; gap: 4px; }
+.voter-move-btn,
+.voter-add-rank-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.voter-move-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.voter-move-btn .icon,
+.voter-add-rank-btn .icon { width: 18px; height: 18px; }
+.voter-unranked-list { opacity: 0.9; }
+.voter-unranked-list .voter-rank-item { cursor: grab; }
+.voter-unranked-list .voter-rank-number { background: transparent; border: 1px dashed var(--line-soft); }
+.voter-unranked-title { color: var(--muted); }
+.manual-voter-card:focus-within .manual-voter-summary { outline: none; }
+.manual-voter-summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.voter-rank-item:focus-within { border-color: var(--focus); }
 
 /* Count: progress, timer, and the result. */
 .count-status { margin: 16px 0 8px; font-weight: 700; }
@@ -1183,7 +1281,6 @@ body {
   .resident-item,
   .election-item,
   .party-item,
-  .voter-card,
   .leader-card {
     padding-left: 20px;
     padding-right: 20px;
@@ -1408,7 +1505,7 @@ body {
       radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
       var(--shell-surface);
     border: 0;
-    box-shadow: var(--solid-ring);
+    box-shadow: none;
     border-radius: 24px;
   }
 
@@ -1488,7 +1585,7 @@ body {
       radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
       var(--shell-surface);
     border: 0;
-    box-shadow: var(--solid-ring);
+    box-shadow: none;
   }
 }
 
@@ -1509,6 +1606,7 @@ body {
 .feature-card,
 .results-card,
 .voter-card,
+.manual-voter-card,
 .mnn-story,
 .mnn-reaction,
 .leader-card,
@@ -1532,8 +1630,7 @@ textarea,
   box-shadow: var(--solid-ring-strong);
 }
 
-/* A red asterisk marks the fields that must be filled in. Only name
-   and personality are necessary for an islander; level is optional. */
+/* A red asterisk marks the fields that must be filled in. */
 .required-star { color: #c62828; }
 
 /* Party swing rows: the other party's name, a favourability slider,
