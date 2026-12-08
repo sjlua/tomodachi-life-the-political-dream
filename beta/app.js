@@ -6,7 +6,9 @@
    election is created when onboarding finishes; the plus button adds
    more. Each election can be edited: race type, candidate count,
    parties (leader, slogan, key policy), votes (generated or manual),
-   and a preferential count with a timer. Saves to its own key
+   and a preferential count with a timer. Counted elections have a
+   results page (first preferences, two-candidate preferred, round by
+   round, and an editable vote breakdown). Saves to its own key
    (tlpl-beta-v1) so it never touches the main site's save (tlpl-v1).
    Add ?onboarding to the URL to force the wizard open again for testing. */
 (function () {
