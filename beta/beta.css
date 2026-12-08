@@ -412,7 +412,7 @@ body {
 .leader-label {
   display: block;
   margin: 0 0 2px;
-  color: #fff;
+  color: inherit;
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -424,9 +424,9 @@ body {
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
   font-size: 1.25rem;
   font-weight: 700;
-  color: #fff;
+  color: inherit;
 }
-.leader-detail { display: block; margin: 2px 0 0; color: #fff; font-size: 0.9rem; }
+.leader-detail { display: block; margin: 2px 0 0; color: inherit; font-size: 0.9rem; }
 
 /* Party colour picker: a colour chip plus its hex value. The chip is
    the shared 24px chip inside the 48px field, not a 48px swatch:
