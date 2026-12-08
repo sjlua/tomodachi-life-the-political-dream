@@ -18,6 +18,14 @@
      #129d00 is only about 3.6:1 either way, so it is kept for large
      and decorative use only. */
   --green-ink: #0b6e00;
+  /* Neutral grey for the first-preference rows: grey, not green, so
+     a green party's bar still stands out against the row. */
+  --row-grey: #eceff1;
+  /* White and grey page, with green kept for accents only: the body
+     is white and the shell panel is a light grey, instead of the
+     shared light-green cream tokens. */
+  --cream: #ffffff;
+  --cream-dark: #ececec;
 }
 :root[data-theme="dark"] {
   --family-confident: #8ab4f8;
@@ -25,6 +33,7 @@
   --family-easy-going: #ffb340;
   --family-reserved: #5fd6a0;
   --green-ink: #8fd694;
+  --row-grey: #2b2b2b;
 }
 
 /* ---------- Top bar icon ---------- */
@@ -239,18 +248,15 @@
 /* Centre the sidebar + main column. The shared stylesheet makes this
    a two-column grid on desktop; on mobile it is a plain block and
    the sidebar becomes the slide-in drawer. */
-/* Background stretches to fit the whole screen. It is a solid
-   monochrome colour, not a green wash: one flat colour with a
-   single faint green circle glow near the top. The html element
+/* Background stretches to fit the whole screen. It is a flat white,
+   not green: the green is kept for accents only. The html element
    gets the same flat colour: the shell card's top margin collapses
    through the body, so the strip above it sits outside the body
-   and would otherwise show html's white background as a white bar. */
+   and would otherwise show html's background as a bar. */
 html { background: var(--cream); }
 body {
   min-height: 100vh;
-  background:
-    radial-gradient(circle 560px at 50% 0%, rgba(18, 157, 0, 0.16), transparent 70%),
-    var(--cream);
+  background: var(--cream);
 }
 
 /* Text version of the logo at the top of the sidebar: the small
@@ -328,17 +334,20 @@ body {
 }
 .stat-label { color: var(--muted); font-size: 0.85rem; }
 
-/* Current leader sub-card, shown once an election has been run. */
+/* Current leader sub-card, shown once an election has been run.
+   MNN branded: the studio blue with white text, like the broadcast
+   masthead. White on #1565c0 is 5.75:1, above WCAG AA. */
 .leader-card {
   margin-top: 16px;
   padding: 12px 16px;
-  background: var(--focus-tint);
-  border: 1px solid var(--line-soft);
+  background: #1565c0;
+  border: 1px solid #1565c0;
   border-radius: 12px;
+  color: #fff;
 }
 .leader-label {
   margin: 0 0 2px;
-  color: var(--muted);
+  color: #fff;
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -349,16 +358,9 @@ body {
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
   font-size: 1.25rem;
   font-weight: 700;
+  color: #fff;
 }
-.leader-detail { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
-/* When the leader card takes the winning party's colour, its label,
-   name and detail inherit the card's ink at full strength. The
-   inherit is needed, not just the card colour: Pico sets a colour on
-   p elements, which would otherwise beat the inherited ink. No
-   opacity here: fading the text would drop it below WCAG AA. */
-.leader-card.has-colour .leader-label,
-.leader-card.has-colour .leader-name,
-.leader-card.has-colour .leader-detail { color: inherit; }
+.leader-detail { margin: 2px 0 0; color: #fff; font-size: 0.9rem; }
 
 /* Party colour picker: a colour chip plus its hex value. The chip is
    the shared 24px chip inside the 48px field, not a 48px swatch:
@@ -618,7 +620,10 @@ body {
 .election-card-title { margin: 0 0 12px; font-size: 1.15rem; }
 .election-card .field:last-child { margin-bottom: 0; }
 
-/* Parties: one card per candidate slot. */
+/* Parties: one card per candidate slot. The card is collapsible
+   and starts closed, since four open cards take up a lot of space.
+   The header shows the slot and its leader, and the fields hide
+   until it is opened. */
 .party-card {
   border: 1px solid var(--line-soft);
   border-radius: 12px;
@@ -626,7 +631,23 @@ body {
   margin-bottom: 12px;
 }
 .party-card:last-child { margin-bottom: 0; }
-.party-card-title { margin: 0 0 12px; font-size: 1rem; }
+.party-card-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.party-card-title { margin: 0; font-size: 1rem; font-weight: 700; text-align: left; }
+.party-card-toggle .material-symbols-outlined { font-size: 24px; line-height: 1; }
+.party-card-body { margin-top: 12px; }
+.party-card-body[hidden] { display: none; }
 .party-card .field:last-child { margin-bottom: 0; }
 
 /* Vote mode: a short summary when generated, full rankings when manual. */
@@ -843,7 +864,7 @@ body {
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  background: var(--cream-dark);
+  background: var(--row-grey);
 }
 .fp-bar {
   position: absolute;
@@ -928,6 +949,11 @@ body {
    colour is set too: the base .btn-primary uses dark text, which
    would be unreadable on this darker green. */
 .results-votes-body .btn-primary { background: #0b6e00; border-color: #0b6e00; color: #fff; }
+/* The Count the votes button uses MNN branding: the studio blue
+   with white text, like the broadcast masthead. White on #1565c0
+   is 5.75:1, above WCAG AA. The colour is set too: the base
+   .btn-primary uses dark text, which would be unreadable here. */
+#countBtn { background: #1565c0; border-color: #1565c0; color: #fff; }
 .results-votes-list { margin-top: 4px; }
 
 /* ---------- Party management ---------- */
@@ -1041,12 +1067,9 @@ body {
     min-height: calc(100vh - 48px);
     margin: 24px auto;
     padding: 20px;
-    /* The faint green circle glow, layered over the panel colour:
-       the panel covers the body's glow on desktop, so the glow is
-       repeated here to stay visible inside it. */
-    background:
-      radial-gradient(circle 560px at 50% 0%, rgba(18, 157, 0, 0.16), transparent 70%),
-      var(--cream-dark);
+    /* Flat light grey panel, no green glow: the green is kept for
+       accents only. */
+    background: var(--cream-dark);
     border: 1px solid var(--line-soft);
     border-radius: 24px;
   }
@@ -1076,11 +1099,8 @@ body {
   .sidebar { max-height: none; }
 
   /* In dark mode the cream-dark token equals the card colour, so
-     use the darker cream for the shell instead. The glow is repeated
-     here too, so it stays visible inside the panel. */
+     use the darker cream for the shell instead. Flat, no glow. */
   :root[data-theme="dark"] .app-shell {
-    background:
-      radial-gradient(circle 560px at 50% 0%, rgba(18, 157, 0, 0.16), transparent 70%),
-      var(--cream);
+    background: var(--cream);
   }
 }
