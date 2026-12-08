@@ -1254,9 +1254,10 @@
       var winner = leader.islander;
       var winnerName = winner ? winner.name : leader.election.winnerName;
       /* The main line is the title and the winner, and the detail
-         line is the winning party and the election name. The MNN
-         badge on the card marks it as MNN branding, so the blue is
-         not mistaken for a party colour. */
+         line is the winning party and the election name. The card
+         takes the winning party's colour, and the MNN badge marks it
+         as MNN branding, so the party colour is not mistaken for a
+         plain party block. */
       $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
       var winParty = winningPartyOf(leader.election);
       var partyName = '';
@@ -1268,10 +1269,10 @@
         }
       }
       $('leaderDetail').textContent = (partyName ? partyName + ' - ' : '') + leader.election.name;
-      leaderCard.style.background = '';
-      leaderCard.style.borderColor = '';
-      leaderCard.style.color = '';
-      leaderCard.classList.remove('has-colour');
+      var leaderColour = partyColour(winParty);
+      leaderCard.style.background = leaderColour;
+      leaderCard.style.color = inkOn(leaderColour);
+      leaderCard.classList.add('has-colour');
       /* The whole card opens the results of the election that was won. */
       leaderCard.setAttribute('aria-label', 'See results for ' + leader.election.name);
       leaderCard.onclick = function () { showResultsPage(leader.election.id); };
