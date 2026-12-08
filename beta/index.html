@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=32">
+  <link rel="stylesheet" href="beta.css?v=33">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -46,6 +46,14 @@
       <button type="button" id="saveDataBtn" class="btn btn-secondary">Save data</button>
       <button type="button" id="loadDataBtn" class="btn btn-secondary">Load data</button>
       <input type="file" id="loadDataFile" accept="application/json,.json" hidden>
+      <button type="button" id="clearDataBtn" class="btn btn-danger">Clear data</button>
+      <div id="clearDataConfirm" class="delete-confirm" hidden>
+        <p>Clear all island data? This deletes your island, residents, parties and every election. This cannot be undone.</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="clearDataCancelBtn">Cancel</button>
+          <button type="button" class="btn btn-danger" id="clearDataConfirmBtn">Clear everything</button>
+        </div>
+      </div>
     </section>
     <section class="sidebar-appearance" aria-labelledby="appearanceLabel">
       <h2 class="sidebar-title" id="appearanceLabel">Appearance</h2>
@@ -366,8 +374,8 @@
       </div>
 
       <div class="election-card">
-        <h3 class="election-card-title">Count the votes</h3>
-        <button type="button" class="btn btn-primary" id="countBtn">Count the votes</button>
+        <h3 class="election-card-title">Run the election</h3>
+        <button type="button" class="btn btn-primary" id="countBtn">Run the election</button>
         <div id="tieBreakArea" class="tie-break-area" hidden>
           <p class="tie-break-text" id="tieBreakText"></p>
           <div id="tieBreakOptions" class="tie-break-options"></div>
@@ -404,6 +412,6 @@
     </section>
   </main>
 </div>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
