@@ -124,6 +124,20 @@
     return lum > 0.179 ? '#1c1c1c' : '#ffffff';
   }
 
+  /* A light tint of a party colour, for the first-preference bars:
+     mix the colour with white so dark text stays readable on it. */
+  function tintColour(colour, whiteMix) {
+    var c = (colour || '').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var r = parseInt(c.substr(0, 2), 16);
+    var g = parseInt(c.substr(2, 2), 16);
+    var b = parseInt(c.substr(4, 2), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return '#eef2ee';
+    function mix(v) { return Math.round(v + (255 - v) * whiteMix); }
+    function hex(v) { var h = v.toString(16); return h.length === 1 ? '0' + h : h; }
+    return '#' + hex(mix(r)) + hex(mix(g)) + hex(mix(b));
+  }
+
   /* The party that won an election: the slot whose leader is the winner. */
   function winningPartyOf(election) {
     if (!election || !election.winnerId || !Array.isArray(election.parties)) return null;
@@ -616,63 +630,109 @@
     story.appendChild(storyMeta);
     content.appendChild(story);
 
-    /* Candidate table: first preferences and share. */
+    /* First preferences, as bar cards in the style of a broadcast
+       results graphic: each row is the candidate's party colour,
+       filled to their vote share, with the Mii name and party on the
+       bar and the vote and swing on the right. */
     var ordered = candidateIds.slice().sort(function (a, b) { return (firstCounts[b] || 0) - (firstCounts[a] || 0); });
+    /* Swing vs the most recent earlier counted election where the
+       same Mii also ran, as on the main site. Null when they have
+       not run before. */
+    function swingFor(id) {
+      var currentShare = result.formal > 0 ? ((firstCounts[id] || 0) / result.formal * 100) : 0;
+      var earlier = state.elections.filter(function (e) {
+        return e.id !== election.id && e.countResult && e.countedAt && e.countedAt < election.countedAt;
+      }).sort(function (a, b) { return b.countedAt - a.countedAt; });
+      for (var ei = 0; ei < earlier.length; ei++) {
+        var er = earlier[ei].countResult;
+        if (!er || !er.rounds || !er.rounds[0] || !er.rounds[0].counts) continue;
+        if (!(id in er.rounds[0].counts)) continue;
+        var earlierShare = er.formal > 0 ? (er.rounds[0].counts[id] / er.formal * 100) : 0;
+        return currentShare - earlierShare;
+      }
+      return null;
+    }
     var tableCard = document.createElement('div');
     tableCard.className = 'results-card';
     var tableTitle = document.createElement('h3');
     tableTitle.className = 'results-card-title';
     tableTitle.textContent = 'First preferences';
     tableCard.appendChild(tableTitle);
-    var table = document.createElement('table');
-    table.className = 'results-table';
-    var head = document.createElement('tr');
-    ['Candidate', 'Party', 'Votes', '%'].forEach(function (h) {
-      var th = document.createElement('th');
-      th.textContent = h;
-      head.appendChild(th);
-    });
-    table.appendChild(head);
+    var fpHead = document.createElement('div');
+    fpHead.className = 'fp-head';
+    var fpHeadVote = document.createElement('span');
+    fpHeadVote.className = 'fp-head-vote';
+    fpHeadVote.textContent = 'Vote';
+    fpHead.appendChild(fpHeadVote);
+    var fpHeadSwing = document.createElement('span');
+    fpHeadSwing.className = 'fp-head-swing';
+    fpHeadSwing.textContent = 'Swing';
+    fpHead.appendChild(fpHeadSwing);
+    tableCard.appendChild(fpHead);
+    var fpList = document.createElement('div');
+    fpList.className = 'fp-list';
     ordered.forEach(function (id) {
       var cand = islanderById(id);
       var slot = null;
       election.parties.forEach(function (p) { if (p.leaderId === id) slot = p; });
       var votes = firstCounts[id] || 0;
       var share = result.formal > 0 ? (votes / result.formal * 100) : 0;
-      var tr = document.createElement('tr');
-      var nameTd = document.createElement('td');
-      var sw = document.createElement('span');
-      sw.className = 'party-swatch';
-      sw.style.background = slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0];
-      sw.setAttribute('aria-hidden', 'true');
-      nameTd.appendChild(sw);
-      nameTd.appendChild(document.createTextNode(' ' + (cand ? cand.name : id)));
+      var colour = slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0];
+      var savedParty = slot && slot.partyId ? partyById(slot.partyId) : null;
+      var partyName = savedParty ? savedParty.name : (slot ? 'Party ' + (election.parties.indexOf(slot) + 1) : '');
+      var swing = swingFor(id);
+      var row = document.createElement('div');
+      row.className = 'fp-row';
+      /* The bar fills to the vote share, in a light tint of the party
+         colour, with a solid stripe of the full colour at the left. */
+      var bar = document.createElement('div');
+      bar.className = 'fp-bar';
+      bar.style.width = Math.max(share, 0) + '%';
+      bar.style.background = tintColour(colour, 0.85);
+      bar.style.borderLeftColor = colour;
+      row.appendChild(bar);
+      var body = document.createElement('div');
+      body.className = 'fp-body';
+      var names = document.createElement('div');
+      names.className = 'fp-names';
+      var candName = document.createElement('div');
+      candName.className = 'fp-candidate';
+      candName.textContent = cand ? cand.name : id;
       if (id === result.winner) {
         var tag = document.createElement('span');
         tag.className = 'results-winner-tag';
         tag.textContent = 'Elected';
-        nameTd.appendChild(document.createTextNode(' '));
-        nameTd.appendChild(tag);
+        candName.appendChild(document.createTextNode(' '));
+        candName.appendChild(tag);
       }
-      tr.appendChild(nameTd);
-      var partyTd = document.createElement('td');
-      var savedParty = slot && slot.partyId ? partyById(slot.partyId) : null;
-      partyTd.textContent = savedParty ? savedParty.name : (slot && slot.slogan ? 'Party ' + (election.parties.indexOf(slot) + 1) : '');
-      tr.appendChild(partyTd);
-      var votesTd = document.createElement('td');
-      votesTd.className = 'num';
-      votesTd.textContent = String(votes);
-      tr.appendChild(votesTd);
-      var pctTd = document.createElement('td');
-      pctTd.className = 'num';
-      pctTd.textContent = share.toFixed(1) + '%';
-      tr.appendChild(pctTd);
-      table.appendChild(tr);
+      names.appendChild(candName);
+      var partyLine = document.createElement('div');
+      partyLine.className = 'fp-party';
+      partyLine.textContent = partyName;
+      names.appendChild(partyLine);
+      body.appendChild(names);
+      var nums = document.createElement('div');
+      nums.className = 'fp-nums';
+      var voteCol = document.createElement('div');
+      voteCol.className = 'fp-vote';
+      var pct = document.createElement('div');
+      pct.className = 'fp-pct';
+      pct.textContent = share.toFixed(1) + '%';
+      voteCol.appendChild(pct);
+      var count = document.createElement('div');
+      count.className = 'fp-count';
+      count.textContent = String(votes);
+      voteCol.appendChild(count);
+      nums.appendChild(voteCol);
+      var swingCol = document.createElement('div');
+      swingCol.className = 'fp-swing';
+      swingCol.textContent = swing === null ? 'New' : (swing >= 0 ? '+' : '') + swing.toFixed(1) + '%';
+      nums.appendChild(swingCol);
+      body.appendChild(nums);
+      row.appendChild(body);
+      fpList.appendChild(row);
     });
-    var tableWrap = document.createElement('div');
-    tableWrap.className = 'results-table-wrap';
-    tableWrap.appendChild(table);
-    tableCard.appendChild(tableWrap);
+    tableCard.appendChild(fpList);
     content.appendChild(tableCard);
 
     /* Two-candidate-preferred bar, when there is a final two. */
