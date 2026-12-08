@@ -1,11 +1,24 @@
-/* Tomodachi Life: The Political Life
-   Static, client-side only. Data is saved in localStorage under 'tlpl-v1'.
-   Australian English throughout. No emojis as UI icons.
-*/
+/* The Political Dream: paginated onboarding wizard, then a main page, plus
+   resident management and election management pages.
+   First launch walks the user through island
+   details, then adding islanders, then lands on the main page: a stats
+   card, a manage-islanders card, and the elections list. The first
+   election is created at setup only if at least one islander exists;
+   the plus button adds more. Each election can be edited: race type,
+   candidate count,
+   parties (leader, slogan, key policy), votes (generated or manual),
+   and a preferential count with a timer. Counted elections have a
+   results page (first preferences, two-candidate preferred, round by
+   round, and an editable vote breakdown). Data is saved locally under
+   tlpl-v1.
+   Add ?onboarding to the URL to force the wizard open again for testing.
+   Segmented controls and primary actions use an accessible dark
+   green with white text, not the brand green with dark text. */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'tlpl-v1';
+  var THEME_KEY = 'tlpl-theme';
 
   var PERSONALITIES = {
     'Easy-going': ['Softie', 'Optimist', 'Carer', 'Dreamer'],
@@ -14,9 +27,14 @@
     'Reserved': ['Patient', 'Perfectionist', 'Introvert', 'Thinker']
   };
 
-  var FAMILIES = Object.keys(PERSONALITIES);
+  var TYPE_TO_FAMILY = {};
+  Object.keys(PERSONALITIES).forEach(function (family) {
+    PERSONALITIES[family].forEach(function (type) {
+      TYPE_TO_FAMILY[type] = family;
+    });
+  });
 
-  // House rule for auto-fill, not a game rule. Neighbouring families first.
+  /* House rule for auto-fill, not a game rule. Neighbouring families first. */
   var FAMILY_PRIORITY = {
     'Easy-going': ['Easy-going', 'Energetic', 'Confident', 'Reserved'],
     'Energetic': ['Energetic', 'Confident', 'Easy-going', 'Reserved'],
@@ -24,240 +42,872 @@
     'Reserved': ['Reserved', 'Confident', 'Easy-going', 'Energetic']
   };
 
-  var PRESET_SLIDERS = {
-    'Leader': [8, 8, 4, 4],
-    'Charmer': [5, 5, 8, 8],
-    'Carer': [1, 1, 5, 5],
-    'Thinker': [4, 4, 1, 1]
-  };
+  var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+  var DEFAULT_CANDIDATE_COUNT = 4;
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var generatedSvgCounter = 0;
+  var editingPartyLogoId = 0;
+  var editingElectionId = null;
+  var electionEditMode = false;
+  var editingPartyId = null;
+  var addingFamily = null;
+  var editingResidentId = null;
+  var returnToElectionAfterPartyPage = false;
+  function isValidCandidateCount(count) {
+    return Number.isInteger(count) && count >= 2 && count <= 8;
+  }
+  /* Election party cards are collapsed by default; this tracks which
+     slot indexes are open, so re-rendering keeps them open. */
+  var expandedPartySlots = {};
+  var countTimerId = null;
+  var countState = null;
+
+  var onboardingEl = document.getElementById('onboarding');
+  var mainPageEl = document.getElementById('mainPage');
+  var residentPageEl = document.getElementById('residentPage');
+  var partyPageEl = document.getElementById('partyPage');
+  var electionPageEl = document.getElementById('electionPage');
+  var resultsPageEl = document.getElementById('resultsPage');
+  var resultsElectionId = null;
+  var pageIslandEl = document.getElementById('pageIsland');
+  var pageIslandersEl = document.getElementById('pageIslanders');
+  var progressFill = document.getElementById('progressFill');
+  var progressText = document.getElementById('progressText');
+  var islandNameInput = document.getElementById('islandName');
+  var islandNameError = document.getElementById('islandNameError');
+  var islanderNameInput = document.getElementById('islanderName');
+  var islanderPersonalitySelect = document.getElementById('islanderPersonality');
+  var islanderForm = document.getElementById('islanderForm');
+  var islanderFormError = document.getElementById('islanderFormError');
+  var islanderListEl = document.getElementById('islanderList');
+  var islanderHintEl = document.getElementById('islanderHint');
+  var finishBtn = document.getElementById('finishSetup');
+
+  function $(id) { return document.getElementById(id); }
+
+  /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
+     icon-back is a left
+     chevron; pass 'icon-flip' for right, 'icon-up' for up and
+     'icon-down' for down. */
+  function svgIcon(name, extraClass) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'icon' + (extraClass ? ' ' + extraClass : ''));
+    svg.setAttribute('aria-hidden', 'true');
+    var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#icon-' + name);
+    svg.appendChild(use);
+    return svg;
+  }
+
+  function uid(prefix) {
+    return (prefix || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  function islanderById(id) {
+    for (var i = 0; i < state.islanders.length; i++) {
+      if (state.islanders[i].id === id) return state.islanders[i];
+    }
+    return null;
+  }
+
+  function electionById(id) {
+    for (var i = 0; i < state.elections.length; i++) {
+      if (state.elections[i].id === id) return state.elections[i];
+    }
+    return null;
+  }
+
+  function partyById(id) {
+    for (var i = 0; i < state.parties.length; i++) {
+      if (state.parties[i].id === id) return state.parties[i];
+    }
+    return null;
+  }
+
+  /* Party colours, matching the main site's defaults. A party's colour
+     is stored on the party and copied into an election slot when the
+     party is picked, so a past election keeps its colours as history. */
   var DEFAULT_PARTY_COLOURS = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
 
-  var FAMILY_ICONS = { 'Easy-going': 'sun', 'Energetic': 'zap', 'Confident': 'crown', 'Reserved': 'book' };
-  var FAMILY_TAG_CLASS = { 'Easy-going': 'tag-easygoing', 'Energetic': 'tag-energetic', 'Confident': 'tag-confident', 'Reserved': 'tag-reserved' };
-  function icon(name, cls) { return '<svg class="icon' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#icon-' + name + '"></use></svg>'; }
-  function familyIcon(family) { return icon(FAMILY_ICONS[family] || 'users', 'icon-small'); }
-  function winnerTitle() { var e = activeElection(); var t = (e && e.winnerTitle ? String(e.winnerTitle).trim() : ''); return t || 'Mayor'; }
-
-  /* Hand-coded SVG Mii-style faces. No photos, no AI images, no Nintendo art.
-     Skin, hair style and hair colour vary deterministically by name. */
-  var MII_SKINS = ['#ffd9b3', '#f2c89b', '#e8b88a', '#ffe0c2'];
-  var MII_HAIRS = ['#1c1c1c', '#7c3aed', '#92400e', '#0f766e', '#b3261e', '#d97706'];
-  function miiFaceSVG(m, size) {
-    var name = (m && m.name) || '?';
-    var seed = 0; for (var i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
-    var skin = MII_SKINS[seed % MII_SKINS.length];
-    var hair = MII_HAIRS[(seed >> 3) % MII_HAIRS.length];
-    var style = seed % 8;
-    var hairPath = '';
-    if (style === 0) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/>';
-    else if (style === 1) hairPath = '<path d="M12 36q4-28 28-26t28 24l-8 2q-4-16-20-16t-20 14z" fill="' + hair + '"/>';
-    else if (style === 2) hairPath = '<path d="M18 30l6-14 6 10 8-12 8 12 6-8 4 14a24 24 0 0 0-38-2z" fill="' + hair + '"/>';
-    else if (style === 3) hairPath = '<circle cx="28" cy="22" r="9" fill="' + hair + '"/><circle cx="52" cy="18" r="10" fill="' + hair + '"/><circle cx="70" cy="26" r="8" fill="' + hair + '"/>';
-    else if (style === 4) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/><rect x="10" y="30" width="10" height="38" rx="5" fill="' + hair + '"/><rect x="60" y="30" width="10" height="38" rx="5" fill="' + hair + '"/>';
-    else if (style === 5) hairPath = '<path d="M28 36l6-24 6 14 6-22 6 20 6-12 6 24a24 24 0 0 0-36 0z" fill="' + hair + '"/>';
-    else if (style === 6) hairPath = '<path d="M14 34a26 26 0 0 1 52-4l-5 3a20 20 0 0 0-42 3z" fill="' + hair + '"/><circle cx="40" cy="10" r="9" fill="' + hair + '"/>';
-    else hairPath = '<circle cx="40" cy="14" r="14" fill="' + hair + '"/><circle cx="22" cy="22" r="10" fill="' + hair + '"/><circle cx="58" cy="22" r="10" fill="' + hair + '"/><circle cx="14" cy="34" r="8" fill="' + hair + '"/><circle cx="66" cy="34" r="8" fill="' + hair + '"/>';
-    return '<svg class="mii-svg mii-svg-' + (size || 'large') + '" viewBox="0 0 80 80" role="img" aria-label="Drawn face of ' + escapeHtml(name) + '">' +
-      '<circle cx="40" cy="42" r="30" fill="' + skin + '" stroke="#1c1c1c" stroke-width="3"/>' + hairPath +
-      '<circle cx="30" cy="42" r="3" fill="#1c1c1c"/><circle cx="50" cy="42" r="3" fill="#1c1c1c"/>' +
-      '<path d="M30 56q10 8 20 0" fill="none" stroke="#1c1c1c" stroke-width="3" stroke-linecap="round"/></svg>';
-  }
-  function trophySVG() {
-    return '<svg class="trophy-svg" viewBox="0 0 200 160" role="img" aria-label="A trophy and a ballot box">' +
-      '<g stroke="#1c1c1c" stroke-width="4" stroke-linejoin="round" fill="none">' +
-      '<path d="M70 20h60v38a30 30 0 0 1-60 0V20z" fill="#ffd94d"/>' +
-      '<path d="M70 30H48a12 12 0 0 0 12 24h10M130 30h22a12 12 0 0 1-12 24h-10"/>' +
-      '<path d="M100 88v18M78 128h44M88 106h24" stroke-width="5"/>' +
-      '<path d="m100 30 4 8 9 1-6 6 2 9-9-5-9 5 2-9-6-6 9-1 4-8z" fill="#ff8c1a" stroke="none"/>' +
-      '<rect x="128" y="96" width="56" height="40" rx="6" fill="#ffffff"/><rect x="122" y="88" width="68" height="12" rx="4" fill="#0f766e"/>' +
-      '<path d="m140 120 6 6 12-12" stroke="#2e7d32" stroke-width="5" stroke-linecap="round"/></g></svg>';
+  function partyColour(party) {
+    if (party && typeof party.colour === 'string' && party.colour) return party.colour;
+    return DEFAULT_PARTY_COLOURS[0];
   }
 
-  var NEWS_HEADLINES = [
-    'Warm Fuzzies as a Clean Energy Source?',
-    'Islanders Debate the Best Pizza Topping',
-    'A Mii-Sized Cloud Spotted Over the Island',
-    'New Bench Installed, Locals Delighted',
-    'Treasure Meteor Shower Expected Tonight',
-    'Who Makes the Best Cup of Tea on the Island?',
-    'Island Cat Convention Grows in Popularity',
-    'Local Mii Forgets a Word, Island Laughs Kindly'
-  ];
+  function personalityColour(family) {
+    var tokens = {
+      'Confident': '--family-confident',
+      'Energetic': '--family-energetic',
+      'Easy-going': '--family-easy-going',
+      'Reserved': '--family-reserved'
+    };
+    var token = tokens[family];
+    return token ? getComputedStyle(document.documentElement).getPropertyValue(token).trim() : '';
+  }
 
-  /* ---------- Pure preferential count logic (also tested in Node) ---------- */
-  /* Tie rule, following the Victorian Electoral Commission approach:
-     when candidates tie for last, first look back through earlier rounds:
-     the tied candidate who had the fewest votes in the most recent earlier
-     round drops out, then the round before that, back to Round 1. Only if
-     they are still tied on every earlier round do we ask the user to choose
-     (standing in for the returning officer), or let them decide by lot.
-     The VEC also does a full distribution to the last 2 candidates in every
-     seat, even when one candidate already has more than half the votes, so
-     this count always finishes with a final head-to-head table too. */
-  function lookBackLoser(tied, rounds) {
-    for (var r = rounds.length - 1; r >= 0; r--) {
-      var counts = rounds[r].counts;
-      var min = Math.min.apply(null, tied.map(function (id) { return counts[id] || 0; }));
-      var losers = tied.filter(function (id) { return (counts[id] || 0) === min; });
-      if (losers.length === 1) return losers[0];
+  function partyColourForPerson(person) {
+    if (!person || !person.id) return '';
+    for (var i = 0; i < state.parties.length; i++) {
+      var party = state.parties[i];
+      if (party.leaderId === person.id || (party.memberIds || []).indexOf(person.id) !== -1) return partyColour(party);
     }
-    return null;
+    return '';
   }
 
-  function normaliseTieBreak(tb) {
-    if (!tb) return null;
-    if (typeof tb === 'string') return { eliminate: tb, winner: null };
-    if (typeof tb === 'object') return { eliminate: tb.eliminate || null, winner: tb.winner || null };
-    return null;
-  }
+  function parseTomodachiShareMiiUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return null;
+    var url;
+    try { url = new URL(value.trim()); } catch (e) { return null; }
+    if (url.protocol !== 'https:' || url.username || url.password || url.port) return null;
 
-  function countPreferential(ballots, candidateIds, tieBreaks) {
-    tieBreaks = tieBreaks || {};
-    var remaining = candidateIds.slice();
-    var rounds = [];
-    var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); });
-
-    if (formal.length === 0) {
-      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tie: null, tcp: null };
-    }
-
-    var majorityWinner = null;
-    while (remaining.length > 0) {
-      var counts = {};
-      remaining.forEach(function (id) { counts[id] = 0; });
-      formal.forEach(function (ballot) {
-        for (var i = 0; i < ballot.length; i++) {
-          if (remaining.indexOf(ballot[i]) !== -1) { counts[ballot[i]] += 1; break; }
-        }
-      });
-      var total = formal.length;
-      var round = {
-        round: rounds.length + 1,
-        counts: counts,
-        total: total,
-        remaining: remaining.slice(),
-        eliminated: null,
-        eliminatedBy: null,
-        winner: null,
-        majority: null
+    var match;
+    if (url.hostname === 'tomodachishare.com') {
+      match = url.pathname.match(/^\/mii\/([0-9]+)\/?$/);
+      if (!match) return null;
+      var pageUrl = 'https://tomodachishare.com/mii/' + match[1];
+      return {
+        value: pageUrl,
+        imageUrl: 'https://api.tomodachishare.com/mii/' + match[1] + '/image?type=mii'
       };
+    }
+    if (url.hostname === 'api.tomodachishare.com') {
+      match = url.pathname.match(/^\/mii\/([0-9]+)\/image\/?$/);
+      var params = Array.from(url.searchParams.entries());
+      if (!match || params.length !== 1 || params[0][0] !== 'type' || params[0][1] !== 'mii') return null;
+      var imageUrl = 'https://api.tomodachishare.com/mii/' + match[1] + '/image?type=mii';
+      return { value: imageUrl, imageUrl: imageUrl };
+    }
+    return null;
+  }
 
-      // Majority: more than 50% of formal votes. Record it, but do NOT stop:
-      // like the VEC, keep distributing to the final 2 so the final
-      // head-to-head is always shown.
-      var winnerId = null;
-      remaining.forEach(function (id) {
-        if (counts[id] > total / 2) winnerId = id;
+  function createTemplateAvatar(person, size, preferredColour) {
+    var name = person && person.name ? person.name : '?';
+    /* Send only a stable hash of the local ID to DiceBear, never resident details. */
+    var id = String((person && person.id) || 'resident');
+    var background = preferredColour || partyColourForPerson(person) || personalityColour(person && person.family);
+    background = /^#[0-9a-f]{6}$/i.test(background) ? background.slice(1) : 'e5eaff';
+    var hash = 2166136261;
+    for (var i = 0; i < id.length; i++) {
+      hash ^= id.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+
+    var avatar = document.createElement('span');
+    avatar.className = 'template-avatar template-avatar-' + (size || 'regular');
+    avatar.style.backgroundColor = '#' + background;
+    var image = document.createElement('img');
+    image.alt = '';
+    image.setAttribute('aria-hidden', 'true');
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    var micahUrl = 'https://api.dicebear.com/11.x/micah/svg?seed=resident-' + (hash >>> 0).toString(36) + '&backgroundColor=' + background;
+    var shareMii = person && person.miiShareUrl ? parseTomodachiShareMiiUrl(person.miiShareUrl) : null;
+    var usingShareMii = !!shareMii;
+    image.src = shareMii ? shareMii.imageUrl : micahUrl;
+    image.addEventListener('error', function () {
+      if (usingShareMii) {
+        usingShareMii = false;
+        image.src = micahUrl;
+        return;
+      }
+      avatar.classList.add('template-avatar-unavailable');
+    });
+
+    var fallback = document.createElement('span');
+    fallback.className = 'template-avatar-fallback';
+    fallback.setAttribute('aria-hidden', 'true');
+    fallback.textContent = name.trim().charAt(0).toUpperCase() || '?';
+    avatar.appendChild(image);
+    avatar.appendChild(fallback);
+    return avatar;
+  }
+
+  function createIslandFlag(flagIndex) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var palettes = [
+      ['#234e70', '#f4d35e', '#f7f4e8'],
+      ['#2d6a4f', '#f6bd60', '#f1f5e9'],
+      ['#5a3e85', '#eabf9f', '#f5f0e8'],
+      ['#b23a48', '#f6bd60', '#f7ede2'],
+      ['#15616d', '#ffe1a8', '#f8f4e3'],
+      ['#3d405b', '#e07a5f', '#f4f1de'],
+      ['#006d77', '#83c5be', '#edf6f9'],
+      ['#354f52', '#cad2c5', '#f6bd60']
+    ];
+    var index = Number.isInteger(flagIndex) && flagIndex >= 0 && flagIndex < 30 ? flagIndex : 0;
+    function makeElement(tag, attributes, parent) {
+      var element = document.createElementNS(ns, tag);
+      Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+      if (parent) parent.appendChild(element);
+      return element;
+    }
+    var palette = palettes[Math.floor(index / 6) % palettes.length];
+    var design = index % 6;
+    var clipId = 'island-flag-clip-' + (++generatedSvgCounter);
+    var svg = makeElement('svg', { viewBox: '0 0 96 64', focusable: 'false', 'aria-hidden': 'true' });
+    var defs = makeElement('defs', {}, svg);
+    var clip = makeElement('clipPath', { id: clipId }, defs);
+    makeElement('rect', { x: 0, y: 0, width: 96, height: 64, rx: 9 }, clip);
+    var field = makeElement('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    makeElement('rect', { width: 96, height: 64, fill: palette[0] }, field);
+
+    if (design === 0) {
+      makeElement('rect', { y: 21, width: 96, height: 22, fill: palette[1] }, field);
+      makeElement('rect', { y: 43, width: 96, height: 21, fill: palette[2] }, field);
+    } else if (design === 1) {
+      makeElement('rect', { x: 32, width: 32, height: 64, fill: palette[1] }, field);
+      makeElement('rect', { x: 64, width: 32, height: 64, fill: palette[2] }, field);
+    } else if (design === 2) {
+      makeElement('path', { d: 'M0 0H96L0 64Z', fill: palette[1] }, field);
+      makeElement('path', { d: 'M96 0V64H0Z', fill: palette[2] }, field);
+    } else if (design === 3) {
+      makeElement('path', { d: 'M0 0H36L96 64H60Z', fill: palette[1] }, field);
+      makeElement('path', { d: 'M0 64H36L96 0H60Z', fill: palette[2] }, field);
+    } else if (design === 4) {
+      makeElement('rect', { width: 38, height: 30, fill: palette[1] }, field);
+      makeElement('path', { d: 'M38 0H96V64H0V30H38Z', fill: palette[2] }, field);
+    } else {
+      makeElement('rect', { y: 24, width: 96, height: 16, fill: palette[1] }, field);
+      makeElement('rect', { x: 40, width: 16, height: 64, fill: palette[1] }, field);
+      makeElement('rect', { y: 28, width: 96, height: 8, fill: palette[2] }, field);
+      makeElement('rect', { x: 44, width: 8, height: 64, fill: palette[2] }, field);
+    }
+
+    var emblem = Math.floor(index / 4) % 3;
+    if (emblem === 0) {
+      makeElement('circle', { cx: 48, cy: 32, r: 10, fill: palette[2], stroke: palette[1], 'stroke-width': 3 }, field);
+    } else if (emblem === 1) {
+      makeElement('path', { d: 'M48 18 61 32 48 46 35 32Z', fill: palette[2], stroke: palette[1], 'stroke-width': 3, 'stroke-linejoin': 'round' }, field);
+    } else {
+      makeElement('path', { d: 'M48 18 52 27 62 28 54 35 56 45 48 40 40 45 42 35 34 28 44 27Z', fill: palette[2], stroke: palette[1], 'stroke-width': 2, 'stroke-linejoin': 'round' }, field);
+    }
+    makeElement('rect', { x: 1, y: 1, width: 94, height: 62, rx: 8, fill: 'none', stroke: '#000000', 'stroke-opacity': 0.18, 'stroke-width': 2 }, svg);
+    return svg;
+  }
+
+  function defaultPartyLogoId(partyId) {
+    var value = String(partyId || 'party');
+    var hash = 2166136261;
+    for (var i = 0; i < value.length; i++) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) % 30;
+  }
+
+  function createPartyLogo(colour, logoIndex, size) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var base = /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
+    var ink = inkOn(base);
+    var index = Number.isInteger(logoIndex) && logoIndex >= 0 && logoIndex < 30 ? logoIndex : 0;
+    var pattern = index % 5;
+    var emblem = Math.floor(index / 5);
+    function makeElement(tag, attributes, parent) {
+      var element = document.createElementNS(ns, tag);
+      Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+      if (parent) parent.appendChild(element);
+      return element;
+    }
+    var svg = makeElement('svg', {
+      viewBox: '0 0 64 64',
+      focusable: 'false',
+      'aria-hidden': 'true',
+      'class': 'party-logo' + (size ? ' party-logo-size-' + size : '')
+    });
+    var clipId = 'party-logo-clip-' + (++generatedSvgCounter);
+    var defs = makeElement('defs', {}, svg);
+    var clip = makeElement('clipPath', { id: clipId }, defs);
+    makeElement('rect', { x: 2, y: 2, width: 60, height: 60, rx: 12 }, clip);
+    var field = makeElement('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    makeElement('rect', { x: 2, y: 2, width: 60, height: 60, rx: 12, fill: base }, field);
+
+    if (pattern === 1) {
+      makeElement('rect', { x: 2, y: 33, width: 60, height: 29, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 2) {
+      makeElement('rect', { x: 33, y: 2, width: 29, height: 60, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 3) {
+      makeElement('path', { d: 'M2 2H62L2 62Z', fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 4) {
+      makeElement('rect', { x: 25, y: 2, width: 14, height: 60, fill: ink, 'fill-opacity': 0.18 }, field);
+    }
+
+    if (emblem === 0) {
+      makeElement('path', { d: 'M32 14 36.5 26 49 26.5 39.5 34 43 46 32 39 21 46 24.5 34 15 26.5 27.5 26Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 1) {
+      makeElement('path', { d: 'M32 12 49 19V31C49 40 42 47 32 52 22 47 15 40 15 31V19Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 2) {
+      makeElement('path', { d: 'M32 13V18M32 46V51M13 32H18M46 32H51M18.5 18.5 22 22M42 42 45.5 45.5M45.5 18.5 42 22M22 42 18.5 45.5', fill: 'none', stroke: ink, 'stroke-width': 4, 'stroke-linecap': 'round' }, field);
+      makeElement('circle', { cx: 32, cy: 32, r: 10, fill: ink }, field);
+    } else if (emblem === 3) {
+      makeElement('path', { d: 'M17 43C17 28 29 18 48 17 47 36 37 48 22 48Z', fill: ink }, field);
+      makeElement('path', { d: 'M21 45 40 26', fill: 'none', stroke: base, 'stroke-width': 2.5, 'stroke-linecap': 'round' }, field);
+    } else if (emblem === 4) {
+      makeElement('path', { d: 'M32 13C22 13 16 21 16 30 16 37 19 41 23 43V49H41V43C45 41 48 37 48 30 48 21 42 13 32 13Z', fill: ink }, field);
+      makeElement('circle', { cx: 26, cy: 30, r: 4, fill: base }, field);
+      makeElement('circle', { cx: 38, cy: 30, r: 4, fill: base }, field);
+      makeElement('path', { d: 'M32 34 28 39H36Z', fill: base }, field);
+    } else {
+      makeElement('path', { d: 'M27 14H37V27H50V37H37V50H27V37H14V27H27Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    }
+    makeElement('rect', { x: 2, y: 2, width: 60, height: 60, rx: 12, fill: 'none', stroke: ink, 'stroke-opacity': 0.36, 'stroke-width': 2 }, svg);
+    return svg;
+  }
+
+  function renderPartyLogoPreview() {
+    var preview = $('partyLogoPreview');
+    while (preview.firstChild) preview.removeChild(preview.firstChild);
+    preview.appendChild(createPartyLogo($('partyColour').value, editingPartyLogoId, 'preview'));
+  }
+
+  function renderPartyLogoOptions() {
+    var options = $('partyLogoOptions');
+    while (options.firstChild) options.removeChild(options.firstChild);
+    var selectedIndex = editingPartyLogoId;
+    var colour = $('partyColour').value;
+    var emblemNames = ['Star', 'Shield', 'Sun', 'Leaf', 'Skull', 'Cross'];
+    Array.from({ length: 30 }, function (_, index) { return index; }).forEach(function (logoIndex) {
+      var option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'party-logo-option';
+      option.setAttribute('aria-label', 'Party emblem ' + (logoIndex + 1) + ', ' + emblemNames[Math.floor(logoIndex / 5)]);
+      option.setAttribute('aria-pressed', String(logoIndex === selectedIndex));
+      option.appendChild(createPartyLogo(colour, logoIndex, 'option'));
+      var label = document.createElement('span');
+      label.className = 'party-logo-option-label';
+      label.textContent = 'Emblem ' + (logoIndex + 1);
+      option.appendChild(label);
+      option.addEventListener('click', function () {
+        editingPartyLogoId = logoIndex;
+        renderPartyLogoPreview();
+        $('partyLogoDialog').close();
       });
-      if (winnerId && !majorityWinner) { majorityWinner = winnerId; round.majority = winnerId; }
+      options.appendChild(option);
+    });
+  }
 
-      if (remaining.length === 1) {
-        round.winner = remaining[0];
-        rounds.push(round);
-        var sole = majorityWinner || remaining[0];
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tie: null, tcp: null };
-      }
+  function getIslandFlagIndex() {
+    if (Number.isInteger(state.islandFlagId) && state.islandFlagId >= 0 && state.islandFlagId < 30) return state.islandFlagId;
+    return (Number(state.createdAt) >>> 0) % 30;
+  }
 
-      // Final 2: the head-to-head round.
-      if (remaining.length === 2) {
-        var a = remaining[0], b = remaining[1];
-        if (counts[a] === counts[b]) {
-          var loser = lookBackLoser([a, b], rounds);
-          if (loser) {
-            var tcpWinner = loser === a ? b : a;
-            round.eliminated = loser;
-            round.eliminatedBy = 'lookback';
-            round.winner = majorityWinner || tcpWinner;
-            rounds.push(round);
-            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
-          }
-          var tb = normaliseTieBreak(tieBreaks[String(round.round)]);
-          if (tb && tb.winner && (tb.winner === a || tb.winner === b)) {
-            round.winner = tb.winner;
-            round.eliminated = tb.winner === a ? b : a;
-            round.eliminatedBy = 'choice';
-            rounds.push(round);
-            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: tb.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
-          }
-          if (tb && tb.eliminate && (tb.eliminate === a || tb.eliminate === b)) {
-            var other = tb.eliminate === a ? b : a;
-            round.eliminated = tb.eliminate;
-            round.eliminatedBy = 'choice';
-            round.winner = majorityWinner || other;
-            rounds.push(round);
-            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
-          }
-          // Still tied on every earlier round: show this round, then pause.
-          round.tie = [a, b];
-          rounds.push(round);
-          return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: { round: round.round, candidates: [a, b], counts: counts, final: true } };
-        }
-        var tcpW = counts[a] > counts[b] ? a : b;
-        round.winner = majorityWinner || tcpW;
-        rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tie: null, tcp: { candidates: [a, b], counts: counts } };
-      }
+  function renderIslandFlagOptions() {
+    var options = $('islandFlagOptions');
+    while (options.firstChild) options.removeChild(options.firstChild);
+    var selectedIndex = getIslandFlagIndex();
+    Array.from({ length: 30 }, function (_, index) { return index; }).forEach(function (flagIndex) {
+      var option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'island-flag-option';
+      option.setAttribute('aria-label', 'Flag ' + (flagIndex + 1));
+      option.setAttribute('aria-pressed', String(flagIndex === selectedIndex));
+      option.appendChild(createIslandFlag(flagIndex));
+      var label = document.createElement('span');
+      label.className = 'island-flag-option-label';
+      label.textContent = 'Flag ' + (flagIndex + 1);
+      option.appendChild(label);
+      option.addEventListener('click', function () {
+        state.islandFlagId = flagIndex;
+        save();
+        renderMainPage();
+        $('islandFlagDialog').close();
+      });
+      options.appendChild(option);
+    });
+  }
 
-      // More than 2 left: eliminate the lowest.
-      var min = Math.min.apply(null, remaining.map(function (id) { return counts[id]; }));
-      var lowest = remaining.filter(function (id) { return counts[id] === min; });
-      var toEliminate = null;
-      var elimBy = null;
-      if (lowest.length === 1) {
-        toEliminate = lowest[0];
+  /* Text ink on a party colour: dark ink on light colours, white on
+     dark ones, using the same luminance crossover as the main site. */
+  function inkOn(colour) {
+    var c = (colour || '').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var r = parseInt(c.substr(0, 2), 16) / 255;
+    var g = parseInt(c.substr(2, 2), 16) / 255;
+    var b = parseInt(c.substr(4, 2), 16) / 255;
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return '#1c1c1c';
+    function lin(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return lum > 0.179 ? '#1c1c1c' : '#ffffff';
+  }
+
+  /* Blend party colours into the active theme's surface so their
+     overlaid text remains legible in both light and dark modes. */
+  function tintColour(colour, lightMix) {
+    var c = (colour || '').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var r = parseInt(c.substr(0, 2), 16);
+    var g = parseInt(c.substr(2, 2), 16);
+    var b = parseInt(c.substr(4, 2), 16);
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return '#eef2ee';
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var target = dark ? 0 : 255;
+    var amount = dark ? 0.55 : lightMix;
+    function mix(v) { return Math.round(v + (target - v) * amount); }
+    function hex(v) { var h = v.toString(16); return h.length === 1 ? '0' + h : h; }
+    return '#' + hex(mix(r)) + hex(mix(g)) + hex(mix(b));
+  }
+
+  function refreshTintedSurfaces() {
+    Array.prototype.forEach.call(document.querySelectorAll('.fp-bar[data-party-colour], .party-card[data-party-colour]'), function (el) {
+      var colour = el.dataset.partyColour;
+      if (el.classList.contains('fp-bar')) {
+        el.style.background = tintColour(colour, 0.85);
       } else {
-        var lb = lookBackLoser(lowest, rounds);
-        if (lb) { toEliminate = lb; elimBy = 'lookback'; }
-        else {
-          var tb2 = normaliseTieBreak(tieBreaks[String(round.round)]);
-          if (tb2 && tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) { toEliminate = tb2.eliminate; elimBy = 'choice'; }
-          else {
-            round.tie = lowest.slice();
-            rounds.push(round);
-            return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tie: { round: round.round, candidates: lowest, counts: counts, final: false } };
-          }
-        }
+        var toggle = el.querySelector('.party-card-toggle');
+        el.style.background = toggle && toggle.getAttribute('aria-expanded') === 'true'
+          ? ''
+          : tintColour(colour, 0.85);
       }
-      round.eliminated = toEliminate;
-      round.eliminatedBy = elimBy;
-      rounds.push(round);
-      remaining = remaining.filter(function (id) { return id !== toEliminate; });
-    }
-    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tie: null, tcp: null };
+    });
   }
 
-  /* TomodachiShare links (item 11). No public API, no direct Mii transfer:
-     a page link is a recreation guide, so the site cannot pull a design or
-     picture from it. A direct picture link can be shown as the Mii's photo. */
-  function isTomodachiShareUrl(url) {
-    if (!url || typeof url !== 'string') return false;
-    try { return /(^|\.)tomodachishare\.com$/i.test(new URL(url).hostname); } catch (e) { return false; }
-  }
-  function isShareImageUrl(url) {
-    if (!url || typeof url !== 'string') return false;
-    return /\.(png|jpe?g|webp)(\?|#|$)/i.test(url.trim());
-  }
-  function validShareUrl(url) {
-    if (!url) return true;
-    return /^https?:\/\//i.test(url.trim());
-  }
-  function miiPhotoHTML(m, size) {
-    var name = (m && m.name) || '?';
-    var url = (m && m.shareUrl) ? String(m.shareUrl).trim() : '';
-    var face = miiFaceSVG(m, size);
-    if (url && isShareImageUrl(url)) {
-      return '<span class="mii-photo">' +
-        '<img class="mii-img mii-img-' + (size || 'large') + '" src="' + escapeHtml(url) + '" alt="Photo of ' + escapeHtml(name) + ' from TomodachiShare" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'block\'">' +
-        '<span class="mii-fallback" style="display:none">' + face + '</span></span>';
+  /* The party that won an election: the slot whose leader is the winner. */
+  function winningPartyOf(election) {
+    if (!election || !election.winnerId || !Array.isArray(election.parties)) return null;
+    for (var i = 0; i < election.parties.length; i++) {
+      if (election.parties[i].leaderId === election.winnerId) return election.parties[i];
     }
-    return face;
+    return null;
   }
-  function shareLinkHTML(m) {
-    var url = (m && m.shareUrl) ? String(m.shareUrl).trim() : '';
-    if (!url) return '';
-    return ' <a class="share-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + icon('globe', 'icon-small') + ' View on TomodachiShare</a>';
+
+  function getEditingElection() { return electionById(editingElectionId); }
+
+  /* ---------- Storage ---------- */
+
+  var dataStatusTimer = null;
+  function setDataStatus(message, isError) {
+    var status = $('dataStatus');
+    status.textContent = message;
+    status.className = 'data-status' + (isError ? ' is-error' : '');
+    status.hidden = !message;
+    if (dataStatusTimer) clearTimeout(dataStatusTimer);
+    if (message) {
+      dataStatusTimer = setTimeout(function () { status.hidden = true; }, 6000);
+    }
   }
+
+  function loadSaved() {
+    var raw;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {
+      setDataStatus('Browser storage is unavailable. Use Save data to download a backup.', true);
+      return null;
+    }
+    if (!raw) return null;
+    try {
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Saved data must be a JSON object.');
+      return data;
+    } catch (e) {
+      setDataStatus('Saved data could not be read: ' + e.message, true);
+      return null;
+    }
+  }
+
+  function save() {
+    try {
+      normaliseState();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      return true;
+    } catch (e) {
+      setDataStatus('Changes could not be saved in this browser: ' + e.message, true);
+      return false;
+    }
+  }
+
+  /* ---------- Elections ---------- */
+
+  function createElection(candidateCount, name) {
+    var parties = [];
+    for (var i = 0; i < candidateCount; i++) {
+      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: i % 30 });
+    }
+    return {
+      id: uid('e'),
+      name: name || ('Election ' + (state.elections.length + 1)),
+      candidateCount: candidateCount,
+      createdAt: Date.now(),
+      countedAt: null,
+      winnerName: null,
+      winnerTitle: 'Mayor',
+      parties: parties,
+      voteMode: 'auto',
+      votes: {},
+      tieBreaks: {},
+      countResult: null
+    };
+  }
+
+  /* The demo island for "Try a demo election" on the first setup
+     screen. It mirrors the main site demo: 12 residents, four
+     candidates and parties, and one election with votes already
+     generated, so the count can run straight away. Loading it
+     replaces the current island, so it is only offered on the
+     first screen before any island is set up. */
+  function loadDemo() {
+    var demoIslanders = [
+      { id: 'demo-maya', name: 'Maya', type: 'Leader', family: 'Confident' },
+      { id: 'demo-leo', name: 'Leo', type: 'Charmer', family: 'Energetic' },
+      { id: 'demo-ruby', name: 'Ruby', type: 'Carer', family: 'Easy-going' },
+      { id: 'demo-finn', name: 'Finn', type: 'Thinker', family: 'Reserved' },
+      { id: 'demo-sam', name: 'Sam', type: 'Dreamer', family: 'Easy-going' },
+      { id: 'demo-alex', name: 'Alex', type: 'Bubbly', family: 'Energetic' },
+      { id: 'demo-priya', name: 'Priya', type: 'Busy Bee', family: 'Confident' },
+      { id: 'demo-tom', name: 'Tom', type: 'Introvert', family: 'Reserved' },
+      { id: 'demo-jess', name: 'Jess', type: 'Optimist', family: 'Easy-going' },
+      { id: 'demo-max', name: 'Max', type: 'Adventurer', family: 'Energetic' },
+      { id: 'demo-zoe', name: 'Zoe', type: 'Headstrong', family: 'Confident' },
+      { id: 'demo-eli', name: 'Eli', type: 'Patient', family: 'Reserved' }
+    ];
+    var demoParties = [
+      { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', slogan: 'Let us build it properly.', policy: 'Free community hall upgrades for everyone', memberIds: [], colour: '#0f766e' },
+      { id: 'demo-p2', name: 'The Fun Party', leaderId: 'demo-leo', slogan: 'More fun, less fuss.', policy: 'Free pizza for everyone on Fridays', memberIds: [], colour: '#ff6b5e' },
+      { id: 'demo-p3', name: 'The Kind Island Party', leaderId: 'demo-ruby', slogan: 'Look after each other.', policy: 'Free warm fuzzies for every neighbour', memberIds: [], colour: '#fbbf24' },
+      { id: 'demo-p4', name: 'The Quiet Ideas Party', leaderId: 'demo-finn', slogan: 'Think first, then act.', policy: 'A new library corner in every home', memberIds: [], colour: '#7c5cbf' }
+    ];
+    var election = createElection(4, 'Demo Election');
+    election.parties = demoParties.map(function (p) {
+      return { partyId: p.id, name: p.name, leaderId: p.leaderId, slogan: p.slogan, policy: p.policy, memberIds: [], colour: p.colour, logoId: defaultPartyLogoId(p.id) };
+    });
+    state = {
+      islandName: 'Demo Island',
+      islanders: demoIslanders,
+      parties: demoParties,
+      elections: [election],
+      activeElectionId: election.id,
+      createdAt: Date.now(),
+      islandFlagId: null
+    };
+    /* Votes are generated after the demo islanders are in state,
+       since generateVotes ranks a candidate for every islander. */
+    election.votes = generateVotes(election);
+    normaliseState();
+    save();
+    showMainPage();
+  }
+
+  /* Make sure the state has a first-used date and a valid active
+     election. Used after loading a save and on Finish. */
+  function normaliseState() {
+    function isRecord(value) {
+      return !!value && typeof value === 'object' && !Array.isArray(value);
+    }
+    function ensureArray(record, key, label) {
+      if (typeof record[key] === 'undefined' || record[key] === null) record[key] = [];
+      if (!Array.isArray(record[key])) throw new Error(label + ' must be a list.');
+      return record[key];
+    }
+    function setUniqueId(record, prefix, seen) {
+      if (typeof record.id !== 'string' || !record.id || seen[record.id]) record.id = uid(prefix);
+      seen[record.id] = true;
+    }
+    function validColour(colour) {
+      return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour);
+    }
+
+    if (!isRecord(state)) throw new Error('The data file must contain a JSON object.');
+    if (Number(state.formatVersion) > 1) throw new Error('This data file was made by a newer version of the app.');
+    state.formatVersion = 1;
+    if (typeof state.islandName !== 'string') state.islandName = '';
+    if (typeof state.createdAt !== 'number' || !isFinite(state.createdAt) || state.createdAt <= 0) state.createdAt = Date.now();
+    if (!Number.isInteger(state.islandFlagId) || state.islandFlagId < 0 || state.islandFlagId >= 30) state.islandFlagId = null;
+    if (typeof state.activeElectionId !== 'string') state.activeElectionId = null;
+    ensureArray(state, 'islanders', 'Islanders');
+    ensureArray(state, 'parties', 'Parties');
+    ensureArray(state, 'elections', 'Elections');
+
+    var islanderIds = Object.create(null);
+    state.islanders.forEach(function (islander, index) {
+      if (!isRecord(islander)) throw new Error('Resident ' + (index + 1) + ' must be an object.');
+      if (typeof islander.name !== 'string' || !islander.name.trim()) {
+        throw new Error('Resident ' + (index + 1) + ' needs a name.');
+      }
+      if (typeof islander.type !== 'string' || !TYPE_TO_FAMILY[islander.type]) {
+        throw new Error('Resident ' + (index + 1) + ' needs a valid personality.');
+      }
+      islander.name = islander.name.trim();
+      islander.family = TYPE_TO_FAMILY[islander.type];
+      setUniqueId(islander, 'm', islanderIds);
+      if (typeof islander.miiShareUrl !== 'string') islander.miiShareUrl = '';
+      islander.miiShareUrl = islander.miiShareUrl.trim();
+      if (islander.miiShareUrl) {
+        var miiShare = parseTomodachiShareMiiUrl(islander.miiShareUrl);
+        if (!miiShare) throw new Error('Resident ' + (index + 1) + ' has an invalid Tomodachi Share Mii URL.');
+        islander.miiShareUrl = miiShare.value;
+      }
+      delete islander.level;
+    });
+
+    var partyIds = Object.create(null);
+    state.parties.forEach(function (party, index) {
+      if (!isRecord(party)) throw new Error('Party ' + (index + 1) + ' must be an object.');
+      setUniqueId(party, 'p', partyIds);
+      if (typeof party.name !== 'string') party.name = '';
+      if (typeof party.leaderId !== 'string' || !islanderIds[party.leaderId]) party.leaderId = '';
+      if (typeof party.slogan !== 'string') party.slogan = '';
+      if (typeof party.policy !== 'string') party.policy = '';
+      ensureArray(party, 'memberIds', 'Party members');
+      party.memberIds = party.memberIds.filter(function (id, memberIndex, members) {
+        return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
+      });
+      if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
+      if (!isRecord(party.swing)) party.swing = {};
+      if (!validColour(party.colour)) party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+      if (!Number.isInteger(party.logoId) || party.logoId < 0 || party.logoId >= 30) party.logoId = defaultPartyLogoId(party.id);
+    });
+
+    state.parties.forEach(function (party) {
+      var swing = {};
+      Object.keys(party.swing).forEach(function (targetId) {
+        if (!partyIds[targetId]) return;
+        var value = Number(party.swing[targetId]);
+        if (!isFinite(value)) return;
+        swing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
+      });
+      party.swing = swing;
+    });
+
+    var electionIds = Object.create(null);
+    state.elections.forEach(function (election, electionIndex) {
+      if (!isRecord(election)) throw new Error('Election ' + (electionIndex + 1) + ' must be an object.');
+      setUniqueId(election, 'e', electionIds);
+      if (typeof election.name !== 'string' || !election.name.trim()) election.name = 'Election ' + (electionIndex + 1);
+      if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = DEFAULT_CANDIDATE_COUNT;
+      if (typeof election.createdAt !== 'number' || !isFinite(election.createdAt) || election.createdAt <= 0) election.createdAt = state.createdAt;
+      if (typeof election.countedAt !== 'number' || !isFinite(election.countedAt) || election.countedAt <= 0) election.countedAt = null;
+      if (typeof election.winnerTitle !== 'string' || !election.winnerTitle) election.winnerTitle = 'Mayor';
+      if (typeof election.voteMode !== 'string' || (election.voteMode !== 'manual' && election.voteMode !== 'auto')) election.voteMode = 'auto';
+      ensureArray(election, 'parties', 'Election parties');
+      while (election.parties.length < election.candidateCount) {
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30, swing: {} });
+      }
+      if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
+
+      var candidateIds = [];
+      var usedPartyIds = Object.create(null);
+      var usedLeaderIds = Object.create(null);
+      election.parties.forEach(function (slot, index) {
+        if (!isRecord(slot)) throw new Error('Party slot ' + (index + 1) + ' in ' + election.name + ' must be an object.');
+        if (typeof slot.partyId !== 'string' || !partyIds[slot.partyId] || usedPartyIds[slot.partyId]) slot.partyId = '';
+        if (slot.partyId) usedPartyIds[slot.partyId] = true;
+        if (typeof slot.name !== 'string') slot.name = '';
+        if (!slot.name && slot.partyId) {
+          var linkedName = partyById(slot.partyId);
+          if (linkedName) slot.name = linkedName.name;
+        }
+        if (typeof slot.slogan !== 'string') slot.slogan = '';
+        if (typeof slot.policy !== 'string') slot.policy = '';
+        if (typeof slot.leaderId !== 'string' || !islanderIds[slot.leaderId] || usedLeaderIds[slot.leaderId]) slot.leaderId = '';
+        if (slot.leaderId) {
+          usedLeaderIds[slot.leaderId] = true;
+          candidateIds.push(slot.leaderId);
+        }
+        ensureArray(slot, 'memberIds', 'Election party members');
+        slot.memberIds = slot.memberIds.filter(function (id, memberIndex, members) {
+          return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
+        });
+        if (slot.leaderId && slot.memberIds.indexOf(slot.leaderId) === -1) slot.memberIds.push(slot.leaderId);
+        if (!isRecord(slot.swing)) slot.swing = {};
+        var slotSwing = {};
+        Object.keys(slot.swing).forEach(function (targetId) {
+          if (!partyIds[targetId]) return;
+          var value = Number(slot.swing[targetId]);
+          if (!isFinite(value)) return;
+          slotSwing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
+        });
+        slot.swing = slotSwing;
+        var linked = slot.partyId ? partyById(slot.partyId) : null;
+        if (!validColour(slot.colour)) slot.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+        if (!Number.isInteger(slot.logoId) || slot.logoId < 0 || slot.logoId >= 30) {
+          slot.logoId = linked ? linked.logoId : defaultPartyLogoId(election.id + '-' + index);
+        }
+        if (typeof slot.isDraft !== 'boolean') {
+          slot.isDraft = !slot.partyId && !!(slot.name || slot.leaderId || slot.slogan || slot.policy || slot.memberIds.length);
+        }
+        if (slot.partyId) slot.isDraft = false;
+      });
+
+      if (!isRecord(election.votes)) election.votes = {};
+      var normalizedVotes = {};
+      Object.keys(election.votes).forEach(function (voterId) {
+        if (!islanderIds[voterId] || !Array.isArray(election.votes[voterId])) return;
+        normalizedVotes[voterId] = election.votes[voterId].slice(0, election.candidateCount).map(function (id) {
+          return typeof id === 'string' && candidateIds.indexOf(id) !== -1 ? id : '';
+        });
+      });
+      election.votes = normalizedVotes;
+      if (!isRecord(election.tieBreaks)) election.tieBreaks = {};
+      var savedResult = election.countResult;
+      if (!isRecord(savedResult) || typeof savedResult.winner !== 'string' ||
+          candidateIds.indexOf(savedResult.winner) === -1 ||
+          !Array.isArray(savedResult.rounds) || savedResult.rounds.length === 0 ||
+          typeof savedResult.formal !== 'number' || !isFinite(savedResult.formal) ||
+          typeof savedResult.informal !== 'number' || !isFinite(savedResult.informal)) {
+        election.countResult = null;
+      } else {
+        var validResult = savedResult.rounds.every(function (round) {
+          return isRecord(round) && Array.isArray(round.remaining) && isRecord(round.counts) &&
+            typeof round.round === 'number' && isFinite(round.round) &&
+            round.remaining.every(function (id) {
+              return candidateIds.indexOf(id) !== -1 && typeof round.counts[id] === 'number' && isFinite(round.counts[id]);
+            });
+        });
+        if (validResult && savedResult.tcp) {
+          validResult = isRecord(savedResult.tcp) && Array.isArray(savedResult.tcp.candidates) &&
+            savedResult.tcp.candidates.length === 2 && isRecord(savedResult.tcp.counts) &&
+            savedResult.tcp.candidates.every(function (id) {
+              return candidateIds.indexOf(id) !== -1 && typeof savedResult.tcp.counts[id] === 'number' && isFinite(savedResult.tcp.counts[id]);
+            });
+        }
+        if (!validResult) election.countResult = null;
+      }
+      if (election.countResult) {
+        if (!Array.isArray(election.countResult.notes)) election.countResult.notes = [];
+        else election.countResult.notes = election.countResult.notes.filter(function (note) { return typeof note === 'string'; });
+        election.winnerId = election.countResult.winner;
+        var winner = islanderById(election.winnerId);
+        election.winnerName = winner ? winner.name : '';
+        if (!election.countedAt) election.countedAt = Date.now();
+      } else {
+        election.winnerId = null;
+        election.winnerName = null;
+        election.countedAt = null;
+      }
+    });
+    if (!electionById(state.activeElectionId)) {
+      state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
+    }
+  }
+
+  function formatMonthYear(ts) {
+    var d = new Date(ts);
+    return MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  function formatShortDate(ts) {
+    var d = new Date(ts);
+    return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  /* The winner of the most recently counted election, or null. */
+  function getCurrentLeader() {
+    var counted = state.elections.filter(function (e) { return e.countedAt && e.winnerName; });
+    if (counted.length === 0) return null;
+    counted.sort(function (a, b) { return b.countedAt - a.countedAt; });
+    var latest = counted[0];
+    var islander = islanderById(latest.winnerId) || null;
+    return { election: latest, islander: islander };
+  }
+
+  /* ---------- Auto-fill (ported from the main site) ---------- */
+
+  function seededRandom(key) {
+    var h = 2166136261 >>> 0;
+    for (var i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
+    return (h >>> 0) / 4294967296;
+  }
+
+  /* Personality family, party swing and jitter shape preferences. */
+  function scoreCandidateForVoter(cand, voter) {
+    var prio = FAMILY_PRIORITY[voter.family] || Object.keys(PERSONALITIES);
+    var familyScore = 4 - prio.indexOf(cand.family);
+    var jitter = seededRandom(voter.name + '|' + cand.name) * 2 + Math.random() * 2;
+    return familyScore + jitter;
+  }
+
+  /* The word for a swing value: -2 to +2, one point per step. */
+  function swingWord(v) {
+    if (v <= -2) return 'Strongly against';
+    if (v === -1) return 'Against';
+    if (v === 1) return 'Favourable';
+    if (v >= 2) return 'Strongly favourable';
+    return 'Neutral';
+  }
+
+  /* How the voter's own party leans towards the candidate's party,
+     in further preferences. 0 when the voter has no party, or the
+     candidate's party has no swing set towards it. This is a nudge
+     on top of the family score, not a guarantee. */
+  function swingBonus(ownSlot, cand, election) {
+    if (!ownSlot || !ownSlot.swing) return 0;
+    var targetSlot = null;
+    for (var i = 0; i < election.parties.length; i++) {
+      if (election.parties[i].leaderId === cand.id) { targetSlot = election.parties[i]; break; }
+    }
+    if (!targetSlot || !targetSlot.partyId) return 0;
+    var v = ownSlot.swing[targetSlot.partyId];
+    return typeof v === 'number' ? v : 0;
+  }
+
+  /* The candidate ids (party leaders) for an election, in party order. */
+  function getCandidateIds(election) {
+    return election.parties.map(function (p) { return p.leaderId; }).filter(function (id) { return !!id; });
+  }
+
+  /* Generate every voter's ranking from the algorithm. Party loyalty
+     comes first: if the voter leads a party in this election, they put
+     themselves first; if they are a member of a running party, that
+     party's candidate goes first, regardless of personality family.
+     Everyone else is scored by family closeness and party swing, with
+     seeded and random jitters to vary generated ballots. */
+  function generateVotes(election) {
+    var candidateIds = getCandidateIds(election);
+    var candidates = candidateIds.map(islanderById).filter(function (c) { return !!c; });
+    var votes = {};
+    state.islanders.forEach(function (voter) {
+      var ranked = candidates.slice();
+      var ownPartyCandidate = null;
+      var ownSlot = null;
+      var i;
+      for (i = 0; i < election.parties.length; i++) {
+        if (election.parties[i].leaderId === voter.id) { ownPartyCandidate = voter.id; ownSlot = election.parties[i]; break; }
+      }
+      if (!ownPartyCandidate) {
+        for (i = 0; i < election.parties.length; i++) {
+          var slot = election.parties[i];
+          if (!slot.leaderId) continue;
+          if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; ownSlot = slot; break; }
+        }
+      }
+      /* Cache one randomised score per candidate so sorting stays
+         consistent while regenerating votes can still vary. */
+      var scoreByCandidate = {};
+      candidates.forEach(function (cand) {
+        scoreByCandidate[cand.id] =
+          scoreCandidateForVoter(cand, voter) + swingBonus(ownSlot, cand, election);
+      });
+      function scoreWithSwing(cand) { return scoreByCandidate[cand.id]; }
+      function byScore(a, b) {
+        if (ownPartyCandidate) {
+          if (a.id === ownPartyCandidate) return -1;
+          if (b.id === ownPartyCandidate) return 1;
+        }
+        var sa = scoreWithSwing(a);
+        var sb = scoreWithSwing(b);
+        if (sb !== sa) return sb - sa;
+        return a.name.localeCompare(b.name);
+      }
+      ranked.sort(byScore);
+      /* Re-order everything below the top choice with extra seeded
+         jitter, so the lower preferences differ more. */
+      var top = ranked[0];
+      var rest = ranked.slice(1);
+      rest.sort(function (a, b) {
+        var sa = scoreWithSwing(a) + seededRandom(voter.name + '|low|' + a.name) * 2;
+        var sb = scoreWithSwing(b) + seededRandom(voter.name + '|low|' + b.name) * 2;
+        if (sb !== sa) return sb - sa;
+        return a.name.localeCompare(b.name);
+      });
+      ranked = top ? [top].concat(rest) : rest;
+      votes[voter.id] = ranked.map(function (c) { return c.id; });
+    });
+    return votes;
+  }
+
+  /* ---------- Preferential count (ported from the main site) ---------- */
 
   function isFormalBallot(ballot, candidateIds) {
     if (!Array.isArray(ballot) || ballot.length !== candidateIds.length) return false;
@@ -270,1865 +920,3417 @@
     return true;
   }
 
-  // Expose for Node testing without breaking the browser.
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { countPreferential: countPreferential, isFormalBallot: isFormalBallot, lookBackLoser: lookBackLoser, isTomodachiShareUrl: isTomodachiShareUrl, isShareImageUrl: isShareImageUrl, validShareUrl: validShareUrl, migrateState: migrateState, firstPrefShare: firstPrefShare, swingBetween: swingBetween, seededRandom: seededRandom, scoreCandidateForVoter: scoreCandidateForVoter };
-  }
-
-  /* ---------- State ---------- */
-  function emptyState() {
-    var first = newElection('Election 1', 4);
-    return {
-      islandName: '',
-      islanders: [],
-      elections: [first],
-      activeElectionId: first.id,
-      islanderSort: 'created'
-    };
-  }
-
-  // How many main candidates the ACTIVE election uses: 2, 3 or 4.
-  function electionSize() {
-    var e = activeElection();
-    var c = e && e.candidateCount;
-    return c === 2 ? 2 : (c === 3 ? 3 : 4);
-  }
-
-  // The demo loads as ONE demo election inside the hub: the 12 demo
-  // islanders are the shared pool, and 4 of them are the candidates.
-  function demoState() {
-    var demo = emptyState();
-    demo.islandName = 'Demo Island (DEMO)';
-    var people = [
-      ['Demo Maya', 'Confident', 'Leader', 12, 'DEMO candidate. Serious and organised.'],
-      ['Demo Leo', 'Energetic', 'Charmer', 9, 'DEMO candidate. The fun one.'],
-      ['Demo Ruby', 'Easy-going', 'Carer', 10, 'DEMO candidate. Looks after everyone.'],
-      ['Demo Finn', 'Reserved', 'Thinker', 7, 'DEMO candidate. Quiet, full of ideas.'],
-      ['Demo Sam', 'Easy-going', 'Dreamer', 5, 'DEMO voter.'],
-      ['Demo Alex', 'Energetic', 'Bubbly', 6, 'DEMO voter.'],
-      ['Demo Priya', 'Confident', 'Busy Bee', 8, 'DEMO voter.'],
-      ['Demo Tom', 'Reserved', 'Introvert', 4, 'DEMO voter.'],
-      ['Demo Jess', 'Easy-going', 'Optimist', 6, 'DEMO voter.'],
-      ['Demo Max', 'Energetic', 'Adventurer', 3, 'DEMO voter.'],
-      ['Demo Zoe', 'Confident', 'Headstrong', 5, 'DEMO voter.'],
-      ['Demo Eli', 'Reserved', 'Patient', 4, 'DEMO voter.']
-    ];
-    people.forEach(function (p) {
-      demo.islanders.push({ id: 'demo-' + slugify(p[0].replace(/^Demo /, '')), name: p[0], family: p[1], type: p[2], level: p[3], notes: p[4] });
-    });
-    var e = demo.elections[0];
-    e.name = 'Demo election';
-    e.candidateCount = 4;
-    e.parkedCandidateIds = [];
-    e.candidateIds = demo.islanders.slice(0, 4).map(function (m) { return m.id; });
-    var partyData = [
-      ['The Big Plans Party', '#0f766e', 'Let us build it properly.', 'Free community hall upgrades for everyone'],
-      ['The Fun Party', '#ff6b5e', 'More fun, less fuss.', 'Free pizza for everyone on Fridays'],
-      ['The Kind Island Party', '#fbbf24', 'Look after each other.', 'Free warm fuzzies for every neighbour'],
-      ['The Quiet Ideas Party', '#7c5cbf', 'Think first, then act.', 'A new library corner in every home']
-    ];
-    e.candidateIds.forEach(function (id, i) {
-      e.parties[id] = { name: partyData[i][0], colour: partyData[i][1], slogan: partyData[i][2], pledge: partyData[i][3] };
-    });
-    // Fill the demo votes with the same house-rule auto-fill the
-    // "Fill in my votes for me" button uses, so the demo state itself
-    // counts straight away instead of arriving with empty preferences.
-    // Round 1 is 3-5-1-3 (Ruby out), then Maya and Finn tie at 3 in
-    // Round 2, so the demo still shows the tie-breaker box. autoFillPreferences works on the
-    // module-level state, so point that at the demo, fill, then restore
-    // whatever was there before. demoState is only called from the
-    // Load demo handler, which saves the demo right after, so the
-    // save inside autoFillPreferences is harmless here.
-    var previousState = state;
-    state = demo;
-    autoFillPreferences();
-    state = previousState;
-    return demo;
-  }
-
-  var state = load();
-  var editingId = null;
-  var showingResults = false;
-  var showingVotes = false;
-
-  function load() {
-    try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return emptyState();
-      return migrateState(JSON.parse(raw));
-    } catch (e) { return emptyState(); }
-  }
-
-  function save() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* storage full or unavailable */ }
-  }
-
-  /* ---------- Election hub ----------
-     The islanders are one shared voting pool, stored once at the top
-     of state. Everything election-specific lives in state.elections,
-     one object per election, and every render/count function works
-     on the active election only. */
-  function activeElection() {
-    if (!state || !Array.isArray(state.elections) || !state.elections.length) return null;
-    var found = null;
-    state.elections.forEach(function (e) { if (e.id === state.activeElectionId) found = e; });
-    return found || state.elections[0];
-  }
-
-  function newElection(name, candidateCount) {
-    return {
-      id: uid(),
-      name: name || 'Election 1',
-      candidateIds: [],
-      candidateCount: candidateCount === 2 ? 2 : (candidateCount === 3 ? 3 : 4),
-      parkedCandidateIds: [],
-      parties: {},
-      preferences: {},
-      tieBreaks: {},
-      lastCount: null,
-      winnerTitle: 'Mayor',
-      newsText: '',
-      autoFillDone: false
-    };
-  }
-
-  // Fill in defaults for one election object, whether it came from a
-  // new-format save or was wrapped from an old single-election save.
-  function normaliseElection(e, fallbackName) {
-    e = e || {};
-    return {
-      id: typeof e.id === 'string' && e.id ? e.id : uid(),
-      name: typeof e.name === 'string' && e.name.trim() ? e.name.trim().slice(0, 60) : fallbackName,
-      candidateIds: Array.isArray(e.candidateIds) ? e.candidateIds.filter(function (id) { return typeof id === 'string'; }) : [],
-      candidateCount: e.candidateCount === 2 ? 2 : (e.candidateCount === 3 ? 3 : 4),
-      parkedCandidateIds: Array.isArray(e.parkedCandidateIds) ? e.parkedCandidateIds.filter(function (id) { return typeof id === 'string'; }) : [],
-      parties: e.parties && typeof e.parties === 'object' ? e.parties : {},
-      preferences: e.preferences && typeof e.preferences === 'object' ? e.preferences : {},
-      tieBreaks: e.tieBreaks && typeof e.tieBreaks === 'object' ? e.tieBreaks : {},
-      lastCount: e.lastCount && typeof e.lastCount === 'object' ? e.lastCount : null,
-      winnerTitle: typeof e.winnerTitle === 'string' && e.winnerTitle.trim() ? e.winnerTitle.trim().slice(0, 40) : 'Mayor',
-      newsText: typeof e.newsText === 'string' ? e.newsText : '',
-      autoFillDone: e.autoFillDone === true
-    };
-  }
-
-  // Accept both save formats. A new-format save has an elections
-  // array. An old single-election save has candidateIds, parties and
-  // the rest at the top level; it becomes one election called
-  // "Election 1", so nothing is lost. Unknown fields (candidateMode,
-  // source, isCandidate) are dropped on the way through.
-  function migrateState(parsed) {
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.islanders)) return emptyState();
-    var islanders = parsed.islanders;
-    islanders.forEach(function (m) { delete m.source; delete m.isCandidate; if (m.shareUrl && typeof m.shareUrl !== 'string') delete m.shareUrl; });
-    var islandName = typeof parsed.islandName === 'string' ? parsed.islandName : '';
-    var elections;
-    if (Array.isArray(parsed.elections) && parsed.elections.length) {
-      elections = parsed.elections.map(function (e, i) { return normaliseElection(e, 'Election ' + (i + 1)); });
-    } else {
-      elections = [normaliseElection({
-        candidateIds: parsed.candidateIds,
-        candidateCount: parsed.candidateCount,
-        parkedCandidateIds: parsed.parkedCandidateIds,
-        parties: parsed.parties,
-        preferences: parsed.preferences,
-        tieBreaks: parsed.tieBreaks,
-        lastCount: parsed.lastCount,
-        winnerTitle: parsed.winnerTitle
-      }, 'Election 1')];
+  /* Preferential count (instant runoff). A tie for fewest votes is
+     broken by first preferences: the tied candidate with the fewest
+     first-preference votes is eliminated. If the first preferences
+     are tied too, the count pauses (status 'tie') and the user picks
+     the loser of the round, or the winner in a final-two tie.
+     tieBreaks maps a round number to { eliminate: id } or
+     { winner: id }, recorded from the user's choice. */
+  function countPreferential(ballots, candidateIds, tieBreaks) {
+    tieBreaks = tieBreaks || {};
+    var remaining = candidateIds.slice();
+    var rounds = [];
+    var notes = [];
+    var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); });
+    if (formal.length === 0) {
+      return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tcp: null, notes: notes, tie: null };
     }
-    // Drop candidate ids that no longer have an islander, and cap the
-    // list at the election size.
-    elections.forEach(function (e) {
-      e.candidateIds = e.candidateIds.filter(function (id) { return islanders.some(function (m) { return m.id === id; }); }).slice(0, e.candidateCount);
-      e.parkedCandidateIds = e.parkedCandidateIds.filter(function (id) { return islanders.some(function (m) { return m.id === id; }); });
-    });
-    var activeId = parsed.activeElectionId;
-    if (!elections.some(function (e) { return e.id === activeId; })) activeId = elections[0].id;
-    var islanderSort = (parsed.islanderSort === 'az' || parsed.islanderSort === 'za') ? parsed.islanderSort : 'created';
-    return { islandName: islandName, islanders: islanders, elections: elections, activeElectionId: activeId, islanderSort: islanderSort };
-  }
-
-  /* ---------- Election hub UI ---------- */
-  function electionStatus(election) {
-    var n = election.candidateCount === 2 ? 2 : (election.candidateCount === 3 ? 3 : 4);
-    if (election.lastCount && election.lastCount.status === 'done') {
-      var w = islanderById(election.lastCount.winner);
-      return 'Counted · ' + (w ? w.name : 'Winner') + ' won';
-    }
-    if (election.candidateIds.length === n) return 'Voting · ' + n + ' candidates';
-    if (election.candidateIds.length > 0) return 'Not started · ' + election.candidateIds.length + ' of ' + n + ' candidates';
-    return 'Not started';
-  }
-
-  function hubButton(label, action, id, cls) {
-    var b = document.createElement('button');
-    b.type = 'button';
-    b.className = cls;
-    b.textContent = label;
-    b.setAttribute('data-action', action);
-    b.setAttribute('data-id', id);
-    return b;
-  }
-
-  function renderElectionHub() {
-    var list = $('electionList');
-    if (!list) return;
-    list.innerHTML = '';
-    state.elections.forEach(function (election) {
-      var row = document.createElement('div');
-      row.className = 'election-row' + (election.id === state.activeElectionId ? ' is-active' : '');
-      if (election.id === state.activeElectionId) row.setAttribute('aria-current', 'true');
-      var info = document.createElement('div');
-      info.className = 'election-info';
-      var nameEl = document.createElement('strong');
-      nameEl.textContent = election.name;
-      var statusEl = document.createElement('span');
-      statusEl.textContent = electionStatus(election);
-      info.appendChild(nameEl);
-      info.appendChild(statusEl);
-      row.appendChild(info);
-      var actions = document.createElement('div');
-      actions.className = 'election-actions';
-      if (election.id !== state.activeElectionId) {
-        var switchBtn = hubButton('Switch', 'switch', election.id, 'btn btn-small');
-        switchBtn.setAttribute('aria-label', 'Switch to ' + election.name);
-        actions.appendChild(switchBtn);
+    var majorityWinner = null;
+    var firstPrefs = null;
+    while (remaining.length > 0) {
+      var counts = {};
+      remaining.forEach(function (id) { counts[id] = 0; });
+      formal.forEach(function (ballot) {
+        for (var i = 0; i < ballot.length; i++) {
+          if (remaining.indexOf(ballot[i]) !== -1) { counts[ballot[i]] += 1; break; }
+        }
+      });
+      var total = formal.length;
+      if (!firstPrefs) firstPrefs = Object.assign({}, counts);
+      var round = { round: rounds.length + 1, counts: counts, total: total, remaining: remaining.slice(), eliminated: null, winner: null, majority: null };
+      var winnerId = null;
+      remaining.forEach(function (id) {
+        if (counts[id] > total / 2) winnerId = id;
+      });
+      if (winnerId && !majorityWinner) { majorityWinner = winnerId; round.majority = winnerId; }
+      if (remaining.length === 1) {
+        round.winner = remaining[0];
+        rounds.push(round);
+        var sole = majorityWinner || remaining[0];
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: sole, tcp: null, notes: notes, tie: null };
       }
-      var renameBtn = hubButton('Rename', 'rename', election.id, 'btn btn-small btn-secondary');
-      renameBtn.setAttribute('aria-label', 'Rename ' + election.name);
-      actions.appendChild(renameBtn);
-      var deleteBtn = hubButton('Delete', 'delete', election.id, 'btn btn-small btn-danger');
-      deleteBtn.setAttribute('aria-label', 'Delete ' + election.name);
-      actions.appendChild(deleteBtn);
-      row.appendChild(actions);
-      list.appendChild(row);
-    });
-  }
-
-  function switchElection(id) {
-    if (!state.elections.some(function (e) { return e.id === id; })) return;
-    state.activeElectionId = id;
-    save();
-    showSetup();
-    renderAll();
-  }
-
-  function createElection() {
-    promptDialog('Name this election', 'Election name', 'Election ' + (state.elections.length + 1), 'Create election').then(function (name) {
-      if (name === null) return;
-      name = name.trim() || ('Election ' + (state.elections.length + 1));
-      var e = newElection(name, 4);
-      /* A new election starts with no votes, so its tally stays separate
-         from the election it was made from. The user fills them in on
-         the votes page, or with Fill in my votes for me. */
-      e.autoFillDone = true;
-      state.elections.push(e);
-      state.activeElectionId = e.id;
-      save();
-      showSetup();
-      renderAll();
-      var step3 = document.getElementById('step-3');
-      if (step3) step3.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-    });
-  }
-
-  function renameElection(id) {
-    var e = null;
-    state.elections.forEach(function (x) { if (x.id === id) e = x; });
-    if (!e) return;
-    promptDialog('Rename election', 'Election name', e.name, 'Save name').then(function (name) {
-      if (name === null) return;
-      name = name.trim();
-      if (!name) return;
-      e.name = name.slice(0, 60);
-      save();
-      renderAll();
-    });
-  }
-
-  function deleteElection(id) {
-    if (state.elections.length <= 1) {
-      alertDialog('Cannot delete this election', 'You need at least one election. Create a new one first if you want to replace this one.');
-      return;
-    }
-    var e = null;
-    state.elections.forEach(function (x) { if (x.id === id) e = x; });
-    if (!e) return;
-    confirmDialog('Delete this election?', 'Delete the election "' + e.name + '"? Your islanders stay, but its candidates, parties, votes, news bulletin and count will be gone.', 'Delete election').then(function (ok) {
-      if (!ok) return;
-      state.elections = state.elections.filter(function (x) { return x.id !== id; });
-      if (state.activeElectionId === id) state.activeElectionId = state.elections[0].id;
-      save();
-      showSetup();
-      renderAll();
-    });
-  }
-
-  /* ---------- Step locking ----------
-     Each step has a prerequisite, checked against the ACTIVE election.
-     A locked step is greyed out with a note saying what to do first.
-     This is guidance, not a hard block: the controls inside a locked
-     card still work, because the app handles half-finished states. */
-  function stepState(n) {
-    var e = activeElection();
-    var size = electionSize();
-    var cands = candidates();
-    var allCandidates = cands.length === size;
-    var ballots = ballotsFromState();
-    var allVoted = state.islanders.length > 0 && ballots.ballots.length === state.islanders.length;
-    var counted = !!(e && e.lastCount && e.lastCount.status === 'done');
-    var partiesNamed = allCandidates && cands.every(function (c) { return (partyFor(c.id).name || '').trim() !== ''; });
-    switch (n) {
-      case 1:
-        return { locked: false, done: !!(state.islandName || '').trim(), lockText: '' };
-      case 2:
-        return { locked: false, done: state.islanders.length >= size, lockText: '' };
-      case 3:
-        return { locked: state.islanders.length < size, done: partiesNamed, lockText: 'This step is locked. Add at least ' + size + ' islanders first, in step 2.' };
-      case 4:
-        return { locked: !allCandidates, done: allCandidates && allVoted, lockText: 'This step is locked. Pick all ' + size + ' candidates first, in step 3.' };
-      case 5:
-        return { locked: !(allCandidates && allVoted), done: counted, lockText: 'This step is locked. Rank every voter first, in step 4, or use Fill in my votes for me.' };
-      case 6:
-        return { locked: !counted, done: !!(e && e.newsText), lockText: 'This step is locked. Run the count first, in step 5.' };
-      case 7:
-        return { locked: !counted, done: counted, lockText: state.islanders.length === 0 ? 'This step is locked. Add at least one islander first, in step 2.' : 'This step is locked. Run the count first, in step 5, to share results. You can still save or load an election.' };
-      default:
-        return { locked: false, done: false, lockText: '' };
-    }
-  }
-
-  var STEP_NAMES = ['Island setup', 'Add islanders', 'Candidates and parties', 'Voters', 'Count', 'Mii News', 'Results'];
-
-  function renderProgress(states, firstOpen) {
-    var wrap = $('progressWrap');
-    if (!wrap) return;
-    var doneCount = 0;
-    for (var n = 1; n <= 7; n++) if (states[n] && states[n].done) doneCount++;
-    var current = firstOpen; /* null when every step is done */
-    var labelStep = current || 7;
-    var fill = $('progressFill');
-    var bar = $('progressBar');
-    var text = $('progressText');
-    var nameEl = $('progressStepName');
-    if (fill) fill.style.width = Math.round(doneCount / 7 * 100) + '%';
-    if (bar) bar.setAttribute('aria-valuenow', String(doneCount));
-    if (text) text.textContent = 'Step ' + labelStep + ' of 7';
-    if (nameEl) nameEl.textContent = STEP_NAMES[labelStep - 1];
-    document.querySelectorAll('#progressSteps li').forEach(function (li) {
-      var n = Number(li.getAttribute('data-step'));
-      var st = states[n] || { done: false, locked: false };
-      var dot = li.querySelector('.progress-dot');
-      li.classList.toggle('is-done', !!st.done);
-      li.classList.toggle('is-current', current !== null && n === current);
-      li.classList.toggle('is-upcoming', !st.done && !(current !== null && n === current));
-      if (current !== null && n === current) li.setAttribute('aria-current', 'step');
-      else li.removeAttribute('aria-current');
-      if (dot) {
-        if (st.done) dot.innerHTML = '<svg class="icon icon-small" aria-hidden="true"><use href="#icon-check"/></svg>';
-        else if (current !== null && n === current) dot.textContent = String(n);
-        else dot.textContent = '';
+      if (remaining.length === 2) {
+        var a = remaining[0], b = remaining[1];
+        if (counts[a] === counts[b]) {
+          var fa = firstPrefs[a] || 0, fb = firstPrefs[b] || 0;
+          if (fa !== fb) {
+            var fpWinner = fa > fb ? a : b;
+            var fpLoser = fpWinner === a ? b : a;
+            notes.push('Tied at ' + counts[a] + ' votes each in the final round. ' + (islanderById(fpLoser) ? islanderById(fpLoser).name : fpLoser) + ' eliminated on first preferences (' + Math.min(fa, fb) + ' against ' + Math.max(fa, fb) + ').');
+            round.eliminated = fpLoser;
+            round.winner = majorityWinner || fpWinner;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
+          }
+          var tb = tieBreaks[String(round.round)] || {};
+          if (tb.winner && (tb.winner === a || tb.winner === b)) {
+            notes.push('Tied at ' + counts[a] + ' votes each in the final round. You picked ' + (islanderById(tb.winner) ? islanderById(tb.winner).name : tb.winner) + ' to win.');
+            round.winner = tb.winner;
+            round.eliminated = tb.winner === a ? b : a;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
+          }
+          if (tb.eliminate && (tb.eliminate === a || tb.eliminate === b)) {
+            var other = tb.eliminate === a ? b : a;
+            notes.push('Tied at ' + counts[a] + ' votes each in the final round. You eliminated ' + (islanderById(tb.eliminate) ? islanderById(tb.eliminate).name : tb.eliminate) + '.');
+            round.eliminated = tb.eliminate;
+            round.winner = majorityWinner || other;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
+          }
+          rounds.push(round);
+          return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tcp: null, notes: notes, tie: { round: round.round, candidates: [a, b], counts: counts, final: true } };
+        }
+        var tcpW = counts[a] > counts[b] ? a : b;
+        round.winner = majorityWinner || tcpW;
+        rounds.push(round);
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: round.winner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
       }
-    });
-  }
-
-  function renderStepNav() {
-    var e = activeElection();
-    if (!e) return;
-    var states = {};
-    var firstOpen = null;
-    for (var n = 1; n <= 7; n++) {
-      states[n] = stepState(n);
-      if (firstOpen === null && !states[n].locked && !states[n].done) firstOpen = n;
-    }
-    document.querySelectorAll('#stepList li').forEach(function (li) {
-      var n = Number(li.getAttribute('data-step'));
-      var st = states[n];
-      li.classList.toggle('is-done', !!st.done);
-      li.classList.toggle('is-locked', !!st.locked);
-      li.classList.toggle('is-current', n === firstOpen);
-      var stepLink = li.querySelector('a');
-      if (stepLink) {
-        if (n === firstOpen) stepLink.setAttribute('aria-current', 'step');
-        else stepLink.removeAttribute('aria-current');
-      }
-      var stateEl = li.querySelector('.step-state');
-      if (stateEl) stateEl.textContent = st.done ? 'Done' : st.locked ? 'Locked' : n === firstOpen ? 'Next up' : '';
-      var countEl = li.querySelector('.step-count');
-      if (countEl) {
-        if (n === 2) countEl.textContent = state.islanders.length > 0 ? String(state.islanders.length) : '';
-        else if (n === 3) countEl.textContent = candidates().length > 0 ? candidates().length + ' of ' + electionSize() : '';
-        else if (n === 4) {
-          var b = ballotsFromState();
-          countEl.textContent = b.ballots.length > 0 ? b.ballots.length + ' of ' + state.islanders.length : '';
+      var min = Math.min.apply(null, remaining.map(function (id) { return counts[id]; }));
+      var lowest = remaining.filter(function (id) { return counts[id] === min; });
+      var toEliminate = null;
+      if (lowest.length === 1) {
+        toEliminate = lowest[0];
+      } else {
+        var fMin = Math.min.apply(null, lowest.map(function (id) { return firstPrefs[id] || 0; }));
+        var fLowest = lowest.filter(function (id) { return (firstPrefs[id] || 0) === fMin; });
+        if (fLowest.length === 1) {
+          toEliminate = fLowest[0];
+          notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + (islanderById(toEliminate) ? islanderById(toEliminate).name : toEliminate) + ' eliminated on first preferences (' + fMin + ' against ' + Math.max.apply(null, lowest.map(function (id) { return firstPrefs[id] || 0; })) + ').');
+        } else {
+          var tb2 = tieBreaks[String(round.round)] || {};
+          if (tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) {
+            toEliminate = tb2.eliminate;
+            notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. You eliminated ' + (islanderById(toEliminate) ? islanderById(toEliminate).name : toEliminate) + '.');
+          } else {
+            rounds.push(round);
+            return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tcp: null, notes: notes, tie: { round: round.round, candidates: lowest, counts: counts, final: false } };
+          }
         }
       }
+      round.eliminated = toEliminate;
+      rounds.push(round);
+      remaining = remaining.filter(function (id) { return id !== toEliminate; });
+    }
+    return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null, notes: notes, tie: null };
+  }
+
+  /* Two-candidate races get one short reveal because first preferences
+     are already the final count. Longer counts scale with the final margin. */
+  function countDurationMs(result) {
+    if (result.rounds.length === 1 && result.rounds[0].remaining.length === 2) return 8000;
+    var margin = 0;
+    if (result.tcp) {
+      var a = result.tcp.counts[result.tcp.candidates[0]];
+      var b = result.tcp.counts[result.tcp.candidates[1]];
+      margin = Math.abs(a - b) / result.formal;
+    } else if (result.rounds.length > 0) {
+      var last = result.rounds[result.rounds.length - 1];
+      var vals = Object.keys(last.counts).map(function (k) { return last.counts[k]; }).sort(function (x, y) { return y - x; });
+      if (vals.length >= 2) margin = (vals[0] - vals[1]) / result.formal;
+    }
+    var closeness = 1 - Math.min(margin, 0.5) / 0.5;
+    return Math.round((30 + closeness * 90) * 1000);
+  }
+
+  /* ---------- Pages ---------- */
+
+  function hideAllPages() {
+    onboardingEl.hidden = true;
+    mainPageEl.hidden = true;
+    residentPageEl.hidden = true;
+    partyPageEl.hidden = true;
+    electionPageEl.hidden = true;
+    resultsPageEl.hidden = true;
+  }
+
+  function showMainPage() {
+    hideAllPages();
+    mainPageEl.hidden = false;
+    renderMainPage();
+    window.scrollTo(0, 0);
+  }
+
+  function showOnboarding(page) {
+    hideAllPages();
+    onboardingEl.hidden = false;
+    goToPage(page || 1);
+  }
+
+  function showResidentPage() {
+    hideAllPages();
+    residentPageEl.hidden = false;
+    renderResidentPage();
+    window.scrollTo(0, 0);
+  }
+
+  function showPartyPage() {
+    hideAllPages();
+    partyPageEl.hidden = false;
+    renderPartyPage();
+    window.scrollTo(0, 0);
+  }
+
+  function syncElectionSwingFromManagedParties() {
+    var election = getEditingElection();
+    if (!election) return;
+    var changed = false;
+    election.parties.forEach(function (slot) {
+      if (!slot.partyId) return;
+      var savedParty = partyById(slot.partyId);
+      if (!savedParty) return;
+      var swing = savedParty.swing || {};
+      if (JSON.stringify(slot.swing || {}) !== JSON.stringify(swing)) {
+        slot.swing = Object.assign({}, swing);
+        changed = true;
+      }
     });
-    for (var m = 1; m <= 7; m++) {
-      var card = document.getElementById('step-' + m);
-      if (card) card.classList.toggle('step-locked', !!states[m].locked);
-      var note = document.getElementById('lock-note-' + m);
-      if (note) {
-        note.hidden = !states[m].locked;
-        note.textContent = states[m].locked ? states[m].lockText : '';
+    if (!changed) return;
+    if (election.voteMode === 'auto') {
+      election.votes = generateVotes(election);
+      election.countResult = null;
+      election.countedAt = null;
+      election.winnerName = null;
+      election.winnerId = null;
+      election.tieBreaks = {};
+    }
+    save();
+  }
+
+  function showElectionPage(electionId) {
+    editingElectionId = electionId;
+    hideAllPages();
+    electionPageEl.hidden = false;
+    renderElectionPage();
+    window.scrollTo(0, 0);
+  }
+
+  function showResultsPage(electionId) {
+    resultsElectionId = electionId;
+    hideAllPages();
+    resultsPageEl.hidden = false;
+    renderResultsPage();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Results page ---------- */
+
+  /* Ballot insights: add a line here for each new factual reaction.
+     The results page shows six insights, picked from a pool built
+     from the real count: candidate finishes, first preferences, and
+     ballots that transferred to the winner. The finalists always
+     appear; transfer insights are prioritized in the remaining slots.
+     To add a new reaction, add a small function to REACTION_LINES
+     below, then use it where the pool is built in renderResultsPage
+     (search for REACTION_LINES). Each function takes the people and
+     numbers it needs and returns one plain sentence. Keep it factual
+     and grounded in the count: no made-up quotes, and no emojis. */
+  var REACTION_LINES = {
+    /* The winner, e.g. "Melinda takes the win with 14 of 25 votes." */
+    won: function (cand, votes, formal) {
+      return cand.name + ' takes the win with ' + votes + ' of ' + formal + ' votes.';
+    },
+    /* The runner-up, e.g. "Josef finished second, 11 votes to Melinda's 14." */
+    second: function (cand, votes, winName, winVotes) {
+      return cand.name + ' finished second, ' + votes + ' votes to ' + winName + (winVotes ? "'s " + winVotes : '') + '.';
+    },
+    /* A candidate eliminated in a round, e.g. "Kaos was eliminated in round 1 with 4 votes." */
+    eliminated: function (cand, round, votes) {
+      return cand.name + ' was eliminated in round ' + round + ' with ' + votes + ' votes.';
+    },
+    /* A resident whose first preference won, e.g. "Wanda backed Melinda from the start." */
+    backedWinner: function (voter, pick) {
+      return voter.name + ' backed ' + pick.name + ' from the start.';
+    },
+    /* A resident whose first preference did not win, e.g. "Larry voted for Josef first." */
+    votedFirst: function (voter, pick) {
+      return voter.name + ' voted for ' + pick.name + ' first.';
+    },
+    transferred: function (voter, firstPick, winner, runner) {
+      return 'After ranking ' + firstPick.name + ' first, ' + voter.name + "'s ballot transferred to " + winner.name + ' ahead of ' + runner.name + '.';
+    }
+  };
+
+  var resultsTieNote = '';
+
+  function escapeShareText(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[character];
+    });
+  }
+
+  function wrapShareText(value, maxChars, maxLines) {
+    var words = String(value || '').trim().split(/\s+/).filter(Boolean);
+    var lines = [];
+    var line = '';
+    words.forEach(function (word) {
+      if (word.length > maxChars) {
+        if (line) lines.push(line);
+        line = '';
+        lines.push(word.slice(0, maxChars - 1) + '…');
+        return;
+      }
+      var next = line ? line + ' ' + word : word;
+      if (next.length > maxChars && line) {
+        lines.push(line);
+        line = word;
+      } else {
+        line = next;
+      }
+    });
+    if (line) lines.push(line);
+    if (!lines.length) lines.push('');
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      var last = lines[maxLines - 1];
+      lines[maxLines - 1] = last.slice(0, Math.max(0, maxChars - 1)).replace(/\s+$/, '') + '…';
+    }
+    return lines;
+  }
+
+  function shareSvgText(value, x, y, fontSize, fill, weight, maxChars, maxLines, anchor) {
+    var lines = wrapShareText(value, maxChars, maxLines);
+    var tspans = lines.map(function (line, index) {
+      return '<tspan x="' + x + '" dy="' + (index ? Math.round(fontSize * 1.15) : 0) + '">' + escapeShareText(line) + '</tspan>';
+    }).join('');
+    return '<text x="' + x + '" y="' + y + '" fill="' + fill + '" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="' + weight + '" text-anchor="' + (anchor || 'start') + '">' + tspans + '</text>';
+  }
+
+  function shareSvgAsset(svg, x, y, width, height) {
+    svg.setAttribute('x', String(x));
+    svg.setAttribute('y', String(y));
+    svg.setAttribute('width', String(width));
+    svg.setAttribute('height', String(height));
+    return new XMLSerializer().serializeToString(svg);
+  }
+
+  function shareSafeColour(colour) {
+    return /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
+  }
+
+  function createMnnShareSvg(election) {
+    var result = election && election.countResult;
+    if (!result || !result.winner) throw new Error('Election results are not available.');
+    var winner = islanderById(result.winner);
+    var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
+    var winnerParty = election.parties.filter(function (party) { return party.leaderId === result.winner; })[0] || null;
+    var winnerColour = shareSafeColour(partyColour(winnerParty));
+    var winnerPartyName = winnerParty ? (winnerParty.name || 'Winning party') : 'Winning party';
+    var resultRounds = Array.isArray(result.rounds) ? result.rounds : [];
+    var firstCounts = resultRounds[0] && resultRounds[0].counts ? resultRounds[0].counts : {};
+    var totalVotes = Number(result.formal) || 0;
+    var ranked = getCandidateIds(election).map(function (id) {
+      var person = islanderById(id);
+      return { id: id, name: person ? person.name : 'Candidate', votes: Number(firstCounts[id]) || 0, party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
+    }).sort(function (a, b) { return b.votes - a.votes; }).slice(0, 3);
+    var counted = election.countedAt ? new Date(election.countedAt) : new Date();
+    var dateLabel = counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+    var islandLabel = state.islandName || 'Your island';
+    var winnerTitle = election.winnerTitle || 'Mayor';
+    var winnerLogo = winnerParty ? shareSvgAsset(createPartyLogo(winnerColour, winnerParty.logoId), 88, 215, 72, 72) : '';
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
+    var parts = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">',
+      '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient></defs>',
+      '<rect width="1200" height="720" fill="url(#share-bg)"/>',
+      '<rect width="1200" height="102" fill="#1565c0"/>',
+      shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18, 1),
+      '<rect x="260" y="34" width="74" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
+      shareSvgText('MNN', 297, 57, 18, '#ffffff', 800, 6, 1, 'middle'),
+      shareSvgText(islandLabel, 1045, 58, 19, '#ffffff', 700, 22, 1, 'end'),
+      islandFlag,
+      '<rect y="102" width="1200" height="44" fill="#c62828"/>',
+      shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28, 1),
+      shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
+      '<rect x="52" y="174" width="1096" height="500" rx="24" fill="#ffffff"/>',
+      '<rect x="52" y="174" width="10" height="500" rx="5" fill="' + winnerColour + '"/>',
+      winnerLogo,
+      shareSvgText('ELECTION WINNER', 180, 236, 15, winnerColour, 800, 24, 1),
+      shareSvgText(winnerName, 180, 282, 38, '#142033', 800, 27, 2),
+      shareSvgText('Elected ' + (winnerTitle ? 'as ' + winnerTitle : '') + ' of ' + islandLabel, 180, 365, 19, '#536174', 600, 48, 1),
+      shareSvgText(winnerPartyName, 180, 392, 18, winnerColour, 700, 36, 1),
+      shareSvgText('FIRST-PREFERENCE LEADERS', 88, 423, 14, '#536174', 800, 28, 1),
+      '<rect x="805" y="210" width="310" height="428" rx="20" fill="#f3f6fb"/>',
+      shareSvgText('COUNT SNAPSHOT', 835, 246, 14, '#536174', 800, 24, 1)
+    ];
+    ranked.forEach(function (candidate, index) {
+      var y = 454 + index * 64;
+      var percentage = totalVotes ? candidate.votes / totalVotes * 100 : 0;
+      var colour = shareSafeColour(partyColour(candidate.party));
+      var barWidth = Math.max(0, Math.min(640, 640 * percentage / 100));
+      parts.push(shareSvgText(candidate.name, 88, y, 17, '#142033', 700, 26, 1));
+      parts.push(shareSvgText(candidate.votes + ' · ' + percentage.toFixed(1) + '%', 760, y, 16, '#536174', 700, 18, 1, 'end'));
+      parts.push('<rect x="88" y="' + (y + 10) + '" width="640" height="12" rx="6" fill="#e7edf5"/>');
+      parts.push('<rect x="88" y="' + (y + 10) + '" width="' + barWidth.toFixed(1) + '" height="12" rx="6" fill="' + colour + '"/>');
+    });
+    [
+      { y: 282, value: String(totalVotes), label: 'FORMAL VOTES' },
+      { y: 366, value: String(getCandidateIds(election).length), label: 'CANDIDATES' },
+      { y: 450, value: String(resultRounds.length), label: 'COUNT ROUNDS' }
+    ].forEach(function (stat) {
+      parts.push('<rect x="835" y="' + (stat.y - 20) + '" width="250" height="66" rx="14" fill="#ffffff"/>');
+      parts.push(shareSvgText(stat.label, 855, stat.y, 12, '#68778d', 800, 20, 1));
+      parts.push(shareSvgText(stat.value, 855, stat.y + 28, 24, '#142033', 800, 12, 1));
+    });
+    var finalists = result.tcp && result.tcp.candidates ? result.tcp.candidates : [];
+    var runnerId = finalists.length === 2 ? (finalists[0] === result.winner ? finalists[1] : finalists[0]) : null;
+    var runner = runnerId ? islanderById(runnerId) : null;
+    if (runner) {
+      var runnerVotes = Number(result.tcp.counts[runnerId]) || 0;
+      parts.push(shareSvgText('FINAL COUNT', 835, 548, 12, '#68778d', 800, 18, 1));
+      parts.push(shareSvgText('Runner-up: ' + runner.name, 835, 577, 16, '#142033', 700, 27, 1));
+      parts.push(shareSvgText(runnerVotes + ' votes', 835, 606, 14, '#536174', 600, 16, 1));
+    }
+    parts.push(shareSvgText('Mii News Network · The Political Dream', 600, 702, 13, '#68778d', 600, 42, 1, 'middle'));
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
+  function createLineupShareSvg(election) {
+    if (!election || !hasCompleteCandidateLineup(election)) throw new Error('The candidate lineup is incomplete.');
+    var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
+      var leader = islanderById(party.leaderId);
+      return {
+        number: index + 1,
+        name: leader ? leader.name : 'Candidate',
+        partyName: party.name || 'Party ' + (index + 1),
+        colour: shareSafeColour(partyColour(party)),
+        logoId: party.logoId
+      };
+    });
+    var rows = Math.ceil(candidates.length / 2);
+    var rowHeight = 178;
+    var rowGap = 18;
+    var contentHeight = rows * rowHeight + Math.max(0, rows - 1) * rowGap;
+    var height = lineupShareHeight(candidates.length);
+    var cardTop = 264 + Math.max(0, Math.round((height - (264 + contentHeight + 104)) / 2));
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 22, 86, 58);
+    var parts = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="' + height + '" viewBox="0 0 1200 ' + height + '">',
+      '<defs><linearGradient id="lineup-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101e42"/><stop offset="1" stop-color="#172b55"/></linearGradient></defs>',
+      '<rect width="1200" height="' + height + '" fill="#eef2f8"/>',
+      '<rect width="1200" height="236" fill="url(#lineup-bg)"/>',
+      shareSvgText('MII NEWS NETWORK', 58, 50, 16, '#9fc5ff', 800, 24, 1),
+      islandFlag,
+      shareSvgText(state.islandName || 'Your island', 1048, 102, 18, '#ffffff', 700, 22, 1, 'end'),
+      shareSvgText('THE RACE IS ON', 58, 118, 44, '#ffffff', 800, 28, 1),
+      shareSvgText(election.name, 58, 166, 25, '#dbe7ff', 700, 42, 1),
+      shareSvgText((election.winnerTitle || 'Mayor') + ' · ' + candidates.length + ' candidates', 58, 208, 16, '#9fc5ff', 700, 38, 1)
+    ];
+    candidates.forEach(function (candidate, index) {
+      var column = index % 2;
+      var row = Math.floor(index / 2);
+      var x = 56 + column * 556;
+      var y = cardTop + row * (rowHeight + rowGap);
+      var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 24, y + 54, 72, 72);
+      parts.push('<rect x="' + x + '" y="' + y + '" width="532" height="' + rowHeight + '" rx="22" fill="#ffffff"/>');
+      parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.colour + '"/>');
+      parts.push(logo);
+      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 120, y + 40, 13, candidate.colour, 800, 18, 1));
+      parts.push(shareSvgText(candidate.name, x + 120, y + 79, 27, '#172033', 800, 26, 2));
+      parts.push(shareSvgText(candidate.partyName, x + 120, y + 143, 17, '#58677d', 700, 36, 1));
+    });
+    parts.push(shareSvgText('The candidates are set. Who will win?', 600, height - 46, 16, '#52627a', 700, 42, 1, 'middle'));
+    parts.push('</svg>');
+    return parts.join('');
+  }
+
+  function lineupShareHeight(candidateCount) {
+    var rows = Math.ceil(candidateCount / 2);
+    return Math.max(720, 264 + rows * 178 + Math.max(0, rows - 1) * 18 + 104);
+  }
+
+  function renderShareSvgToPng(svgMarkup, width, height) {
+    return new Promise(function (resolve, reject) {
+      var svgUrl = URL.createObjectURL(new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' }));
+      var image = new Image();
+      var settled = false;
+      var timeoutId = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        URL.revokeObjectURL(svgUrl);
+        reject(new Error('Share image rendering timed out.'));
+      }, 12000);
+      image.onload = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        URL.revokeObjectURL(svgUrl);
+        var canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        try {
+          var context = canvas.getContext('2d');
+          if (!context) throw new Error('Canvas is unavailable.');
+          context.drawImage(image, 0, 0, width, height);
+          var dataUrl = canvas.toDataURL('image/png');
+          var encoded = dataUrl.slice(dataUrl.indexOf(',') + 1);
+          var binary = window.atob(encoded);
+          var bytes = new Uint8Array(binary.length);
+          for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          resolve(new Blob([bytes], { type: 'image/png' }));
+        } catch (error) {
+          reject(error);
+        }
+      };
+      image.onerror = function () {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        URL.revokeObjectURL(svgUrl);
+        reject(new Error('Share image could not be rendered.'));
+      };
+      image.src = svgUrl;
+    });
+  }
+
+  function downloadSharePng(blob, fileName) {
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+
+  function safeShareFileName(value) {
+    var name = String(value || 'election').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return name || 'election';
+  }
+
+  function shareSvgImage(svgMarkup, width, height, fileName, title, caption) {
+    setDataStatus('Preparing share image…', false);
+    renderShareSvgToPng(svgMarkup, width, height).then(function (blob) {
+      setDataStatus('Opening share options…', false);
+      if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        var file = new File([blob], fileName, { type: 'image/png' });
+        var canShareFile = false;
+        try {
+          canShareFile = navigator.canShare({ files: [file] });
+        } catch (error) {
+          console.error(error);
+        }
+        if (canShareFile) {
+          return navigator.share({ files: [file], title: title, text: caption }).then(function () {
+            setDataStatus('Share image ready.', false);
+          }, function (error) {
+            if (error && error.name === 'AbortError') return;
+            console.error(error);
+            downloadSharePng(blob, fileName);
+            setDataStatus('Sharing was unavailable; the PNG was downloaded instead.', false);
+          });
+        }
+      }
+      downloadSharePng(blob, fileName);
+      setDataStatus('PNG downloaded. Attach it to your post.', false);
+    }).catch(function (error) {
+      if (error && error.name === 'AbortError') return;
+      console.error(error);
+      setDataStatus('Could not create or share the image. Please try again.', true);
+    });
+  }
+
+  function renderResultsPage() {
+    var election = electionById(resultsElectionId);
+    var content = $('resultsContent');
+    content.innerHTML = '';
+    if (!election) { showMainPage(); return; }
+    $('resultsPageTitle').textContent = election.name + ' results';
+    var result = election.countResult;
+    if (!result || !election.winnerName) {
+      var none = document.createElement('p');
+      none.className = 'page-sub';
+      none.textContent = 'This election has not been counted yet.';
+      content.appendChild(none);
+      return;
+    }
+    var candidateIds = getCandidateIds(election);
+    var winner = islanderById(result.winner);
+    var winParty = winningPartyOf(election);
+    var winColour = winParty ? partyColour(winParty) : DEFAULT_PARTY_COLOURS[0];
+    var winInk = inkOn(winColour);
+    var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
+
+    /* MNN broadcast: a studio masthead, an editorial winner card,
+       then visual summaries of the count. */
+    var broadcastHeader = document.createElement('div');
+    broadcastHeader.className = 'mnn-broadcast-header';
+    var masthead = document.createElement('div');
+    masthead.className = 'mnn-masthead';
+    var bug = document.createElement('div');
+    bug.className = 'mnn-bug';
+    bug.appendChild(svgIcon('news', 'mnn-bug-icon'));
+    var bugName = document.createElement('span');
+    bugName.className = 'mnn-bug-name';
+    bugName.textContent = 'Mii News Network';
+    bug.appendChild(bugName);
+    var bugNet = document.createElement('span');
+    bugNet.className = 'mnn-bug-net';
+    bugNet.textContent = 'MNN';
+    bug.appendChild(bugNet);
+    masthead.appendChild(bug);
+    var clock = document.createElement('div');
+    clock.className = 'mnn-clock';
+    var counted = election.countedAt ? new Date(election.countedAt) : null;
+    var clockText = counted ? counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + counted.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : '';
+    clock.textContent = clockText;
+    masthead.appendChild(clock);
+    broadcastHeader.appendChild(masthead);
+
+    var breaking = document.createElement('div');
+    breaking.className = 'mnn-breaking';
+    breaking.appendChild(svgIcon('zap', 'icon-small'));
+    breaking.appendChild(document.createTextNode(' Official election result'));
+    broadcastHeader.appendChild(breaking);
+    content.appendChild(broadcastHeader);
+
+    /* Top story: the winner as the headline, with a lede built from
+       the count and the winning party's slogan. */
+    var story = document.createElement('div');
+    story.className = 'mnn-story';
+    story.style.setProperty('--winner-colour', winColour);
+    var storyHeading = document.createElement('div');
+    storyHeading.className = 'mnn-story-heading';
+    var winnerMark = document.createElement('span');
+    winnerMark.className = 'mnn-winner-mark';
+    winnerMark.style.background = winColour;
+    winnerMark.appendChild(svgIcon('trophy'));
+    storyHeading.appendChild(winnerMark);
+    if (winner) storyHeading.appendChild(createTemplateAvatar(winner, 'large', winColour));
+    var storyHeadingCopy = document.createElement('div');
+    storyHeadingCopy.className = 'mnn-story-heading-copy';
+    var storyKicker = document.createElement('p');
+    storyKicker.className = 'mnn-story-kicker';
+    storyKicker.textContent = 'The result is in';
+    storyHeadingCopy.appendChild(storyKicker);
+    var headline = document.createElement('h3');
+    headline.className = 'mnn-headline';
+    headline.textContent = (winner ? winner.name : election.winnerName) + ' wins ' + election.name;
+    storyHeadingCopy.appendChild(headline);
+    storyHeading.appendChild(storyHeadingCopy);
+    story.appendChild(storyHeading);
+    var standfirst = document.createElement('p');
+    standfirst.className = 'mnn-standfirst';
+    var winSlot = null;
+    election.parties.forEach(function (p) { if (p.leaderId === result.winner) winSlot = p; });
+    var runnerId = null;
+    if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
+      runnerId = result.tcp.candidates[0] === result.winner ? result.tcp.candidates[1] : result.tcp.candidates[0];
+    }
+    var runner = runnerId ? islanderById(runnerId) : null;
+    var winVotes = result.tcp && result.tcp.counts ? (result.tcp.counts[result.winner] || 0) : (firstCounts[result.winner] || 0);
+    var runVotes = runnerId && result.tcp && result.tcp.counts ? (result.tcp.counts[runnerId] || 0) : 0;
+    var lede = (winner ? winner.name : election.winnerName) + ' has won ' + election.name + ' and will be the ' + election.winnerTitle + ' of ' + (state.islandName || 'the island') + '.';
+    if (runner && runVotes > 0) {
+      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes in the final count, ahead of ' + runner.name + ' on ' + runVotes + '.';
+    } else {
+      lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes.';
+    }
+    if (winSlot && winSlot.slogan) {
+      var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
+      var winPartyName = (winSlot.name) ? winSlot.name : (savedWinParty ? savedWinParty.name : 'winning party');
+      lede += ' The ' + winPartyName + ' key policy was "' + winSlot.slogan + '"';
+    }
+    standfirst.textContent = lede;
+    story.appendChild(standfirst);
+    var storyMeta = document.createElement('p');
+    storyMeta.className = 'mnn-story-meta';
+    var sw2 = document.createElement('span');
+    sw2.className = 'party-swatch';
+    sw2.style.background = winColour;
+    sw2.setAttribute('aria-hidden', 'true');
+    storyMeta.appendChild(sw2);
+    var savedParty2 = winSlot && winSlot.partyId ? partyById(winSlot.partyId) : null;
+    var winPartyName2 = (winSlot && winSlot.name) ? winSlot.name : (savedParty2 ? savedParty2.name : '');
+    storyMeta.appendChild(document.createTextNode(' ' + winPartyName2 + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '')));
+    story.appendChild(storyMeta);
+    var storyStats = document.createElement('div');
+    storyStats.className = 'mnn-story-stats';
+    [
+      { icon: 'ballot', value: result.formal, label: 'formal votes' },
+      { icon: 'users', value: candidateIds.length, label: candidateIds.length === 1 ? 'candidate' : 'candidates' },
+      { icon: 'list', value: result.rounds.length, label: result.rounds.length === 1 ? 'count round' : 'count rounds' }
+    ].forEach(function (stat) {
+      var statItem = document.createElement('div');
+      statItem.className = 'mnn-story-stat';
+      statItem.appendChild(svgIcon(stat.icon, 'icon-small'));
+      var statText = document.createElement('span');
+      statText.textContent = stat.value + ' ' + stat.label;
+      statItem.appendChild(statText);
+      storyStats.appendChild(statItem);
+    });
+    story.appendChild(storyStats);
+    content.appendChild(story);
+
+    /* First preferences, as bar cards in the style of a broadcast
+       results graphic: each row is the candidate's party colour,
+       filled to their vote share, with the Mii name and party on the
+       bar and the vote and swing on the right. */
+    var ordered = candidateIds.slice().sort(function (a, b) { return (firstCounts[b] || 0) - (firstCounts[a] || 0); });
+    /* Swing vs the most recent earlier counted election where the
+       same Mii also ran, as on the main site. Null when they have
+       not run before. */
+    function swingFor(id) {
+      var currentShare = result.formal > 0 ? ((firstCounts[id] || 0) / result.formal * 100) : 0;
+      var earlier = state.elections.filter(function (e) {
+        return e.id !== election.id && e.countResult && e.countedAt && e.countedAt < election.countedAt;
+      }).sort(function (a, b) { return b.countedAt - a.countedAt; });
+      for (var ei = 0; ei < earlier.length; ei++) {
+        var er = earlier[ei].countResult;
+        if (!er || !er.rounds || !er.rounds[0] || !er.rounds[0].counts) continue;
+        if (!(id in er.rounds[0].counts)) continue;
+        var earlierShare = er.formal > 0 ? (er.rounds[0].counts[id] / er.formal * 100) : 0;
+        return currentShare - earlierShare;
+      }
+      return null;
+    }
+    var tableCard = document.createElement('div');
+    tableCard.className = 'results-card results-first-preferences' + (result.tcp ? '' : ' results-full');
+    var tableTitle = document.createElement('h3');
+    tableTitle.className = 'results-card-title';
+    tableTitle.appendChild(svgIcon('chart', 'icon-small'));
+    tableTitle.appendChild(document.createTextNode(' First preferences'));
+    tableCard.appendChild(tableTitle);
+    var fpHead = document.createElement('div');
+    fpHead.className = 'fp-head';
+    var fpHeadCandidate = document.createElement('span');
+    fpHeadCandidate.className = 'fp-head-candidate';
+    fpHeadCandidate.textContent = 'Candidate';
+    fpHead.appendChild(fpHeadCandidate);
+    var fpHeadVote = document.createElement('span');
+    fpHeadVote.className = 'fp-head-vote';
+    fpHeadVote.textContent = 'Vote';
+    fpHead.appendChild(fpHeadVote);
+    var fpHeadSwing = document.createElement('span');
+    fpHeadSwing.className = 'fp-head-swing';
+    fpHeadSwing.textContent = 'Swing';
+    fpHead.appendChild(fpHeadSwing);
+    tableCard.appendChild(fpHead);
+    var fpList = document.createElement('div');
+    fpList.className = 'fp-list';
+    ordered.forEach(function (id) {
+      var cand = islanderById(id);
+      var slot = null;
+      election.parties.forEach(function (p) { if (p.leaderId === id) slot = p; });
+      var votes = firstCounts[id] || 0;
+      var share = result.formal > 0 ? (votes / result.formal * 100) : 0;
+      var colour = slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0];
+      var savedParty = slot && slot.partyId ? partyById(slot.partyId) : null;
+      /* The slot keeps its own name, set in the election screen, so
+         it stays even when the picker is cleared. Fall back to the
+         linked party's name, then a numbered label. */
+      var partyName = (slot && slot.name) ? slot.name : (savedParty ? savedParty.name : (slot ? 'Party ' + (election.parties.indexOf(slot) + 1) : ''));
+      var swing = swingFor(id);
+      var row = document.createElement('div');
+      row.className = 'fp-row';
+      /* The bar fills to the vote share in a theme-matched party tint,
+         with a solid stripe of the full colour at the left. */
+      var bar = document.createElement('div');
+      bar.className = 'fp-bar';
+      bar.dataset.partyColour = colour;
+      bar.style.width = Math.max(share, 0) + '%';
+      bar.style.background = tintColour(colour, 0.85);
+      bar.style.borderLeftColor = colour;
+      row.appendChild(bar);
+      var body = document.createElement('div');
+      body.className = 'fp-body';
+      if (cand) body.appendChild(createTemplateAvatar(cand, 'small', colour));
+      var names = document.createElement('div');
+      names.className = 'fp-names';
+      var candName = document.createElement('div');
+      candName.className = 'fp-candidate';
+      candName.textContent = cand ? cand.name : id;
+      if (id === result.winner) {
+        var tag = document.createElement('span');
+        tag.className = 'results-winner-tag';
+        tag.textContent = 'Elected';
+        candName.appendChild(document.createTextNode(' '));
+        candName.appendChild(tag);
+      }
+      names.appendChild(candName);
+      var partyLine = document.createElement('div');
+      partyLine.className = 'fp-party';
+      partyLine.textContent = partyName;
+      names.appendChild(partyLine);
+      body.appendChild(names);
+      var nums = document.createElement('div');
+      nums.className = 'fp-nums';
+      var voteCol = document.createElement('div');
+      voteCol.className = 'fp-vote';
+      var pct = document.createElement('div');
+      pct.className = 'fp-pct';
+      pct.textContent = share.toFixed(1) + '%';
+      voteCol.appendChild(pct);
+      var count = document.createElement('div');
+      count.className = 'fp-count';
+      count.textContent = String(votes);
+      voteCol.appendChild(count);
+      nums.appendChild(voteCol);
+      var swingCol = document.createElement('div');
+      swingCol.className = 'fp-swing';
+      swingCol.textContent = swing === null ? 'New' : (swing >= 0 ? '+' : '') + swing.toFixed(1) + '%';
+      nums.appendChild(swingCol);
+      body.appendChild(nums);
+      row.appendChild(body);
+      fpList.appendChild(row);
+    });
+    tableCard.appendChild(fpList);
+    content.appendChild(tableCard);
+
+    /* Two-candidate-preferred bar, when there is a final two. */
+    if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
+      var tcpCard = document.createElement('div');
+      tcpCard.className = 'results-card results-tcp';
+      var tcpTitle = document.createElement('h3');
+      tcpTitle.className = 'results-card-title';
+      tcpTitle.appendChild(svgIcon('vote', 'icon-small'));
+      tcpTitle.appendChild(document.createTextNode(' Two-candidate preferred'));
+      tcpCard.appendChild(tcpTitle);
+      var a = result.tcp.candidates[0];
+      var b = result.tcp.candidates[1];
+      var ca = result.tcp.counts[a] || 0;
+      var cb = result.tcp.counts[b] || 0;
+      var total = ca + cb;
+      var pa = total > 0 ? (ca / total * 100) : 50;
+      var slotA = (election.parties || []).filter(function (p) { return p.leaderId === a; })[0] || null;
+      var slotB = (election.parties || []).filter(function (p) { return p.leaderId === b; })[0] || null;
+      var bar = document.createElement('div');
+      bar.className = 'tcp-bar';
+      var segA = document.createElement('div');
+      segA.className = 'tcp-seg';
+      segA.style.width = pa + '%';
+      segA.style.background = partyColour(slotA);
+      bar.appendChild(segA);
+      var segB = document.createElement('div');
+      segB.className = 'tcp-seg';
+      segB.style.width = (100 - pa) + '%';
+      segB.style.background = partyColour(slotB);
+      bar.appendChild(segB);
+      tcpCard.appendChild(bar);
+      var candA = islanderById(a);
+      var candB = islanderById(b);
+      var tcpCandidates = document.createElement('div');
+      tcpCandidates.className = 'tcp-candidates';
+      [
+        { person: candA, id: a, votes: ca, share: pa, party: slotA },
+        { person: candB, id: b, votes: cb, share: 100 - pa, party: slotB }
+      ].forEach(function (candidate) {
+        var candidateLabel = document.createElement('div');
+        candidateLabel.className = 'tcp-candidate';
+        if (candidate.person) candidateLabel.appendChild(createTemplateAvatar(candidate.person, 'small', partyColour(candidate.party)));
+        var candidateCopy = document.createElement('div');
+        candidateCopy.className = 'tcp-candidate-copy';
+        var candidateName = document.createElement('strong');
+        candidateName.textContent = candidate.person ? candidate.person.name : candidate.id;
+        var candidateVotes = document.createElement('span');
+        candidateVotes.textContent = candidate.votes + ' votes · ' + candidate.share.toFixed(1) + '%';
+        candidateCopy.appendChild(candidateName);
+        candidateCopy.appendChild(candidateVotes);
+        candidateLabel.appendChild(candidateCopy);
+        tcpCandidates.appendChild(candidateLabel);
+      });
+      tcpCard.appendChild(tcpCandidates);
+      content.appendChild(tcpCard);
+    }
+
+    /* Round by round: every round of the preferential count. */
+    var roundsCard = document.createElement('div');
+    roundsCard.className = 'results-card results-rounds';
+    var roundsTitle = document.createElement('h3');
+    roundsTitle.className = 'results-card-title';
+    roundsTitle.appendChild(svgIcon('list', 'icon-small'));
+    roundsTitle.appendChild(document.createTextNode(' Round by round'));
+    roundsCard.appendChild(roundsTitle);
+    var roundsTable = document.createElement('table');
+    roundsTable.className = 'results-table';
+    var rhead = document.createElement('tr');
+    var rh0 = document.createElement('th');
+    rh0.textContent = 'Round';
+    rhead.appendChild(rh0);
+    ordered.forEach(function (id) {
+      var cand = islanderById(id);
+      var th = document.createElement('th');
+      th.className = 'num';
+      th.textContent = cand ? cand.name : id;
+      rhead.appendChild(th);
+    });
+    var rhE = document.createElement('th');
+    rhE.textContent = 'Eliminated';
+    rhead.appendChild(rhE);
+    roundsTable.appendChild(rhead);
+    result.rounds.forEach(function (round) {
+      var tr = document.createElement('tr');
+      var rd = document.createElement('td');
+      rd.textContent = String(round.round);
+      tr.appendChild(rd);
+      ordered.forEach(function (id) {
+        var td = document.createElement('td');
+        td.className = 'num';
+        td.textContent = round.remaining.indexOf(id) === -1 ? '-' : String(round.counts[id] || 0);
+        tr.appendChild(td);
+      });
+      var ed = document.createElement('td');
+      var elim = round.eliminated ? islanderById(round.eliminated) : null;
+      ed.textContent = elim ? elim.name : (round.winner ? 'Winner' : '');
+      tr.appendChild(ed);
+      roundsTable.appendChild(tr);
+    });
+    var roundsWrap = document.createElement('div');
+    roundsWrap.className = 'results-table-wrap';
+    roundsWrap.appendChild(roundsTable);
+    roundsCard.appendChild(roundsWrap);
+    (result.notes || []).forEach(function (note) {
+      var n = document.createElement('p');
+      n.className = 'count-detail';
+      n.textContent = note;
+      roundsCard.appendChild(n);
+    });
+    content.appendChild(roundsCard);
+
+    /* Ballot insights, the MNN signoff: candidate finishes and voter
+       preferences, including transfers to the final winner. The
+       seeded selection keeps each election's stories consistent. */
+    var reactCard = document.createElement('div');
+    reactCard.className = 'results-card results-reactions';
+    var reactTitle = document.createElement('h3');
+    reactTitle.className = 'results-card-title';
+    reactTitle.appendChild(svgIcon('users', 'icon-small'));
+    reactTitle.appendChild(document.createTextNode(' Ballot insights'));
+    reactCard.appendChild(reactTitle);
+    var reactIntro = document.createElement('p');
+    reactIntro.className = 'mnn-reactions-intro';
+    reactIntro.textContent = "Residents' preferences show how the final count took shape.";
+    reactCard.appendChild(reactIntro);
+    var reactList = document.createElement('div');
+    reactList.className = 'mnn-reactions';
+    /* Where each candidate finished, from the rounds. */
+    function candidateFinish(id) {
+      if (id === result.winner) return { outcome: 'won', votes: (result.tcp && result.tcp.counts) ? (result.tcp.counts[id] || 0) : (firstCounts[id] || 0) };
+      if (runnerId && id === runnerId) return { outcome: 'second', votes: (result.tcp && result.tcp.counts) ? (result.tcp.counts[id] || 0) : (firstCounts[id] || 0) };
+      for (var r = 0; r < result.rounds.length; r++) {
+        if (result.rounds[r].eliminated === id) {
+          return { outcome: 'eliminated', round: result.rounds[r].round, votes: result.rounds[r].counts[id] || 0 };
+        }
+      }
+      return { outcome: 'eliminated', round: result.rounds.length, votes: firstCounts[id] || 0 };
+    }
+    var reactPool = [];
+    candidateIds.forEach(function (id) {
+      var cand = islanderById(id);
+      if (!cand) return;
+      var fin = candidateFinish(id);
+      var line;
+      if (fin.outcome === 'won') {
+        line = REACTION_LINES.won(cand, fin.votes, result.formal);
+      } else if (fin.outcome === 'second') {
+        var winName = winner ? winner.name : election.winnerName;
+        var winVotes = (result.tcp && result.tcp.counts) ? (result.tcp.counts[result.winner] || 0) : 0;
+        line = REACTION_LINES.second(cand, fin.votes, winName, winVotes);
+      } else {
+        line = REACTION_LINES.eliminated(cand, fin.round, fin.votes);
+      }
+      var reactionParty = election.parties.filter(function (party) { return party.leaderId === id; })[0];
+      reactPool.push({
+        id: id,
+        name: cand.name,
+        person: cand,
+        colour: reactionParty ? partyColour(reactionParty) : '',
+        line: line,
+        icon: fin.outcome === 'won' ? 'trophy' : fin.outcome === 'second' ? 'chart' : 'close',
+        kind: fin.outcome === 'won' ? 'winner' : fin.outcome === 'second' ? 'runner-up' : 'eliminated'
+      });
+    });
+    state.islanders.forEach(function (voter) {
+      if (candidateIds.indexOf(voter.id) !== -1) return;
+      var ranking = election.votes[voter.id] || [];
+      var pick = ranking[0] ? islanderById(ranking[0]) : null;
+      if (!pick) return;
+      var winnerRank = ranking.indexOf(result.winner);
+      var runnerRank = runnerId ? ranking.indexOf(runnerId) : -1;
+      var transferredToWinner = isFormalBallot(ranking, candidateIds) &&
+        pick.id !== result.winner &&
+        winnerRank !== -1 &&
+        runnerRank !== -1 &&
+        winnerRank < runnerRank;
+      var line2;
+      var reactionKind;
+      var reactionIcon;
+      if (transferredToWinner && winner && runner) {
+        line2 = REACTION_LINES.transferred(voter, pick, winner, runner);
+        reactionKind = 'transfer';
+        reactionIcon = 'chart';
+      } else {
+        line2 = pick.id === result.winner
+          ? REACTION_LINES.backedWinner(voter, pick)
+          : REACTION_LINES.votedFirst(voter, pick);
+        reactionKind = pick.id === result.winner ? 'backed-winner' : 'first-choice';
+        reactionIcon = pick.id === result.winner ? 'check' : 'vote';
+      }
+      reactPool.push({
+        id: voter.id,
+        name: voter.name,
+        person: voter,
+        line: line2,
+        icon: reactionIcon,
+        kind: reactionKind
+      });
+    });
+    /* Keep results repeatable, show both finalists, and prioritize
+       actual transfers before filling any remaining slots at random. */
+    var seedStr = election.id + '|' + (election.countedAt || 0);
+    var seed = 0;
+    for (var si = 0; si < seedStr.length; si++) seed = ((seed * 31) + seedStr.charCodeAt(si)) >>> 0;
+    function seededRandom() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+    function shuffle(arr) {
+      for (var sh = arr.length - 1; sh > 0; sh--) {
+        var j = Math.floor(seededRandom() * (sh + 1));
+        var tmp = arr[sh];
+        arr[sh] = arr[j];
+        arr[j] = tmp;
+      }
+      return arr;
+    }
+    var finalists = reactPool.filter(function (rp) {
+      return rp.id === result.winner || (runnerId && rp.id === runnerId);
+    });
+    var rest = reactPool.filter(function (rp) { return finalists.indexOf(rp) === -1; });
+    var transfers = shuffle(rest.filter(function (rp) { return rp.kind === 'transfer'; }));
+    var otherReactions = shuffle(rest.filter(function (rp) { return rp.kind !== 'transfer'; }));
+    var shown = finalists.concat(transfers.slice(0, 4));
+    shown = shown.concat(otherReactions.slice(0, Math.max(0, 6 - shown.length)));
+    shown.forEach(function (rp) {
+      var row = document.createElement('div');
+      row.className = 'mnn-reaction mnn-reaction--' + rp.kind;
+      if (rp.person) row.appendChild(createTemplateAvatar(rp.person, 'small', rp.colour));
+      else row.appendChild(svgIcon(rp.icon, 'mnn-reaction-icon'));
+      var copy = document.createElement('div');
+      copy.className = 'mnn-reaction-copy';
+      var who = document.createElement('p');
+      who.className = 'mnn-reaction-name';
+      who.textContent = rp.name;
+      copy.appendChild(who);
+      var what = document.createElement('p');
+      what.className = 'mnn-reaction-text';
+      what.textContent = rp.line;
+      copy.appendChild(what);
+      row.appendChild(copy);
+      reactList.appendChild(row);
+    });
+    reactCard.appendChild(reactList);
+    content.appendChild(reactCard);
+
+    /* Signoff, as the broadcast closes. */
+    var signoff = document.createElement('p');
+    signoff.className = 'mnn-signoff';
+    signoff.appendChild(svgIcon('news', 'icon-small'));
+    signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News Network.'));
+    content.appendChild(signoff);
+    var shareResultsButton = document.createElement('button');
+    shareResultsButton.type = 'button';
+    shareResultsButton.className = 'btn btn-secondary share-image-button';
+    shareResultsButton.appendChild(svgIcon('share', 'icon-small'));
+    shareResultsButton.appendChild(document.createTextNode(' Share MNN report'));
+    shareResultsButton.addEventListener('click', function () {
+      try {
+        shareSvgImage(
+          createMnnShareSvg(election),
+          1200,
+          720,
+          safeShareFileName(election.name) + '-mnn-results.png',
+          'MNN results: ' + election.name,
+          (winner ? winner.name : election.winnerName) + ' wins ' + election.name + ' on ' + (state.islandName || 'the island') + '.'
+        );
+      } catch (error) {
+        console.error(error);
+        setDataStatus('Could not prepare the MNN report image.', true);
+      }
+    });
+    content.appendChild(shareResultsButton);
+
+    /* Vote breakdown: minimised by default. Expand it to see and
+       change each voter's ranking, then rerun the count. */
+    var votesCard = document.createElement('div');
+    votesCard.className = 'results-card results-votes';
+    var votesToggle = document.createElement('button');
+    votesToggle.type = 'button';
+    votesToggle.className = 'results-votes-toggle';
+    votesToggle.setAttribute('aria-expanded', 'false');
+    votesToggle.setAttribute('aria-controls', 'resultsVotesBody');
+    var votesToggleText = document.createElement('span');
+    votesToggleText.appendChild(svgIcon('ballot', 'icon-small'));
+    var votesToggleLabel = document.createElement('span');
+    votesToggleLabel.textContent = 'Vote breakdown';
+    votesToggleText.appendChild(votesToggleLabel);
+    var votesTotal = document.createElement('span');
+    votesTotal.className = 'results-votes-total';
+    votesTotal.textContent = state.islanders.length + (state.islanders.length === 1 ? ' resident' : ' residents');
+    votesToggleText.appendChild(votesTotal);
+    var votesToggleIcon = svgIcon('back', 'icon-down');
+    votesToggle.appendChild(votesToggleText);
+    votesToggle.appendChild(votesToggleIcon);
+    votesCard.appendChild(votesToggle);
+    var votesBody = document.createElement('div');
+    votesBody.className = 'results-votes-body';
+    votesBody.id = 'resultsVotesBody';
+    votesBody.hidden = true;
+    votesToggle.addEventListener('click', function () {
+      votesBody.hidden = !votesBody.hidden;
+      votesToggle.setAttribute('aria-expanded', votesBody.hidden ? 'false' : 'true');
+      votesToggleIcon.setAttribute('class', 'icon ' + (votesBody.hidden ? 'icon-down' : 'icon-up'));
+    });
+    var votesHint = document.createElement('p');
+    votesHint.className = 'results-votes-hint';
+    votesHint.appendChild(svgIcon('info', 'icon-small'));
+    votesHint.appendChild(document.createTextNode(' Drag candidates or use the arrow controls to change a ranking, then rerun the count to update this result.'));
+    votesBody.appendChild(votesHint);
+    var manual = document.createElement('div');
+    manual.className = 'results-votes-list';
+    renderManualVotes(election, manual, true);
+    votesBody.appendChild(manual);
+    var rerunBtn = document.createElement('button');
+    rerunBtn.type = 'button';
+    rerunBtn.className = 'btn btn-primary';
+    rerunBtn.appendChild(svgIcon('reset', 'icon-small'));
+    rerunBtn.appendChild(document.createTextNode(' Rerun the count'));
+    rerunBtn.addEventListener('click', function () { rerunResultsCount(); });
+    votesBody.appendChild(rerunBtn);
+    if (resultsTieNote) {
+      var tieNote = document.createElement('p');
+      tieNote.className = 'field-error';
+      tieNote.textContent = resultsTieNote;
+      votesBody.appendChild(tieNote);
+      resultsTieNote = '';
+    }
+    votesCard.appendChild(votesBody);
+    content.appendChild(votesCard);
+
+    /* A counted election can be deleted too, from its results page.
+       The confirm is inline, as on the election page. */
+    var danger = document.createElement('div');
+    danger.className = 'danger-zone';
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger';
+    delBtn.appendChild(svgIcon('trash', 'icon-small'));
+    delBtn.appendChild(document.createTextNode(' Delete election'));
+    var delConfirm = document.createElement('div');
+    delConfirm.className = 'delete-confirm';
+    delConfirm.hidden = true;
+    var delText = document.createElement('p');
+    delText.textContent = 'Delete this election? This cannot be undone.';
+    delConfirm.appendChild(delText);
+    var delActions = document.createElement('div');
+    delActions.className = 'form-actions';
+    var delCancel = document.createElement('button');
+    delCancel.type = 'button';
+    delCancel.className = 'btn btn-secondary';
+    delCancel.textContent = 'Cancel';
+    var delConfirmBtn = document.createElement('button');
+    delConfirmBtn.type = 'button';
+    delConfirmBtn.className = 'btn btn-danger';
+    delConfirmBtn.appendChild(svgIcon('trash', 'icon-small'));
+    delConfirmBtn.appendChild(document.createTextNode(' Delete'));
+    delActions.appendChild(delCancel);
+    delActions.appendChild(delConfirmBtn);
+    delConfirm.appendChild(delActions);
+    danger.appendChild(delBtn);
+    danger.appendChild(delConfirm);
+    content.appendChild(danger);
+    delBtn.addEventListener('click', function () { delConfirm.hidden = false; delBtn.hidden = true; });
+    delCancel.addEventListener('click', function () { delConfirm.hidden = true; delBtn.hidden = false; });
+    delConfirmBtn.addEventListener('click', function () {
+      deleteElection(election.id);
+      showMainPage();
+    });
+  }
+
+  /* Rerun the count from the results page, without the timer: the
+     result is already on screen, so the new count lands at once. */
+  function rerunResultsCount() {
+    var election = electionById(resultsElectionId);
+    if (!election) return;
+    var candidateIds = getCandidateIds(election);
+    if (candidateIds.length !== election.candidateCount) return;
+    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var result = countPreferential(ballots, candidateIds, election.tieBreaks || {});
+    if (result.status === 'tie' || !result.winner) {
+      resultsTieNote = 'The rerun tied. Open the election to choose the winner.';
+      renderResultsPage();
+      return;
+    }
+    var winner = islanderById(result.winner);
+    election.countResult = result;
+    election.countedAt = Date.now();
+    election.winnerId = result.winner;
+    election.winnerName = winner ? winner.name : '';
+    election.activeElectionId = election.id;
+    state.activeElectionId = election.id;
+    save();
+    renderResultsPage();
+    renderMainPage();
+  }
+
+  $('resultsBack').addEventListener('click', function () { showMainPage(); });
+
+  function goToPage(n) {
+    var isPage1 = n === 1;
+    pageIslandEl.hidden = !isPage1;
+    pageIslandersEl.hidden = isPage1;
+    progressFill.style.width = isPage1 ? '50%' : '100%';
+    progressText.textContent = isPage1 ? 'Step 1 of 2' : 'Step 2 of 2';
+    var heading = document.getElementById(isPage1 ? 'pageIslandHeading' : 'pageIslandersHeading');
+    if (heading) heading.focus();
+    window.scrollTo(0, 0);
+  }
+
+  function prefillWizard() {
+    islandNameInput.value = state.islandName || '';
+    renderIslanders();
+    updateFinishState();
+  }
+
+  /* ---------- Main page ---------- */
+
+  function renderMainPage() {
+    $('statsIslandName').textContent = state.islandName || 'Your island';
+    var islandFlag = $('islandFlag');
+    while (islandFlag.firstChild) islandFlag.removeChild(islandFlag.firstChild);
+    islandFlag.appendChild(createIslandFlag(getIslandFlagIndex()));
+    $('statsResidents').textContent = String(state.islanders.length);
+    $('statsResidentsLabel').textContent = state.islanders.length === 1 ? 'Resident' : 'Residents';
+    $('statsElections').textContent = String(state.elections.length);
+    $('statsElectionsLabel').textContent = state.elections.length === 1 ? 'Election' : 'Elections';
+    $('statsFirstUsed').textContent = state.createdAt ? formatMonthYear(state.createdAt) : '-';
+    $('manageIslandersSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
+    var residentAvatarStack = $('manageIslandersAvatars');
+    while (residentAvatarStack.firstChild) residentAvatarStack.removeChild(residentAvatarStack.firstChild);
+    residentAvatarStack.hidden = state.islanders.length === 0;
+    state.islanders.slice(0, 3).forEach(function (islander) {
+      residentAvatarStack.appendChild(createTemplateAvatar(islander, 'small'));
+    });
+    if (state.islanders.length > 3) {
+      var overflow = document.createElement('span');
+      overflow.className = 'resident-avatar-overflow';
+      overflow.textContent = '+' + (state.islanders.length - 3);
+      residentAvatarStack.appendChild(overflow);
+    }
+    var partyLogoStack = $('managePartiesLogos');
+    while (partyLogoStack.firstChild) partyLogoStack.removeChild(partyLogoStack.firstChild);
+    partyLogoStack.hidden = state.parties.length === 0;
+    state.parties.slice(0, 3).forEach(function (party) {
+      partyLogoStack.appendChild(createPartyLogo(partyColour(party), party.logoId, 'nav'));
+    });
+    if (state.parties.length > 3) {
+      var partyOverflow = document.createElement('span');
+      partyOverflow.className = 'party-logo-overflow';
+      partyOverflow.textContent = '+' + (state.parties.length - 3);
+      partyLogoStack.appendChild(partyOverflow);
+    }
+    $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
+    var canCreateElection = state.islanders.length > 0;
+    $('addElectionBtn').disabled = !canCreateElection;
+    $('electionCreateHint').hidden = canCreateElection;
+
+    var leader = getCurrentLeader();
+    var leaderCard = $('leaderCard');
+    if (leader) {
+      leaderCard.hidden = false;
+      var winner = leader.islander;
+      var winnerName = winner ? winner.name : leader.election.winnerName;
+      /* The main line is the title and winner; the detail line names
+         the winning party and election. The card uses the party colour. */
+      $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
+      var winParty = winningPartyOf(leader.election);
+      var partyName = '';
+      if (winParty) {
+        partyName = winParty.name || '';
+        if (!partyName && winParty.partyId) {
+          var linked = partyById(winParty.partyId);
+          if (linked) partyName = linked.name;
+        }
+      }
+      $('leaderDetail').textContent = (partyName ? partyName + ' - ' : '') + leader.election.name;
+      var leaderColour = partyColour(winParty);
+      leaderCard.style.background = leaderColour;
+      leaderCard.style.color = inkOn(leaderColour);
+      leaderCard.classList.add('has-colour');
+      var leaderVisuals = $('leaderVisuals');
+      leaderVisuals.innerHTML = '';
+      if (winner) leaderVisuals.appendChild(createTemplateAvatar(winner, 'regular', leaderColour));
+      if (winParty) leaderVisuals.appendChild(createPartyLogo(leaderColour, winParty.logoId, 'small'));
+      leaderVisuals.hidden = !winner && !winParty;
+      /* The whole card opens the results of the election that was won. */
+      leaderCard.setAttribute('aria-label', 'See results for ' + leader.election.name);
+      leaderCard.onclick = function () { showResultsPage(leader.election.id); };
+    } else {
+      leaderCard.hidden = true;
+      $('leaderVisuals').innerHTML = '';
+      leaderCard.onclick = null;
+    }
+
+    renderElections();
+  }
+
+  function renderElections() {
+    var list = $('electionList');
+    var editButton = $('editElectionsBtn');
+    editButton.setAttribute('aria-pressed', String(electionEditMode));
+    var editButtonLabel = electionEditMode ? 'Done managing elections' : 'Manage elections';
+    editButton.setAttribute('aria-label', editButtonLabel);
+    editButton.title = editButtonLabel;
+    list.innerHTML = '';
+    var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    sorted.forEach(function (election) {
+      var li = document.createElement('li');
+      li.className = 'election-item' + (electionEditMode ? ' is-managing' : '') + (election.winnerName ? ' has-winner' : '');
+      var winningParty = winningPartyOf(election);
+      if (election.winnerName && winningParty) li.style.setProperty('--winner-colour', partyColour(winningParty));
+      li.addEventListener('click', function (event) {
+        if (electionEditMode || event.target.closest('button, input, form')) return;
+        if (election.winnerName) showResultsPage(election.id);
+        else showElectionPage(election.id);
+      });
+      var text = document.createElement('div');
+      text.className = 'election-item-text';
+      var nameInput = null;
+      if (electionEditMode) {
+        nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'election-home-name-input';
+        nameInput.value = election.name;
+        nameInput.maxLength = 60;
+        nameInput.required = true;
+        nameInput.setAttribute('aria-label', 'Rename ' + election.name);
+      } else {
+        var name = document.createElement('div');
+        name.className = 'election-item-name';
+        name.textContent = election.name;
+      }
+      var sub = document.createElement('div');
+      sub.className = 'election-item-sub';
+      sub.textContent = election.candidateCount + ' candidates · ' + formatShortDate(election.createdAt);
+      text.appendChild(electionEditMode ? nameInput : name);
+      text.appendChild(sub);
+
+      var actions = document.createElement('span');
+      actions.className = 'election-item-actions';
+      if (electionEditMode) {
+        var saveName = document.createElement('button');
+        saveName.type = 'button';
+        saveName.className = 'btn btn-secondary';
+        saveName.appendChild(svgIcon('check', 'icon-small'));
+        saveName.appendChild(document.createTextNode('Save'));
+        function commitElectionName() {
+          var newName = nameInput.value.trim();
+          if (!newName) {
+            nameInput.setCustomValidity('Enter an election name.');
+            nameInput.reportValidity();
+            return;
+          }
+          nameInput.setCustomValidity('');
+          election.name = newName;
+          save();
+          renderElections();
+        }
+        nameInput.addEventListener('input', function () { nameInput.setCustomValidity(''); });
+        nameInput.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commitElectionName();
+          }
+        });
+        saveName.addEventListener('click', commitElectionName);
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-danger';
+        remove.appendChild(svgIcon('trash', 'icon-small'));
+        remove.appendChild(document.createTextNode('Delete'));
+        remove.addEventListener('click', function () {
+          if (!window.confirm('Delete "' + election.name + '"? This cannot be undone.')) return;
+          deleteElection(election.id);
+          renderMainPage();
+        });
+        actions.appendChild(saveName);
+        actions.appendChild(remove);
+      } else if (election.winnerName) {
+        var status = document.createElement('span');
+        status.className = 'election-item-status is-winner';
+        var winner = election.winnerId ? islanderById(election.winnerId) : null;
+        if (winner) status.appendChild(createTemplateAvatar(winner, 'small', winningParty ? partyColour(winningParty) : undefined));
+        var winnerName = document.createElement('span');
+        winnerName.className = 'election-item-winner-name';
+        winnerName.textContent = election.winnerName;
+        status.appendChild(winnerName);
+        actions.appendChild(status);
+        var results = document.createElement('button');
+        results.type = 'button';
+        results.className = 'election-results-btn';
+        results.textContent = 'See results';
+        results.addEventListener('click', function () { showResultsPage(election.id); });
+        actions.appendChild(results);
+      } else {
+        var status2 = document.createElement('span');
+        status2.className = 'election-item-status';
+        status2.textContent = 'Not run yet';
+        actions.appendChild(status2);
+        var edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'election-edit-btn';
+        var icon = svgIcon('edit');
+        edit.appendChild(icon);
+        edit.appendChild(document.createTextNode('Edit'));
+        edit.addEventListener('click', function () { showElectionPage(election.id); });
+        actions.appendChild(edit);
+      }
+      li.appendChild(text);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+  }
+
+  /* ---------- Resident management ---------- */
+
+  function removeIslander(id) {
+    state.islanders = state.islanders.filter(function (isl) { return isl.id !== id; });
+    /* Clean up any party that used them as a leader or a member. */
+    state.parties.forEach(function (party) {
+      if (party.leaderId === id) party.leaderId = '';
+      party.memberIds = (party.memberIds || []).filter(function (m) { return m !== id; });
+    });
+    /* Clean up any election that used them as a leader or a voter. */
+    state.elections.forEach(function (election) {
+      election.parties.forEach(function (p) {
+        if (p.leaderId === id) p.leaderId = '';
+        p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
+      });
+      if (election.votes) delete election.votes[id];
+    });
+    save();
+  }
+
+  function renderResidentPage() {
+    $('residentCountSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
+    var groups = $('familyGroups');
+    /* Move the add/edit form out of the groups before rebuilding, or
+       clearing the groups would destroy the form element. */
+    var form = $('residentAddForm');
+    if (form.parentNode && form.parentNode !== $('residentPage')) {
+      $('residentPage').appendChild(form);
+    }
+    groups.innerHTML = '';
+    Object.keys(PERSONALITIES).forEach(function (family) {
+      var members = state.islanders.filter(function (isl) { return isl.family === family; });
+      var section = document.createElement('section');
+      section.className = 'family-group';
+      section.setAttribute('data-family', family);
+      var header = document.createElement('div');
+      header.className = 'family-header';
+      var name = document.createElement('h3');
+      name.className = 'family-name';
+      name.textContent = family;
+      var count = document.createElement('span');
+      count.className = 'family-count';
+      count.textContent = members.length + (members.length === 1 ? ' resident' : ' residents');
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'family-add-btn';
+      addBtn.setAttribute('aria-label', 'Add a ' + family + ' islander');
+      var addIcon = svgIcon('plus');
+      addBtn.appendChild(addIcon);
+      addBtn.addEventListener('click', function () { openResidentAddForm(family); });
+      header.appendChild(name);
+      header.appendChild(count);
+      header.appendChild(addBtn);
+      section.appendChild(header);
+      if (members.length === 0) {
+        var empty = document.createElement('p');
+        empty.className = 'family-empty';
+        empty.textContent = 'No ' + family.toLowerCase() + ' residents yet.';
+        section.appendChild(empty);
+      } else {
+        var list = document.createElement('ul');
+        list.className = 'resident-list';
+        members.forEach(function (islander) {
+          var li = document.createElement('li');
+          li.className = 'resident-item';
+          li.setAttribute('data-islander-id', islander.id);
+          li.setAttribute('data-family', islander.family);
+          li.appendChild(createTemplateAvatar(islander, 'regular'));
+          var text = document.createElement('div');
+          text.className = 'resident-item-text';
+          var nm = document.createElement('div');
+          nm.className = 'resident-item-name';
+          nm.textContent = islander.name;
+          var sub = document.createElement('div');
+          sub.className = 'resident-item-sub';
+          sub.textContent = islander.type + ' · ' + islander.family;
+          text.appendChild(nm);
+          text.appendChild(sub);
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'resident-edit';
+          editBtn.setAttribute('aria-label', 'Edit ' + islander.name);
+          var editIcon = svgIcon('edit');
+          editBtn.appendChild(editIcon);
+          editBtn.addEventListener('click', function () { openResidentEditForm(islander.id); });
+          var remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'resident-remove';
+          remove.setAttribute('aria-label', 'Remove ' + islander.name);
+          var icon = svgIcon('trash');
+          remove.appendChild(icon);
+          remove.addEventListener('click', function () {
+            removeIslander(islander.id);
+            renderResidentPage();
+          });
+          li.appendChild(text);
+          li.appendChild(editBtn);
+          li.appendChild(remove);
+          list.appendChild(li);
+        });
+        section.appendChild(list);
+      }
+      groups.appendChild(section);
+    });
+    placeResidentForm();
+  }
+
+  /* Put the add/edit form where it belongs: in place of the resident
+     being edited (that card hides while the form is open), at the end
+     of the family group when adding, or back at the end of the page
+     when the form is closed. */
+  function placeResidentForm() {
+    var form = $('residentAddForm');
+    var page = $('residentPage');
+    var prev = page.querySelector('.resident-item.is-editing');
+    if (prev) prev.classList.remove('is-editing');
+    if (form.hidden) {
+      if (form.parentNode !== page) page.appendChild(form);
+      return;
+    }
+    if (editingResidentId) {
+      var item = page.querySelector('.resident-item[data-islander-id="' + editingResidentId + '"]');
+      if (item) {
+        item.classList.add('is-editing');
+        item.parentNode.insertBefore(form, item);
+        return;
       }
     }
-    var sidebarVr = $('sidebarViewResults');
-    if (sidebarVr) sidebarVr.hidden = !e.lastCount || countAnimating();
-    var status = $('stepNavStatus');
-    if (status) status.textContent = (state.islandName || 'Unnamed Island') + ' · ' + state.islanders.length + ' islanders · ' + e.name;
-    renderProgress(states, firstOpen);
-    renderElectionHub();
+    if (addingFamily) {
+      var group = page.querySelector('.family-group[data-family="' + addingFamily + '"]');
+      if (group) {
+        group.appendChild(form);
+        return;
+      }
+    }
+    if (form.parentNode !== page) page.appendChild(form);
   }
 
-  /* ---------- Results page ----------
-     A dedicated results view for the active election, styled like a
-     real results page. Swing is measured against the most recent
-     earlier counted election where the same islander also ran, using
-     first-preference shares (not raw votes), so elections with
-     different numbers of voters or candidates are comparable. A
-     candidate who has never run in an earlier counted election is
-     marked New, never given a made-up number. */
-  function firstPrefShare(count, candidateId) {
-    if (!count || !count.formal || !count.rounds || !count.rounds.length) return null;
-    var r1 = count.rounds[0];
-    if (!r1 || !r1.counts) return null;
-    return ((r1.counts[candidateId] || 0) / count.formal) * 100;
+  function openResidentAddForm(family) {
+    addingFamily = family;
+    $('residentAddTitle').textContent = 'Add a ' + family + ' islander';
+    var select = $('residentAddPersonality');
+    select.innerHTML = '';
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a personality';
+    select.appendChild(placeholder);
+    PERSONALITIES[family].forEach(function (type) {
+      var opt = document.createElement('option');
+      opt.value = type;
+      opt.textContent = type;
+      select.appendChild(opt);
+    });
+    $('residentAddName').value = '';
+    $('residentAddMiiShareUrl').value = '';
+    $('residentAddError').hidden = true;
+    $('residentAddForm').hidden = false;
+    placeResidentForm();
+    $('residentAddName').focus();
   }
 
-  function swingBetween(currentCount, earlierCount, candidateId) {
-    var cur = firstPrefShare(currentCount, candidateId);
-    var prev = firstPrefShare(earlierCount, candidateId);
-    if (cur === null || prev === null) return null;
-    return cur - prev;
+  function openResidentEditForm(id) {
+    var islander = islanderById(id);
+    if (!islander) return;
+    editingResidentId = id;
+    addingFamily = islander.family;
+    $('residentAddTitle').textContent = 'Edit ' + islander.name;
+    var select = $('residentAddPersonality');
+    select.innerHTML = '';
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a personality';
+    select.appendChild(placeholder);
+    Object.keys(PERSONALITIES).forEach(function (family) {
+      var group = document.createElement('optgroup');
+      group.label = family;
+      PERSONALITIES[family].forEach(function (type) {
+        var opt = document.createElement('option');
+        opt.value = type;
+        opt.textContent = type;
+        if (type === islander.type) opt.selected = true;
+        group.appendChild(opt);
+      });
+      select.appendChild(group);
+    });
+    $('residentAddName').value = islander.name;
+    $('residentAddMiiShareUrl').value = islander.miiShareUrl || '';
+    $('residentAddSubmit').textContent = 'Save';
+    $('residentAddError').hidden = true;
+    $('residentAddForm').hidden = false;
+    placeResidentForm();
+    $('residentAddName').focus();
   }
 
-  function swingFor(candidateId) {
-    var current = activeElection();
-    if (!current || !current.lastCount) return null;
-    for (var i = state.elections.length - 1; i >= 0; i--) {
-      var other = state.elections[i];
-      if (other.id === current.id) continue;
-      if (!other.lastCount || other.lastCount.status !== 'done') continue;
-      if (other.candidateIds.indexOf(candidateId) === -1) continue;
-      var value = swingBetween(current.lastCount, other.lastCount, candidateId);
-      if (value === null) continue;
-      return { value: value, against: other.name };
+  function closeResidentAddForm() {
+    $('residentAddForm').hidden = true;
+    addingFamily = null;
+    editingResidentId = null;
+    $('residentAddSubmit').textContent = 'Add islander';
+    placeResidentForm();
+  }
+
+  $('residentBack').addEventListener('click', function () {
+    closeResidentAddForm();
+    showMainPage();
+  });
+  $('residentAddCancel').addEventListener('click', function () { closeResidentAddForm(); });
+  $('residentAddForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('residentAddName').value.trim();
+    var type = $('residentAddPersonality').value;
+    var miiShareInput = $('residentAddMiiShareUrl').value.trim();
+    if (!name || !type) {
+      $('residentAddError').textContent = !name ? 'Give the islander a name.' : 'Choose a personality.';
+      $('residentAddError').hidden = false;
+      if (!name) $('residentAddName').focus(); else $('residentAddPersonality').focus();
+      return;
+    }
+    var miiShare = miiShareInput ? parseTomodachiShareMiiUrl(miiShareInput) : null;
+    if (miiShareInput && !miiShare) {
+      $('residentAddError').textContent = 'Use a Tomodachi Share Mii page URL or its direct Mii image URL.';
+      $('residentAddError').hidden = false;
+      $('residentAddMiiShareUrl').focus();
+      return;
+    }
+    var miiShareUrl = miiShare ? miiShare.value : '';
+    $('residentAddError').hidden = true;
+    if (editingResidentId) {
+      var existing = islanderById(editingResidentId);
+      if (existing) {
+        existing.name = name;
+        existing.type = type;
+        existing.family = TYPE_TO_FAMILY[type];
+        existing.miiShareUrl = miiShareUrl;
+      }
+    } else {
+      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], miiShareUrl: miiShareUrl });
+    }
+    save();
+    closeResidentAddForm();
+    renderResidentPage();
+  });
+  $('residentAddName').addEventListener('input', function () { $('residentAddError').hidden = true; });
+  $('residentAddPersonality').addEventListener('change', function () { $('residentAddError').hidden = true; });
+  $('residentAddMiiShareUrl').addEventListener('input', function () { $('residentAddError').hidden = true; });
+
+  /* ---------- Party management ---------- */
+
+  function renderPartyPage() {
+    $('partyCountSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
+    var list = $('partyList');
+    /* Move the form out of the list before rebuilding, or clearing
+       the list would destroy the form element. */
+    var form = $('partyForm');
+    if (form.parentNode && form.parentNode !== $('partyPage')) {
+      $('partyPage').appendChild(form);
+    }
+    list.innerHTML = '';
+    if (state.parties.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'family-empty';
+      empty.textContent = 'No parties yet. Create one to reuse it in an election.';
+      list.appendChild(empty);
+    }
+    state.parties.forEach(function (party) {
+      var item = document.createElement('div');
+      item.className = 'party-item';
+      item.setAttribute('data-party-id', party.id);
+      item.appendChild(createPartyLogo(partyColour(party), party.logoId, 'list'));
+      var text = document.createElement('div');
+      text.className = 'party-item-text';
+      var name = document.createElement('div');
+      name.className = 'party-item-name';
+      name.textContent = party.name || 'Unnamed party';
+      var sub = document.createElement('div');
+      sub.className = 'party-item-sub';
+      var leader = islanderById(party.leaderId);
+      var memberCount = (party.memberIds || []).length;
+      sub.textContent = (leader ? leader.name : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
+      text.appendChild(name);
+      text.appendChild(sub);
+      var actions = document.createElement('span');
+      actions.className = 'party-item-actions';
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'party-edit-btn';
+      var editIcon = svgIcon('edit');
+      edit.appendChild(editIcon);
+      edit.appendChild(document.createTextNode('Edit'));
+      edit.addEventListener('click', function () { openPartyForm(party.id); });
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'party-remove';
+      remove.setAttribute('aria-label', 'Delete ' + (party.name || 'party'));
+      var removeIcon = svgIcon('trash');
+      remove.appendChild(removeIcon);
+      remove.addEventListener('click', function () {
+        removeParty(party.id);
+        renderPartyPage();
+      });
+      actions.appendChild(edit);
+      actions.appendChild(remove);
+      item.appendChild(text);
+      item.appendChild(actions);
+      list.appendChild(item);
+    });
+    placePartyForm();
+  }
+
+  /* Put the party form where it belongs: in place of the party being
+     edited (that card hides while the form is open), or back at the
+     end of the page when the form is closed or adding a new party. */
+  function placePartyForm() {
+    var form = $('partyForm');
+    var page = $('partyPage');
+    var prev = page.querySelector('.party-item.is-editing');
+    if (prev) prev.classList.remove('is-editing');
+    if (form.hidden) {
+      if (form.parentNode !== page) page.appendChild(form);
+      return;
+    }
+    if (editingPartyId) {
+      var item = page.querySelector('.party-item[data-party-id="' + editingPartyId + '"]');
+      if (item) {
+        item.classList.add('is-editing');
+        item.parentNode.insertBefore(form, item);
+        return;
+      }
+    }
+    if (form.parentNode !== page) page.appendChild(form);
+  }
+
+  function removeParty(id) {
+    state.parties = state.parties.filter(function (p) { return p.id !== id; });
+    /* Elections keep their own copy of the party details, so they are
+       unaffected; only the link back to the party is cleared. */
+    state.elections.forEach(function (election) {
+      election.parties.forEach(function (slot) {
+        if (slot.partyId === id) slot.partyId = '';
+      });
+    });
+    save();
+  }
+
+  /* The leader is always a member, so their box is checked and locked
+     while they lead. Anyone who stops leading keeps their member tick
+     and the box unlocks, so they stay a member unless unchecked. */
+  function syncLeaderMember() {
+    var leaderId = $('partyLeader').value;
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#partyMembers input[type="checkbox"]'),
+      function (box) {
+        if (leaderId && box.value === leaderId) {
+          box.checked = true;
+          box.disabled = true;
+        } else {
+          box.disabled = false;
+        }
+      }
+    );
+  }
+
+  function updatePartyMemberSummary() {
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('#partyMembers input[type="checkbox"]'));
+    var selectedCount = boxes.filter(function (box) { return box.checked; }).length;
+    $('partyMemberSummary').querySelector('span').textContent = boxes.length
+      ? 'Choose residents · ' + selectedCount + ' selected'
+      : 'No residents to select';
+  }
+
+  function openPartyForm(partyId) {
+    editingPartyId = partyId || null;
+    var party = partyId ? partyById(partyId) : null;
+    $('partyMemberSelection').open = false;
+    $('partyFormTitle').textContent = party ? 'Edit party' : 'New party';
+    $('partyName').value = party ? party.name : '';
+    var colour = party ? partyColour(party) : DEFAULT_PARTY_COLOURS[state.parties.length % DEFAULT_PARTY_COLOURS.length];
+    $('partyColour').value = colour;
+    $('partyColourValue').textContent = colour;
+    editingPartyLogoId = party ? party.logoId : (state.parties.length * 7) % 30;
+    renderPartyLogoPreview();
+    var leaderSelect = $('partyLeader');
+    leaderSelect.innerHTML = '';
+    var none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Choose a leader';
+    leaderSelect.appendChild(none);
+    state.islanders.forEach(function (isl) {
+      var opt = document.createElement('option');
+      opt.value = isl.id;
+      opt.textContent = isl.name + ' · ' + isl.type;
+      if (party && isl.id === party.leaderId) opt.selected = true;
+      leaderSelect.appendChild(opt);
+    });
+    $('partySlogan').value = party ? party.slogan : '';
+    $('partyPolicy').value = party ? party.policy : '';
+    var members = $('partyMembers');
+    members.innerHTML = '';
+    var hasResidents = false;
+    Object.keys(PERSONALITIES).forEach(function (family) {
+      var residents = state.islanders.filter(function (islander) { return islander.family === family; });
+      if (residents.length === 0) return;
+      hasResidents = true;
+      var group = document.createElement('section');
+      group.className = 'member-family-group';
+      group.dataset.family = family;
+      var heading = document.createElement('div');
+      heading.className = 'member-family-heading';
+      var familyName = document.createElement('h4');
+      familyName.className = 'member-family-title';
+      familyName.textContent = family;
+      var count = document.createElement('span');
+      count.textContent = residents.length + (residents.length === 1 ? ' resident' : ' residents');
+      heading.appendChild(familyName);
+      heading.appendChild(count);
+      group.appendChild(heading);
+      var options = document.createElement('div');
+      options.className = 'member-family-options';
+      residents.forEach(function (islander) {
+        var label = document.createElement('label');
+        label.className = 'member-check';
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.value = islander.id;
+        if (party && (party.memberIds || []).indexOf(islander.id) !== -1) box.checked = true;
+        var text = document.createElement('span');
+        text.className = 'member-check-copy';
+        var residentName = document.createElement('strong');
+        residentName.className = 'member-check-name';
+        residentName.textContent = islander.name;
+        residentName.title = islander.name;
+        var personality = document.createElement('span');
+        personality.className = 'member-check-personality';
+        personality.textContent = islander.type;
+        text.appendChild(residentName);
+        text.appendChild(personality);
+        label.appendChild(box);
+        label.appendChild(createTemplateAvatar(islander, 'small'));
+        label.appendChild(text);
+        options.appendChild(label);
+      });
+      group.appendChild(options);
+      members.appendChild(group);
+    });
+    if (!hasResidents) members.textContent = 'Add islanders first to choose party members.';
+    syncLeaderMember();
+    updatePartyMemberSummary();
+
+    /* Swing: one slider per other party, -2 to +2, default neutral.
+       Only non-zero values are stored; a missing key reads as 0. */
+    var swingWrap = $('partySwing');
+    swingWrap.innerHTML = '';
+    var others = state.parties.filter(function (p) { return !party || p.id !== party.id; });
+    if (others.length === 0) {
+      swingWrap.textContent = 'Add another party to set swing.';
+    } else {
+      others.forEach(function (other) {
+        var row = document.createElement('div');
+        row.className = 'swing-row';
+        var label = document.createElement('label');
+        var swatch = document.createElement('span');
+        swatch.className = 'party-swatch';
+        swatch.style.background = partyColour(other);
+        swatch.setAttribute('aria-hidden', 'true');
+        var labelText = document.createElement('span');
+        labelText.textContent = other.name;
+        label.appendChild(swatch);
+        label.appendChild(labelText);
+        var slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = '-2';
+        slider.max = '2';
+        slider.step = '1';
+        slider.setAttribute('aria-label', 'Swing towards ' + other.name);
+        slider.dataset.targetId = other.id;
+        var current = (party && party.swing && typeof party.swing[other.id] === 'number') ? party.swing[other.id] : 0;
+        slider.value = String(current);
+        var valueLabel = document.createElement('span');
+        valueLabel.className = 'swing-value';
+        valueLabel.textContent = swingWord(current);
+        slider.addEventListener('input', function () {
+          valueLabel.textContent = swingWord(parseInt(slider.value, 10));
+        });
+        row.appendChild(label);
+        row.appendChild(slider);
+        row.appendChild(valueLabel);
+        swingWrap.appendChild(row);
+      });
+    }
+    $('partyFormError').hidden = true;
+    $('deletePartyConfirm').hidden = true;
+    $('partyDeleteZone').hidden = !party;
+    $('partyForm').hidden = false;
+    placePartyForm();
+    $('partyName').focus();
+  }
+
+  function closePartyForm() {
+    $('partyForm').hidden = true;
+    $('partyDeleteZone').hidden = true;
+    $('deletePartyConfirm').hidden = true;
+    $('deletePartyBtn').hidden = false;
+    editingPartyId = null;
+    placePartyForm();
+  }
+
+  /* Delete the party being edited, from the button at the bottom
+     of the party form. */
+  $('deletePartyBtn').addEventListener('click', function () {
+    $('deletePartyConfirm').hidden = false;
+    $('deletePartyBtn').hidden = true;
+  });
+  $('deletePartyCancelBtn').addEventListener('click', function () {
+    $('deletePartyConfirm').hidden = true;
+    $('deletePartyBtn').hidden = false;
+  });
+  $('deletePartyConfirmBtn').addEventListener('click', function () {
+    if (editingPartyId) removeParty(editingPartyId);
+    closePartyForm();
+    renderPartyPage();
+  });
+
+  $('partyBack').addEventListener('click', function () {
+    closePartyForm();
+    if (returnToElectionAfterPartyPage && getEditingElection()) {
+      returnToElectionAfterPartyPage = false;
+      syncElectionSwingFromManagedParties();
+      showElectionPage(editingElectionId);
+    } else {
+      returnToElectionAfterPartyPage = false;
+      showMainPage();
+    }
+  });
+  $('managePartiesCard').addEventListener('click', function () {
+    returnToElectionAfterPartyPage = false;
+    showPartyPage();
+  });
+  $('managePartiesFromElection').addEventListener('click', function () {
+    returnToElectionAfterPartyPage = true;
+    showPartyPage();
+  });
+  $('addPartyBtn').addEventListener('click', function () { openPartyForm(null); });
+  $('partyFormCancel').addEventListener('click', function () { closePartyForm(); });
+  $('partyLogoPreview').addEventListener('click', function () {
+    renderPartyLogoOptions();
+    $('partyLogoDialog').showModal();
+  });
+  $('closePartyLogoDialog').addEventListener('click', function () {
+    $('partyLogoDialog').close();
+  });
+  /* One person, one party. Returns the first person in this party
+     (leader or member) who already belongs to a different party, or
+     null when everyone is free. The party being edited is excluded,
+     so its own leader and members never conflict with themselves. */
+  function findPartyConflict(leaderId, memberIds, excludePartyId) {
+    var people = {};
+    if (leaderId) people[leaderId] = true;
+    memberIds.forEach(function (id) { people[id] = true; });
+    for (var i = 0; i < state.parties.length; i++) {
+      var other = state.parties[i];
+      if (other.id === excludePartyId) continue;
+      if (other.leaderId && people[other.leaderId]) {
+        return { personId: other.leaderId, otherPartyName: other.name };
+      }
+      for (var j = 0; j < (other.memberIds || []).length; j++) {
+        if (people[other.memberIds[j]]) {
+          return { personId: other.memberIds[j], otherPartyName: other.name };
+        }
+      }
     }
     return null;
   }
 
-  function showVotesPage() {
-    if (!activeElection() || candidates().length !== electionSize()) return;
-    showingVotes = true;
-    showingResults = false;
-    document.querySelectorAll('.step-content > section.card:not(#votesPage)').forEach(function (s) { s.hidden = true; });
-    $('votesPage').hidden = false;
-    $('votesPage').scrollIntoView();
-    var votesHeading = document.getElementById('votes-heading');
-    if (votesHeading) votesHeading.focus();
-  }
-
-  function showResultsPage() {
-    if (!activeElection() || !activeElection().lastCount || countAnimating()) return;
-    showingResults = true;
-    showingVotes = false;
-    renderResultsPage();
-    document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = true; });
-    $('resultsPage').hidden = false;
-    $('resultsPage').scrollIntoView();
-    var resultsHeading = document.getElementById('results-heading');
-    if (resultsHeading) resultsHeading.focus();
-  }
-
-  function showSetup() {
-    showingResults = false;
-    showingVotes = false;
-    document.querySelectorAll('.step-content > section.card:not(#resultsPage)').forEach(function (s) { s.hidden = false; });
-    $('resultsPage').hidden = true;
-    $('votesPage').hidden = true;
-    var firstHeading = document.querySelector('#step-1 h2');
-    if (firstHeading) firstHeading.focus();
-  }
-
-  function renderResultsPage() {
-    var box = $('resultsContent');
-    var e = activeElection();
-    if (!box) return;
-    if (!e || !e.lastCount) { box.innerHTML = '<p>No count has been run yet for this election.</p>'; return; }
-    var count = e.lastCount;
-    if (!count.rounds || !count.rounds.length) { box.innerHTML = '<p>No votes to count yet for this election.</p>'; return; }
-    var cands = candidates();
-    var title = winnerTitle();
-    var island = state.islandName || 'the island';
-    var r1 = count.rounds[0];
-    var html = '';
-    html += '<p class="results-kicker">Results</p>';
-    html += '<h2 class="results-title" id="results-heading" tabindex="-1">' + escapeHtml(e.name) + '</h2>';
-    html += '<p>' + escapeHtml(island) + ' &middot; ' + escapeHtml(title) + ' election &middot; ' + count.formal + ' formal votes, ' + count.informal + ' informal.</p>';
-    if (count.status === 'tie') {
-      html += '<p class="notice">The count is paused on a tie. These are the results so far. Use the tie-breaker in step 5 to continue.</p>';
-    }
-    if (count.status === 'done' && count.winner) {
-      var winner = islanderById(count.winner);
-      var winnerParty = partyFor(count.winner);
-      html += '<div class="winner-banner"' + winnerBannerStyle(winnerParty) + '>' + trophySVG() + (winner ? miiPhotoHTML(winner, 'large') : '') +
-        '<div class="winner-text"><p class="elected-tag">Elected</p><h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
-        '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p>' +
-        (winnerParty.name ? '<p>' + escapeHtml(winnerParty.name) + '</p>' : '') + '</div></div>';
-    }
-    html += '<h3>First preferences</h3>';
-    html += '<div class="table-scroll"><table><thead><tr><th>Candidate</th><th>Party</th><th class="num">Votes</th><th class="num">Share</th><th class="num">Swing</th></tr></thead><tbody>';
-    cands.forEach(function (c) {
-      var votes = r1 ? (r1.counts[c.id] || 0) : 0;
-      var share = count.formal ? (votes / count.formal) * 100 : 0;
-      var p = partyFor(c.id);
-      var sw = swingFor(c.id);
-      var swHtml;
-      if (sw) {
-        var v = Math.round(sw.value * 10) / 10;
-        var sign = v > 0 ? '+' : '';
-        swHtml = '<span class="' + (v > 0 ? 'swing-up' : v < 0 ? 'swing-down' : '') + '">' + sign + v.toFixed(1) + '</span><br><span class="hint">vs ' + escapeHtml(sw.against) + '</span>';
-      } else {
-        swHtml = 'New';
+  $('partyForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('partyName').value.trim();
+    var leaderId = $('partyLeader').value;
+    var slogan = $('partySlogan').value.trim();
+    var policy = $('partyPolicy').value.trim();
+    var colour = $('partyColour').value || DEFAULT_PARTY_COLOURS[0];
+    var logoId = editingPartyLogoId;
+    var memberIds = Array.prototype.map.call(
+      document.querySelectorAll('#partyMembers input[type="checkbox"]:checked'),
+      function (box) { return box.value; }
+    );
+    /* The leader is always a member, even if the box state is stale. */
+    if (leaderId && memberIds.indexOf(leaderId) === -1) memberIds.push(leaderId);
+    var swing = {};
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#partySwing input[type="range"]'),
+      function (slider) {
+        var v = parseInt(slider.value, 10);
+        if (v) swing[slider.dataset.targetId] = v;
       }
-      html += '<tr><td><span class="party-bar" style="background:' + escapeHtml(p.colour || '#0f766e') + '"></span> ' + escapeHtml(c.name) + '</td><td>' + escapeHtml(p.name || 'No party name') + '</td><td class="num">' + votes + '</td><td class="num">' + share.toFixed(1) + '%</td><td class="num">' + swHtml + '</td></tr>';
-    });
-    html += '</tbody></table></div>';
-    html += '<p class="hint">Swing is the change in first-preference share, in percentage points, against the most recent earlier counted election where the candidate also ran. Candidates who have not run in an earlier counted election are marked New.</p>';
-    var tcp = count.tcp;
-    if (!tcp) {
-      var lastRound = count.rounds[count.rounds.length - 1];
-      if (lastRound && lastRound.remaining.length === 2) tcp = { candidates: lastRound.remaining, counts: lastRound.counts };
+    );
+    if (!name || !leaderId) {
+      $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a leader.';
+      $('partyFormError').hidden = false;
+      if (!name) $('partyName').focus(); else $('partyLeader').focus();
+      return;
     }
-    if (tcp) {
-      var a = tcp.candidates[0];
-      var b = tcp.candidates[1];
-      var va = tcp.counts[a] || 0;
-      var vb = tcp.counts[b] || 0;
-      var total = va + vb;
-      var pa = total ? (va / total) * 100 : 50;
-      html += '<h3>Two-candidate-preferred</h3>';
-      html += '<p>' + escapeHtml(candidateLabel(a)) + ' ' + va + ' (' + pa.toFixed(1) + '%) vs ' + escapeHtml(candidateLabel(b)) + ' ' + vb + ' (' + (100 - pa).toFixed(1) + '%)</p>';
-      html += '<div class="tcp-bar"><div class="tcp-seg" style="width:' + pa + '%;background:' + escapeHtml(partyFor(a).colour || '#0f766e') + '"></div><div class="tcp-seg" style="width:' + (100 - pa) + '%;background:' + escapeHtml(partyFor(b).colour || '#ff6b5e') + '"></div></div>';
+    var conflict = findPartyConflict(leaderId, memberIds, editingPartyId);
+    if (conflict) {
+      var person = islanderById(conflict.personId);
+      $('partyFormError').textContent = (person ? person.name : 'That person') + ' is already in ' + conflict.otherPartyName + '. A person can only be in one party.';
+      $('partyFormError').hidden = false;
+      return;
     }
-    html += '<h3>Preference distribution, round by round</h3>';
-    html += '<div class="table-scroll"><table><thead><tr><th>Candidate</th>';
-    count.rounds.forEach(function (r) { html += '<th class="num">Round ' + r.round + '</th>'; });
-    html += '</tr></thead><tbody>';
-    cands.forEach(function (c) {
-      html += '<tr><td>' + escapeHtml(c.name) + '</td>';
-      count.rounds.forEach(function (r) {
-        if (r.remaining.indexOf(c.id) === -1) html += '<td class="num">Out</td>';
-        else html += '<td class="num">' + (r.counts[c.id] || 0) + '</td>';
-      });
-      html += '</tr>';
-    });
-    html += '</tbody></table></div>';
-    html += '<h3>Preference flow</h3><ul>';
-    cands.forEach(function (c) {
-      var first = r1 ? (r1.counts[c.id] || 0) : 0;
-      var lastPresent = first;
-      count.rounds.forEach(function (r) { if (r.remaining.indexOf(c.id) !== -1) lastPresent = r.counts[c.id] || 0; });
-      var gain = lastPresent - first;
-      html += '<li>' + escapeHtml(c.name) + ': ' + first + ' first preferences, ' + lastPresent + ' after preferences' + (gain > 0 ? ' (+' + gain + ' from preferences)' : ' (no gain from preferences)') + '.</li>';
-    });
-    html += '</ul>';
-    box.innerHTML = html;
-  }
-
-  function uid() {
-    return 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  }
-
-  function slugify(text) {
-    return String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  }
-
-  /* Islander ids use the island name as a prefix, so a saved file reads
-     as island-person, for example trium-josef. A twin name gets a number
-     so two islanders with the same name still have different ids. If the
-     island has no name yet, fall back to a random id. */
-  function newIslanderId(name) {
-    var islandSlug = slugify(state.islandName);
-    var personSlug = slugify(name);
-    if (!islandSlug || !personSlug) return uid();
-    var base = islandSlug + '-' + personSlug;
-    var id = base;
-    var n = 2;
-    while (islanderById(id)) { id = base + '-' + n; n += 1; }
-    return id;
-  }
-
-  /* Slogan and pledge wording. The slogan is shown in quotes on its
-     own line, so it is written like a sentence: capital first letter,
-     full stop at the end. The pledge is also shown on its own line
-     ("Pledge: ...") and inside a sentence in Mii News ("...give
-     everyone <pledge>"), so it is written as a thing to give everyone,
-     lower-case first letter and no full stop. These helpers make every
-     use follow those rules even if the typed text does not. */
-  function withFullStop(s) {
-    s = (s || '').trim();
-    if (!s) return '';
-    return (/[.!?]$/.test(s)) ? s : s + '.';
-  }
-  function asSentenceFragment(s) {
-    s = (s || '').trim().replace(/[.!?]+$/, '');
-    if (!s) return '';
-    return s.charAt(0).toLowerCase() + s.slice(1);
-  }
-
-  /* Ink colour (dark or white) that stays readable on a party colour,
-     used for the winner banner when it takes the winning party's colour. */
-  function contrastInk(hex) {
-    var m = /^#([0-9a-f]{6})$/i.exec(hex || '');
-    if (!m) return '#1c1c1c';
-    var r = parseInt(m[1].slice(0, 2), 16) / 255, g = parseInt(m[1].slice(2, 4), 16) / 255, b = parseInt(m[1].slice(4, 6), 16) / 255;
-    function lin(c) { return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
-    var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    /* 0.179 is where dark and white text have equal contrast: above it,
-       dark text reads better, even on vivid oranges. */
-    return lum > 0.179 ? '#1c1c1c' : '#ffffff';
-  }
-  function winnerBannerStyle(party) {
-    var colour = (party && party.colour) || '#0f766e';
-    var ink = contrastInk(colour);
-    var tagBg = ink === '#ffffff' ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.45)';
-    return ' style="--winner-bg:' + escapeHtml(colour) + ';--winner-ink:' + ink + ';--winner-tag-bg:' + tagBg + '"';
-  }
-
-  function escapeHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  function islanderById(id) {
-    return state.islanders.find(function (m) { return m.id === id; });
-  }
-
-  function candidates() {
-    return activeElection().candidateIds.map(islanderById).filter(Boolean);
-  }
-
-  // Switch between 2, 3 and 4 candidates. Going down parks the extra
-  // candidates (they are not deleted) so switching back restores them.
-  // Going up restores parked candidates, or leaves an empty slot.
-  function setCandidateCount(newCount) {
-    newCount = newCount === 2 ? 2 : (newCount === 3 ? 3 : 4);
-    if (newCount === activeElection().candidateCount) return;
-    var e = activeElection();
-    if (newCount < e.candidateIds.length) {
-      var parked = e.candidateIds.slice(newCount);
-      e.parkedCandidateIds = parked.concat(e.parkedCandidateIds.filter(function (id) { return parked.indexOf(id) === -1; }));
-      e.candidateIds = e.candidateIds.slice(0, newCount);
-    } else if (newCount > e.candidateIds.length) {
-      while (e.candidateIds.length < newCount) {
-        var restored = e.parkedCandidateIds.filter(function (id) { return islanderById(id) && e.candidateIds.indexOf(id) === -1; })[0];
-        if (!restored) break;
-        e.parkedCandidateIds = e.parkedCandidateIds.filter(function (id) { return id !== restored; });
-        e.candidateIds.push(restored);
+    $('partyFormError').hidden = true;
+    if (editingPartyId) {
+      var party = partyById(editingPartyId);
+      if (party) {
+        party.name = name;
+        party.leaderId = leaderId;
+        party.slogan = slogan;
+        party.policy = policy;
+        party.colour = colour;
+        party.logoId = logoId;
+        party.memberIds = memberIds;
+        party.swing = swing;
       }
-    }
-    e.candidateCount = newCount;
-    e.preferences = {};
-    e.tieBreaks = {};
-    e.lastCount = null;
-    e.autoFillDone = false;
-    save();
-  }
-
-  function partyFor(candidateId) {
-    return activeElection().parties[candidateId] || { name: '', colour: '#0f766e', slogan: '', pledge: '' };
-  }
-
-  function candidateLabel(id) {
-    var m = islanderById(id);
-    if (!m) return 'Unknown';
-    var p = partyFor(id);
-    return p.name ? m.name + ' (' + p.name + ')' : m.name;
-  }
-
-  /* ---------- In-page dialog ----------
-     One reusable dialog for confirmations, alerts and name prompts,
-     replacing the browser's native pop-ups, so they look the same in
-     every browser, can be styled to match the site, and work with a
-     keyboard and a screen reader. Returns a Promise: a confirm
-     resolves true/false, an alert resolves true, a prompt resolves
-     the typed string or null when cancelled. Escape and a tap on the
-     backdrop cancel; Tab stays inside the dialog; focus returns to
-     the control that opened it. */
-  function showDialog(opts) {
-    var backdrop = $('dialogBackdrop');
-    var title = $('dialogTitle');
-    var message = $('dialogMessage');
-    var inputWrap = $('dialogInputWrap');
-    var inputLabel = $('dialogInputLabel');
-    var input = $('dialogInput');
-    var cancelBtn = $('dialogCancel');
-    var confirmBtn = $('dialogConfirm');
-    title.textContent = opts.title || '';
-    message.textContent = opts.message || '';
-    message.hidden = !opts.message;
-    confirmBtn.textContent = opts.confirmLabel || 'OK';
-    confirmBtn.className = 'btn' + (opts.danger ? ' btn-danger' : '');
-    if (opts.input) {
-      inputWrap.hidden = false;
-      inputLabel.textContent = opts.input.label || '';
-      input.value = opts.input.value || '';
-      input.maxLength = opts.input.maxLength || 60;
     } else {
-      inputWrap.hidden = true;
-      input.value = '';
+      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing });
     }
-    cancelBtn.hidden = !!opts.alert;
-    cancelBtn.textContent = opts.cancelLabel || 'Cancel';
-    var opener = document.activeElement;
-    return new Promise(function (resolve) {
-      var done = false;
-      function finish(result) {
-        if (done) return;
-        done = true;
-        backdrop.hidden = true;
-        document.body.classList.remove('dialog-open');
-        document.removeEventListener('keydown', onKey, true);
-        backdrop.removeEventListener('click', onBackdrop);
-        confirmBtn.removeEventListener('click', onConfirm);
-        cancelBtn.removeEventListener('click', onCancel);
-        if (opener && opener.focus) opener.focus();
-        resolve(result);
-      }
-      function cancelValue() { return opts.input ? null : (opts.alert ? true : false); }
-      function onConfirm() { finish(opts.input ? input.value : true); }
-      function onCancel() { finish(cancelValue()); }
-      function onBackdrop(e) { if (e.target === backdrop) finish(cancelValue()); }
-      function onKey(e) {
-        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(cancelValue()); }
-        else if (e.key === 'Enter' && opts.input) { e.preventDefault(); finish(input.value); }
-        else if (e.key === 'Tab') {
-          var focusables = [input, cancelBtn, confirmBtn].filter(function (el) {
-            return el && !el.hidden && el.offsetParent !== null;
-          });
-          if (!focusables.length) return;
-          var first = focusables[0], last = focusables[focusables.length - 1];
-          if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-          else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-        }
-      }
-      document.addEventListener('keydown', onKey, true);
-      backdrop.addEventListener('click', onBackdrop);
-      confirmBtn.addEventListener('click', onConfirm);
-      cancelBtn.addEventListener('click', onCancel);
-      backdrop.hidden = false;
-      document.body.classList.add('dialog-open');
-      if (opts.input) { input.focus(); input.select(); } else { confirmBtn.focus(); }
-    });
-  }
-  function confirmDialog(title, message, confirmLabel) {
-    return showDialog({ title: title, message: message, confirmLabel: confirmLabel, danger: true });
-  }
-  function alertDialog(title, message) {
-    return showDialog({ title: title, message: message, alert: true });
-  }
-  function promptDialog(title, label, value, confirmLabel) {
-    return showDialog({ title: title, input: { label: label, value: value }, confirmLabel: confirmLabel });
-  }
-  function prefersReducedMotion() {
-    return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  /* ---------- Auto-fill preferences ----------
-     A house rule, not a game rule. Each voter scores every candidate
-     and ranks them best score first. The score has three parts:
-       family: 4 for the voter's own family, 3 for the next closest
-         family, 2, then 1 for the furthest. Personality is a pull,
-         not a rule.
-       level: the candidate's level / 20 (0.05 to 1). A higher level
-         is a small popularity nudge, never enough on its own to
-         beat a one-step family gap.
-       jitter: a seeded random 0 to 2, different for every
-         voter-candidate pair. Two islanders with the same
-         personality get different rankings, and about one voter
-         in six puts another family's candidate first.
-     The jitter is seeded from the two names, so the same island
-     always fills the same way (and the demo is stable), but a
-     re-run after editing names or levels can shift votes.
-     Candidates still put themselves first: they are running.
-     Everything else is scored. Final ties break by name so the
-     order is always stable. */
-  function seededRandom(key) {
-    var h = 2166136261 >>> 0;
-    for (var i = 0; i < key.length; i++) { h ^= key.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
-    h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995) >>> 0; h ^= h >>> 15;
-    return (h >>> 0) / 4294967296;
-  }
-
-  function scoreCandidateForVoter(cand, voter) {
-    var prio = FAMILY_PRIORITY[voter.family] || FAMILIES;
-    var familyScore = 4 - prio.indexOf(cand.family);
-    var levelScore = (cand.level || 1) / 20;
-    var jitter = seededRandom(voter.name + '|' + cand.name) * 2;
-    return familyScore + levelScore + jitter;
-  }
-
-  function autoFillPreferences() {
-    var cands = candidates();
-    if (cands.length !== electionSize()) return false;
-    state.islanders.forEach(function (voter) {
-      var ranked = cands.slice();
-      var isCandidate = activeElection().candidateIds.indexOf(voter.id) !== -1;
-      ranked.sort(function (a, b) {
-        if (isCandidate) {
-          if (a.id === voter.id) return -1;
-          if (b.id === voter.id) return 1;
-        }
-        var sa = scoreCandidateForVoter(a, voter);
-        var sb = scoreCandidateForVoter(b, voter);
-        if (sb !== sa) return sb - sa;
-        return a.name.localeCompare(b.name);
-      });
-      activeElection().preferences[voter.id] = ranked.map(function (c) { return c.id; });
-    });
-    activeElection().tieBreaks = {};
-    activeElection().autoFillDone = true;
     save();
-    return true;
-  }
+    closePartyForm();
+    renderPartyPage();
+  });
+  $('partyName').addEventListener('input', function () { $('partyFormError').hidden = true; });
+  $('partyLeader').addEventListener('change', function () {
+    $('partyFormError').hidden = true;
+    syncLeaderMember();
+    updatePartyMemberSummary();
+  });
+  $('partyMembers').addEventListener('change', updatePartyMemberSummary);
+  $('partyColour').addEventListener('input', function () {
+    $('partyColourValue').textContent = $('partyColour').value;
+    renderPartyLogoPreview();
+  });
 
-  function ballotsFromState() {
-    var ballots = [];
-    var informal = 0;
-    state.islanders.forEach(function (voter) {
-      var pref = activeElection().preferences[voter.id];
-      if (isFormalBallot(pref, activeElection().candidateIds)) ballots.push(pref.slice());
-      else informal += 1;
-    });
-    return { ballots: ballots, informal: informal };
-  }
+  /* ---------- Election management ---------- */
 
-  /* ---------- Rendering ---------- */
-  var $ = function (id) { return document.getElementById(id); };
-
-  function renderAll() {
-    renderHeader();
-    renderIslanders();
-    renderCandidates();
+  function renderElectionPage() {
+    var election = getEditingElection();
+    if (!election) { showMainPage(); return; }
+    $('electionPageTitle').textContent = election.name;
+    $('tieBreakArea').hidden = true;
+    $('countArea').hidden = true;
+    $('deleteElectionConfirm').hidden = true;
+    $('deleteElectionBtn').hidden = false;
+    $('electionNameInput').value = election.name;
+    $('raceTypeInput').value = election.winnerTitle || 'Mayor';
+    var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
+    if (countRadio) countRadio.checked = true;
     renderParties();
-    renderVoters();
-    updatePreferenceSummary();
-    renderStepNav();
-    renderCountResults();
-    var news = $('newsOutput');
-    var e = activeElection();
-    if (news && e) {
-      news.value = e.newsText || '';
-      $('copyNews').disabled = !e.newsText;
-    }
+    renderVoteMode();
+    renderCountArea();
   }
 
-  function renderHeader() {
-    $('islandNameDisplay').textContent = state.islandName || 'Unnamed Island';
-    $('islanderCountDisplay').textContent = String(state.islanders.length);
-    $('candidateCountDisplay').textContent = String(activeElection().candidateIds.length);
-    $('candidateTotalDisplay').textContent = String(electionSize());
-    // Keep the settings radios in sync with state.
-    document.querySelectorAll('input[name="candidateCount"]').forEach(function (r) { r.checked = Number(r.value) === electionSize(); });
-    if ($('winnerTitle') && $('winnerTitle').value !== winnerTitle()) $('winnerTitle').value = winnerTitle();
-    var parked = $('parkedNote');
-    var parkedIds = activeElection().parkedCandidateIds.filter(function (id) { return islanderById(id); });
-    if (parkedIds.length > 0) {
-      var parkedNames = parkedIds.map(function (id) { return islanderById(id).name; });
-      parked.textContent = 'Parked, not deleted: ' + parkedNames.join(', ') + (parkedNames.length > 1 ? ' are' : ' is') + ' sitting out while you run a ' + electionSize() + '-candidate race. Switch back to ' + (parkedIds.length + electionSize()) + ' candidates to restore them.';
-    } else {
-      parked.textContent = 'Switching to fewer candidates parks the extras. They are not deleted.';
-    }
-    var intro = $('candidateIntro');
-    if (intro) intro.textContent = 'Choose ' + electionSize() + ' islanders to run. For the fairest preferential race, pick one from each personality family.';
-    var voterIntro = $('voterIntro');
-    if (voterIntro) voterIntro.textContent = 'Every non-candidate islander is a voter. Candidates vote too, and they put themselves first. Each voter ranks all ' + electionSize() + ' parties from 1 to ' + electionSize() + '.';
-    if ($('islandName').value !== state.islandName) $('islandName').value = state.islandName || '';
-  }
-
-  /* Islanders show in creation order unless the user picks a sort.
-     The sort never reorders the stored list, so Creation order always
-     means the order islanders were added. Voters follow the same order. */
-  function sortedIslanders() {
-    var list = state.islanders.slice();
-    var sort = state.islanderSort || 'created';
-    if (sort === 'az') list.sort(function (x, y) { return x.name.localeCompare(y.name); });
-    if (sort === 'za') list.sort(function (x, y) { return y.name.localeCompare(x.name); });
-    return list;
-  }
-
-  function renderIslanders() {
-    var list = $('islanderList');
-    list.innerHTML = '';
-    $('islanderSort').value = state.islanderSort || 'created';
-    $('islanderEmpty').hidden = state.islanders.length !== 0;
-    sortedIslanders().forEach(function (m) {
-      var div = document.createElement('div');
-      div.className = 'islander-item';
-      var isDemo = m.name.indexOf('Demo ') === 0;
-      div.innerHTML =
-        '<div class="islander-head">' + miiPhotoHTML(m, 'large') +
-        '<div class="meta"><strong>' + escapeHtml(m.name) + '</strong><span class="islander-level">Level ' + m.level + '</span>' + shareLinkHTML(m) +
-        (isDemo ? ' <span class="tag tag-demo">DEMO</span>' : '') +
-        ((activeElection().candidateIds.indexOf(m.id) !== -1) ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate</span>' : '') +
-        '</div></div>' +
-        '<div class="islander-personality"><span class="tag ' + (FAMILY_TAG_CLASS[m.family] || '') + '">' + familyIcon(m.family) + ' ' + escapeHtml(m.family) + ' &middot; ' + escapeHtml(m.type) + '</span></div>' +
-        (m.notes ? '<p class="hint">' + escapeHtml(m.notes) + '</p>' : '') +
-        '<div class="actions">' +
-        '<button type="button" class="btn btn-secondary btn-small" data-edit="' + m.id + '" aria-label="Edit ' + escapeHtml(m.name) + '">' + icon('edit', 'icon-small') + ' Edit</button>' +
-        '<button type="button" class="btn btn-danger btn-small" data-delete="' + m.id + '" aria-label="Delete ' + escapeHtml(m.name) + '">' + icon('trash', 'icon-small') + ' Delete</button>' +
-        '</div>';
-      list.appendChild(div);
+  function hasCompleteCandidateLineup(election) {
+    if (!election || !isValidCandidateCount(election.candidateCount)) return false;
+    var candidateIds = getCandidateIds(election);
+    return candidateIds.length === election.candidateCount && candidateIds.every(function (id, index) {
+      return !!islanderById(id) && candidateIds.indexOf(id) === index;
     });
-    list.querySelectorAll('[data-edit]').forEach(function (btn) {
-      btn.addEventListener('click', function () { startEdit(btn.getAttribute('data-edit')); });
-    });
-    list.querySelectorAll('[data-delete]').forEach(function (btn) {
-      btn.addEventListener('click', function () { deleteIslander(btn.getAttribute('data-delete')); });
-    });
-  }
-
-  /* The islander form doubles as the edit form: while editing a Mii
-     its submit button says Save, and it goes back to Add islander
-     once the edit is saved or the form is cleared. */
-  function setIslanderSubmitLabel(editing) {
-    var label = $('islanderSubmitLabel');
-    var icon = $('islanderSubmitIcon');
-    if (label) label.textContent = editing ? 'Save' : 'Add islander';
-    if (icon) icon.setAttribute('href', editing ? '#icon-check' : '#icon-plus');
-  }
-
-  function startEdit(id) {
-    var m = islanderById(id);
-    if (!m) return;
-    editingId = id;
-    setIslanderSubmitLabel(true);
-    $('newName').value = m.name;
-    $('newFamily').value = m.family;
-    fillTypeOptions();
-    $('newType').value = m.type;
-    $('newLevel').value = m.level;
-    $('newNotes').value = m.notes || '';
-    $('newShareUrl').value = m.shareUrl || '';
-    $('newName').focus();
-    window.scrollTo({ top: $('addIslanderForm').offsetTop - 20, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  }
-
-  function deleteIslander(id) {
-    var m = islanderById(id);
-    if (!m) return;
-    confirmDialog('Delete ' + m.name + '?', 'This also removes them as a candidate or voter in every election.', 'Delete').then(function (ok) {
-      if (!ok) return;
-      deleteIslanderNow(id);
-    });
-  }
-  function deleteIslanderNow(id) {
-    state.islanders = state.islanders.filter(function (x) { return x.id !== id; });
-    // An islander is in the shared pool, so deleting them removes them
-    // from every election: their candidacy, their ballot, and any vote
-    // for them. A count that included them is stale, so it is cleared.
-    state.elections.forEach(function (e) {
-      e.candidateIds = e.candidateIds.filter(function (x) { return x !== id; });
-      e.parkedCandidateIds = e.parkedCandidateIds.filter(function (x) { return x !== id; });
-      delete e.parties[id];
-      delete e.preferences[id];
-      Object.keys(e.preferences).forEach(function (voterId) {
-        e.preferences[voterId] = e.preferences[voterId].filter(function (x) { return x !== id; });
-      });
-      e.tieBreaks = {};
-      e.lastCount = null;
-    });
-    save(); renderAll(); renderCountResults();
-  }
-
-  function renderCandidates() {
-    var picker = $('candidatePicker');
-    picker.innerHTML = '';
-    var n = electionSize();
-    for (var slot = 0; slot < n; slot++) {
-      (function (slotIndex) {
-        var row = document.createElement('div');
-        row.className = 'candidate-row';
-        var label = document.createElement('label');
-        label.setAttribute('for', 'candidate-' + slotIndex);
-        label.textContent = 'Candidate ' + (slotIndex + 1);
-        var select = document.createElement('select');
-        select.id = 'candidate-' + slotIndex;
-        var empty = document.createElement('option');
-        empty.value = '';
-        empty.textContent = 'Choose an islander';
-        select.appendChild(empty);
-        state.islanders.forEach(function (m) {
-          var opt = document.createElement('option');
-          opt.value = m.id;
-          opt.textContent = m.name + ' (Level ' + m.level + ')';
-          if (activeElection().candidateIds[slotIndex] === m.id) opt.selected = true;
-          select.appendChild(opt);
-        });
-        select.addEventListener('change', function () {
-          var val = select.value;
-          // Prevent the same islander in two slots.
-          activeElection().candidateIds = activeElection().candidateIds.filter(function (id, i) { return i !== slotIndex; });
-          if (val) {
-            activeElection().candidateIds = activeElection().candidateIds.filter(function (id) { return id !== val; });
-            activeElection().candidateIds[slotIndex] = val;
-          }
-          // Compact the list, keeping slot order.
-          activeElection().candidateIds = activeElection().candidateIds.filter(Boolean);
-          activeElection().candidateIds.forEach(function (id, i) {
-            if (!activeElection().parties[id]) activeElection().parties[id] = { name: '', colour: DEFAULT_PARTY_COLOURS[i % 4], slogan: '', pledge: '' };
-          });
-          activeElection().tieBreaks = {};
-          activeElection().lastCount = null;
-          save(); renderAll(); renderCountResults();
-        });
-        row.appendChild(label);
-        row.appendChild(select);
-        picker.appendChild(row);
-      })(slot);
-    }
-
-    var cands = candidates();
-    var warning = $('candidateWarning');
-    if (cands.length === n) {
-      var families = cands.map(function (c) { return c.family; });
-      var unique = families.filter(function (f, i) { return families.indexOf(f) === i; });
-      if (unique.length < n) {
-        warning.hidden = false;
-        warning.className = 'notice';
-        warning.setAttribute('role', 'alert');
-        warning.textContent = 'Warning: two or more candidates share the same personality family (' + families.join(', ') + '). For a fairer preferential race, try one candidate from each family: Easy-going, Energetic, Confident and Reserved.';
-      } else {
-        warning.hidden = false;
-        warning.className = 'notice notice-info';
-        warning.setAttribute('role', 'status');
-        warning.textContent = 'Nice balance: one candidate from each family. Second preferences should flow in an interesting way.';
-      }
-    } else {
-      warning.hidden = true;
-    }
-
-  }
-
-  /* Live preview inside the slogan/pledge tooltips, so the writer sees
-     exactly how each one will appear. */
-  function updatePartyTip(card, cand) {
-    var party = partyFor(cand.id);
-    var sp = card.querySelector('#slogan-preview-' + cand.id);
-    if (sp) sp.textContent = '\u201c' + ((party.slogan || '').trim() || 'More fun, less fuss.') + '\u201d';
-    var pp = card.querySelector('#pledge-preview-' + cand.id);
-    if (pp) pp.textContent = 'Pledge: ' + withFullStop((party.pledge || '').trim() || 'free pizza for everyone on Fridays');
-    var np = card.querySelector('#pledge-news-preview-' + cand.id);
-    if (np) np.textContent = '\u2026give everyone ' + asSentenceFragment((party.pledge || '').trim() || 'free pizza for everyone on Fridays') + '\u2026';
-  }
-  function closePartyTips() {
-    document.querySelectorAll('.tip-bubble').forEach(function (b) { b.hidden = true; });
-    document.querySelectorAll('.tip-btn').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
   }
 
   function renderParties() {
-    var grid = $('partyEditor');
-    grid.innerHTML = '';
-    var cands = candidates();
-    $('partyEmpty').hidden = cands.length !== 0;
-    cands.forEach(function (cand, i) {
-      var party = partyFor(cand.id);
-      var card = document.createElement('article');
-      card.className = 'party-card';
-      card.style.borderTopColor = party.colour || DEFAULT_PARTY_COLOURS[i % 4];
-      card.innerHTML =
-        miiPhotoHTML(cand, 'large') + shareLinkHTML(cand) +
-        '<h3>' + icon('flag', 'icon-small') + ' <span class="party-swatch" style="background:' + escapeHtml(party.colour || '#0f766e') + '"></span> ' + escapeHtml(cand.name) + '</h3>' +
-        '<p class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[cand.family] || '') + '">' + familyIcon(cand.family) + ' ' + escapeHtml(cand.family) + ' &middot; ' + escapeHtml(cand.type) + '</span> &middot; Level ' + cand.level + '</p>' +
-        '<label for="party-name-' + cand.id + '">Party name for ' + escapeHtml(cand.name) + '</label>' +
-        '<input id="party-name-' + cand.id + '" type="text" maxlength="60" value="' + escapeHtml(party.name) + '" placeholder="e.g. The Fun Party">' +
-        '<label for="party-colour-' + cand.id + '">Party colour</label>' +
-        '<div class="colour-field" id="party-colour-wrap-' + cand.id + '"><input id="party-colour-' + cand.id + '" class="colour-swatch" type="color" value="' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '" aria-label="Party colour for ' + escapeHtml(cand.name) + '" aria-describedby="party-colour-value-' + cand.id + '"><span class="colour-value" id="party-colour-value-' + cand.id + '">' + escapeHtml(party.colour || DEFAULT_PARTY_COLOURS[i % 4]) + '</span></div>' +
-        '<div class="field-label-row"><label for="party-slogan-' + cand.id + '">Slogan for ' + escapeHtml(cand.name) + '</label>' +
-        '<button type="button" class="tip-btn" aria-expanded="false" aria-controls="tip-slogan-' + cand.id + '" aria-label="How the slogan is used">?</button></div>' +
-        '<div class="tip-bubble" id="tip-slogan-' + cand.id + '" hidden><p><strong>How it is used:</strong> Your slogan is shown in quotes, on its own line, next to the winner and in the news bulletin.</p><p>Write it like a sentence: start with a capital letter and end with a full stop.</p><p class="tip-preview">Shown as: <span id="slogan-preview-' + cand.id + '"></span></p></div>' +
-        '<input id="party-slogan-' + cand.id + '" type="text" maxlength="100" value="' + escapeHtml(party.slogan) + '" placeholder="e.g. More fun, less fuss.">' +
-        '<div class="field-label-row"><label for="party-pledge-' + cand.id + '">Pledge for ' + escapeHtml(cand.name) + '</label>' +
-        '<button type="button" class="tip-btn" aria-expanded="false" aria-controls="tip-pledge-' + cand.id + '" aria-label="How the pledge is used">?</button></div>' +
-        '<div class="tip-bubble" id="tip-pledge-' + cand.id + '" hidden><p><strong>How it is used:</strong> Your pledge is shown on its own line, and inside a sentence in Mii News.</p><p>Write it as a thing to give everyone, starting with a lower-case letter and no full stop at the end.</p><p class="tip-preview"><span id="pledge-preview-' + cand.id + '"></span></p><p class="tip-preview">In Mii News: <span id="pledge-news-preview-' + cand.id + '"></span></p></div>' +
-        '<input id="party-pledge-' + cand.id + '" type="text" maxlength="140" value="' + escapeHtml(party.pledge) + '" placeholder="e.g. Free pizza for everyone on Fridays">';
-      grid.appendChild(card);
-      card.querySelector('#party-name-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].name = e.target.value; save(); renderHeader(); renderStepNav(); });
-      updatePartyTip(card, cand);
-      card.querySelectorAll('.tip-btn').forEach(function (btn) {
-        btn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          var bubble = card.querySelector('#' + btn.getAttribute('aria-controls'));
-          var willOpen = bubble.hidden;
-          document.querySelectorAll('.tip-bubble').forEach(function (b) { b.hidden = true; });
-          document.querySelectorAll('.tip-btn').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); });
-          bubble.hidden = !willOpen;
-          btn.setAttribute('aria-expanded', String(willOpen));
-        });
-      });
-      var colourInput = card.querySelector('#party-colour-' + cand.id);
-      colourInput.addEventListener('input', function (e) {
-        ensureParty(cand.id, i);
-        activeElection().parties[cand.id].colour = e.target.value;
-        save();
-        card.style.borderTopColor = e.target.value;
-        var sw = card.querySelector('.party-swatch');
-        if (sw) sw.style.background = e.target.value;
-        var v = card.querySelector('#party-colour-value-' + cand.id);
-        if (v) v.textContent = e.target.value;
-      });
-      /* Tapping anywhere on the field (the chip or the hex value)
-         opens the picker, the way tapping a text input focuses it. */
-      card.querySelector('#party-colour-wrap-' + cand.id).addEventListener('click', function (e) {
-        if (e.target === colourInput) return;
-        if (colourInput.showPicker) colourInput.showPicker(); else colourInput.click();
-      });
-      card.querySelector('#party-slogan-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].slogan = e.target.value; save(); updatePartyTip(card, cand); });
-      card.querySelector('#party-pledge-' + cand.id).addEventListener('input', function (e) { ensureParty(cand.id, i); activeElection().parties[cand.id].pledge = e.target.value; save(); updatePartyTip(card, cand); });
-    });
-  }
-
-  function ensureParty(id, index) {
-    if (!activeElection().parties[id]) activeElection().parties[id] = { name: '', colour: DEFAULT_PARTY_COLOURS[(index || 0) % 4], slogan: '', pledge: '' };
-  }
-
-  function renderVoters() {
-    var list = $('voterList');
+    var election = getEditingElection();
+    if (!election) return;
+    var list = $('electionPartyList');
     list.innerHTML = '';
-    var cands = candidates();
-    var n = electionSize();
-    $('voterEmpty').hidden = cands.length === n;
-    $('editVotes').disabled = cands.length !== n;
-    if (cands.length !== n) return;
-    /* Votes are filled in by default the first time voters are ready.
-       After that, rankings the user made stand: auto-fill never runs
-       again on its own, so a manual ranking is never overwritten. Use
-       "Fill in my votes for me" on the votes page to re-fill. */
-    if (!activeElection().autoFillDone && ballotsFromState().ballots.length === 0) autoFillPreferences();
-    sortedIslanders().forEach(function (voter) {
-      var div = document.createElement('div');
-      div.className = 'voter-item';
-      var pref = activeElection().preferences[voter.id] || [];
-      while (pref.length < n) pref.push('');
-      var isCandidateVoter = activeElection().candidateIds.indexOf(voter.id) !== -1;
-      var meta = '<div class="voter-head">' + miiPhotoHTML(voter, 'small') +
-        '<div class="meta"><strong>' + escapeHtml(voter.name) + '</strong>' + shareLinkHTML(voter) +
-        (isCandidateVoter ? ' <span class="tag">' + icon('vote', 'icon-small') + ' Candidate, votes self first</span>' : '') +
-        '<span class="hint"><span class="tag ' + (FAMILY_TAG_CLASS[voter.family] || '') + '">' + familyIcon(voter.family) + ' ' + escapeHtml(voter.family) + ' &middot; ' + escapeHtml(voter.type) + '</span> &middot; Level ' + voter.level + '</span></div></div>';
-      var grid = document.createElement('div');
-      grid.className = 'pref-grid';
-      ['1st', '2nd', '3rd', '4th'].slice(0, n).forEach(function (labelText, pos) {
-        var field = document.createElement('div');
-        field.className = 'pref-field';
-        var label = document.createElement('label');
-        label.textContent = labelText;
-        label.setAttribute('for', 'pref-' + voter.id + '-' + pos);
-        var select = document.createElement('select');
-        select.id = 'pref-' + voter.id + '-' + pos;
-        select.setAttribute('aria-label', labelText + ' preference for ' + voter.name);
-        var emptyOpt = document.createElement('option');
-        emptyOpt.value = '';
-        emptyOpt.textContent = 'Choose';
-        select.appendChild(emptyOpt);
-        cands.forEach(function (c) {
-          var opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = (islanderById(c.id) || {}).name || candidateLabel(c.id);
-          if (pref[pos] === c.id) opt.selected = true;
-          select.appendChild(opt);
-        });
-        if (isCandidateVoter && pos === 0) {
-          select.value = voter.id;
-          select.disabled = true;
-          // Keep the stored value in sync.
-          if (!activeElection().preferences[voter.id]) activeElection().preferences[voter.id] = Array(electionSize()).fill('');
-          activeElection().preferences[voter.id][0] = voter.id;
-        }
-        select.addEventListener('change', function () {
-          if (!activeElection().preferences[voter.id]) activeElection().preferences[voter.id] = Array(electionSize()).fill('');
-          activeElection().preferences[voter.id][pos] = select.value;
-          activeElection().tieBreaks = {};
-          activeElection().lastCount = null;
-          save(); updatePreferenceSummary(); renderStepNav();
-        });
-        field.appendChild(label);
-        field.appendChild(select);
-        grid.appendChild(field);
-      });
-      div.innerHTML = meta;
-      div.appendChild(grid);
-      list.appendChild(div);
-    });
-  }
-
-  function updatePreferenceSummary() {
-    var cands = candidates();
-    var el = $('preferenceSummary');
-    var fillBtns = [$('autoFill'), $('autoFillMain')];
-    if (cands.length !== electionSize()) {
-      el.textContent = '';
-      fillBtns.forEach(function (b) { if (b) b.disabled = true; });
-      return;
-    }
-    var result = ballotsFromState();
-    var formal = result.ballots.length;
-    var total = state.islanders.length;
-    el.textContent = formal + ' of ' + total + ' people have voted so far. ' + (result.informal ? result.informal + ' vote' + (result.informal === 1 ? '' : 's') + ' didn\'t count, because the ranking was incomplete or had a repeat.' : 'Every vote counted.');
-    /* Once every vote is in, Fill in my votes for me stays visible but
-       greyed out, so it cannot overwrite the rankings by accident.
-       Clearing the votes (Start the votes again) makes it usable again.
-       The button is on the main Voters step and on the votes subpage. */
-    fillBtns.forEach(function (b) { if (b) b.disabled = total > 0 && formal === total; });
-  }
-
-  /* ---------- Count display: the count is computed at once, then
-     revealed round by round on a timer, like a real count. The timer
-     runs 30 seconds for a landslide to 4 minutes for the closest race
-     (a tie), based on the final head-to-head margin. */
-  var countAnim = null;
-  function countAnimating() { return !!countAnim; }
-  function stopCountAnimation() {
-    if (countAnim && countAnim.timer) clearInterval(countAnim.timer);
-    countAnim = null;
-  }
-  function countDurationMs(count) {
-    var margin = 0;
-    var last = count.rounds && count.rounds[count.rounds.length - 1];
-    if (last && last.remaining && last.remaining.length === 2) {
-      var x = last.counts[last.remaining[0]] || 0, y = last.counts[last.remaining[1]] || 0;
-      margin = Math.abs(x - y) / (count.formal || 1);
-    }
-    var closeness = 1 - Math.min(margin, 0.5) / 0.5;
-    return Math.round((30 + closeness * 210) * 1000);
-  }
-  function fmtCountTime(ms) {
-    var s = Math.round(ms / 1000);
-    return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
-  }
-  function startCountAnimation(count) {
-    stopCountAnimation();
-    if (!count || !count.rounds || !count.rounds.length) return;
-    countAnim = { electionId: activeElection().id, totalMs: countDurationMs(count), startedAt: Date.now(), timer: null };
-    countAnim.timer = setInterval(tickCountAnimation, 250);
-  }
-  function skipCountAnimation() {
-    if (!countAnim) return;
-    stopCountAnimation();
-    renderCountResults();
-    renderStepNav();
-  }
-  function tickCountAnimation() {
-    if (!countAnim) return;
-    var e = activeElection();
-    var count = e && e.lastCount;
-    if (!count || e.id !== countAnim.electionId) { stopCountAnimation(); renderCountResults(); return; }
-    var elapsed = Date.now() - countAnim.startedAt;
-    var total = countAnim.totalMs;
-    var rounds = count.rounds.length;
-    var slice = total / Math.max(rounds, 1);
-    var revealed = Math.min(rounds, Math.floor(elapsed / slice));
-    var finished = elapsed >= total;
-    if (finished) revealed = rounds;
-    var fill = document.getElementById('countBarFill');
-    if (fill) fill.style.width = Math.min(100, (elapsed / total) * 100) + '%';
-    var txt = document.getElementById('countProgressText');
-    if (txt) txt.textContent = finished ? 'Done.' : 'Round ' + Math.min(revealed + 1, rounds) + ' of ' + rounds + '.';
-    var time = document.getElementById('countProgressTime');
-    if (time) time.textContent = fmtCountTime(elapsed) + ' of ' + fmtCountTime(total);
-    document.querySelectorAll('#countResults .count-round').forEach(function (div) {
-      if (Number(div.getAttribute('data-round')) < revealed) div.hidden = false;
-    });
-    if (finished) { stopCountAnimation(); renderCountResults(); renderStepNav(); }
-  }
-
-  /* ---------- Count display ---------- */
-  function runCount() {
-    var cands = candidates();
-    if (cands.length !== electionSize()) {
-      $('countResults').innerHTML = '<p class="notice notice-danger">Pick exactly ' + electionSize() + ' candidates before running the count.</p>';
-      return;
-    }
-    var result = ballotsFromState();
-    if (result.ballots.length === 0) {
-      $('countResults').innerHTML = '<p class="notice notice-danger">No votes to count yet. Rank all ' + electionSize() + ' parties for at least one voter, or use \'Fill in my votes for me\'.</p>';
-      $('tieBreaker').hidden = true;
-      return;
-    }
-    var count = countPreferential(result.ballots, activeElection().candidateIds, activeElection().tieBreaks);
-    activeElection().lastCount = count;
-    save();
-    if (showingResults) showSetup();
-    startCountAnimation(count);
-    renderCountResults();
-    renderStepNav();
-  }
-
-  function renderCountResults() {
-    var box = $('countResults');
-    var tieBox = $('tieBreaker');
-    tieBox.hidden = true;
-    tieBox.innerHTML = '';
-    var vr = $('viewResults');
-    if (vr) vr.hidden = !activeElection().lastCount || countAnimating();
-    var countStatus = $('countStatus');
-    if (!activeElection().lastCount) { box.innerHTML = ''; if (countStatus) countStatus.textContent = ''; return; }
-    var count = activeElection().lastCount;
-    if (count.status === 'no-ballots') {
-      box.innerHTML = '<p>No votes to count yet.</p>';
-      return;
-    }
-    var html = '';
-    html += '<p><strong>Votes counted:</strong> ' + count.formal + ' &middot; <strong>Votes that didn\'t count:</strong> ' + count.informal + '. To win, a candidate needs more than half the counted votes: more than ' + (count.formal / 2) + ' votes.</p>';
-    var animating = countAnimating() && countAnim.electionId === activeElection().id;
-    var revealed = Infinity;
-    if (animating) {
-      var sliceMs = countAnim.totalMs / Math.max(count.rounds.length, 1);
-      revealed = Math.min(count.rounds.length, Math.floor((Date.now() - countAnim.startedAt) / sliceMs));
-      html += '<div class="count-progress" role="status"><p><strong>Counting the votes…</strong> <span id="countProgressText">Round 1 of ' + count.rounds.length + '.</span></p>' +
-        '<p class="hint">The final result will be revealed at the end of the timer.</p>' +
-        '<div class="count-bar" role="progressbar" aria-label="Count progress"><div class="count-bar-fill" id="countBarFill" style="width:0%"></div></div>' +
-        '<p class="hint"><span id="countProgressTime">0:00 of ' + fmtCountTime(countAnim.totalMs) + '</span> <button type="button" id="skipCount" class="btn btn-small btn-secondary">Skip to the result</button></p></div>';
-    }
-
-    count.rounds.forEach(function (round, idx) {
-      html += '<div class="count-round" data-round="' + idx + '"' + (idx < revealed ? '' : ' hidden') + '>';
-      html += '<h3>Round ' + round.round + '</h3>';
-      html += '<div class="table-scroll"><table><thead><tr><th scope="col">Candidate</th><th scope="col">Party</th><th scope="col" class="num">Votes</th><th scope="col" class="num">Share</th><th scope="col">Status</th></tr></thead><tbody>';
-      round.remaining.forEach(function (id) {
-        var votes = round.counts[id] || 0;
-        var pct = count.formal ? ((votes / count.formal) * 100).toFixed(1) : '0.0';
-        var status = '';
-        if (round.winner === id) status = 'Winner';
-        else if (round.eliminated === id) status = 'Eliminated';
-        html += '<tr class="' + (round.winner === id ? 'winner' : '') + '"><td>' + escapeHtml(islanderById(id) ? islanderById(id).name : id) + '</td><td>' + escapeHtml(partyFor(id).name || 'No party name') + '</td><td class="num">' + votes + '</td><td class="num">' + pct + '%</td><td>' + status + '</td></tr>';
-      });
-      html += '</tbody></table></div>';
-      // Bar chart for this round.
-      var colours = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
-      round.remaining.forEach(function (id, i) {
-        var votes = round.counts[id] || 0;
-        var pct = count.formal ? (votes / count.formal) * 100 : 0;
-        var colour = (partyFor(id).colour || colours[i % 4]);
-        html += '<div class="bar-row"><span>' + escapeHtml(islanderById(id) ? islanderById(id).name : id) + '</span><div class="bar-track"><div class="bar-fill" style="width:' + Math.max(pct, 2) + '%;background:' + escapeHtml(colour) + '"></div></div><span>' + votes + ' votes</span></div>';
-      });
-      if (round.majority) {
-        html += '<p><strong>' + escapeHtml(candidateLabel(round.majority)) + '</strong> has more than half the votes. The count keeps going so you can see the final head-to-head.</p>';
+    election.parties.forEach(function (party, i) {
+      var card = document.createElement('div');
+      card.className = 'party-card';
+      /* Collapsible by default: the header shows the slot and its
+         leader, and the fields hide until it is opened. A collapsed
+         card carries a theme-matched tint of its party colour, so the party
+         is recognisable even before it is opened. */
+      var isOpen = !!expandedPartySlots[i];
+      card.dataset.partyColour = partyColour(party);
+      if (!isOpen) card.style.background = tintColour(card.dataset.partyColour, 0.85);
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'party-card-toggle';
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      var toggleTitle = document.createElement('span');
+      toggleTitle.className = 'party-card-title';
+      var leader = party.leaderId ? islanderById(party.leaderId) : null;
+      /* Collapsed: the leader and their party, so the slot reads
+         like "Party 1 · Melinda of the Elite Party". */
+      var title = 'Party ' + (i + 1);
+      if (leader) {
+        title += ' · ' + leader.name;
+        if (party.name) title += ' of the ' + party.name;
+      } else if (party.name) {
+        title += ' · ' + party.name;
       }
-      if (round.eliminated) {
-        html += '<p>Eliminated this round: <strong>' + escapeHtml(candidateLabel(round.eliminated)) + '</strong>' +
-          (round.eliminatedBy === 'lookback' ? ' (they had the fewest votes in an earlier round, so they drop out first)' : round.eliminatedBy === 'choice' ? ' (you picked them to drop out)' : '') +
-          '. Their ballots move to the next available preference.</p>';
-      }
-      html += '</div>';
-    });
+      if (party.partyId || party.name || party.leaderId) toggleTitle.appendChild(createPartyLogo(party.colour, party.logoId, 'small'));
+      if (leader) toggleTitle.appendChild(createTemplateAvatar(leader, 'small', partyColour(party)));
+      var titleText = document.createElement('span');
+      titleText.className = 'party-card-title-text';
+      titleText.textContent = title;
+      toggleTitle.appendChild(titleText);
+      toggle.appendChild(toggleTitle);
+      var chevron = svgIcon('back', isOpen ? 'icon-up' : 'icon-down');
+      toggle.appendChild(chevron);
+      toggle.addEventListener('click', function () {
+        if (expandedPartySlots[i]) delete expandedPartySlots[i]; else expandedPartySlots[i] = true;
+        renderParties();
+      });
+      card.appendChild(toggle);
+      var body = document.createElement('div');
+      body.className = 'party-card-body';
+      body.hidden = !isOpen;
+      card.appendChild(body);
 
-    if (count.status === 'tie' && count.tie) {
-      var isFinal = !!count.tie.final;
-      html += '<p class="notice"><strong>' + (isFinal ? 'Final two are tied.' : 'Tie for last place.') + '</strong> The count has paused. ' +
-        (isFinal ? 'Both candidates have the same votes, and they were tied on every earlier round too, so the look-back could not split them.' : 'They were tied on every earlier round too, so the look-back could not split them.') +
-        ' Pick what happens next.</p>';
-      tieBox.hidden = false;
-      tieBox.innerHTML = '';
-      var tieHead = document.createElement('p');
-      tieHead.innerHTML = '<strong>Tie-breaker, round ' + count.tie.round + ':</strong>';
-      tieBox.appendChild(tieHead);
-      var tieActions = document.createElement('div');
-      tieActions.className = 'tie-actions';
-      count.tie.candidates.forEach(function (id) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'btn btn-small';
-        btn.textContent = 'Eliminate ' + candidateLabel(id) + ' (' + (count.tie.counts[id] || 0) + ' votes)';
-        btn.addEventListener('click', function () {
-          activeElection().tieBreaks[String(count.tie.round)] = { eliminate: id };
+      /* Choose a saved party or explicitly start a new one before
+         showing the party details form. */
+      var partyField = document.createElement('div');
+      partyField.className = 'field';
+      var partyLabel = document.createElement('label');
+      partyLabel.textContent = 'Choose a party';
+      var partySelect = document.createElement('select');
+      partySelect.className = 'party-picker';
+      var hasDraftDetails = !!(party.name || party.leaderId || party.slogan || party.policy ||
+        (party.memberIds || []).length || party.colour);
+      var isNewDraft = !party.partyId && (!!party.isDraft || hasDraftDetails);
+      var hasPartyChoice = !!party.partyId || isNewDraft;
+      var partyNone = document.createElement('option');
+      partyNone.value = '';
+      partyNone.textContent = state.parties.length === 0 ? 'Choose how to add a party' : 'Choose a saved party or create one';
+      partyNone.selected = !hasPartyChoice;
+      partyNone.disabled = hasPartyChoice;
+      partySelect.appendChild(partyNone);
+      state.parties.forEach(function (savedParty) {
+        /* A party can only run once in an election. Skip parties
+           already in another slot, but always list this slot's own
+           party so it can be kept or changed away (an older save may
+           hold the same party in two slots). */
+        var usedElsewhere = election.parties.some(function (other, j) {
+          return j !== i && other.partyId === savedParty.id;
+        });
+        if (usedElsewhere && savedParty.id !== party.partyId) return;
+        var opt = document.createElement('option');
+        opt.value = savedParty.id;
+        opt.textContent = savedParty.name;
+        if (savedParty.id === party.partyId) opt.selected = true;
+        partySelect.appendChild(opt);
+      });
+      var partyNew = document.createElement('option');
+      partyNew.value = '__new__';
+      partyNew.textContent = isNewDraft ? 'New party' : 'Create a new party';
+      partyNew.selected = isNewDraft;
+      partySelect.appendChild(partyNew);
+      partySelect.addEventListener('change', function () {
+        if (partySelect.value === '__new__') {
+          /* Make a new party right here: clear the slot to a blank
+             party, open the card, and focus the name field so the
+             new party can be typed in. */
+          party.partyId = '';
+          party.name = '';
+          party.leaderId = '';
+          party.slogan = '';
+          party.policy = '';
+          party.memberIds = [];
+          party.colour = '';
+          party.logoId = defaultPartyLogoId(election.id + '-' + i);
+          party.swing = {};
+          party.isDraft = true;
+          expandedPartySlots[i] = true;
+          refreshVotesAfterLeaderChange();
           save();
-          runCount();
-        });
-        tieActions.appendChild(btn);
-      });
-      var lotBtn = document.createElement('button');
-      lotBtn.type = 'button';
-      lotBtn.className = 'btn btn-small btn-secondary';
-      lotBtn.textContent = 'Decide by lot (pick one at random)';
-      lotBtn.addEventListener('click', function () {
-        var pick = count.tie.candidates[Math.floor(Math.random() * count.tie.candidates.length)];
-        activeElection().tieBreaks[String(count.tie.round)] = { eliminate: pick };
+          renderParties();
+          var cardEl = $('electionPartyList').children[i];
+          if (cardEl) {
+            var nameInputEl = cardEl.querySelector('.party-card-body input[type="text"]');
+            if (nameInputEl) nameInputEl.focus();
+          }
+          return;
+        }
+        var savedParty = partyById(partySelect.value);
+        if (!savedParty) {
+          return;
+        }
+        party.partyId = savedParty.id;
+        party.isDraft = false;
+        party.name = savedParty.name;
+        party.leaderId = savedParty.leaderId;
+        party.slogan = savedParty.slogan;
+        party.policy = savedParty.policy;
+        party.colour = partyColour(savedParty);
+        party.logoId = savedParty.logoId;
+        party.memberIds = (savedParty.memberIds || []).slice();
+        party.swing = Object.assign({}, savedParty.swing || {});
+        refreshVotesAfterLeaderChange();
         save();
-        runCount();
+        renderParties();
       });
-      tieActions.appendChild(lotBtn);
-      tieBox.appendChild(tieActions);
-      if (isFinal) {
-        var winHead = document.createElement('p');
-        winHead.textContent = 'Or pick the winner directly:';
-        tieBox.appendChild(winHead);
-        var winActions = document.createElement('div');
-        winActions.className = 'tie-actions';
-        count.tie.candidates.forEach(function (id) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'btn btn-small';
-          btn.textContent = 'Pick ' + candidateLabel(id) + ' as winner';
-          btn.addEventListener('click', function () {
-            activeElection().tieBreaks[String(count.tie.round)] = { winner: id };
-            save();
-            runCount();
-          });
-          winActions.appendChild(btn);
-        });
-        tieBox.appendChild(winActions);
-      }
-    }
+      partyField.appendChild(partyLabel);
+      partyField.appendChild(partySelect);
+      body.appendChild(partyField);
+      var choicePrompt = document.createElement('p');
+      choicePrompt.className = 'party-choice-prompt';
+      choicePrompt.hidden = hasPartyChoice;
+      choicePrompt.textContent = state.parties.length === 0
+        ? 'Create a new party to enter its details.'
+        : 'Choose a saved party above, or select “Create a new party” to enter its details.';
+      body.appendChild(choicePrompt);
+      var details = document.createElement('div');
+      details.className = 'party-details';
+      details.hidden = !hasPartyChoice;
+      body.appendChild(details);
 
-    if (count.status === 'done' && count.winner) {
-      html += '<div class="count-finish"' + (revealed < count.rounds.length ? ' hidden' : '') + '>';
-      var winner = islanderById(count.winner);
-      var winnerParty = partyFor(count.winner);
-      var title = winnerTitle();
-      var island = state.islandName || 'the island';
-      html += '<div class="winner-banner"' + winnerBannerStyle(winnerParty) + '>' + trophySVG() +
-        (winner ? miiPhotoHTML(winner, 'large') : '') +
-        '<div class="winner-text"><h3>' + icon('trophy') + ' ' + escapeHtml(winner ? winner.name : count.winner) + ' wins</h3>' +
-        '<p class="winner-title-line">' + escapeHtml(title) + ' of ' + escapeHtml(island) + '</p>' +
-        (winner ? shareLinkHTML(winner) : '') + '</div></div>';
-      html += '<p><strong>Winner: ' + escapeHtml(winner ? winner.name : count.winner) + '</strong> (' + escapeHtml(title) + ' of ' + escapeHtml(island) + ', ' + escapeHtml(winnerParty.name || 'No party name') + '). ' +
-        (winnerParty.slogan ? '“' + escapeHtml(winnerParty.slogan) + '” ' : '') +
-        (winnerParty.pledge ? 'Pledge: ' + escapeHtml(withFullStop(winnerParty.pledge)) : '') + '</p>';
-      // Final head-to-head: always shown, even if the winner already had
-      // more than half the votes in an earlier round (VEC full distribution).
-      var tcp = count.tcp;
-      if (!tcp) {
-        var lastRound = count.rounds[count.rounds.length - 1];
-        if (lastRound && lastRound.remaining.length === 2) tcp = { candidates: lastRound.remaining, counts: lastRound.counts };
-      }
-      if (tcp) {
-        html += '<h3>Final head-to-head</h3><p>' +
-          tcp.candidates.map(function (id) {
-            var v = tcp.counts[id] || 0;
-            var pct = count.formal ? ((v / count.formal) * 100).toFixed(1) : '0.0';
-            return escapeHtml(candidateLabel(id)) + ' ' + v + ' (' + pct + '%)';
-          }).join(' vs ') + '.</p>';
-      }
-      html += '</div>';
-    }
-    box.innerHTML = html;
-    if (animating) {
-      var skipBtn = $('skipCount');
-      if (skipBtn) skipBtn.addEventListener('click', skipCountAnimation);
-      tickCountAnimation();
-    }
-    if (countStatus) {
-      var winnerName = count.winner ? candidateLabel(count.winner) : null;
-      countStatus.textContent = count.status === 'tie'
-        ? 'The count has paused on a tie. Pick what happens next in the tie-breaker.'
-        : (winnerName ? winnerName + ' won with ' + (count.rounds[count.rounds.length - 1].counts[count.winner] || 0) + ' votes out of ' + count.formal + '.' : 'Count finished.');
-    }
-    if (showingResults) renderResultsPage();
+      /* These fields edit the election's copy of the selected party.
+         New parties can also be saved to Manage Parties from here. */
+      var nameField = document.createElement('div');
+      nameField.className = 'field party-name-field';
+      var nameLabel = document.createElement('label');
+      nameLabel.textContent = 'Party name';
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 60;
+      nameInput.placeholder = 'e.g. Build Party';
+      nameInput.value = party.name || '';
+      nameInput.addEventListener('change', function () { party.name = nameInput.value.trim(); save(); renderParties(); });
+      nameField.appendChild(nameLabel);
+      nameField.appendChild(nameInput);
+      details.appendChild(nameField);
+
+      var colourField = document.createElement('div');
+      colourField.className = 'field party-colour-field';
+      var colourLabel = document.createElement('label');
+      colourLabel.textContent = 'Colour';
+      var colourWrap = document.createElement('div');
+      colourWrap.className = 'colour-field';
+      var colourInput = document.createElement('input');
+      colourInput.type = 'color';
+      colourInput.className = 'colour-swatch';
+      colourInput.value = partyColour(party);
+      colourInput.setAttribute('aria-label', 'Party colour for party ' + (i + 1));
+      var colourValue = document.createElement('span');
+      colourValue.className = 'colour-value';
+      colourValue.textContent = partyColour(party);
+      colourInput.addEventListener('input', function () {
+        party.colour = colourInput.value;
+        colourValue.textContent = colourInput.value;
+        save();
+      });
+      colourWrap.appendChild(colourInput);
+      colourWrap.appendChild(colourValue);
+      colourField.appendChild(colourLabel);
+      colourField.appendChild(colourWrap);
+      details.appendChild(colourField);
+
+      var leaderField = document.createElement('div');
+      leaderField.className = 'field party-leader-field';
+      var leaderLabel = document.createElement('label');
+      leaderLabel.textContent = 'Leader';
+      var leaderSelect = document.createElement('select');
+      leaderSelect.className = 'party-leader';
+      var none = document.createElement('option');
+      none.value = '';
+      none.textContent = 'Choose a leader';
+      leaderSelect.appendChild(none);
+      state.islanders.forEach(function (isl) {
+        var opt = document.createElement('option');
+        opt.value = isl.id;
+        opt.textContent = isl.name + ' · ' + isl.type;
+        if (isl.id === party.leaderId) opt.selected = true;
+        leaderSelect.appendChild(opt);
+      });
+      leaderSelect.addEventListener('change', function () {
+        party.leaderId = leaderSelect.value;
+        refreshVotesAfterLeaderChange();
+        save();
+        /* Re-render so the card header picks up the new leader name. */
+        renderParties();
+      });
+      leaderField.appendChild(leaderLabel);
+      leaderField.appendChild(leaderSelect);
+      details.appendChild(leaderField);
+
+      var sloganField = document.createElement('div');
+      sloganField.className = 'field party-slogan-field';
+      var sloganLabel = document.createElement('label');
+      sloganLabel.textContent = 'Slogan';
+      var sloganInput = document.createElement('input');
+      sloganInput.type = 'text';
+      sloganInput.maxLength = 80;
+      sloganInput.placeholder = 'e.g. Buildings for everyone.';
+      sloganInput.value = party.slogan || '';
+      sloganInput.addEventListener('change', function () { party.slogan = sloganInput.value.trim(); save(); });
+      sloganField.appendChild(sloganLabel);
+      sloganField.appendChild(sloganInput);
+      details.appendChild(sloganField);
+
+      var policyField = document.createElement('div');
+      policyField.className = 'field party-policy-field';
+      var policyLabel = document.createElement('label');
+      policyLabel.textContent = 'Key policy';
+      var policyInput = document.createElement('input');
+      policyInput.type = 'text';
+      policyInput.maxLength = 80;
+      policyInput.placeholder = 'e.g. Build a new library.';
+      policyInput.value = party.policy || '';
+      policyInput.addEventListener('change', function () { party.policy = policyInput.value.trim(); save(); });
+      policyField.appendChild(policyLabel);
+      policyField.appendChild(policyInput);
+      details.appendChild(policyField);
+
+      var saveActions = document.createElement('div');
+      saveActions.className = 'party-save-actions';
+      var saveButton = document.createElement('button');
+      saveButton.type = 'button';
+      saveButton.className = 'btn btn-secondary';
+      saveButton.textContent = party.partyId ? 'Save changes' : 'Save party';
+      saveButton.title = 'Save this party to Manage Parties so you can adjust its swing there.';
+      saveButton.setAttribute('aria-label', 'Save this party to Manage Parties, where you can adjust its swing.');
+      var saveStatus = document.createElement('span');
+      saveStatus.className = 'party-save-status';
+      saveStatus.setAttribute('role', 'status');
+      saveStatus.setAttribute('aria-live', 'polite');
+      saveButton.addEventListener('click', function () {
+        var name = (party.name || '').trim();
+        if (!name || !party.leaderId) {
+          saveStatus.className = 'party-save-status field-error';
+          saveStatus.textContent = !name ? 'Give the party a name before saving.' : 'Choose a leader before saving.';
+          return;
+        }
+        var memberIds = (party.memberIds || []).slice();
+        if (memberIds.indexOf(party.leaderId) === -1) memberIds.push(party.leaderId);
+        var savedParty = party.partyId ? partyById(party.partyId) : null;
+        var conflict = findPartyConflict(party.leaderId, memberIds, savedParty ? savedParty.id : null);
+        if (conflict) {
+          var conflictPerson = islanderById(conflict.personId);
+          saveStatus.className = 'party-save-status field-error';
+          saveStatus.textContent = (conflictPerson ? conflictPerson.name : 'That person') + ' is already in ' + conflict.otherPartyName + '. A person can only be in one party.';
+          return;
+        }
+        var isNew = !savedParty;
+        if (!savedParty) {
+          savedParty = {
+            id: uid('p'),
+            name: name,
+            leaderId: party.leaderId,
+            slogan: party.slogan || '',
+            policy: party.policy || '',
+            colour: partyColour(party),
+            logoId: party.logoId,
+            memberIds: memberIds,
+            swing: {}
+          };
+          state.parties.push(savedParty);
+        } else {
+          savedParty.name = name;
+          savedParty.leaderId = party.leaderId;
+          savedParty.slogan = party.slogan || '';
+          savedParty.policy = party.policy || '';
+          savedParty.colour = partyColour(party);
+          savedParty.logoId = party.logoId;
+          savedParty.memberIds = memberIds;
+        }
+        party.partyId = savedParty.id;
+        party.isDraft = false;
+        party.swing = Object.assign({}, savedParty.swing || {});
+        save();
+        renderParties();
+        var updatedCard = list.children[i];
+        var updatedStatus = updatedCard && updatedCard.querySelector('.party-save-status');
+        if (updatedStatus) updatedStatus.textContent = isNew ? 'Saved to Manage Parties.' : 'Changes saved.';
+      });
+      saveActions.appendChild(saveButton);
+      saveActions.appendChild(saveStatus);
+      details.appendChild(saveActions);
+
+      list.appendChild(card);
+    });
+    $('shareLineupBtn').hidden = !hasCompleteCandidateLineup(election);
   }
 
-  /* ---------- Mii News ---------- */
-  function generateNews() {
-    var cands = candidates();
-    if (cands.length !== electionSize()) {
-      $('newsOutput').value = 'Pick exactly ' + electionSize() + ' candidates first, then generate a bulletin.';
-      $('copyNews').disabled = true;
+  /* When leaders or the candidate count change, the stored votes can
+     point at candidates who no longer exist. Regenerate them so the
+     votes always match the current parties. */
+  function refreshVotesAfterLeaderChange() {
+    var election = getEditingElection();
+    if (!election) return;
+    election.votes = generateVotes(election);
+    election.countResult = null;
+    election.countedAt = null;
+    election.winnerName = null;
+    election.winnerId = null;
+    election.tieBreaks = {};
+    $('tieBreakArea').hidden = true;
+    renderVoteMode();
+    renderCountArea();
+  }
+
+  function renderVoteMode() {
+    var election = getEditingElection();
+    if (!election) return;
+    var radio = document.querySelector('input[name="voteMode"][value="' + election.voteMode + '"]');
+    if (radio) radio.checked = true;
+    var candidateIds = getCandidateIds(election);
+    var hint = $('voteModeHint');
+    var summary = $('voteSummary');
+    var manual = $('manualVotes');
+    var draftButton = $('generateDraftVotesBtn');
+    if (candidateIds.length < election.candidateCount) {
+      hint.textContent = 'Choose a leader for every party first, then the votes can be set.';
+      summary.textContent = '';
+      manual.hidden = true;
+      draftButton.hidden = true;
       return;
     }
-    var island = state.islandName || 'the island';
-    var headline = NEWS_HEADLINES[Math.floor(Math.random() * NEWS_HEADLINES.length)];
-    var lines = [];
-    lines.push('MII NEWS: ' + island.toUpperCase());
-    lines.push('Hello, and welcome to the Mii News bulletin for ' + island + '.');
-    lines.push('');
-    var title = winnerTitle();
-    lines.push(title.toUpperCase() + ' RACE HEATS UP');
-    lines.push('Now here is a hot topic the entire island is talking about: the ' + island + ' ' + title.toLowerCase() + ' race.');
-    lines.push('Today, ' + cands.map(function (c) { return c.name; }).join(', ') + ' all announced their candidacy.');
-    lines.push('');
-    cands.forEach(function (c) {
-      var p = partyFor(c.id);
-      lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan ? '“' + p.slogan + '” ' : '') + (p.pledge ? 'Pledge: ' + withFullStop(p.pledge) : 'No pledge yet.'));
-    });
-    lines.push('');
-    var first = cands[0];
-    var firstParty = partyFor(first.id);
-    lines.push(first.name + ' is gathering strong support from younger voters, thanks in large part to the campaign pledge to give everyone ' + (firstParty.pledge ? asSentenceFragment(firstParty.pledge) : 'something nice') + '.');
-    lines.push('The other candidates were caught on live microphones saying, "Not bad. I will pledge that too." So, we guess we will all get ' + (firstParty.pledge ? asSentenceFragment(firstParty.pledge) : 'something nice') + ' no matter who wins?');
-    lines.push('');
-    lines.push('Whoever wins becomes the ' + title + ' of ' + island + '.');
-    lines.push('');
-    lines.push('ALSO TODAY: ' + headline);
-    lines.push('We asked residents for their reactions. Thanks for watching, this has been Mii News.');
-    lines.push('');
-    lines.push('Note: this bulletin is fan-made for fun. The "Mayoral Race Heats Up" story is a random Mii News joke in Tomodachi Life: Living the Dream, not a real election in the game.');
-    activeElection().newsText = lines.join('\n');
-    $('newsOutput').value = activeElection().newsText;
-    $('copyNews').disabled = false;
-    renderStepNav();
+    if (election.voteMode === 'auto') {
+      hint.textContent = 'Votes are generated from each islander\'s personality and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.';
+      var formal = Object.keys(election.votes).length;
+      summary.textContent = formal > 0 ? formal + ' islander' + (formal === 1 ? '' : 's') + ' voting.' : '';
+      manual.hidden = true;
+      draftButton.hidden = true;
+    } else {
+      hint.textContent = 'Set each islander\'s ranking below. Drag candidates to reorder, or use the arrow buttons. Every candidate must be ranked once for the ballot to count.';
+      summary.textContent = '';
+      manual.hidden = false;
+      draftButton.hidden = false;
+      renderManualVotes();
+    }
   }
 
-  /* ---------- Export / import / reset ---------- */
-  function download(filename, text, mime) {
-    var blob = new Blob([text], { type: mime || 'text/plain' });
+  function renderManualVotes(electionOverride, manualOverride, isResultsBreakdown) {
+    var election = electionOverride || getEditingElection();
+    if (!election) return;
+    var candidateIds = getCandidateIds(election);
+    var manual = manualOverride || $('manualVotes');
+    var hasRenderedCards = !!manual.querySelector('.manual-voter-card');
+    var openVoterIds = {};
+    Array.prototype.forEach.call(manual.querySelectorAll('.manual-voter-card[open]'), function (card) {
+      openVoterIds[card.dataset.voterId] = true;
+    });
+    manual.innerHTML = '';
+    state.islanders.forEach(function (voter, voterIndex) {
+      var savedRanking = Array.isArray(election.votes[voter.id]) ? election.votes[voter.id] : [];
+      var ranking = [];
+      savedRanking.forEach(function (id) {
+        if (candidateIds.indexOf(id) !== -1 && ranking.indexOf(id) === -1) ranking.push(id);
+      });
+      var unrankedIds = candidateIds.filter(function (id) { return ranking.indexOf(id) === -1; });
+
+      var card = document.createElement('details');
+      card.className = 'manual-voter-card';
+      card.dataset.voterId = voter.id;
+      card.open = hasRenderedCards ? !!openVoterIds[voter.id] : voterIndex === 0;
+
+      var cardSummary = document.createElement('summary');
+      cardSummary.className = 'manual-voter-summary';
+      cardSummary.appendChild(createTemplateAvatar(voter, 'small'));
+      var summaryCopy = document.createElement('span');
+      summaryCopy.className = 'manual-voter-summary-copy';
+      var name = document.createElement('span');
+      name.className = 'manual-voter-name';
+      name.textContent = voter.name;
+      summaryCopy.appendChild(name);
+      var profile = document.createElement('span');
+      profile.className = 'voter-profile';
+      var personality = document.createElement('span');
+      personality.className = 'voter-personality';
+      var family = voter.family || TYPE_TO_FAMILY[voter.type] || '';
+      personality.dataset.family = family;
+      personality.textContent = [voter.type, family].filter(Boolean).join(' · ');
+      profile.appendChild(personality);
+      var voterParties = state.parties.filter(function (party) {
+        return (party.memberIds || []).indexOf(voter.id) !== -1 || party.leaderId === voter.id;
+      });
+      if (voterParties.length === 0) {
+        var independent = document.createElement('span');
+        independent.className = 'voter-party-chip';
+        independent.textContent = 'Independent';
+        profile.appendChild(independent);
+      } else {
+        voterParties.forEach(function (party) {
+          var partyChip = document.createElement('span');
+          partyChip.className = 'voter-party-chip';
+          var partySwatch = document.createElement('span');
+          partySwatch.className = 'voter-party-swatch';
+          partySwatch.style.background = partyColour(party);
+          partySwatch.setAttribute('aria-hidden', 'true');
+          var partyName = document.createElement('span');
+          partyName.textContent = party.name || 'Unnamed party';
+          partyChip.appendChild(partySwatch);
+          partyChip.appendChild(partyName);
+          profile.appendChild(partyChip);
+        });
+      }
+      summaryCopy.appendChild(profile);
+      var rankCount = document.createElement('span');
+      rankCount.className = 'voter-rank-count' + (ranking.length === candidateIds.length ? ' is-complete' : '');
+      rankCount.textContent = ranking.length + ' of ' + candidateIds.length + ' ranked';
+      var disclosureIcon = svgIcon('back', 'icon-down');
+      cardSummary.appendChild(summaryCopy);
+      cardSummary.appendChild(rankCount);
+      cardSummary.appendChild(disclosureIcon);
+      card.appendChild(cardSummary);
+
+      var editor = document.createElement('div');
+      editor.className = 'voter-editor';
+      var editorHeading = document.createElement('div');
+      editorHeading.className = 'voter-editor-heading';
+      var rankingTitle = document.createElement('h4');
+      rankingTitle.textContent = 'Preferences';
+      editorHeading.appendChild(rankingTitle);
+      var rankedList = document.createElement('ol');
+      rankedList.className = 'manual-voter-ranks';
+      rankedList.setAttribute('aria-label', voter.name + '\'s ranked preferences');
+
+      function saveRanking(nextRanking, focusCandidateId, focusAction) {
+        election.votes[voter.id] = nextRanking;
+        save();
+        if (isResultsBreakdown) {
+          renderManualVotes(election, manual, true);
+        } else {
+          renderCountArea();
+          renderManualVotes();
+        }
+        if (!focusCandidateId) return;
+        var updatedCard = Array.prototype.find.call(manual.querySelectorAll('.manual-voter-card'), function (item) {
+          return item.dataset.voterId === voter.id;
+        });
+        var updatedRow = updatedCard && Array.prototype.find.call(updatedCard.querySelectorAll('.voter-rank-item'), function (item) {
+          return item.dataset.candidateId === focusCandidateId;
+        });
+        var focusButton = updatedRow && updatedRow.querySelector('[data-move="' + focusAction + '"]');
+        if (!focusButton || focusButton.disabled) focusButton = updatedRow && updatedRow.querySelector('button:not(:disabled)');
+        if (focusButton) focusButton.focus();
+        else if (updatedCard) updatedCard.querySelector('.manual-voter-summary').focus();
+      }
+
+      function makeCandidateRow(candidateId, rankIndex) {
+        var candidate = islanderById(candidateId);
+        var candidateParty = election.parties.filter(function (party) { return party.leaderId === candidateId; })[0];
+        var savedParty = candidateParty && candidateParty.partyId ? partyById(candidateParty.partyId) : null;
+        var candidatePartyName = candidateParty
+          ? (candidateParty.name || (savedParty && savedParty.name) || 'Unnamed party')
+          : 'Independent';
+        var row = document.createElement('li');
+        row.className = 'voter-rank-item';
+        row.dataset.candidateId = candidateId;
+        row.draggable = true;
+        var position = document.createElement('span');
+        position.className = 'voter-rank-number';
+        position.textContent = rankIndex === null ? '—' : String(rankIndex + 1);
+        var candidateInfo = document.createElement('span');
+        candidateInfo.className = 'voter-candidate-info';
+        if (candidate) candidateInfo.appendChild(createTemplateAvatar(candidate, 'small', candidateParty ? partyColour(candidateParty) : undefined));
+        var candidateCopy = document.createElement('span');
+        candidateCopy.className = 'voter-candidate-copy';
+        var candidateName = document.createElement('span');
+        candidateName.className = 'voter-candidate-name';
+        candidateName.textContent = candidate ? candidate.name : 'Unknown candidate';
+        var candidatePartyLabel = document.createElement('span');
+        candidatePartyLabel.className = 'voter-candidate-party';
+        if (candidateParty) {
+          var candidateSwatch = document.createElement('span');
+          candidateSwatch.className = 'voter-party-swatch';
+          candidateSwatch.style.background = partyColour(candidateParty);
+          candidateSwatch.setAttribute('aria-hidden', 'true');
+          candidatePartyLabel.appendChild(candidateSwatch);
+        }
+        candidatePartyLabel.appendChild(document.createTextNode(candidatePartyName));
+        candidateCopy.appendChild(candidateName);
+        candidateCopy.appendChild(candidatePartyLabel);
+        candidateInfo.appendChild(candidateCopy);
+        row.appendChild(position);
+        row.appendChild(candidateInfo);
+        var dragHandle = document.createElement('span');
+        dragHandle.className = 'voter-drag-handle';
+        dragHandle.setAttribute('aria-hidden', 'true');
+        dragHandle.appendChild(svgIcon('list', 'icon-small'));
+        row.appendChild(dragHandle);
+
+        var actions = document.createElement('span');
+        actions.className = 'voter-rank-actions';
+        if (rankIndex === null) {
+          var addButton = document.createElement('button');
+          addButton.type = 'button';
+          addButton.className = 'voter-add-rank-btn';
+          addButton.setAttribute('aria-label', 'Add ' + (candidate ? candidate.name : 'candidate') + ' to the ranking');
+          addButton.appendChild(svgIcon('plus', 'icon-small'));
+          addButton.addEventListener('click', function () {
+            var next = ranking.concat([candidateId]);
+            saveRanking(next, candidateId, 'up');
+          });
+          actions.appendChild(addButton);
+        } else {
+          ['up', 'down'].forEach(function (direction) {
+            var moveButton = document.createElement('button');
+            moveButton.type = 'button';
+            moveButton.className = 'voter-move-btn';
+            moveButton.dataset.move = direction;
+            moveButton.disabled = direction === 'up' ? rankIndex === 0 : rankIndex === ranking.length - 1;
+            moveButton.setAttribute('aria-label', 'Move ' + (candidate ? candidate.name : 'candidate') + ' ' + direction);
+            moveButton.appendChild(svgIcon('back', direction === 'up' ? 'icon-up' : 'icon-down'));
+            moveButton.addEventListener('click', function () {
+              var next = ranking.slice();
+              var nextIndex = rankIndex + (direction === 'up' ? -1 : 1);
+              var moved = next.splice(rankIndex, 1)[0];
+              next.splice(nextIndex, 0, moved);
+              saveRanking(next, candidateId, direction);
+            });
+            actions.appendChild(moveButton);
+          });
+        }
+        row.appendChild(actions);
+
+        row.addEventListener('dragstart', function (event) {
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain', candidateId);
+          row.classList.add('is-dragging');
+        });
+        row.addEventListener('dragend', function () { row.classList.remove('is-dragging'); });
+        return row;
+      }
+
+      ranking.forEach(function (candidateId, rankIndex) {
+        rankedList.appendChild(makeCandidateRow(candidateId, rankIndex));
+      });
+      rankedList.addEventListener('dragover', function (event) { event.preventDefault(); });
+      rankedList.addEventListener('drop', function (event) {
+        event.preventDefault();
+        var draggedId = event.dataTransfer.getData('text/plain');
+        if (candidateIds.indexOf(draggedId) === -1) return;
+        var target = event.target.closest('.voter-rank-item');
+        if (target && target.dataset.candidateId === draggedId) return;
+        var next = ranking.filter(function (id) { return id !== draggedId; });
+        var insertAt = next.length;
+        if (target) {
+          var targetIndex = next.indexOf(target.dataset.candidateId);
+          if (targetIndex !== -1) {
+            var targetBounds = target.getBoundingClientRect();
+            insertAt = targetIndex + (event.clientY > targetBounds.top + targetBounds.height / 2 ? 1 : 0);
+          }
+        }
+        next.splice(insertAt, 0, draggedId);
+        saveRanking(next);
+      });
+
+      editor.appendChild(editorHeading);
+      editor.appendChild(rankedList);
+      if (unrankedIds.length > 0) {
+        var unrankedTitle = document.createElement('h4');
+        unrankedTitle.className = 'voter-unranked-title';
+        unrankedTitle.textContent = 'Not ranked yet';
+        var unrankedList = document.createElement('ul');
+        unrankedList.className = 'manual-voter-ranks voter-unranked-list';
+        unrankedIds.forEach(function (candidateId) {
+          unrankedList.appendChild(makeCandidateRow(candidateId, null));
+        });
+        editor.appendChild(unrankedTitle);
+        editor.appendChild(unrankedList);
+      }
+      card.appendChild(editor);
+      manual.appendChild(card);
+    });
+  }
+
+  function renderCountArea() {
+    var election = getEditingElection();
+    if (!election) return;
+    var candidateIds = getCandidateIds(election);
+    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
+    var countBtn = $('countBtn');
+    var ready = candidateIds.length === election.candidateCount && formal > 0;
+    countBtn.disabled = !ready;
+    /* The card has no title (the button says it), so a short summary
+       fills the space instead: how many formal votes are ready. */
+    var summary = $('countSummary');
+    if (ready) {
+      summary.textContent = formal + ' formal vote' + (formal === 1 ? '' : 's') + ' · ' + candidateIds.length + ' candidate' + (candidateIds.length === 1 ? '' : 's');
+    } else if (candidateIds.length < election.candidateCount) {
+      summary.textContent = 'Choose a leader for every party first.';
+    } else {
+      summary.textContent = 'No formal votes yet.';
+    }
+    if (election.countResult) {
+      showCountResult(election);
+    } else {
+      $('countResult').hidden = true;
+      $('countResult').innerHTML = '';
+    }
+    if (!ready) {
+      $('countResult').hidden = true;
+    }
+  }
+
+  function showCountResult(election) {
+    var result = election.countResult;
+    if (!result) return;
+    var area = $('countResult');
+    area.innerHTML = '';
+    area.hidden = false;
+    var winner = islanderById(result.winner);
+    var winnerName = winner ? winner.name : (election.winnerName || '');
+    var winnerCard = document.createElement('div');
+    winnerCard.className = 'count-winner-card';
+    winnerCard.appendChild(svgIcon('trophy', 'count-winner-icon'));
+    var winnerCopy = document.createElement('div');
+    winnerCopy.className = 'count-winner-copy';
+    var winnerKicker = document.createElement('p');
+    winnerKicker.className = 'count-winner-kicker';
+    winnerKicker.textContent = 'Election complete';
+    winnerCopy.appendChild(winnerKicker);
+    var w = document.createElement('p');
+    w.className = 'count-winner';
+    w.textContent = winnerName + ' wins';
+    winnerCopy.appendChild(w);
+    var d = document.createElement('p');
+    d.className = 'count-detail';
+    d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '');
+    winnerCopy.appendChild(d);
+    winnerCard.appendChild(winnerCopy);
+    area.appendChild(winnerCard);
+    (result.notes || []).forEach(function (note) {
+      var n = document.createElement('p');
+      n.className = 'count-result-note';
+      n.textContent = note;
+      area.appendChild(n);
+    });
+    var roundsTitle = document.createElement('h4');
+    roundsTitle.className = 'count-rounds-title';
+    roundsTitle.textContent = 'Round-by-round count';
+    area.appendChild(roundsTitle);
+    var roundsWrap = document.createElement('div');
+    roundsWrap.className = 'count-rounds';
+    result.rounds.forEach(function (round) {
+      var roundCard = document.createElement('section');
+      roundCard.className = 'count-round';
+      var roundHeader = document.createElement('div');
+      roundHeader.className = 'count-round-header';
+      var roundLabel = document.createElement('h5');
+      roundLabel.className = 'count-round-label';
+      roundLabel.textContent = 'Round ' + round.round;
+      roundHeader.appendChild(roundLabel);
+      if (round.eliminated) {
+        var eliminated = document.createElement('span');
+        eliminated.className = 'count-eliminated';
+        eliminated.textContent = ((islanderById(round.eliminated) || {}).name || 'Candidate') + ' eliminated';
+        roundHeader.appendChild(eliminated);
+      }
+      roundCard.appendChild(roundHeader);
+      var voteRows = document.createElement('div');
+      voteRows.className = 'count-round-votes';
+      round.remaining.forEach(function (id) {
+        var cand = islanderById(id);
+        var voteRow = document.createElement('div');
+        voteRow.className = 'count-round-vote';
+        var candidateName = document.createElement('span');
+        candidateName.className = 'count-round-candidate';
+        candidateName.textContent = cand ? cand.name : id;
+        var candidateVotes = document.createElement('span');
+        candidateVotes.className = 'count-round-vote-total';
+        candidateVotes.textContent = String(round.counts[id] || 0);
+        voteRow.appendChild(candidateName);
+        voteRow.appendChild(candidateVotes);
+        voteRows.appendChild(voteRow);
+      });
+      roundCard.appendChild(voteRows);
+      roundsWrap.appendChild(roundCard);
+    });
+    area.appendChild(roundsWrap);
+    /* Once the results are in, a card-wide button leads to the MNN
+       results page for this election. */
+    var resultsBtn = document.createElement('button');
+    resultsBtn.type = 'button';
+    resultsBtn.className = 'btn btn-primary count-results-btn';
+    resultsBtn.textContent = 'See the MNN results';
+    resultsBtn.addEventListener('click', function () { showResultsPage(election.id); });
+    area.appendChild(resultsBtn);
+  }
+
+  function startCount() {
+    var election = getEditingElection();
+    if (!election) return;
+    var candidateIds = getCandidateIds(election);
+    if (candidateIds.length !== election.candidateCount) return;
+    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var result = countPreferential(ballots, candidateIds, election.tieBreaks);
+    if (result.status === 'no-ballots' || !result.winner) {
+      if (result.status === 'tie') {
+        showTieBreak(election, result);
+        return;
+      }
+      return;
+    }
+    if (result.status === 'tie') {
+      showTieBreak(election, result);
+      return;
+    }
+    $('tieBreakArea').hidden = true;
+    var duration = countDurationMs(result);
+    countState = { election: election, result: result, duration: duration, start: Date.now(), shownRound: -1 };
+    $('countResult').hidden = true;
+    $('countResult').innerHTML = '';
+    $('countArea').hidden = false;
+    $('countBtn').disabled = true;
+    $('countStatus').textContent = 'Counting the votes';
+    $('countLiveRound').innerHTML = '';
+    $('countProgressFill').style.width = '0%';
+    $('countTimer').textContent = '';
+    if (countTimerId) clearInterval(countTimerId);
+    countTimerId = setInterval(tickCount, 100);
+    tickCount();
+  }
+
+  /* A tie the first preferences could not break. Let the user pick
+     the loser of the round (or the winner, in a final-two tie), then
+     run the count again with that choice recorded. */
+  function showTieBreak(election, result) {
+    var tie = result.tie;
+    if (!tie) return;
+    $('countArea').hidden = true;
+    $('countResult').hidden = true;
+    var area = $('tieBreakArea');
+    area.hidden = false;
+    var votes = tie.counts[tie.candidates[0]];
+    $('tieBreakText').textContent = tie.final
+      ? 'Tied at ' + votes + ' votes each in the final round. Choose the winner.'
+      : 'Tied at ' + votes + ' votes each in round ' + tie.round + '. Choose who to eliminate.';
+    var options = $('tieBreakOptions');
+    options.innerHTML = '';
+    tie.candidates.forEach(function (id) {
+      var cand = islanderById(id);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-secondary';
+      btn.textContent = tie.final
+        ? (cand ? cand.name : id) + ' wins'
+        : 'Eliminate ' + (cand ? cand.name : id);
+      btn.addEventListener('click', function () {
+        if (!election.tieBreaks) election.tieBreaks = {};
+        if (tie.final) {
+          election.tieBreaks[String(tie.round)] = { winner: id };
+        } else {
+          election.tieBreaks[String(tie.round)] = { eliminate: id };
+        }
+        save();
+        area.hidden = true;
+        startCount();
+      });
+      options.appendChild(btn);
+    });
+  }
+
+  function renderCountRound(round, election) {
+    var chart = document.createElement('div');
+    chart.className = 'count-live-bars';
+    chart.setAttribute('role', 'group');
+    chart.setAttribute('aria-label', 'Round ' + round.round + ' vote totals');
+    round.remaining.forEach(function (id) {
+      var candidate = islanderById(id);
+      var party = election.parties.filter(function (slot) { return slot.leaderId === id; })[0];
+      var votes = round.counts[id] || 0;
+      var percentage = round.total ? Math.round((votes / round.total) * 100) : 0;
+      var row = document.createElement('div');
+      row.className = 'count-live-row';
+
+      var label = document.createElement('span');
+      label.className = 'count-live-label';
+      label.textContent = candidate ? candidate.name : id;
+
+      var total = document.createElement('span');
+      total.className = 'count-live-total';
+      total.textContent = votes + ' vote' + (votes === 1 ? '' : 's') + ' · ' + percentage + '%';
+
+      var track = document.createElement('span');
+      track.className = 'count-live-track';
+      track.setAttribute('aria-hidden', 'true');
+      var fill = document.createElement('span');
+      fill.className = 'count-live-fill';
+      fill.style.width = percentage + '%';
+      fill.style.backgroundColor = partyColour(party);
+      track.appendChild(fill);
+
+      row.appendChild(label);
+      row.appendChild(total);
+      row.appendChild(track);
+      chart.appendChild(row);
+    });
+    return chart;
+  }
+
+  function tickCount() {
+    if (!countState) return;
+    var elapsed = Date.now() - countState.start;
+    var progress = Math.min(elapsed / countState.duration, 1);
+    $('countProgressFill').style.width = Math.round(progress * 100) + '%';
+    var remainingSeconds = Math.max(0, Math.ceil((countState.duration - elapsed) / 1000));
+    var minutes = Math.floor(remainingSeconds / 60);
+    var seconds = remainingSeconds % 60;
+    $('countTimer').textContent = minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' remaining';
+    var roundIndex = Math.min(Math.floor(progress * countState.result.rounds.length), countState.result.rounds.length - 1);
+    if (roundIndex > countState.shownRound) {
+      countState.shownRound = roundIndex;
+      var round = countState.result.rounds[roundIndex];
+      var chart = $('countLiveRound');
+      chart.innerHTML = '';
+      if (countState.result.rounds.length === 1 && round.remaining.length === 2) {
+        $('countStatus').textContent = 'Counting first preferences…';
+      } else {
+        $('countStatus').textContent = 'Round ' + round.round + ' vote totals';
+        chart.appendChild(renderCountRound(round, countState.election));
+      }
+    }
+    if (progress >= 1) finishCount();
+  }
+
+  function finishCount() {
+    if (countTimerId) { clearInterval(countTimerId); countTimerId = null; }
+    if (!countState) return;
+    var election = countState.election;
+    var result = countState.result;
+    var winner = islanderById(result.winner);
+    election.countResult = result;
+    election.countedAt = Date.now();
+    election.winnerId = result.winner;
+    election.winnerName = winner ? winner.name : '';
+    election.activeElectionId = election.id;
+    state.activeElectionId = election.id;
+    save();
+    $('countArea').hidden = true;
+    $('countBtn').disabled = false;
+    countState = null;
+    showCountResult(election);
+    renderMainPage();
+  }
+
+  $('skipCountBtn').addEventListener('click', function () { finishCount(); });
+  $('countBtn').addEventListener('click', function () { startCount(); });
+  $('shareLineupBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (!hasCompleteCandidateLineup(election)) {
+      setDataStatus('Select each candidate before sharing the lineup.', true);
+      return;
+    }
+    try {
+      shareSvgImage(
+        createLineupShareSvg(election),
+        1200,
+        lineupShareHeight(election.candidateCount),
+        safeShareFileName(election.name) + '-candidate-lineup.png',
+        'The race is on: ' + election.name,
+        'The candidates are set for ' + election.name + ' on ' + (state.islandName || 'the island') + '. Who will win?'
+      );
+    } catch (error) {
+      console.error(error);
+      setDataStatus('Could not prepare the candidate lineup image.', true);
+    }
+  });
+
+  $('electionBack').addEventListener('click', function () { showMainPage(); });
+
+  /* Delete this election, from the button at the bottom of its page. */
+  function deleteElection(id) {
+    state.elections = state.elections.filter(function (e) { return e.id !== id; });
+    if (state.activeElectionId === id) {
+      var remaining = state.elections.slice().sort(function (x, y) { return (y.createdAt || 0) - (x.createdAt || 0); });
+      state.activeElectionId = remaining.length > 0 ? remaining[0].id : null;
+    }
+    save();
+  }
+  $('deleteElectionBtn').addEventListener('click', function () {
+    $('deleteElectionConfirm').hidden = false;
+    $('deleteElectionBtn').hidden = true;
+  });
+  $('deleteElectionCancelBtn').addEventListener('click', function () {
+    $('deleteElectionConfirm').hidden = true;
+    $('deleteElectionBtn').hidden = false;
+  });
+  $('deleteElectionConfirmBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (election) deleteElection(election.id);
+    $('deleteElectionConfirm').hidden = true;
+    $('deleteElectionBtn').hidden = false;
+    showMainPage();
+  });
+
+  /* The election name is editable here, so an election can be
+     renamed after it was created. */
+  $('electionNameInput').addEventListener('change', function () {
+    var election = getEditingElection();
+    if (!election) return;
+    var name = $('electionNameInput').value.trim();
+    if (!name) {
+      $('electionNameInput').value = election.name;
+      return;
+    }
+    election.name = name;
+    $('electionPageTitle').textContent = name;
+    save();
+  });
+
+  $('raceTypeInput').addEventListener('change', function () {
+    var election = getEditingElection();
+    if (!election) return;
+    var title = $('raceTypeInput').value.trim();
+    election.winnerTitle = title || 'Mayor';
+    save();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="electionCandidateCount"]'), function (radio) {
+    radio.addEventListener('change', function () {
+      var election = getEditingElection();
+      if (!election) return;
+      election.candidateCount = parseInt(radio.value, 10);
+      while (election.parties.length < election.candidateCount) {
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30 });
+      }
+      if (election.parties.length > election.candidateCount) {
+        election.parties.length = election.candidateCount;
+      }
+      election.countResult = null;
+      election.countedAt = null;
+      election.winnerName = null;
+      election.winnerId = null;
+      election.tieBreaks = {};
+      refreshVotesAfterLeaderChange();
+      save();
+      renderElectionPage();
+    });
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="voteMode"]'), function (radio) {
+    radio.addEventListener('change', function () {
+      var election = getEditingElection();
+      if (!election) return;
+      election.voteMode = radio.value;
+      if (election.voteMode === 'auto') {
+        election.votes = generateVotes(election);
+      } else if (Object.keys(election.votes).length === 0) {
+        election.votes = generateVotes(election);
+      }
+      save();
+      renderVoteMode();
+      renderCountArea();
+    });
+  });
+
+  $('generateDraftVotesBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (!election) return;
+    election.votes = generateVotes(election);
+    election.countResult = null;
+    election.countedAt = null;
+    election.winnerName = null;
+    election.winnerId = null;
+    election.tieBreaks = {};
+    $('tieBreakArea').hidden = true;
+    save();
+    renderVoteMode();
+    renderCountArea();
+  });
+
+  /* ---------- Onboarding: islanders ---------- */
+
+  function renderIslanders() {
+    islanderListEl.innerHTML = '';
+    state.islanders.forEach(function (islander, i) {
+      var li = document.createElement('li');
+      li.className = 'resident-item';
+      li.setAttribute('data-family', islander.family);
+      li.appendChild(createTemplateAvatar(islander, 'regular'));
+      var text = document.createElement('div');
+      text.className = 'resident-item-text';
+      var name = document.createElement('div');
+      name.className = 'resident-item-name';
+      name.textContent = islander.name;
+      var sub = document.createElement('div');
+      sub.className = 'resident-item-sub';
+      sub.textContent = islander.type + ' · ' + islander.family;
+      text.appendChild(name);
+      text.appendChild(sub);
+      var remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'resident-remove';
+      remove.setAttribute('aria-label', 'Remove ' + islander.name);
+      var icon = svgIcon('trash');
+      remove.appendChild(icon);
+      remove.addEventListener('click', function () {
+        state.islanders.splice(i, 1);
+        renderIslanders();
+        updateFinishState();
+      });
+      li.appendChild(text);
+      li.appendChild(remove);
+      islanderListEl.appendChild(li);
+    });
+  }
+
+  function updateFinishState() {
+    var have = state.islanders.length;
+    finishBtn.disabled = false;
+    islanderHintEl.textContent = have === 0
+      ? 'You can finish now and add islanders later. Add at least one before creating an election.'
+      : have + ' islander' + (have === 1 ? '' : 's') + ' added. You can finish now or add more.';
+  }
+
+  function buildPersonalityOptions() {
+    Object.keys(PERSONALITIES).forEach(function (family) {
+      var group = document.createElement('optgroup');
+      group.label = family;
+      PERSONALITIES[family].forEach(function (type) {
+        var opt = document.createElement('option');
+        opt.value = type;
+        opt.textContent = type;
+        group.appendChild(opt);
+      });
+      islanderPersonalitySelect.appendChild(group);
+    });
+  }
+
+  /* ---------- Settings drawer (hamburger on mobile, sidebar on desktop) ---------- */
+
+  var menuToggle = $('menuToggle');
+  var menuClose = $('menuClose');
+  var navBackdrop = $('navBackdrop');
+
+  function setNav(open) {
+    document.body.classList.toggle('nav-open', open);
+    navBackdrop.hidden = !open;
+    menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
+    if (open) menuClose.focus(); else menuToggle.focus();
+  }
+
+  menuToggle.addEventListener('click', function () {
+    setNav(!document.body.classList.contains('nav-open'));
+  });
+  menuClose.addEventListener('click', function () { setNav(false); });
+  navBackdrop.addEventListener('click', function () { setNav(false); });
+  document.addEventListener('keydown', function (e) {
+    if (!document.body.classList.contains('nav-open')) return;
+    if (e.key === 'Escape') { setNav(false); return; }
+    if (e.key !== 'Tab') return;
+    var sidebar = $('mobileNav');
+    var items = Array.prototype.filter.call(
+      sidebar.querySelectorAll('button, input, select, a[href], [tabindex]:not([tabindex="-1"])'),
+      function (el) { return el.offsetParent !== null && !el.disabled; }
+    );
+    if (items.length === 0) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  });
+
+  /* ---------- Save and load data ---------- */
+
+  function download(filename, text) {
+    var blob = new Blob([text], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
     a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+    try {
+      document.body.appendChild(a);
+      a.click();
+    } finally {
+      if (a.parentNode) a.parentNode.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    }
   }
 
-  function resultsText() {
-    var lines = [];
-    lines.push('Tomodachi Life: The Political Life: Election Results');
-    lines.push('Island: ' + (state.islandName || 'Unnamed Island'));
-    lines.push('Election: ' + (activeElection() ? activeElection().name : 'Election 1'));
-    lines.push('Winner title: ' + winnerTitle());
-    lines.push('');
-    candidates().forEach(function (c) {
-      var p = partyFor(c.id);
-      lines.push('- ' + c.name + ' (' + (p.name || 'No party name') + '): ' + (p.slogan ? '“' + p.slogan + '” ' : '') + 'Pledge: ' + (p.pledge ? withFullStop(p.pledge) : ''));
-    });
-    lines.push('');
-    if (!activeElection().lastCount) { lines.push('No count has been run yet.'); return lines.join('\n'); }
-    var count = activeElection().lastCount;
-    lines.push('Votes counted: ' + count.formal + ', Votes that didn\'t count: ' + count.informal);
-    count.rounds.forEach(function (round) {
-      lines.push('Round ' + round.round + ': ' + round.remaining.map(function (id) {
-        return candidateLabel(id) + ' ' + (round.counts[id] || 0);
-      }).join(', ') + (round.eliminated ? ', eliminated: ' + candidateLabel(round.eliminated) : '') + (round.winner ? ', winner: ' + candidateLabel(round.winner) : ''));
-    });
-    if (count.winner) lines.push('Winner: ' + candidateLabel(count.winner) + ' (' + winnerTitle() + ' of ' + (state.islandName || 'the island') + ')');
-    if (count.tcp) lines.push('Final head-to-head: ' + count.tcp.candidates.map(function (id) { return candidateLabel(id) + ' ' + (count.tcp.counts[id] || 0); }).join(' vs '));
-    if (count.status === 'tie') lines.push('Count paused on a tie for last place. Use the tie-breaker in the app to continue.');
-    return lines.join('\n');
+  function saveFileTimestamp(date) {
+    function pad(value) { return String(value).padStart(2, '0'); }
+    return pad(date.getDate()) + '-' + pad(date.getMonth() + 1) + '-' + date.getFullYear() +
+      '_' + pad(date.getHours()) + '-' + pad(date.getMinutes()) + '-' + pad(date.getSeconds());
   }
 
-  function fillTypeOptions() {
-    var family = $('newFamily').value;
-    var select = $('newType');
-    select.innerHTML = '';
-    PERSONALITIES[family].forEach(function (t) {
-      var opt = document.createElement('option');
-      opt.value = t;
-      opt.textContent = t;
-      select.appendChild(opt);
-    });
+  $('saveDataBtn').addEventListener('click', function () {
+    var savedLocally = save();
+    try {
+      normaliseState();
+      download('tomodachi-political-dream-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
+      setDataStatus(savedLocally ? 'Backup downloaded.' : 'Backup downloaded, but browser storage is unavailable.', !savedLocally);
+      setNav(false);
+    } catch (e) {
+      setDataStatus('Could not export data: ' + e.message, true);
+    }
+  });
+
+  var loadDataFile = $('loadDataFile');
+  $('loadDataBtn').addEventListener('click', function () { loadDataFile.click(); });
+  loadDataFile.addEventListener('change', function () {
+    var file = loadDataFile.files && loadDataFile.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var previousState = state;
+      try {
+        var data = JSON.parse(reader.result);
+        if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('The selected file must contain a JSON object.');
+        state = data;
+        normaliseState();
+        prefillWizard();
+        var savedLocally = save();
+        showMainPage();
+        setNav(false);
+        setDataStatus(savedLocally ? 'Data loaded successfully.' : 'Data loaded, but could not be saved in browser storage.', !savedLocally);
+      } catch (e) {
+        state = previousState;
+        setDataStatus('Could not load data: ' + e.message, true);
+      }
+      loadDataFile.value = '';
+    };
+    reader.onerror = function () {
+      setDataStatus('Could not read the selected data file.', true);
+      loadDataFile.value = '';
+    };
+    try {
+      reader.readAsText(file);
+    } catch (e) {
+      setDataStatus('Could not read the selected data file: ' + e.message, true);
+      loadDataFile.value = '';
+    }
+  });
+
+  /* Clear data sits under Save and Load. It asks twice over, in the
+     button's own warning: clearing deletes the island, residents,
+     parties and every election, and it cannot be undone. */
+  $('clearDataBtn').addEventListener('click', function () {
+    $('clearDataConfirm').hidden = false;
+    $('clearDataBtn').hidden = true;
+  });
+  $('clearDataCancelBtn').addEventListener('click', function () {
+    $('clearDataConfirm').hidden = true;
+    $('clearDataBtn').hidden = false;
+  });
+  $('clearDataConfirmBtn').addEventListener('click', function () {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {
+      setDataStatus('Could not clear saved data from this browser: ' + e.message, true);
+      return;
+    }
+    state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+    $('clearDataConfirm').hidden = true;
+    $('clearDataBtn').hidden = false;
+    setNav(false);
+    prefillWizard();
+    showOnboarding(1);
+    setDataStatus('Saved data cleared.');
+  });
+
+  /* ---------- Appearance ---------- */
+
+  function applyTheme(mode) {
+    var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    refreshTintedSurfaces();
   }
 
-  /* ---------- Wire up ---------- */
-  /* ---------- Appearance: Light / Dark / System ----------
-     The setting lives in step 1, Election settings. The choice is
-     saved under its own key so it survives election saves and
-     loads. System follows the device: the bootstrap script in
-     index.html resolves it before first paint, and this listener
-     keeps it in step if the device theme changes while the page
-     is open. */
-  var THEME_KEY = 'tlpl-theme';
-  var themeMedia = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : { matches: false, addEventListener: function () {}, addListener: function () {} };
   function storedTheme() {
     try { return localStorage.getItem(THEME_KEY) || 'system'; } catch (e) { return 'system'; }
   }
-  function applyTheme(mode) {
-    var dark = mode === 'dark' || (mode === 'system' && themeMedia.matches);
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-    document.querySelectorAll('input[name="appearance"]').forEach(function (r) { r.checked = r.value === mode; });
-  }
-  function initTheme() {
-    applyTheme(storedTheme());
-    document.querySelectorAll('input[name="appearance"]').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        if (!radio.checked) return;
-        try { localStorage.setItem(THEME_KEY, radio.value); } catch (e) {}
-        applyTheme(radio.value);
+
+  function initAppearance() {
+    var current = storedTheme();
+    var radio = document.querySelector('input[name="appearance"][value="' + current + '"]');
+    if (radio) radio.checked = true;
+    applyTheme(current);
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="appearance"]'), function (r) {
+      r.addEventListener('change', function () {
+        try { localStorage.setItem(THEME_KEY, r.value); } catch (e) {}
+        applyTheme(r.value);
       });
     });
-    var onSystemChange = function () { applyTheme(storedTheme()); };
-    if (themeMedia.addEventListener) themeMedia.addEventListener('change', onSystemChange);
-    else if (themeMedia.addListener) themeMedia.addListener(onSystemChange);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+      applyTheme(storedTheme());
+    });
   }
 
-  function init() {
-    initTheme();
-    fillTypeOptions();
-    document.addEventListener('click', function (e) {
-      /* A tip stays open while the user works inside its own party card,
-         so they can click the slogan or pledge field and watch the
-         preview update as they type. Clicking outside that card closes it. */
-      var openBubble = document.querySelector('.tip-bubble:not([hidden])');
-      if (!openBubble) return;
-      var card = openBubble.closest('.party-card');
-      if (!card || !card.contains(e.target)) closePartyTips();
-    });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePartyTips(); });
-    $('newFamily').addEventListener('change', fillTypeOptions);
-    $('islanderSort').addEventListener('change', function () {
-      state.islanderSort = $('islanderSort').value;
-      save();
-      renderIslanders();
-      renderVoters();
-    });
+  /* ---------- Main page actions ---------- */
 
-    document.querySelectorAll('input[name="candidateCount"]').forEach(function (radio) {
-      radio.addEventListener('change', function () {
-        setCandidateCount(Number(radio.value));
-        renderAll(); renderCountResults();
-      });
-    });
-    $('winnerTitle').addEventListener('input', function () {
-      activeElection().winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
-      save();
-    });
-    $('winnerTitle').addEventListener('change', function () {
-      activeElection().winnerTitle = $('winnerTitle').value.trim().slice(0, 40) || 'Mayor';
-      save(); renderCountResults();
-    });
+  $('manageIslandersCard').addEventListener('click', function () {
+    showResidentPage();
+  });
 
-    $('saveIslandName').addEventListener('click', function () {
-      state.islandName = $('islandName').value.trim();
-      save(); renderHeader();
-    });
+  $('islandFlag').addEventListener('click', function () {
+    renderIslandFlagOptions();
+    $('islandFlagDialog').showModal();
+  });
+  $('closeIslandFlagDialog').addEventListener('click', function () {
+    $('islandFlagDialog').close();
+  });
 
-    $('addIslanderForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      var name = $('newName').value.trim();
-      if (!name) return;
-      if (state.islanders.length >= 70 && !editingId) {
-        alertDialog('Island is full', 'Your island is full at 70 islanders, the same as in the game.');
-        return;
-      }
-      var shareUrl = $('newShareUrl').value.trim();
-      if (shareUrl && !validShareUrl(shareUrl)) {
-        alertDialog('Link does not look right', 'That TomodachiShare link does not look right. Links need to start with http:// or https://');
-        return;
-      }
-      if (shareUrl && !isTomodachiShareUrl(shareUrl) && !isShareImageUrl(shareUrl)) {
-        confirmDialog('Save this link anyway?', 'That link is not a TomodachiShare link. Save it anyway?', 'Save anyway').then(function (ok) {
-          if (ok) saveIslanderFromForm();
-        });
-        return;
-      }
-      saveIslanderFromForm();
-    });
-    function saveIslanderFromForm() {
-      var name = $('newName').value.trim();
-      if (!name) return;
-      var level = Math.max(1, Math.min(20, parseInt($('newLevel').value, 10) || 1));
-      var shareUrl = $('newShareUrl').value.trim();
-      var data = {
-        name: name,
-        family: $('newFamily').value,
-        type: $('newType').value,
-        level: level,
-        notes: $('newNotes').value.trim(),
-        shareUrl: shareUrl
-      };
-      if (editingId) {
-        var existing = islanderById(editingId);
-        if (existing) Object.assign(existing, data);
-        editingId = null;
-        setIslanderSubmitLabel(false);
-      } else {
-        data.id = newIslanderId(name);
-        state.islanders.push(data);
-      }
-      save();
-      $('addIslanderForm').reset();
-      $('newLevel').value = '1';
-      $('newShareUrl').value = '';
-      fillTypeOptions();
-      renderAll();
+  $('editElectionsBtn').addEventListener('click', function () {
+    electionEditMode = !electionEditMode;
+    renderElections();
+  });
+
+  /* The plus button opens a small form so the election can be named
+     as it is created, instead of always starting as "Election N". */
+  $('addElectionBtn').addEventListener('click', function () {
+    if (state.islanders.length === 0) {
+      $('electionCreateHint').hidden = false;
+      return;
     }
-
-    $('loadDemo').addEventListener('click', function () {
-      function loadDemoNow() {
-        editingId = null;
-        setIslanderSubmitLabel(false);
-        state = demoState();
-        autoFillPreferences();
-        save();
-        renderAll();
-        runCount();
-      }
-      if (!state.islanders.length) { loadDemoNow(); return; }
-      confirmDialog('Load the DEMO island?', 'This replaces your current island and all your elections. Export first if you want to keep them.', 'Load demo island').then(function (ok) {
-        if (ok) loadDemoNow();
-      });
-    });
-
-    $('clearAll').addEventListener('click', function () {
-      confirmDialog('Reset everything?', 'This clears your island and all your elections.', 'Reset everything').then(function (ok) {
-        if (!ok) return;
-        state = emptyState();
-        editingId = null;
-        setIslanderSubmitLabel(false);
-        save(); renderAll(); renderCountResults();
-        $('newsOutput').value = '';
-      });
-    });
-
-    $('resetElection').addEventListener('click', function () {
-      confirmDialog('Reset this election?', 'This clears its preferences, tie-breakers, news bulletin and the last count, but keeps your islanders and candidates.', 'Reset election').then(function (ok) {
-        if (!ok) return;
-        activeElection().preferences = {};
-        activeElection().tieBreaks = {};
-        activeElection().lastCount = null;
-        activeElection().newsText = '';
-        activeElection().autoFillDone = false;
-        save(); renderAll(); renderCountResults();
-      });
-    });
-
-    function fillVotes() {
-      if (!autoFillPreferences()) {
-        alertDialog('Pick your candidates first', 'Pick exactly ' + electionSize() + ' candidates first.');
-        return;
-      }
-      renderAll();
+    $('newElectionName').value = 'Election ' + (state.elections.length + 1);
+    $('newElectionForm').hidden = false;
+    $('newElectionName').focus();
+    $('newElectionName').select();
+  });
+  $('newElectionCancel').addEventListener('click', function () {
+    $('newElectionForm').hidden = true;
+  });
+  $('newElectionForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (state.islanders.length === 0) {
+      $('newElectionForm').hidden = true;
+      $('electionCreateHint').hidden = false;
+      return;
     }
-    $('autoFill').addEventListener('click', fillVotes);
-    $('autoFillMain').addEventListener('click', fillVotes);
+    var name = $('newElectionName').value.trim() || ('Election ' + (state.elections.length + 1));
+    var election = createElection(DEFAULT_CANDIDATE_COUNT, name);
+    state.elections.push(election);
+    state.activeElectionId = election.id;
+    save();
+    $('newElectionForm').hidden = true;
+    renderMainPage();
+  });
 
-    $('clearPreferences').addEventListener('click', function () {
-      activeElection().preferences = {};
-      activeElection().tieBreaks = {};
-      activeElection().lastCount = null;
-      activeElection().autoFillDone = true;
-      save(); renderAll(); renderCountResults();
-    });
+  /* ---------- Onboarding listeners ---------- */
 
-    $('runCount').addEventListener('click', runCount);
-    $('generateNews').addEventListener('click', generateNews);
-    $('copyNews').addEventListener('click', function () {
-      var text = $('newsOutput').value;
-      if (!text) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { $('copyNews').innerHTML = icon('copy', 'icon-small') + ' Copied'; setTimeout(function () { $('copyNews').innerHTML = icon('copy', 'icon-small') + ' Copy my bulletin'; }, 2000); });
-      } else {
-        $('newsOutput').select();
-        document.execCommand('copy');
-      }
-    });
-
-    /* Save data and Load data at the top of the sidebar do exactly
-       what Save my progress and Load saved progress do in step 7. */
-    $('saveDataTop').addEventListener('click', function () { $('exportJson').click(); });
-    $('loadDataTop').addEventListener('click', function () { $('importFile').click(); });
-
-    $('exportJson').addEventListener('click', function () {
-      var clean = JSON.parse(JSON.stringify(state));
-      delete clean.candidateMode;
-      clean.islanders.forEach(function (m) { delete m.source; delete m.isCandidate; });
-      download('tomodachi-political-life.json', JSON.stringify(clean, null, 2), 'application/json');
-    });
-
-    $('exportText').addEventListener('click', function () {
-      download('tomodachi-political-life-results.txt', resultsText(), 'text/plain');
-    });
-
-    $('importFile').addEventListener('change', function (e) {
-      var file = e.target.files && e.target.files[0];
-      if (!file) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        try {
-          var parsed = JSON.parse(reader.result);
-          if (!parsed || !Array.isArray(parsed.islanders)) throw new Error('bad file');
-          state = migrateState(parsed);
-          save(); renderAll(); renderCountResults();
-        } catch (err) {
-          alertDialog('Could not open that file', 'That file could not be opened. Please choose a copy you saved from this app.');
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    });
-
-    $('newElection').addEventListener('click', createElection);
-    $('electionList').addEventListener('click', function (e) {
-      var btn = e.target.closest ? e.target.closest('button') : null;
-      if (!btn) return;
-      var id = btn.getAttribute('data-id');
-      var action = btn.getAttribute('data-action');
-      if (action === 'switch') switchElection(id);
-      else if (action === 'rename') renameElection(id);
-      else if (action === 'delete') deleteElection(id);
-    });
-    $('viewResults').addEventListener('click', showResultsPage);
-    $('backToSetup').addEventListener('click', showSetup);
-    $('sidebarViewResults').addEventListener('click', showResultsPage);
-    $('editVotes').addEventListener('click', showVotesPage);
-    $('backToSteps').addEventListener('click', showSetup);
-    document.querySelectorAll('#stepList a').forEach(function (a) {
-      a.addEventListener('click', function () { showSetup(); setNavOpen(false); });
-    });
-
-    /* Mobile navigation drawer: hamburger in the sticky top bar opens
-       the sidebar (Elections panel and step list) as a slide-in
-       drawer. Close it from the close button, the backdrop, a step
-       link, or the Escape key. */
-    var menuToggle = $('menuToggle');
-    var menuClose = $('menuClose');
-    var navBackdrop = $('navBackdrop');
-    var lastNavFocus = null;
-    function setNavOpen(open) {
-      document.body.classList.toggle('nav-open', open);
-      if (menuToggle) menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-      if (menuToggle) menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-      if (navBackdrop) navBackdrop.hidden = !open;
-      /* While the drawer is open the page behind it is inert, so Tab
-         cannot wander off behind the backdrop. Focus moves into the
-         drawer on open and back to where it came from on close. */
-      ['header', 'main', 'footer'].forEach(function (sel) {
-        var el = document.querySelector(sel);
-        if (!el) return;
-        if (open) el.setAttribute('inert', '');
-        else el.removeAttribute('inert');
-      });
-      var sidebar = document.querySelector('.sidebar');
-      if (open) {
-        lastNavFocus = document.activeElement;
-        if (menuClose) menuClose.focus();
-      } else if (lastNavFocus && lastNavFocus.focus && sidebar && sidebar.contains(document.activeElement)) {
-        lastNavFocus.focus();
-        lastNavFocus = null;
-      } else {
-        lastNavFocus = null;
-      }
+  /* Page 1 -> Page 2. The island name is required. */
+  document.getElementById('toIslanders').addEventListener('click', function () {
+    var name = islandNameInput.value.trim();
+    if (!name) {
+      islandNameError.hidden = false;
+      islandNameInput.focus();
+      return;
     }
-    /* Keep Tab inside the open drawer. */
-    document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Tab' || !document.body.classList.contains('nav-open')) return;
-      var sidebar = document.querySelector('.sidebar');
-      if (!sidebar || !sidebar.contains(document.activeElement)) return;
-      var focusables = Array.prototype.slice.call(sidebar.querySelectorAll('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(function (el) {
-        return !el.disabled && el.offsetParent !== null;
-      });
-      if (!focusables.length) return;
-      var first = focusables[0], last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    });
-    if (menuToggle) menuToggle.addEventListener('click', function () {
-      setNavOpen(!document.body.classList.contains('nav-open'));
-    });
-    if (menuClose) menuClose.addEventListener('click', function () { setNavOpen(false); });
-    if (navBackdrop) navBackdrop.addEventListener('click', function () { setNavOpen(false); });
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !document.body.classList.contains('dialog-open')) setNavOpen(false);
-    });
+    islandNameError.hidden = true;
+    state.islandName = name;
+    updateFinishState();
+    goToPage(2);
+  });
+  islandNameInput.addEventListener('input', function () {
+    islandNameError.hidden = true;
+  });
 
-    renderAll();
+  /* The first screen also offers a demo or a saved island, like a
+     login page. "Try a demo election" loads a ready-made island so
+     the election can be counted straight away; "Load saved island
+     data" opens the same file picker as the sidebar Load data. */
+  document.getElementById('tryDemoBtn').addEventListener('click', function () {
+    loadDemo();
+  });
+  document.getElementById('onboardingLoadBtn').addEventListener('click', function () {
+    $('loadDataFile').click();
+  });
+
+  /* Page 2 -> Page 1. */
+  document.getElementById('backToIsland').addEventListener('click', function () {
+    goToPage(1);
+  });
+
+  /* Add an islander to the list. */
+  islanderForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = islanderNameInput.value.trim();
+    var type = islanderPersonalitySelect.value;
+    if (!name || !type) {
+      islanderFormError.textContent = !name ? 'Give the islander a name.' : 'Choose a personality.';
+      islanderFormError.hidden = false;
+      if (!name) islanderNameInput.focus(); else islanderPersonalitySelect.focus();
+      return;
+    }
+    islanderFormError.hidden = true;
+    state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type] });
+    islanderNameInput.value = '';
+    islanderPersonalitySelect.value = '';
+    renderIslanders();
+    updateFinishState();
+    islanderNameInput.focus();
+  });
+  islanderNameInput.addEventListener('input', function () {
+    islanderFormError.hidden = true;
+  });
+  islanderPersonalitySelect.addEventListener('change', function () {
+    islanderFormError.hidden = true;
+  });
+
+  /* Finish: create the first election only when there is at least one
+     islander, then land on the main page. */
+  finishBtn.addEventListener('click', function () {
+    if (state.islanders.length > 0 && state.elections.length === 0) {
+      var firstElection = createElection(DEFAULT_CANDIDATE_COUNT);
+      state.elections.push(firstElection);
+      state.activeElectionId = firstElection.id;
+    }
+    normaliseState();
+    save();
+    showMainPage();
+  });
+
+  /* Boot. */
+  buildPersonalityOptions();
+  initAppearance();
+  var forceOnboarding = new URLSearchParams(window.location.search).has('onboarding');
+  var saved = loadSaved();
+  if (saved) {
+    var initialState = state;
+    try {
+      state = saved;
+      normaliseState();
+      prefillWizard();
+      save();
+    } catch (e) {
+      state = initialState;
+      saved = null;
+      setDataStatus('Saved data could not be loaded: ' + e.message, true);
+    }
   }
-
-  if (typeof document !== 'undefined' && document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else if (typeof document !== 'undefined') init();
+  if (saved && !forceOnboarding) {
+    showMainPage();
+  } else {
+    renderIslanders();
+    updateFinishState();
+    showOnboarding(1);
+  }
 })();

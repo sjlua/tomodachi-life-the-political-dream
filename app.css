@@ -1,8 +1,7 @@
-/* The Political Dream, beta redesign: onboarding stylesheet.
-   A fresh start for the beta, written from scratch and organised by
-   section. Built on Pico CSS (base element styles) and the shared
-   design tokens in ../styles.css (colours, radii, buttons, inputs,
-   the mobile top bar). This file only holds beta-specific styles. */
+/* The Political Dream: onboarding stylesheet.
+   Built on Pico CSS (base element styles) and the shared
+   design tokens in styles.css (colours, radii, buttons, inputs,
+   the mobile top bar). This file holds app-specific styles. */
 
 /* ---------- Tokens: personality family colours ---------- */
 /* The primary colour of each personality family, used to colour-code
@@ -384,7 +383,7 @@ body {
   main, .app-shell { padding-top: 0; }
 }
 
-/* Sidebar buttons use the beta's 12px radius, not the shared pill. */
+/* Sidebar buttons use the app's 12px radius, not the shared pill. */
 .sidebar .btn {
   border: 3px solid var(--line-soft);
   border-radius: 12px;
@@ -1450,7 +1449,7 @@ body {
 
 
 /* ---------- Icons (SVG sprite from the main site) ---------- */
-/* The main site's hand-coded SVG sprite, so the beta uses the same
+/* The hand-coded SVG sprite, so the app uses the same
    iconset instead of Material Symbols. icon-back is a left chevron;
    flip it for right, up and down. */
 .icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; }
