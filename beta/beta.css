@@ -225,10 +225,10 @@
 .resident-list {
   list-style: none;
   padding: 0;
-  margin: 0 0 8px;
+  margin: 0 0 12px;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 8px;
+  gap: 12px;
 }
 .resident-item {
   display: flex;
@@ -512,6 +512,12 @@ body {
   justify-content: space-between;
   margin-bottom: 12px;
 }
+.elections-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.edit-elections-btn[aria-pressed="true"] { background: var(--cream-dark); }
 .elections-title {
   /* Undo the main site's global h2 pill. */
   align-self: auto;
@@ -569,7 +575,23 @@ body {
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 12px;
+  cursor: pointer;
 }
+.election-item:hover { background: var(--cream-dark); }
+.election-item.is-managing { cursor: default; }
+.election-home-name-input {
+  display: block;
+  width: 100%;
+  max-width: 32rem;
+  min-width: 0;
+  height: 38px;
+  margin: 0 0 2px;
+  padding: 2px 8px;
+  font: inherit;
+  font-weight: 700;
+}
+.election-item.is-managing .election-item-actions { flex-wrap: wrap; }
+.election-item.is-managing .election-item-actions .btn { min-height: 40px; height: 40px; padding: 0 12px; }
 .election-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
 .election-item-name { font-weight: 700; overflow-wrap: anywhere; }
 .election-item-sub { color: var(--muted); font-size: 0.9rem; }
@@ -709,7 +731,7 @@ body {
 .page-sub { margin: 0 0 16px; color: var(--muted); }
 
 /* ---------- Resident management: grouped by family ---------- */
-.family-group { margin-bottom: 16px; }
+.family-group { margin-bottom: 12px; }
 .family-header {
   display: flex;
   align-items: center;
@@ -742,24 +764,32 @@ body {
 
 /* Add-resident form, shown when a family plus button is tapped. */
 .resident-add-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
   padding: 16px;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
+.resident-add-form > * { margin-block: 0; }
 .resident-add-form[hidden] { display: none; }
 /* The card being edited hides while its form takes its place. */
 .resident-item.is-editing { display: none; }
 /* When the form sits inside a family group it uses the list's
    spacing, not the page-bottom margin. */
 .family-group .resident-add-form { margin-bottom: 12px; }
-.resident-add-form h3 { margin: 0 0 12px; font-size: 1.15rem; }
+.resident-add-form h3 { margin: 0; font-size: 1.15rem; }
 .form-actions { display: flex; gap: 12px; margin-top: 16px; }
 .form-actions .btn { flex: 1; min-height: var(--input-h); }
+.resident-add-form > .form-actions { margin-top: 0; }
 
 /* ---------- Election management ---------- */
 .election-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
@@ -790,6 +820,7 @@ body {
 .manage-parties-pill:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 .election-card-title { margin: 0 0 12px; font-size: 1.15rem; }
 .election-card .field:last-child { margin-bottom: 0; }
+.election-card > .candidate-segmented + .field-hint { margin-top: 0; }
 
 /* Parties: one card per candidate slot. The card is collapsible
    and starts closed, since four open cards take up a lot of space.
@@ -818,9 +849,15 @@ body {
 .party-card-title { margin: 0; font-size: 1rem; font-weight: 700; text-align: left; }
 .party-card-toggle .icon { width: 24px; height: 24px; }
 .party-card-body { margin-top: 12px; }
+.party-card-body:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.party-card-body > .field { margin: 0; }
 .party-card-body[hidden] { display: none; }
 .party-card .field:last-child { margin-bottom: 0; }
-.party-save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.party-save-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 0; }
 .party-save-actions .btn { margin: 0; }
 .party-save-status { color: var(--muted); font-size: 0.9rem; }
 
@@ -877,6 +914,7 @@ body {
 .count-rounds { margin: 16px 0 0; }
 .count-rounds-title { font-weight: 700; margin: 0 0 8px; }
 .count-round { margin: 0 0 4px; color: var(--muted); font-size: 0.95rem; }
+.election-card > * { margin-block: 0; }
 
 /* Election list: an edit button on elections that have not run. */
 .election-item-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
@@ -1243,7 +1281,7 @@ body {
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   padding: 12px 16px;
-  margin-bottom: 8px;
+  margin-bottom: 12px;
 }
 .party-swatch {
   flex: 0 0 auto;
@@ -1256,6 +1294,12 @@ body {
 .party-item-name { font-weight: 700; }
 .party-item-sub { color: var(--muted); font-size: 0.9rem; }
 .party-item-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+#addPartyBtn {
+  min-height: 48px;
+  height: auto;
+  margin: 12px 0 0;
+  padding: 10px 24px;
+}
 .party-edit-btn {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1288,19 +1332,23 @@ body {
 }
 .party-remove .icon { width: 20px; height: 20px; }
 .party-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
   padding: 16px;
-  margin-top: 16px;
+  margin-top: 12px;
 }
+.party-form > * { margin-block: 0; }
 .party-form[hidden] { display: none; }
 /* The card being edited hides while its form takes its place. */
 .party-item.is-editing { display: none; }
 /* When the form sits inside the party list it uses the list's
    spacing. */
 #partyList .party-form { margin-top: 0; margin-bottom: 12px; }
-.party-form h3 { margin: 0 0 12px; font-size: 1.15rem; }
+.party-form h3 { margin: 0; font-size: 1.15rem; }
 .member-checklist {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1380,6 +1428,38 @@ body {
     max-width: none;
     margin: 0;
     padding: 0;
+  }
+
+  .main-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 12px;
+  }
+  .main-page > .stats-card,
+  .main-page > .elections-section {
+    grid-column: 1 / -1;
+  }
+  .main-page > .stats-card,
+  .main-page > .nav-card,
+  .main-page > .elections-section {
+    margin: 0;
+  }
+
+  #familyGroups,
+  #partyList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+  #familyGroups .family-group,
+  #partyList .party-item {
+    margin: 0;
+  }
+  #partyList .party-form,
+  #partyList > .family-empty {
+    grid-column: 1 / -1;
   }
 
   /* Dock the sidebar to the shell edge instead of presenting it as

@@ -247,9 +247,14 @@
       <section class="elections-section" aria-label="Elections">
         <div class="elections-header">
           <h2 class="elections-title">Elections</h2>
-          <button type="button" id="addElectionBtn" class="add-election-btn" aria-label="Add a new election">
-            <svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>
-          </button>
+          <div class="elections-header-actions">
+            <button type="button" id="editElectionsBtn" class="add-election-btn edit-elections-btn" aria-label="Manage elections" title="Manage elections" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#icon-list"/></svg>
+            </button>
+            <button type="button" id="addElectionBtn" class="add-election-btn" aria-label="Add a new election">
+              <svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>
+            </button>
+          </div>
         </div>
         <p class="election-create-hint" id="electionCreateHint" hidden>Add at least one islander before creating an election.</p>
         <ul id="electionList" class="election-list"></ul>
@@ -310,7 +315,7 @@
       </div>
       <p class="page-sub" id="partyCountSub"></p>
       <div id="partyList"></div>
-      <button type="button" id="addPartyBtn" class="btn btn-secondary">Add a party</button>
+      <button type="button" id="addPartyBtn" class="btn btn-secondary"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-plus"/></svg> Add a party</button>
       <form id="partyForm" class="party-form" hidden>
         <h3 id="partyFormTitle">New party</h3>
         <div class="field">

@@ -47,6 +47,7 @@
   var DEFAULT_CANDIDATE_COUNT = 4;
   var state = { islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
   var editingElectionId = null;
+  var electionEditMode = false;
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
@@ -1337,24 +1338,84 @@
 
   function renderElections() {
     var list = $('electionList');
+    var editButton = $('editElectionsBtn');
+    editButton.setAttribute('aria-pressed', String(electionEditMode));
+    var editButtonLabel = electionEditMode ? 'Done managing elections' : 'Manage elections';
+    editButton.setAttribute('aria-label', editButtonLabel);
+    editButton.title = editButtonLabel;
     list.innerHTML = '';
     var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
     sorted.forEach(function (election) {
       var li = document.createElement('li');
-      li.className = 'election-item';
+      li.className = 'election-item' + (electionEditMode ? ' is-managing' : '');
+      li.addEventListener('click', function (event) {
+        if (electionEditMode || event.target.closest('button, input, form')) return;
+        if (election.winnerName) showResultsPage(election.id);
+        else showElectionPage(election.id);
+      });
       var text = document.createElement('div');
       text.className = 'election-item-text';
-      var name = document.createElement('div');
-      name.className = 'election-item-name';
-      name.textContent = election.name;
+      var nameInput = null;
+      if (electionEditMode) {
+        nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.className = 'election-home-name-input';
+        nameInput.value = election.name;
+        nameInput.maxLength = 60;
+        nameInput.required = true;
+        nameInput.setAttribute('aria-label', 'Rename ' + election.name);
+      } else {
+        var name = document.createElement('div');
+        name.className = 'election-item-name';
+        name.textContent = election.name;
+      }
       var sub = document.createElement('div');
       sub.className = 'election-item-sub';
       sub.textContent = election.candidateCount + ' candidates · ' + formatShortDate(election.createdAt);
-      text.appendChild(name);
+      text.appendChild(electionEditMode ? nameInput : name);
       text.appendChild(sub);
+
       var actions = document.createElement('span');
       actions.className = 'election-item-actions';
-      if (election.winnerName) {
+      if (electionEditMode) {
+        var saveName = document.createElement('button');
+        saveName.type = 'button';
+        saveName.className = 'btn btn-secondary';
+        saveName.appendChild(svgIcon('check', 'icon-small'));
+        saveName.appendChild(document.createTextNode('Save'));
+        function commitElectionName() {
+          var newName = nameInput.value.trim();
+          if (!newName) {
+            nameInput.setCustomValidity('Enter an election name.');
+            nameInput.reportValidity();
+            return;
+          }
+          nameInput.setCustomValidity('');
+          election.name = newName;
+          save();
+          renderElections();
+        }
+        nameInput.addEventListener('input', function () { nameInput.setCustomValidity(''); });
+        nameInput.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            commitElectionName();
+          }
+        });
+        saveName.addEventListener('click', commitElectionName);
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn btn-danger';
+        remove.appendChild(svgIcon('trash', 'icon-small'));
+        remove.appendChild(document.createTextNode('Delete'));
+        remove.addEventListener('click', function () {
+          if (!window.confirm('Delete "' + election.name + '"? This cannot be undone.')) return;
+          deleteElection(election.id);
+          renderMainPage();
+        });
+        actions.appendChild(saveName);
+        actions.appendChild(remove);
+      } else if (election.winnerName) {
         var status = document.createElement('span');
         status.className = 'election-item-status is-winner';
         status.textContent = election.winnerName;
@@ -2867,6 +2928,11 @@
 
   $('manageIslandersCard').addEventListener('click', function () {
     showResidentPage();
+  });
+
+  $('editElectionsBtn').addEventListener('click', function () {
+    electionEditMode = !electionEditMode;
+    renderElections();
   });
 
   /* The plus button opens a small form so the election can be named
