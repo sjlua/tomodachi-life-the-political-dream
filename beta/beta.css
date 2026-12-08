@@ -271,8 +271,15 @@ body {
 
 @media (min-width: 1200px) {
   /* Both columns stretch to the same height, so the main content's
-     background card ends at the sidebar's height. */
-  .app-shell { align-items: stretch; }
+     background card ends at the sidebar's height. The shell uses
+     the wide screen instead of capping at 1320px, and fills the
+     viewport height so the panels are not a small box in empty space. */
+  .app-shell {
+    align-items: stretch;
+    width: calc(100% - 48px);
+    max-width: 1800px;
+    min-height: 100vh;
+  }
 
   main { display: flex; flex-direction: column; }
 
@@ -282,6 +289,7 @@ body {
      so they stand out. */
   .main-page {
     flex: 1;
+    max-width: none;
     background: var(--cream-dark);
     border: 1px solid var(--line-soft);
     border-radius: 24px;
@@ -296,6 +304,7 @@ body {
     border: 1px solid var(--line-soft);
     border-radius: 24px;
     padding: 20px;
+    max-height: none;
   }
 
   /* In dark mode the cream-dark token equals the card colour, so
