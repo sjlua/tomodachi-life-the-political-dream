@@ -732,13 +732,15 @@
     var winInk = inkOn(winColour);
     var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
 
-    /* MNN broadcast: a blue studio masthead, a red breaking banner,
-       and the top story. The winner is the headline, and the lede is
-       written from the real count, not invented. */
+    /* MNN broadcast: a studio masthead, an editorial winner card,
+       then visual summaries of the count. */
+    var broadcastHeader = document.createElement('div');
+    broadcastHeader.className = 'mnn-broadcast-header';
     var masthead = document.createElement('div');
     masthead.className = 'mnn-masthead';
     var bug = document.createElement('div');
     bug.className = 'mnn-bug';
+    bug.appendChild(svgIcon('news', 'mnn-bug-icon'));
     var bugName = document.createElement('span');
     bugName.className = 'mnn-bug-name';
     bugName.textContent = 'Mii News';
@@ -754,21 +756,39 @@
     var clockText = counted ? counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) + ' · ' + counted.toLocaleTimeString('en-AU', { hour: 'numeric', minute: '2-digit' }) : '';
     clock.textContent = clockText;
     masthead.appendChild(clock);
-    content.appendChild(masthead);
+    broadcastHeader.appendChild(masthead);
 
     var breaking = document.createElement('div');
     breaking.className = 'mnn-breaking';
-    breaking.textContent = 'Election result';
-    content.appendChild(breaking);
+    breaking.appendChild(svgIcon('zap', 'icon-small'));
+    breaking.appendChild(document.createTextNode(' Official election result'));
+    broadcastHeader.appendChild(breaking);
+    content.appendChild(broadcastHeader);
 
     /* Top story: the winner as the headline, with a lede built from
        the count and the winning party's slogan. */
     var story = document.createElement('div');
     story.className = 'mnn-story';
+    story.style.setProperty('--winner-colour', winColour);
+    var storyHeading = document.createElement('div');
+    storyHeading.className = 'mnn-story-heading';
+    var winnerMark = document.createElement('span');
+    winnerMark.className = 'mnn-winner-mark';
+    winnerMark.style.background = winColour;
+    winnerMark.appendChild(svgIcon('trophy'));
+    storyHeading.appendChild(winnerMark);
+    var storyHeadingCopy = document.createElement('div');
+    storyHeadingCopy.className = 'mnn-story-heading-copy';
+    var storyKicker = document.createElement('p');
+    storyKicker.className = 'mnn-story-kicker';
+    storyKicker.textContent = 'The result is in';
+    storyHeadingCopy.appendChild(storyKicker);
     var headline = document.createElement('h3');
     headline.className = 'mnn-headline';
     headline.textContent = (winner ? winner.name : election.winnerName) + ' wins ' + election.name;
-    story.appendChild(headline);
+    storyHeadingCopy.appendChild(headline);
+    storyHeading.appendChild(storyHeadingCopy);
+    story.appendChild(storyHeading);
     var standfirst = document.createElement('p');
     standfirst.className = 'mnn-standfirst';
     var winSlot = null;
@@ -804,6 +824,22 @@
     var winPartyName2 = (winSlot && winSlot.name) ? winSlot.name : (savedParty2 ? savedParty2.name : '');
     storyMeta.appendChild(document.createTextNode(' ' + winPartyName2 + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '')));
     story.appendChild(storyMeta);
+    var storyStats = document.createElement('div');
+    storyStats.className = 'mnn-story-stats';
+    [
+      { icon: 'ballot', value: result.formal, label: 'formal votes' },
+      { icon: 'users', value: candidateIds.length, label: candidateIds.length === 1 ? 'candidate' : 'candidates' },
+      { icon: 'list', value: result.rounds.length, label: result.rounds.length === 1 ? 'count round' : 'count rounds' }
+    ].forEach(function (stat) {
+      var statItem = document.createElement('div');
+      statItem.className = 'mnn-story-stat';
+      statItem.appendChild(svgIcon(stat.icon, 'icon-small'));
+      var statText = document.createElement('span');
+      statText.textContent = stat.value + ' ' + stat.label;
+      statItem.appendChild(statText);
+      storyStats.appendChild(statItem);
+    });
+    story.appendChild(storyStats);
     content.appendChild(story);
 
     /* First preferences, as bar cards in the style of a broadcast
@@ -829,7 +865,7 @@
       return null;
     }
     var tableCard = document.createElement('div');
-    tableCard.className = 'results-card';
+    tableCard.className = 'results-card results-first-preferences' + (result.tcp ? '' : ' results-full');
     var tableTitle = document.createElement('h3');
     tableTitle.className = 'results-card-title';
     tableTitle.appendChild(svgIcon('chart', 'icon-small'));
@@ -922,10 +958,10 @@
     /* Two-candidate-preferred bar, when there is a final two. */
     if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
       var tcpCard = document.createElement('div');
-      tcpCard.className = 'results-card';
+      tcpCard.className = 'results-card results-tcp';
       var tcpTitle = document.createElement('h3');
       tcpTitle.className = 'results-card-title';
-      tcpTitle.appendChild(svgIcon('chart', 'icon-small'));
+      tcpTitle.appendChild(svgIcon('vote', 'icon-small'));
       tcpTitle.appendChild(document.createTextNode(' Two-candidate preferred'));
       tcpCard.appendChild(tcpTitle);
       var a = result.tcp.candidates[0];
@@ -958,7 +994,7 @@
 
     /* Round by round: every round of the preferential count. */
     var roundsCard = document.createElement('div');
-    roundsCard.className = 'results-card';
+    roundsCard.className = 'results-card results-rounds';
     var roundsTitle = document.createElement('h3');
     roundsTitle.className = 'results-card-title';
     roundsTitle.appendChild(svgIcon('list', 'icon-small'));
@@ -1016,10 +1052,10 @@
        react to who they backed. The pick is seeded from the election
        so the same broadcast shows the same reactions each time. */
     var reactCard = document.createElement('div');
-    reactCard.className = 'results-card';
+    reactCard.className = 'results-card results-reactions';
     var reactTitle = document.createElement('h3');
     reactTitle.className = 'results-card-title';
-    reactTitle.appendChild(svgIcon('news', 'icon-small'));
+    reactTitle.appendChild(svgIcon('users', 'icon-small'));
     reactTitle.appendChild(document.createTextNode(' Resident reactions'));
     reactCard.appendChild(reactTitle);
     var reactIntro = document.createElement('p');
@@ -1054,7 +1090,12 @@
       } else {
         line = REACTION_LINES.eliminated(cand, fin.round, fin.votes);
       }
-      reactPool.push({ name: cand.name, line: line });
+      reactPool.push({
+        name: cand.name,
+        line: line,
+        icon: fin.outcome === 'won' ? 'trophy' : fin.outcome === 'second' ? 'chart' : 'close',
+        kind: fin.outcome === 'won' ? 'winner' : fin.outcome === 'second' ? 'runner-up' : 'eliminated'
+      });
     });
     state.islanders.forEach(function (voter) {
       if (candidateIds.indexOf(voter.id) !== -1) return;
@@ -1064,7 +1105,12 @@
       var line2 = pick.id === result.winner
         ? REACTION_LINES.backedWinner(voter, pick)
         : REACTION_LINES.votedFirst(voter, pick);
-      reactPool.push({ name: voter.name, line: line2 });
+      reactPool.push({
+        name: voter.name,
+        line: line2,
+        icon: pick.id === result.winner ? 'check' : 'vote',
+        kind: pick.id === result.winner ? 'backed-winner' : 'first-choice'
+      });
     });
     /* Seeded shuffle: the same election always shows the same four
        reactions, but different elections get a different mix. The
@@ -1093,15 +1139,19 @@
     var shown = finalists.concat(rest).slice(0, 4);
     shown.forEach(function (rp) {
       var row = document.createElement('div');
-      row.className = 'mnn-reaction';
+      row.className = 'mnn-reaction mnn-reaction--' + rp.kind;
+      row.appendChild(svgIcon(rp.icon, 'mnn-reaction-icon'));
+      var copy = document.createElement('div');
+      copy.className = 'mnn-reaction-copy';
       var who = document.createElement('p');
       who.className = 'mnn-reaction-name';
       who.textContent = rp.name;
-      row.appendChild(who);
+      copy.appendChild(who);
       var what = document.createElement('p');
       what.className = 'mnn-reaction-text';
       what.textContent = rp.line;
-      row.appendChild(what);
+      copy.appendChild(what);
+      row.appendChild(copy);
       reactList.appendChild(row);
     });
     reactCard.appendChild(reactList);
@@ -1110,33 +1160,45 @@
     /* Signoff, as the broadcast closes. */
     var signoff = document.createElement('p');
     signoff.className = 'mnn-signoff';
-    signoff.textContent = 'Thanks for watching! This has been Mii News.';
+    signoff.appendChild(svgIcon('news', 'icon-small'));
+    signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News.'));
     content.appendChild(signoff);
 
     /* Vote breakdown: minimised by default. Expand it to see and
        change each voter's ranking, then rerun the count. */
     var votesCard = document.createElement('div');
-    votesCard.className = 'results-card';
+    votesCard.className = 'results-card results-votes';
     var votesToggle = document.createElement('button');
     votesToggle.type = 'button';
     votesToggle.className = 'results-votes-toggle';
+    votesToggle.setAttribute('aria-expanded', 'false');
+    votesToggle.setAttribute('aria-controls', 'resultsVotesBody');
     var votesToggleText = document.createElement('span');
     votesToggleText.appendChild(svgIcon('ballot', 'icon-small'));
-    votesToggleText.appendChild(document.createTextNode(' Vote breakdown'));
+    var votesToggleLabel = document.createElement('span');
+    votesToggleLabel.textContent = 'Vote breakdown';
+    votesToggleText.appendChild(votesToggleLabel);
+    var votesTotal = document.createElement('span');
+    votesTotal.className = 'results-votes-total';
+    votesTotal.textContent = state.islanders.length + (state.islanders.length === 1 ? ' resident' : ' residents');
+    votesToggleText.appendChild(votesTotal);
     var votesToggleIcon = svgIcon('back', 'icon-down');
     votesToggle.appendChild(votesToggleText);
     votesToggle.appendChild(votesToggleIcon);
     votesCard.appendChild(votesToggle);
     var votesBody = document.createElement('div');
     votesBody.className = 'results-votes-body';
+    votesBody.id = 'resultsVotesBody';
     votesBody.hidden = true;
     votesToggle.addEventListener('click', function () {
       votesBody.hidden = !votesBody.hidden;
+      votesToggle.setAttribute('aria-expanded', votesBody.hidden ? 'false' : 'true');
       votesToggleIcon.setAttribute('class', 'icon ' + (votesBody.hidden ? 'icon-down' : 'icon-up'));
     });
     var votesHint = document.createElement('p');
-    votesHint.className = 'page-sub';
-    votesHint.textContent = 'Change a ranking, then rerun the count to update this result.';
+    votesHint.className = 'results-votes-hint';
+    votesHint.appendChild(svgIcon('info', 'icon-small'));
+    votesHint.appendChild(document.createTextNode(' Change a ranking, then rerun the count to update this result.'));
     votesBody.appendChild(votesHint);
     var manual = document.createElement('div');
     manual.className = 'results-votes-list';
@@ -1187,7 +1249,8 @@
     var rerunBtn = document.createElement('button');
     rerunBtn.type = 'button';
     rerunBtn.className = 'btn btn-primary';
-    rerunBtn.textContent = 'Rerun the count';
+    rerunBtn.appendChild(svgIcon('reset', 'icon-small'));
+    rerunBtn.appendChild(document.createTextNode(' Rerun the count'));
     rerunBtn.addEventListener('click', function () { rerunResultsCount(); });
     votesBody.appendChild(rerunBtn);
     if (resultsTieNote) {
@@ -1207,7 +1270,8 @@
     var delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn-danger';
-    delBtn.textContent = 'Delete election';
+    delBtn.appendChild(svgIcon('trash', 'icon-small'));
+    delBtn.appendChild(document.createTextNode(' Delete election'));
     var delConfirm = document.createElement('div');
     delConfirm.className = 'delete-confirm';
     delConfirm.hidden = true;
@@ -1223,7 +1287,8 @@
     var delConfirmBtn = document.createElement('button');
     delConfirmBtn.type = 'button';
     delConfirmBtn.className = 'btn btn-danger';
-    delConfirmBtn.textContent = 'Delete';
+    delConfirmBtn.appendChild(svgIcon('trash', 'icon-small'));
+    delConfirmBtn.appendChild(document.createTextNode(' Delete'));
     delActions.appendChild(delCancel);
     delActions.appendChild(delConfirmBtn);
     delConfirm.appendChild(delActions);
