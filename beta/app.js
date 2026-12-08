@@ -1181,25 +1181,44 @@
       var cb = result.tcp.counts[b] || 0;
       var total = ca + cb;
       var pa = total > 0 ? (ca / total * 100) : 50;
+      var slotA = (election.parties || []).filter(function (p) { return p.leaderId === a; })[0] || null;
+      var slotB = (election.parties || []).filter(function (p) { return p.leaderId === b; })[0] || null;
       var bar = document.createElement('div');
       bar.className = 'tcp-bar';
       var segA = document.createElement('div');
       segA.className = 'tcp-seg';
       segA.style.width = pa + '%';
-      segA.style.background = partyColour((election.parties || []).filter(function (p) { return p.leaderId === a; })[0] || null);
+      segA.style.background = partyColour(slotA);
       bar.appendChild(segA);
       var segB = document.createElement('div');
       segB.className = 'tcp-seg';
       segB.style.width = (100 - pa) + '%';
-      segB.style.background = partyColour((election.parties || []).filter(function (p) { return p.leaderId === b; })[0] || null);
+      segB.style.background = partyColour(slotB);
       bar.appendChild(segB);
       tcpCard.appendChild(bar);
-      var tcpLabel = document.createElement('p');
-      tcpLabel.className = 'tcp-label';
       var candA = islanderById(a);
       var candB = islanderById(b);
-      tcpLabel.textContent = (candA ? candA.name : a) + ' ' + ca + ' (' + pa.toFixed(1) + '%) · ' + (candB ? candB.name : b) + ' ' + cb + ' (' + (100 - pa).toFixed(1) + '%)';
-      tcpCard.appendChild(tcpLabel);
+      var tcpCandidates = document.createElement('div');
+      tcpCandidates.className = 'tcp-candidates';
+      [
+        { person: candA, id: a, votes: ca, share: pa, party: slotA },
+        { person: candB, id: b, votes: cb, share: 100 - pa, party: slotB }
+      ].forEach(function (candidate) {
+        var candidateLabel = document.createElement('div');
+        candidateLabel.className = 'tcp-candidate';
+        if (candidate.person) candidateLabel.appendChild(createTemplateAvatar(candidate.person, 'small', partyColour(candidate.party)));
+        var candidateCopy = document.createElement('div');
+        candidateCopy.className = 'tcp-candidate-copy';
+        var candidateName = document.createElement('strong');
+        candidateName.textContent = candidate.person ? candidate.person.name : candidate.id;
+        var candidateVotes = document.createElement('span');
+        candidateVotes.textContent = candidate.votes + ' votes · ' + candidate.share.toFixed(1) + '%';
+        candidateCopy.appendChild(candidateName);
+        candidateCopy.appendChild(candidateVotes);
+        candidateLabel.appendChild(candidateCopy);
+        tcpCandidates.appendChild(candidateLabel);
+      });
+      tcpCard.appendChild(tcpCandidates);
       content.appendChild(tcpCard);
     }
 
@@ -2339,7 +2358,11 @@
       } else if (party.name) {
         title += ' · ' + party.name;
       }
-      toggleTitle.textContent = title;
+      if (leader) toggleTitle.appendChild(createTemplateAvatar(leader, 'small', partyColour(party)));
+      var titleText = document.createElement('span');
+      titleText.className = 'party-card-title-text';
+      titleText.textContent = title;
+      toggleTitle.appendChild(titleText);
       toggle.appendChild(toggleTitle);
       var chevron = svgIcon('back', isOpen ? 'icon-up' : 'icon-down');
       toggle.appendChild(chevron);

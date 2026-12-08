@@ -877,8 +877,9 @@ body {
   font: inherit;
   cursor: pointer;
 }
-.party-card-title { margin: 0; font-size: 1rem; font-weight: 700; text-align: left; }
-.party-card-toggle .icon { width: 24px; height: 24px; }
+.party-card-title { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; margin: 0; font-size: 1rem; font-weight: 700; text-align: left; }
+.party-card-title-text { min-width: 0; overflow-wrap: anywhere; }
+.party-card-toggle .icon { flex: 0 0 24px; width: 24px; height: 24px; }
 .party-card-body { margin-top: 12px; }
 .party-card-body:not([hidden]) {
   display: flex;
@@ -1447,7 +1448,13 @@ body {
   border: 1px solid var(--line-soft);
 }
 .tcp-seg { height: 100%; }
-.tcp-label { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; }
+.tcp-candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.tcp-candidate { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tcp-candidate .template-avatar { width: 38px; height: 38px; }
+.tcp-candidate-copy { display: flex; flex-direction: column; min-width: 0; font-size: 0.85rem; }
+.tcp-candidate-copy strong,
+.tcp-candidate-copy span { overflow-wrap: anywhere; }
+.tcp-candidate-copy span { color: var(--muted); }
 .results-votes-toggle {
   display: flex;
   align-items: center;
