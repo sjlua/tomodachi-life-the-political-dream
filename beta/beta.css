@@ -233,7 +233,11 @@
    the sidebar becomes the slide-in drawer. */
 /* Background stretches to fit the whole screen, instead of the
    shared 260px fade. The body is at least the viewport tall, so the
-   gradient runs top to bottom of the screen. */
+   gradient runs top to bottom of the screen. The html element gets
+   the same gradient: the shell card's top margin collapses through
+   the body, so the strip above it sits outside the body and would
+   otherwise show html's white background as a white bar. */
+html { background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 100%); }
 body {
   min-height: 100vh;
   background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 100%);
