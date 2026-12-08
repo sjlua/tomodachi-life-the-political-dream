@@ -617,7 +617,10 @@
       tr.appendChild(pctTd);
       table.appendChild(tr);
     });
-    tableCard.appendChild(table);
+    var tableWrap = document.createElement('div');
+    tableWrap.className = 'results-table-wrap';
+    tableWrap.appendChild(table);
+    tableCard.appendChild(tableWrap);
     content.appendChild(tableCard);
 
     /* Two-candidate-preferred bar, when there is a final two. */
@@ -697,7 +700,10 @@
       tr.appendChild(ed);
       roundsTable.appendChild(tr);
     });
-    roundsCard.appendChild(roundsTable);
+    var roundsWrap = document.createElement('div');
+    roundsWrap.className = 'results-table-wrap';
+    roundsWrap.appendChild(roundsTable);
+    roundsCard.appendChild(roundsWrap);
     (result.notes || []).forEach(function (note) {
       var n = document.createElement('p');
       n.className = 'count-detail';
