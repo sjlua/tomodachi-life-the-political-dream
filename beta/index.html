@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=30">
+  <link rel="stylesheet" href="beta.css?v=31">
 </head>
 <body>
 <div class="mobile-topbar">
@@ -160,11 +160,12 @@
             <span class="stat-label">First used</span>
           </div>
         </div>
-        <div id="leaderCard" class="leader-card" hidden>
-          <p class="leader-label">Current leader</p>
-          <p class="leader-name" id="leaderName"></p>
-          <p class="leader-detail" id="leaderDetail"></p>
-        </div>
+        <button type="button" id="leaderCard" class="leader-card" hidden>
+          <span class="leader-badge" aria-hidden="true">MNN</span>
+          <span class="leader-label">Current leader</span>
+          <span class="leader-name" id="leaderName"></span>
+          <span class="leader-detail" id="leaderDetail"></span>
+        </button>
       </div>
 
       <button type="button" id="manageIslandersCard" class="nav-card">
@@ -398,6 +399,6 @@
     </section>
   </main>
 </div>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
