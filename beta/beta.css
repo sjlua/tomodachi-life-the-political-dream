@@ -26,6 +26,14 @@
      shared light-green cream tokens. */
   --cream: #ffffff;
   --cream-dark: #ececec;
+  /* No green outlines: the border tokens are neutral greys, and the
+     main surfaces use a solid dark shadow ring instead of a border,
+     like the white outline around the Tomodachi personality pills
+     but in black/grey. */
+  --line-soft: #d4d4d4;
+  --line-input: #c8c8c8;
+  --solid-ring: 0 0 0 2px rgba(0, 0, 0, 0.12);
+  --solid-ring-strong: 0 0 0 2px rgba(0, 0, 0, 0.15);
 }
 :root[data-theme="dark"] {
   --family-confident: #8ab4f8;
@@ -34,6 +42,9 @@
   --family-reserved: #5fd6a0;
   --green-ink: #8fd694;
   --row-grey: #2b2b2b;
+  /* In dark mode the solid ring is light, so it reads on dark cards. */
+  --solid-ring: 0 0 0 2px rgba(255, 255, 255, 0.18);
+  --solid-ring-strong: 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
 
 /* ---------- Top bar icon ---------- */
@@ -249,14 +260,19 @@
    a two-column grid on desktop; on mobile it is a plain block and
    the sidebar becomes the slide-in drawer. */
 /* Background stretches to fit the whole screen. It is a flat white,
-   not green: the green is kept for accents only. The html element
-   gets the same flat colour: the shell card's top margin collapses
-   through the body, so the strip above it sits outside the body
-   and would otherwise show html's background as a bar. */
+   with a very soft green glow near the top, much less prominent and
+   softer than the earlier glow: a large, diffused circle at low
+   opacity, like the neon abstract background but barely there. The
+   html element gets the same flat colour: the shell card's top
+   margin collapses through the body, so the strip above it sits
+   outside the body and would otherwise show html's background as
+   a bar. */
 html { background: var(--cream); }
 body {
   min-height: 100vh;
-  background: var(--cream);
+  background:
+    radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
+    var(--cream);
 }
 
 /* Text version of the logo at the top of the sidebar: the small
@@ -1067,10 +1083,13 @@ body {
     min-height: calc(100vh - 48px);
     margin: 24px auto;
     padding: 20px;
-    /* Flat light grey panel, no green glow: the green is kept for
-       accents only. */
-    background: var(--cream-dark);
-    border: 1px solid var(--line-soft);
+    /* Flat light grey panel with the same soft green glow layered
+       over it, so it stays visible inside the panel. */
+    background:
+      radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
+      var(--cream-dark);
+    border: 0;
+    box-shadow: var(--solid-ring);
     border-radius: 24px;
   }
 
@@ -1099,8 +1118,49 @@ body {
   .sidebar { max-height: none; }
 
   /* In dark mode the cream-dark token equals the card colour, so
-     use the darker cream for the shell instead. Flat, no glow. */
+     use the darker cream for the shell instead. Flat, with the same
+     soft glow. */
   :root[data-theme="dark"] .app-shell {
-    background: var(--cream);
+    background:
+      radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
+      var(--cream);
+    border: 0;
+    box-shadow: var(--solid-ring);
   }
+}
+
+/* ---------- Solid shadows, not green outlines ---------- */
+/* The main surfaces drop their border and take a solid dark ring
+   shadow instead, like the white outline around the Tomodachi
+   personality pills but in black/grey. This rule sits at the end
+   of the file so it wins over the individual card border rules
+   above it. The focus ring still overrides it on :focus-visible. */
+.stats-card,
+.nav-card,
+.election-card,
+.party-card,
+.results-card,
+.voter-card,
+.mnn-story,
+.mnn-reaction,
+.leader-card,
+.party-item,
+.party-form,
+.resident-add-form,
+.new-election-form,
+.family-group,
+.resident-card {
+  border: 0;
+  box-shadow: var(--solid-ring);
+}
+/* Form fields: the green border is replaced by the same solid ring.
+   The shared rule uses a long :not() chain, so this matches it to
+   win on equal specificity by coming later. Focus still shows the
+   green border and ring, since :focus-visible is more specific. */
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),
+select,
+textarea,
+.colour-field {
+  border-color: transparent;
+  box-shadow: var(--solid-ring-strong);
 }
