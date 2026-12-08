@@ -590,6 +590,11 @@ body {
   margin-bottom: 24px;
 }
 .resident-add-form[hidden] { display: none; }
+/* The card being edited hides while its form takes its place. */
+.resident-item.is-editing { display: none; }
+/* When the form sits inside a family group it uses the list's
+   spacing, not the page-bottom margin. */
+.family-group .resident-add-form { margin-bottom: 12px; }
 .resident-add-form h3 { margin: 0 0 12px; font-size: 1.15rem; }
 .form-actions { display: flex; gap: 12px; margin-top: 16px; }
 .form-actions .btn { flex: 1; min-height: var(--input-h); }
@@ -861,6 +866,11 @@ body {
   margin-top: 16px;
 }
 .party-form[hidden] { display: none; }
+/* The card being edited hides while its form takes its place. */
+.party-item.is-editing { display: none; }
+/* When the form sits inside the party list it uses the list's
+   spacing. */
+#partyList .party-form { margin-top: 0; margin-bottom: 12px; }
 .party-form h3 { margin: 0 0 12px; font-size: 1.15rem; }
 .member-checklist {
   display: grid;
