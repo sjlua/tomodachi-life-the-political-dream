@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=61">
+  <link rel="stylesheet" href="beta.css?v=72">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -230,6 +230,7 @@
           <span class="nav-card-title">Manage islanders</span>
           <span class="nav-card-sub" id="manageIslandersSub"></span>
         </span>
+        <span id="manageIslandersAvatars" class="resident-avatar-stack" aria-hidden="true"></span>
         <svg class="icon icon-flip" aria-hidden="true"><use href="#icon-back"/></svg>
       </button>
 
@@ -239,6 +240,7 @@
           <span class="nav-card-title">Manage parties</span>
           <span class="nav-card-sub" id="managePartiesSub"></span>
         </span>
+        <span id="managePartiesLogos" class="party-logo-stack" aria-hidden="true"></span>
         <svg class="icon icon-flip" aria-hidden="true"><use href="#icon-back"/></svg>
       </button>
 
@@ -315,35 +317,48 @@
       <button type="button" id="addPartyBtn" class="btn btn-secondary"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-plus"/></svg> Add a party</button>
       <form id="partyForm" class="party-form" hidden>
         <h3 id="partyFormTitle">New party</h3>
-        <div class="field">
+        <div class="field party-name-field">
           <label for="partyName">Party name</label>
           <input type="text" id="partyName" maxlength="60" autocomplete="off">
         </div>
-        <div class="field">
+        <div class="field party-colour-field">
           <label for="partyColour">Colour</label>
           <div class="colour-field">
             <input type="color" id="partyColour" class="colour-swatch" value="#0f766e" aria-label="Party colour">
             <span class="colour-value" id="partyColourValue">#0f766e</span>
           </div>
         </div>
-        <div class="field">
+        <div class="field party-logo-field">
+          <label for="partyLogoPreview">Party logo</label>
+          <button type="button" id="partyLogoPreview" class="party-logo-preview" aria-label="Choose party logo" aria-haspopup="dialog" aria-controls="partyLogoDialog"></button>
+          <p class="field-hint">Choose a layout and symbol; the party colour is used automatically.</p>
+        </div>
+        <div class="field party-leader-field">
           <label for="partyLeader">Leader</label>
           <select id="partyLeader"></select>
         </div>
-        <div class="field">
+        <div class="field party-slogan-field">
           <label for="partySlogan">Slogan</label>
           <input type="text" id="partySlogan" maxlength="80" autocomplete="off">
         </div>
-        <div class="field">
+        <div class="field party-policy-field">
           <label for="partyPolicy">Key policy</label>
           <input type="text" id="partyPolicy" maxlength="80" autocomplete="off">
         </div>
-        <fieldset class="field">
+        <fieldset class="field party-members-field">
           <legend>Members</legend>
-          <p class="field-hint">The leader is always a member. Members always put their own party first when it runs in an election.</p>
-          <div id="partyMembers" class="member-checklist"></div>
+          <details id="partyMemberSelection" class="party-member-selection">
+            <summary id="partyMemberSummary">
+              <span>Choose residents</span>
+              <svg class="icon icon-down party-member-selection-icon" aria-hidden="true"><use href="#icon-back"/></svg>
+            </summary>
+            <div class="party-member-selection-content">
+              <p class="field-hint">The leader is always a member. Members always put their own party first when it runs in an election.</p>
+              <div id="partyMembers" class="member-checklist"></div>
+            </div>
+          </details>
         </fieldset>
-        <fieldset class="field">
+        <fieldset class="field party-swing-field">
           <legend>Swing</legend>
           <p class="field-hint">How this party leans towards the other parties in further preferences. This nudges generated votes, it does not guarantee them.</p>
           <div id="partySwing" class="swing-list"></div>
@@ -487,18 +502,30 @@
     </section>
   </main>
 </div>
-  <dialog id="islandFlagDialog" class="island-flag-dialog" aria-labelledby="islandFlagDialogTitle">
-    <div class="island-flag-dialog-content">
-      <div class="island-flag-dialog-header">
+  <dialog id="islandFlagDialog" class="art-picker-dialog" aria-labelledby="islandFlagDialogTitle">
+    <div class="art-picker-dialog-content">
+      <div class="art-picker-dialog-header">
         <div>
           <h2 id="islandFlagDialogTitle">Choose an island flag</h2>
-          <p>Select one of the 20 designs for your island.</p>
+          <p>Select one of the 30 designs for your island.</p>
         </div>
-        <button type="button" id="closeIslandFlagDialog" class="island-flag-dialog-close" aria-label="Close flag picker">×</button>
+        <button type="button" id="closeIslandFlagDialog" class="art-picker-dialog-close" aria-label="Close flag picker">×</button>
       </div>
       <div id="islandFlagOptions" class="island-flag-options" role="group" aria-label="Available island flags"></div>
     </div>
   </dialog>
-<script src="app.js?v=31"></script>
+  <dialog id="partyLogoDialog" class="art-picker-dialog" aria-labelledby="partyLogoDialogTitle">
+    <div class="art-picker-dialog-content">
+      <div class="art-picker-dialog-header">
+        <div>
+          <h2 id="partyLogoDialogTitle">Choose a party emblem</h2>
+          <p>Pick a simple flag layout and emblem for this party.</p>
+        </div>
+        <button type="button" id="closePartyLogoDialog" class="art-picker-dialog-close" aria-label="Close party logo picker">×</button>
+      </div>
+      <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
+    </div>
+  </dialog>
+<script src="app.js?v=43"></script>
 </body>
 </html>

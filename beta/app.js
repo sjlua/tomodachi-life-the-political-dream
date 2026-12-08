@@ -46,7 +46,8 @@
 
   var DEFAULT_CANDIDATE_COUNT = 4;
   var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null, islandFlagId: null };
-  var islandFlagSvgCounter = 0;
+  var generatedSvgCounter = 0;
+  var editingPartyLogoId = 0;
   var editingElectionId = null;
   var electionEditMode = false;
   var editingPartyId = null;
@@ -235,7 +236,7 @@
       ['#006d77', '#83c5be', '#edf6f9'],
       ['#354f52', '#cad2c5', '#f6bd60']
     ];
-    var index = Number.isInteger(flagIndex) && flagIndex >= 0 && flagIndex < 20 ? flagIndex : 0;
+    var index = Number.isInteger(flagIndex) && flagIndex >= 0 && flagIndex < 30 ? flagIndex : 0;
     function makeElement(tag, attributes, parent) {
       var element = document.createElementNS(ns, tag);
       Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
@@ -244,7 +245,7 @@
     }
     var palette = palettes[Math.floor(index / 6) % palettes.length];
     var design = index % 6;
-    var clipId = 'island-flag-clip-' + (++islandFlagSvgCounter);
+    var clipId = 'island-flag-clip-' + (++generatedSvgCounter);
     var svg = makeElement('svg', { viewBox: '0 0 96 64', focusable: 'false', 'aria-hidden': 'true' });
     var defs = makeElement('defs', {}, svg);
     var clip = makeElement('clipPath', { id: clipId }, defs);
@@ -286,16 +287,116 @@
     return svg;
   }
 
+  function defaultPartyLogoId(partyId) {
+    var value = String(partyId || 'party');
+    var hash = 2166136261;
+    for (var i = 0; i < value.length; i++) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) % 30;
+  }
+
+  function createPartyLogo(colour, logoIndex, size) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var base = /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
+    var ink = inkOn(base);
+    var index = Number.isInteger(logoIndex) && logoIndex >= 0 && logoIndex < 30 ? logoIndex : 0;
+    var pattern = index % 5;
+    var emblem = Math.floor(index / 5);
+    function makeElement(tag, attributes, parent) {
+      var element = document.createElementNS(ns, tag);
+      Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+      if (parent) parent.appendChild(element);
+      return element;
+    }
+    var svg = makeElement('svg', {
+      viewBox: '0 0 64 64',
+      focusable: 'false',
+      'aria-hidden': 'true',
+      'class': 'party-logo' + (size ? ' party-logo-size-' + size : '')
+    });
+    var clipId = 'party-logo-clip-' + (++generatedSvgCounter);
+    var defs = makeElement('defs', {}, svg);
+    var clip = makeElement('clipPath', { id: clipId }, defs);
+    makeElement('rect', { x: 2, y: 2, width: 60, height: 60, rx: 12 }, clip);
+    var field = makeElement('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    makeElement('rect', { x: 2, y: 2, width: 60, height: 60, rx: 12, fill: base }, field);
+
+    if (pattern === 1) {
+      makeElement('rect', { x: 2, y: 33, width: 60, height: 29, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 2) {
+      makeElement('rect', { x: 33, y: 2, width: 29, height: 60, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 3) {
+      makeElement('path', { d: 'M2 2H62L2 62Z', fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 4) {
+      makeElement('rect', { x: 25, y: 2, width: 14, height: 60, fill: ink, 'fill-opacity': 0.18 }, field);
+    }
+
+    if (emblem === 0) {
+      makeElement('path', { d: 'M32 14 36.5 26 49 26.5 39.5 34 43 46 32 39 21 46 24.5 34 15 26.5 27.5 26Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 1) {
+      makeElement('path', { d: 'M32 12 49 19V31C49 40 42 47 32 52 22 47 15 40 15 31V19Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 2) {
+      makeElement('path', { d: 'M32 13V18M32 46V51M13 32H18M46 32H51M18.5 18.5 22 22M42 42 45.5 45.5M45.5 18.5 42 22M22 42 18.5 45.5', fill: 'none', stroke: ink, 'stroke-width': 4, 'stroke-linecap': 'round' }, field);
+      makeElement('circle', { cx: 32, cy: 32, r: 10, fill: ink }, field);
+    } else if (emblem === 3) {
+      makeElement('path', { d: 'M17 43C17 28 29 18 48 17 47 36 37 48 22 48Z', fill: ink }, field);
+      makeElement('path', { d: 'M21 45 40 26', fill: 'none', stroke: base, 'stroke-width': 2.5, 'stroke-linecap': 'round' }, field);
+    } else if (emblem === 4) {
+      makeElement('path', { d: 'M32 13C22 13 16 21 16 30 16 37 19 41 23 43V49H41V43C45 41 48 37 48 30 48 21 42 13 32 13Z', fill: ink }, field);
+      makeElement('circle', { cx: 26, cy: 30, r: 4, fill: base }, field);
+      makeElement('circle', { cx: 38, cy: 30, r: 4, fill: base }, field);
+      makeElement('path', { d: 'M32 34 28 39H36Z', fill: base }, field);
+    } else {
+      makeElement('path', { d: 'M27 14H37V27H50V37H37V50H27V37H14V27H27Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    }
+    makeElement('rect', { x: 2, y: 2, width: 60, height: 60, rx: 12, fill: 'none', stroke: ink, 'stroke-opacity': 0.36, 'stroke-width': 2 }, svg);
+    return svg;
+  }
+
+  function renderPartyLogoPreview() {
+    var preview = $('partyLogoPreview');
+    while (preview.firstChild) preview.removeChild(preview.firstChild);
+    preview.appendChild(createPartyLogo($('partyColour').value, editingPartyLogoId, 'preview'));
+  }
+
+  function renderPartyLogoOptions() {
+    var options = $('partyLogoOptions');
+    while (options.firstChild) options.removeChild(options.firstChild);
+    var selectedIndex = editingPartyLogoId;
+    var colour = $('partyColour').value;
+    var emblemNames = ['Star', 'Shield', 'Sun', 'Leaf', 'Skull', 'Cross'];
+    Array.from({ length: 30 }, function (_, index) { return index; }).forEach(function (logoIndex) {
+      var option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'party-logo-option';
+      option.setAttribute('aria-label', 'Party emblem ' + (logoIndex + 1) + ', ' + emblemNames[Math.floor(logoIndex / 5)]);
+      option.setAttribute('aria-pressed', String(logoIndex === selectedIndex));
+      option.appendChild(createPartyLogo(colour, logoIndex, 'option'));
+      var label = document.createElement('span');
+      label.className = 'party-logo-option-label';
+      label.textContent = 'Emblem ' + (logoIndex + 1);
+      option.appendChild(label);
+      option.addEventListener('click', function () {
+        editingPartyLogoId = logoIndex;
+        renderPartyLogoPreview();
+        $('partyLogoDialog').close();
+      });
+      options.appendChild(option);
+    });
+  }
+
   function getIslandFlagIndex() {
-    if (Number.isInteger(state.islandFlagId) && state.islandFlagId >= 0 && state.islandFlagId < 20) return state.islandFlagId;
-    return (Number(state.createdAt) >>> 0) % 20;
+    if (Number.isInteger(state.islandFlagId) && state.islandFlagId >= 0 && state.islandFlagId < 30) return state.islandFlagId;
+    return (Number(state.createdAt) >>> 0) % 30;
   }
 
   function renderIslandFlagOptions() {
     var options = $('islandFlagOptions');
     while (options.firstChild) options.removeChild(options.firstChild);
     var selectedIndex = getIslandFlagIndex();
-    Array.from({ length: 20 }, function (_, index) { return index; }).forEach(function (flagIndex) {
+    Array.from({ length: 30 }, function (_, index) { return index; }).forEach(function (flagIndex) {
       var option = document.createElement('button');
       option.type = 'button';
       option.className = 'island-flag-option';
@@ -421,7 +522,7 @@
   function createElection(candidateCount, name) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
-      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
+      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: i % 30 });
     }
     return {
       id: uid('e'),
@@ -468,7 +569,7 @@
     ];
     var election = createElection(4, 'Demo Election');
     election.parties = demoParties.map(function (p) {
-      return { partyId: p.id, name: p.name, leaderId: p.leaderId, slogan: p.slogan, policy: p.policy, memberIds: [], colour: p.colour };
+      return { partyId: p.id, name: p.name, leaderId: p.leaderId, slogan: p.slogan, policy: p.policy, memberIds: [], colour: p.colour, logoId: defaultPartyLogoId(p.id) };
     });
     state = {
       islandName: 'Demo Island',
@@ -511,7 +612,7 @@
     state.formatVersion = 1;
     if (typeof state.islandName !== 'string') state.islandName = '';
     if (typeof state.createdAt !== 'number' || !isFinite(state.createdAt) || state.createdAt <= 0) state.createdAt = Date.now();
-    if (!Number.isInteger(state.islandFlagId) || state.islandFlagId < 0 || state.islandFlagId >= 20) state.islandFlagId = null;
+    if (!Number.isInteger(state.islandFlagId) || state.islandFlagId < 0 || state.islandFlagId >= 30) state.islandFlagId = null;
     if (typeof state.activeElectionId !== 'string') state.activeElectionId = null;
     ensureArray(state, 'islanders', 'Islanders');
     ensureArray(state, 'parties', 'Parties');
@@ -554,6 +655,7 @@
       if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
       if (!isRecord(party.swing)) party.swing = {};
       if (!validColour(party.colour)) party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+      if (!Number.isInteger(party.logoId) || party.logoId < 0 || party.logoId >= 30) party.logoId = defaultPartyLogoId(party.id);
     });
 
     state.parties.forEach(function (party) {
@@ -579,7 +681,7 @@
       if (typeof election.voteMode !== 'string' || (election.voteMode !== 'manual' && election.voteMode !== 'auto')) election.voteMode = 'auto';
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', swing: {} });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30, swing: {} });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -618,6 +720,9 @@
         slot.swing = slotSwing;
         var linked = slot.partyId ? partyById(slot.partyId) : null;
         if (!validColour(slot.colour)) slot.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+        if (!Number.isInteger(slot.logoId) || slot.logoId < 0 || slot.logoId >= 30) {
+          slot.logoId = linked ? linked.logoId : defaultPartyLogoId(election.id + '-' + index);
+        }
         if (typeof slot.isDraft !== 'boolean') {
           slot.isDraft = !slot.partyId && !!(slot.name || slot.leaderId || slot.slogan || slot.policy || slot.memberIds.length);
         }
@@ -1691,6 +1796,30 @@
     $('statsElectionsLabel').textContent = state.elections.length === 1 ? 'Election' : 'Elections';
     $('statsFirstUsed').textContent = state.createdAt ? formatMonthYear(state.createdAt) : '-';
     $('manageIslandersSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
+    var residentAvatarStack = $('manageIslandersAvatars');
+    while (residentAvatarStack.firstChild) residentAvatarStack.removeChild(residentAvatarStack.firstChild);
+    residentAvatarStack.hidden = state.islanders.length === 0;
+    state.islanders.slice(0, 3).forEach(function (islander) {
+      residentAvatarStack.appendChild(createTemplateAvatar(islander, 'small'));
+    });
+    if (state.islanders.length > 3) {
+      var overflow = document.createElement('span');
+      overflow.className = 'resident-avatar-overflow';
+      overflow.textContent = '+' + (state.islanders.length - 3);
+      residentAvatarStack.appendChild(overflow);
+    }
+    var partyLogoStack = $('managePartiesLogos');
+    while (partyLogoStack.firstChild) partyLogoStack.removeChild(partyLogoStack.firstChild);
+    partyLogoStack.hidden = state.parties.length === 0;
+    state.parties.slice(0, 3).forEach(function (party) {
+      partyLogoStack.appendChild(createPartyLogo(partyColour(party), party.logoId, 'nav'));
+    });
+    if (state.parties.length > 3) {
+      var partyOverflow = document.createElement('span');
+      partyOverflow.className = 'party-logo-overflow';
+      partyOverflow.textContent = '+' + (state.parties.length - 3);
+      partyLogoStack.appendChild(partyOverflow);
+    }
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var canCreateElection = state.islanders.length > 0;
     $('addElectionBtn').disabled = !canCreateElection;
@@ -2115,11 +2244,7 @@
       var item = document.createElement('div');
       item.className = 'party-item';
       item.setAttribute('data-party-id', party.id);
-      var swatch = document.createElement('span');
-      swatch.className = 'party-swatch';
-      swatch.style.background = partyColour(party);
-      swatch.setAttribute('aria-hidden', 'true');
-      item.appendChild(swatch);
+      item.appendChild(createPartyLogo(partyColour(party), party.logoId, 'list'));
       var text = document.createElement('div');
       text.className = 'party-item-text';
       var name = document.createElement('div');
@@ -2213,14 +2338,25 @@
     );
   }
 
+  function updatePartyMemberSummary() {
+    var boxes = Array.prototype.slice.call(document.querySelectorAll('#partyMembers input[type="checkbox"]'));
+    var selectedCount = boxes.filter(function (box) { return box.checked; }).length;
+    $('partyMemberSummary').querySelector('span').textContent = boxes.length
+      ? 'Choose residents · ' + selectedCount + ' selected'
+      : 'No residents to select';
+  }
+
   function openPartyForm(partyId) {
     editingPartyId = partyId || null;
     var party = partyId ? partyById(partyId) : null;
+    $('partyMemberSelection').open = false;
     $('partyFormTitle').textContent = party ? 'Edit party' : 'New party';
     $('partyName').value = party ? party.name : '';
     var colour = party ? partyColour(party) : DEFAULT_PARTY_COLOURS[state.parties.length % DEFAULT_PARTY_COLOURS.length];
     $('partyColour').value = colour;
     $('partyColourValue').textContent = colour;
+    editingPartyLogoId = party ? party.logoId : (state.parties.length * 7) % 30;
+    renderPartyLogoPreview();
     var leaderSelect = $('partyLeader');
     leaderSelect.innerHTML = '';
     var none = document.createElement('option');
@@ -2270,6 +2406,7 @@
         var residentName = document.createElement('strong');
         residentName.className = 'member-check-name';
         residentName.textContent = islander.name;
+        residentName.title = islander.name;
         var personality = document.createElement('span');
         personality.className = 'member-check-personality';
         personality.textContent = islander.type;
@@ -2285,6 +2422,7 @@
     });
     if (!hasResidents) members.textContent = 'Add islanders first to choose party members.';
     syncLeaderMember();
+    updatePartyMemberSummary();
 
     /* Swing: one slider per other party, -2 to +2, default neutral.
        Only non-zero values are stored; a missing key reads as 0. */
@@ -2381,6 +2519,13 @@
   });
   $('addPartyBtn').addEventListener('click', function () { openPartyForm(null); });
   $('partyFormCancel').addEventListener('click', function () { closePartyForm(); });
+  $('partyLogoPreview').addEventListener('click', function () {
+    renderPartyLogoOptions();
+    $('partyLogoDialog').showModal();
+  });
+  $('closePartyLogoDialog').addEventListener('click', function () {
+    $('partyLogoDialog').close();
+  });
   /* One person, one party. Returns the first person in this party
      (leader or member) who already belongs to a different party, or
      null when everyone is free. The party being edited is excluded,
@@ -2411,6 +2556,7 @@
     var slogan = $('partySlogan').value.trim();
     var policy = $('partyPolicy').value.trim();
     var colour = $('partyColour').value || DEFAULT_PARTY_COLOURS[0];
+    var logoId = editingPartyLogoId;
     var memberIds = Array.prototype.map.call(
       document.querySelectorAll('#partyMembers input[type="checkbox"]:checked'),
       function (box) { return box.value; }
@@ -2447,19 +2593,28 @@
         party.slogan = slogan;
         party.policy = policy;
         party.colour = colour;
+        party.logoId = logoId;
         party.memberIds = memberIds;
         party.swing = swing;
       }
     } else {
-      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, memberIds: memberIds, swing: swing });
+      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing });
     }
     save();
     closePartyForm();
     renderPartyPage();
   });
   $('partyName').addEventListener('input', function () { $('partyFormError').hidden = true; });
-  $('partyLeader').addEventListener('change', function () { $('partyFormError').hidden = true; syncLeaderMember(); });
-  $('partyColour').addEventListener('input', function () { $('partyColourValue').textContent = $('partyColour').value; });
+  $('partyLeader').addEventListener('change', function () {
+    $('partyFormError').hidden = true;
+    syncLeaderMember();
+    updatePartyMemberSummary();
+  });
+  $('partyMembers').addEventListener('change', updatePartyMemberSummary);
+  $('partyColour').addEventListener('input', function () {
+    $('partyColourValue').textContent = $('partyColour').value;
+    renderPartyLogoPreview();
+  });
 
   /* ---------- Election management ---------- */
 
@@ -2511,6 +2666,7 @@
       } else if (party.name) {
         title += ' · ' + party.name;
       }
+      if (party.partyId || party.name || party.leaderId) toggleTitle.appendChild(createPartyLogo(party.colour, party.logoId, 'small'));
       if (leader) toggleTitle.appendChild(createTemplateAvatar(leader, 'small', partyColour(party)));
       var titleText = document.createElement('span');
       titleText.className = 'party-card-title-text';
@@ -2579,6 +2735,7 @@
           party.policy = '';
           party.memberIds = [];
           party.colour = '';
+          party.logoId = defaultPartyLogoId(election.id + '-' + i);
           party.swing = {};
           party.isDraft = true;
           expandedPartySlots[i] = true;
@@ -2603,6 +2760,7 @@
         party.slogan = savedParty.slogan;
         party.policy = savedParty.policy;
         party.colour = partyColour(savedParty);
+        party.logoId = savedParty.logoId;
         party.memberIds = (savedParty.memberIds || []).slice();
         party.swing = Object.assign({}, savedParty.swing || {});
         refreshVotesAfterLeaderChange();
@@ -2627,7 +2785,7 @@
       /* These fields edit the election's copy of the selected party.
          New parties can also be saved to Manage Parties from here. */
       var nameField = document.createElement('div');
-      nameField.className = 'field';
+      nameField.className = 'field party-name-field';
       var nameLabel = document.createElement('label');
       nameLabel.textContent = 'Party name';
       var nameInput = document.createElement('input');
@@ -2641,7 +2799,7 @@
       details.appendChild(nameField);
 
       var colourField = document.createElement('div');
-      colourField.className = 'field';
+      colourField.className = 'field party-colour-field';
       var colourLabel = document.createElement('label');
       colourLabel.textContent = 'Colour';
       var colourWrap = document.createElement('div');
@@ -2666,7 +2824,7 @@
       details.appendChild(colourField);
 
       var leaderField = document.createElement('div');
-      leaderField.className = 'field';
+      leaderField.className = 'field party-leader-field';
       var leaderLabel = document.createElement('label');
       leaderLabel.textContent = 'Leader';
       var leaderSelect = document.createElement('select');
@@ -2694,7 +2852,7 @@
       details.appendChild(leaderField);
 
       var sloganField = document.createElement('div');
-      sloganField.className = 'field';
+      sloganField.className = 'field party-slogan-field';
       var sloganLabel = document.createElement('label');
       sloganLabel.textContent = 'Slogan';
       var sloganInput = document.createElement('input');
@@ -2708,7 +2866,7 @@
       details.appendChild(sloganField);
 
       var policyField = document.createElement('div');
-      policyField.className = 'field';
+      policyField.className = 'field party-policy-field';
       var policyLabel = document.createElement('label');
       policyLabel.textContent = 'Key policy';
       var policyInput = document.createElement('input');
@@ -2759,6 +2917,7 @@
             slogan: party.slogan || '',
             policy: party.policy || '',
             colour: partyColour(party),
+            logoId: party.logoId,
             memberIds: memberIds,
             swing: {}
           };
@@ -2769,6 +2928,7 @@
           savedParty.slogan = party.slogan || '';
           savedParty.policy = party.policy || '';
           savedParty.colour = partyColour(party);
+          savedParty.logoId = party.logoId;
           savedParty.memberIds = memberIds;
         }
         party.partyId = savedParty.id;
@@ -3360,7 +3520,7 @@
       if (!election) return;
       election.candidateCount = parseInt(radio.value, 10);
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30 });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
