@@ -825,6 +825,49 @@ body {
   border-left: 4px solid #1565c0;
   padding-left: 10px;
 }
+/* First preferences as broadcast bar cards: a grey row, a party
+   colour bar filled to the vote share, the Mii name and party on
+   the left, the vote and swing on the right. */
+.fp-head {
+  display: flex;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 0 12px 6px;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
+.fp-head-vote { min-width: 64px; text-align: right; }
+.fp-head-swing { min-width: 64px; text-align: right; }
+.fp-list { display: grid; gap: 8px; }
+.fp-row {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--cream-dark);
+}
+.fp-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 6px solid;
+  border-radius: 12px 0 0 12px;
+}
+.fp-body {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.fp-names { flex: 1 1 auto; min-width: 0; }
+.fp-candidate { font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
+.fp-party { color: var(--muted); font-size: 0.95rem; overflow-wrap: anywhere; }
+.fp-nums { flex: 0 0 auto; display: flex; align-items: flex-start; gap: 16px; }
+.fp-vote { min-width: 64px; text-align: right; }
+.fp-pct { font-weight: 800; font-size: 1.05rem; }
+.fp-count { color: var(--muted); font-size: 0.9rem; }
+.fp-swing { min-width: 64px; text-align: right; font-weight: 800; font-size: 1.05rem; }
 .results-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
