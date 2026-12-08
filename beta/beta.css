@@ -480,6 +480,13 @@ body {
   color: inherit;
 }
 .leader-detail { display: block; margin: 2px 0 0; color: inherit; font-size: 0.9rem; }
+.leader-identity { display: flex; align-items: center; gap: 16px; padding-right: 72px; }
+.leader-visuals { position: relative; display: block; flex: 0 0 68px; width: 68px; height: 68px; }
+.leader-visuals .template-avatar { width: 56px; height: 56px; }
+.leader-visuals .party-logo { position: absolute; right: 0; bottom: 0; border: 2px solid currentColor; border-radius: 9px; background: var(--card); }
+.leader-copy { display: block; min-width: 0; }
+.leader-copy .leader-name,
+.leader-copy .leader-detail { overflow-wrap: anywhere; }
 
 /* Party colour picker: a colour chip plus its hex value. The chip is
    the shared 24px chip inside the 48px field, not a 48px swatch:
@@ -1132,6 +1139,12 @@ body {
 /* Count: progress, timer, and the result. */
 #countArea:not([hidden]) { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .count-status { margin: 0; font-weight: 700; }
+.count-live-bars { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--cream-dark); }
+.count-live-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 12px; }
+.count-live-label { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.count-live-total { color: var(--muted); font-size: 0.85rem; font-variant-numeric: tabular-nums; font-weight: 700; }
+.count-live-track { display: block; grid-column: 1 / -1; height: 12px; overflow: hidden; border-radius: var(--radius-pill); background: var(--card); }
+.count-live-fill { display: block; height: 100%; min-width: 0; border-radius: inherit; transition: width 0.35s ease; }
 .tie-break-area[hidden] { display: none; }
 .tie-break-area { margin-top: 16px; }
 .tie-break-text { font-weight: 700; margin: 0 0 8px; }
@@ -1973,26 +1986,26 @@ body {
 /* Island overview: a bold, broadcast-style summary panel. */
 .stats-card {
   max-width: 100%;
-  padding: clamp(16px, 2vw, 24px);
+  padding: clamp(10px, 1.3vw, 16px);
   background: var(--card);
   color: var(--ink);
-  border: 4px solid #707473;
-  border-radius: var(--home-radius-outer);
+  border: 3px solid #707473;
+  border-radius: 18px;
   box-shadow: none;
 }
 .stats-island-heading {
   display: flex;
   align-items: center;
-  gap: clamp(10px, 1.5vw, 18px);
+  gap: clamp(7px, 1vw, 12px);
   min-width: 0;
-  margin-bottom: clamp(12px, 1.5vw, 18px);
+  margin-bottom: clamp(8px, 1vw, 12px);
 }
 .island-flag {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
   align-self: center;
-  width: clamp(48px, 5vw, 64px);
+  width: clamp(32px, 3.25vw, 42px);
   aspect-ratio: 3 / 2;
   padding: 0;
   overflow: hidden;
@@ -2005,7 +2018,7 @@ body {
   font: inherit;
   line-height: 0;
   text-align: center;
-  transform: translateY(clamp(3px, 0.35vw, 6px));
+  transform: translateY(clamp(2px, 0.25vw, 4px));
 }
 .island-flag:hover { filter: brightness(0.94); }
 .island-flag:focus-visible {
@@ -2024,52 +2037,61 @@ body {
   min-width: 0;
   margin: 0;
   color: var(--ink);
-  font-size: clamp(1.75rem, 3.6vw, 2.8rem);
+  font-size: clamp(1.38rem, 2.57vw, 2rem);
   line-height: 1.08;
 }
 .stats-grid {
-  gap: clamp(10px, 1.5vw, 20px);
+  gap: clamp(7px, 1vw, 13px);
 }
 .stat-value {
   color: var(--ink);
-  font-size: clamp(1.5rem, 2.8vw, 2.4rem);
+  font-size: clamp(1.21rem, 2vw, 1.72rem);
 }
 .stat-label {
   color: var(--muted);
-  font-size: clamp(0.8rem, 1.2vw, 1.1rem);
+  font-size: clamp(0.65rem, 0.78vw, 0.72rem);
   font-weight: 700;
 }
 .nav-card { border-radius: var(--home-radius-card); }
 .election-item { border-radius: var(--home-radius-compact); }
 .leader-card {
-  margin-top: clamp(16px, 2vw, 22px);
-  padding: clamp(14px, 1.8vw, 22px) clamp(16px, 2vw, 26px);
-  border: 4px solid #707473;
-  border-radius: var(--home-radius-compact);
+  margin-top: clamp(12px, 1.5vw, 16px);
+  margin-bottom: 0;
+  padding: clamp(10px, 1.4vw, 16px) clamp(14px, 1.7vw, 21px);
+  border: 3px solid #707473;
+  border-radius: 14px;
   box-shadow: none;
 }
+.leader-identity { gap: 14px; }
+.leader-visuals { flex-basis: 53px; width: 53px; height: 53px; }
+.leader-visuals .template-avatar { width: 44px; height: 44px; }
+.leader-visuals .party-logo { width: 24px; height: 24px; border-radius: 7px; }
 .leader-badge {
-  top: clamp(12px, 1.5vw, 18px);
-  right: clamp(12px, 1.5vw, 18px);
-  padding: 2px 8px;
-  border-width: 2px;
-  border-radius: 8px;
-  font-size: clamp(0.8rem, 1.4vw, 1.05rem);
+  top: clamp(9px, 1.15vw, 14px);
+  right: clamp(9px, 1.15vw, 14px);
+  padding: 1px 7px;
+  border-width: 1.5px;
+  border-radius: 7px;
+  font-size: clamp(0.75rem, 1.15vw, 0.83rem);
 }
 .leader-label {
-  margin-bottom: 4px;
-  font-size: clamp(0.8rem, 1.4vw, 1.05rem);
-  letter-spacing: 0.1em;
+  margin-bottom: 3px;
+  font-size: clamp(0.75rem, 1.15vw, 0.83rem);
+  letter-spacing: 0.08em;
 }
 .leader-name {
-  padding-right: 72px;
-  font-size: clamp(1.25rem, 2.6vw, 2rem);
+  padding-right: 0;
+  font-size: clamp(1.15rem, 2.07vw, 1.5rem);
   line-height: 1.15;
 }
 .leader-detail {
-  margin-top: 6px;
-  font-size: clamp(0.9rem, 1.5vw, 1.2rem);
+  margin-top: 5px;
+  font-size: clamp(0.86rem, 1.2vw, 0.94rem);
   font-weight: 700;
+}
+@media (max-width: 520px) {
+  .leader-identity { padding-right: 0; }
+  .leader-visuals { display: none; }
 }
 .art-picker-dialog {
   width: min(580px, calc(100vw - 32px));

@@ -1126,12 +1126,11 @@
 
   /* ---------- Results page ---------- */
 
-  /* Resident reactions: add yours here.
-     The results page shows four reactions, picked from a pool built
-     from the real count: one line per candidate (how they finished)
-     and one per resident (who they backed first). The two finalists
-     always appear; the other two slots are a seeded shuffle of the
-     rest, so the same election shows the same four reactions.
+  /* Ballot insights: add a line here for each new factual reaction.
+     The results page shows six insights, picked from a pool built
+     from the real count: candidate finishes, first preferences, and
+     ballots that transferred to the winner. The finalists always
+     appear; transfer insights are prioritized in the remaining slots.
      To add a new reaction, add a small function to REACTION_LINES
      below, then use it where the pool is built in renderResultsPage
      (search for REACTION_LINES). Each function takes the people and
@@ -1157,6 +1156,9 @@
     /* A resident whose first preference did not win, e.g. "Larry voted for Josef first." */
     votedFirst: function (voter, pick) {
       return voter.name + ' voted for ' + pick.name + ' first.';
+    },
+    transferred: function (voter, firstPick, winner, runner) {
+      return 'After ranking ' + firstPick.name + ' first, ' + voter.name + "'s ballot transferred to " + winner.name + ' ahead of ' + runner.name + '.';
     }
   };
 
@@ -1473,7 +1475,7 @@
     bug.appendChild(svgIcon('news', 'mnn-bug-icon'));
     var bugName = document.createElement('span');
     bugName.className = 'mnn-bug-name';
-    bugName.textContent = 'Mii News';
+    bugName.textContent = 'Mii News Network';
     bug.appendChild(bugName);
     var bugNet = document.createElement('span');
     bugNet.className = 'mnn-bug-net';
@@ -1798,21 +1800,19 @@
     });
     content.appendChild(roundsCard);
 
-    /* Resident reactions, the MNN signoff segment: a randomised mix
-       of candidate reactions and resident reactions, drawn from the
-       real result. Candidates react to how they finished; residents
-       react to who they backed. The pick is seeded from the election
-       so the same broadcast shows the same reactions each time. */
+    /* Ballot insights, the MNN signoff: candidate finishes and voter
+       preferences, including transfers to the final winner. The
+       seeded selection keeps each election's stories consistent. */
     var reactCard = document.createElement('div');
     reactCard.className = 'results-card results-reactions';
     var reactTitle = document.createElement('h3');
     reactTitle.className = 'results-card-title';
     reactTitle.appendChild(svgIcon('users', 'icon-small'));
-    reactTitle.appendChild(document.createTextNode(' Resident reactions'));
+    reactTitle.appendChild(document.createTextNode(' Ballot insights'));
     reactCard.appendChild(reactTitle);
     var reactIntro = document.createElement('p');
     reactIntro.className = 'mnn-reactions-intro';
-    reactIntro.textContent = 'We asked residents for their reactions.';
+    reactIntro.textContent = "Residents' preferences show how the final count took shape.";
     reactCard.appendChild(reactIntro);
     var reactList = document.createElement('div');
     reactList.className = 'mnn-reactions';
@@ -1844,6 +1844,7 @@
       }
       var reactionParty = election.parties.filter(function (party) { return party.leaderId === id; })[0];
       reactPool.push({
+        id: id,
         name: cand.name,
         person: cand,
         colour: reactionParty ? partyColour(reactionParty) : '',
@@ -1857,21 +1858,38 @@
       var ranking = election.votes[voter.id] || [];
       var pick = ranking[0] ? islanderById(ranking[0]) : null;
       if (!pick) return;
-      var line2 = pick.id === result.winner
-        ? REACTION_LINES.backedWinner(voter, pick)
-        : REACTION_LINES.votedFirst(voter, pick);
+      var winnerRank = ranking.indexOf(result.winner);
+      var runnerRank = runnerId ? ranking.indexOf(runnerId) : -1;
+      var transferredToWinner = isFormalBallot(ranking, candidateIds) &&
+        pick.id !== result.winner &&
+        winnerRank !== -1 &&
+        runnerRank !== -1 &&
+        winnerRank < runnerRank;
+      var line2;
+      var reactionKind;
+      var reactionIcon;
+      if (transferredToWinner && winner && runner) {
+        line2 = REACTION_LINES.transferred(voter, pick, winner, runner);
+        reactionKind = 'transfer';
+        reactionIcon = 'chart';
+      } else {
+        line2 = pick.id === result.winner
+          ? REACTION_LINES.backedWinner(voter, pick)
+          : REACTION_LINES.votedFirst(voter, pick);
+        reactionKind = pick.id === result.winner ? 'backed-winner' : 'first-choice';
+        reactionIcon = pick.id === result.winner ? 'check' : 'vote';
+      }
       reactPool.push({
+        id: voter.id,
         name: voter.name,
         person: voter,
         line: line2,
-        icon: pick.id === result.winner ? 'check' : 'vote',
-        kind: pick.id === result.winner ? 'backed-winner' : 'first-choice'
+        icon: reactionIcon,
+        kind: reactionKind
       });
     });
-    /* Seeded shuffle: the same election always shows the same four
-       reactions, but different elections get a different mix. The
-       two finalists always appear, so a candidate reaction is never
-       crowded out by residents; the other two slots are shuffled. */
+    /* Keep results repeatable, show both finalists, and prioritize
+       actual transfers before filling any remaining slots at random. */
     var seedStr = election.id + '|' + (election.countedAt || 0);
     var seed = 0;
     for (var si = 0; si < seedStr.length; si++) seed = ((seed * 31) + seedStr.charCodeAt(si)) >>> 0;
@@ -1889,10 +1907,13 @@
       return arr;
     }
     var finalists = reactPool.filter(function (rp) {
-      return rp.name === (winner ? winner.name : election.winnerName) || (runner && rp.name === runner.name);
+      return rp.id === result.winner || (runnerId && rp.id === runnerId);
     });
-    var rest = shuffle(reactPool.filter(function (rp) { return finalists.indexOf(rp) === -1; }));
-    var shown = finalists.concat(rest).slice(0, 4);
+    var rest = reactPool.filter(function (rp) { return finalists.indexOf(rp) === -1; });
+    var transfers = shuffle(rest.filter(function (rp) { return rp.kind === 'transfer'; }));
+    var otherReactions = shuffle(rest.filter(function (rp) { return rp.kind !== 'transfer'; }));
+    var shown = finalists.concat(transfers.slice(0, 4));
+    shown = shown.concat(otherReactions.slice(0, Math.max(0, 6 - shown.length)));
     shown.forEach(function (rp) {
       var row = document.createElement('div');
       row.className = 'mnn-reaction mnn-reaction--' + rp.kind;
@@ -1918,7 +1939,7 @@
     var signoff = document.createElement('p');
     signoff.className = 'mnn-signoff';
     signoff.appendChild(svgIcon('news', 'icon-small'));
-    signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News.'));
+    signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News Network.'));
     content.appendChild(signoff);
     var shareResultsButton = document.createElement('button');
     shareResultsButton.type = 'button';
@@ -2149,11 +2170,17 @@
       leaderCard.style.background = leaderColour;
       leaderCard.style.color = inkOn(leaderColour);
       leaderCard.classList.add('has-colour');
+      var leaderVisuals = $('leaderVisuals');
+      leaderVisuals.innerHTML = '';
+      if (winner) leaderVisuals.appendChild(createTemplateAvatar(winner, 'regular', leaderColour));
+      if (winParty) leaderVisuals.appendChild(createPartyLogo(leaderColour, winParty.logoId, 'small'));
+      leaderVisuals.hidden = !winner && !winParty;
       /* The whole card opens the results of the election that was won. */
       leaderCard.setAttribute('aria-label', 'See results for ' + leader.election.name);
       leaderCard.onclick = function () { showResultsPage(leader.election.id); };
     } else {
       leaderCard.hidden = true;
+      $('leaderVisuals').innerHTML = '';
       leaderCard.onclick = null;
     }
 
@@ -3683,6 +3710,7 @@
     $('countArea').hidden = false;
     $('countBtn').disabled = true;
     $('countStatus').textContent = 'Counting the votes';
+    $('countLiveRound').innerHTML = '';
     $('countProgressFill').style.width = '0%';
     $('countTimer').textContent = '';
     if (countTimerId) clearInterval(countTimerId);
@@ -3729,6 +3757,44 @@
     });
   }
 
+  function renderCountRound(round, election) {
+    var chart = document.createElement('div');
+    chart.className = 'count-live-bars';
+    chart.setAttribute('role', 'group');
+    chart.setAttribute('aria-label', 'Round ' + round.round + ' vote totals');
+    round.remaining.forEach(function (id) {
+      var candidate = islanderById(id);
+      var party = election.parties.filter(function (slot) { return slot.leaderId === id; })[0];
+      var votes = round.counts[id] || 0;
+      var percentage = round.total ? Math.round((votes / round.total) * 100) : 0;
+      var row = document.createElement('div');
+      row.className = 'count-live-row';
+
+      var label = document.createElement('span');
+      label.className = 'count-live-label';
+      label.textContent = candidate ? candidate.name : id;
+
+      var total = document.createElement('span');
+      total.className = 'count-live-total';
+      total.textContent = votes + ' vote' + (votes === 1 ? '' : 's') + ' · ' + percentage + '%';
+
+      var track = document.createElement('span');
+      track.className = 'count-live-track';
+      track.setAttribute('aria-hidden', 'true');
+      var fill = document.createElement('span');
+      fill.className = 'count-live-fill';
+      fill.style.width = percentage + '%';
+      fill.style.backgroundColor = partyColour(party);
+      track.appendChild(fill);
+
+      row.appendChild(label);
+      row.appendChild(total);
+      row.appendChild(track);
+      chart.appendChild(row);
+    });
+    return chart;
+  }
+
   function tickCount() {
     if (!countState) return;
     var elapsed = Date.now() - countState.start;
@@ -3742,14 +3808,13 @@
     if (roundIndex > countState.shownRound) {
       countState.shownRound = roundIndex;
       var round = countState.result.rounds[roundIndex];
+      var chart = $('countLiveRound');
+      chart.innerHTML = '';
       if (countState.result.rounds.length === 1 && round.remaining.length === 2) {
         $('countStatus').textContent = 'Counting first preferences…';
       } else {
-        var parts = round.remaining.map(function (id) {
-          var cand = islanderById(id);
-          return (cand ? cand.name : id) + ' ' + (round.counts[id] || 0);
-        });
-        $('countStatus').textContent = 'Round ' + round.round + ': ' + parts.join(' · ');
+        $('countStatus').textContent = 'Round ' + round.round + ' vote totals';
+        chart.appendChild(renderCountRound(round, countState.election));
       }
     }
     if (progress >= 1) finishCount();

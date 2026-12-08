@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=73">
+  <link rel="stylesheet" href="beta.css?v=77">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -218,9 +218,14 @@
         </div>
         <button type="button" id="leaderCard" class="leader-card" hidden>
           <span class="leader-badge" aria-hidden="true">MNN</span>
-          <span class="leader-label">Current leader</span>
-          <span class="leader-name" id="leaderName"></span>
-          <span class="leader-detail" id="leaderDetail"></span>
+          <span class="leader-identity">
+            <span class="leader-visuals" id="leaderVisuals" aria-hidden="true"></span>
+            <span class="leader-copy">
+              <span class="leader-label">Current leader</span>
+              <span class="leader-name" id="leaderName"></span>
+              <span class="leader-detail" id="leaderDetail"></span>
+            </span>
+          </span>
         </button>
       </div>
 
@@ -475,6 +480,7 @@
         </div>
         <div id="countArea" hidden>
           <p class="count-status" id="countStatus">Counting the votes</p>
+          <div class="count-live-round" id="countLiveRound" aria-live="polite"></div>
           <div class="count-progress"><div class="count-progress-fill" id="countProgressFill"></div></div>
           <p class="count-timer" id="countTimer"></p>
           <button type="button" class="btn btn-secondary" id="skipCountBtn">Skip to the result</button>
@@ -529,6 +535,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=47"></script>
+<script src="app.js?v=50"></script>
 </body>
 </html>
