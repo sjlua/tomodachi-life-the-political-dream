@@ -360,20 +360,18 @@ body {
 .leader-card.has-colour .leader-name,
 .leader-card.has-colour .leader-detail { color: inherit; }
 
-/* Party colour picker: a colour chip plus its hex value. */
-.colour-field {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.colour-swatch {
-  width: 48px;
-  height: 48px;
-  padding: 2px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--card);
-  cursor: pointer;
+/* Party colour picker: a colour chip plus its hex value. The chip is
+   the shared 24px chip inside the 48px field, not a 48px swatch:
+   the shared .colour-field .colour-swatch rule is more specific
+   than a bare .colour-swatch, so it wins for the size. The margin
+   is reset here too: Pico gives the colour input a bottom margin,
+   and align-items:center centres the margin box, so the chip rode
+   about 7px above the hex text. */
+.colour-field .colour-swatch {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  flex: 0 0 auto;
 }
 .colour-value { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.95rem; }
 
@@ -440,6 +438,16 @@ body {
   grid-template-columns: 1fr;
   gap: 8px;
 }
+/* Name the election as it is created, instead of always starting
+   as "Election N". */
+.new-election-form {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 8px;
+}
+.new-election-form[hidden] { display: none; }
 .election-item {
   display: flex;
   flex-direction: row;
@@ -674,12 +682,16 @@ body {
 
 /* Election list: an edit button on elections that have not run. */
 .election-item-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+/* Reset the base button bottom margin, as for .back-btn: Pico gives
+   buttons a bottom margin, align-items:center centres the margin
+   box, and the 36px button rode about 7px above the card centre. */
 .election-edit-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   min-height: 36px;
+  margin: 0;
   padding: 0 12px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-pill);
@@ -697,6 +709,7 @@ body {
   display: inline-flex;
   align-items: center;
   min-height: 36px;
+  margin: 0;
   padding: 0 12px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-pill);
@@ -793,6 +806,24 @@ body {
   color: var(--muted);
   font-size: 0.95rem;
   font-style: italic;
+}
+/* Rename the election from the broadcast. */
+.mnn-rename-card { display: flex; align-items: center; gap: 12px; }
+.mnn-rename-label { flex: 0 0 auto; font-weight: 700; font-size: 0.95rem; }
+.mnn-rename-card input { flex: 1 1 auto; min-width: 0; }
+/* MNN broadcast tables: the header row is the studio blue with
+   white text, like an on-screen results graphic. White on #1565c0
+   is 5.75:1, above WCAG AA. */
+.results-table th {
+  background: #1565c0;
+  color: #fff;
+  font-weight: 800;
+}
+.results-table th.num { color: #fff; }
+/* The card titles pick up the broadcast blue as a left accent. */
+.results-card-title {
+  border-left: 4px solid #1565c0;
+  padding-left: 10px;
 }
 .results-card {
   background: var(--card);
