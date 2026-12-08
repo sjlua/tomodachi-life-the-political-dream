@@ -239,16 +239,18 @@
 /* Centre the sidebar + main column. The shared stylesheet makes this
    a two-column grid on desktop; on mobile it is a plain block and
    the sidebar becomes the slide-in drawer. */
-/* Background stretches to fit the whole screen, instead of the
-   shared 260px fade. The body is at least the viewport tall, so the
-   gradient runs top to bottom of the screen. The html element gets
-   the same gradient: the shell card's top margin collapses through
-   the body, so the strip above it sits outside the body and would
-   otherwise show html's white background as a white bar. */
-html { background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 100%); }
+/* Background stretches to fit the whole screen. It is a solid
+   monochrome colour, not a green wash: one flat colour with a
+   single faint green circle glow near the top. The html element
+   gets the same flat colour: the shell card's top margin collapses
+   through the body, so the strip above it sits outside the body
+   and would otherwise show html's white background as a white bar. */
+html { background: var(--cream); }
 body {
   min-height: 100vh;
-  background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 100%);
+  background:
+    radial-gradient(circle 520px at 50% 8%, rgba(18, 157, 0, 0.10), transparent 70%),
+    var(--cream);
 }
 
 /* Text version of the logo at the top of the sidebar: the small
@@ -745,6 +747,11 @@ body {
 }
 .results-card-title { margin: 0 0 12px; font-size: 1.15rem; }
 .results-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+/* The tables are wider than a phone (the round-by-round table has a
+   column per candidate plus the eliminated column), so they scroll
+   sideways inside the card instead of being cut off at its edge. */
+.results-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.results-table-wrap .results-table { min-width: 560px; }
 .results-table th, .results-table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line-soft); }
 .results-table tr:last-child th, .results-table tr:last-child td { border-bottom: 0; }
 .results-table th.num, .results-table td.num { text-align: right; }
