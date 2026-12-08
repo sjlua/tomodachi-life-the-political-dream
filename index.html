@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="styles.css?v=44">
-  <link rel="stylesheet" href="app.css?v=77">
+  <link rel="stylesheet" href="app.css?v=79">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -285,6 +285,10 @@
         <h2 class="page-title">Manage islanders</h2>
       </div>
       <p class="page-sub" id="residentCountSub"></p>
+      <p class="resident-entry-tip field-hint">
+        <svg class="icon icon-small" aria-hidden="true"><use href="#icon-info"/></svg>
+        <span><strong>Tip:</strong> In Tomodachi Life, press + to add residents, then check Island Info &gt; Resident personalities and record each type here.</span>
+      </p>
       <div id="familyGroups"></div>
       <form id="residentAddForm" class="resident-add-form" hidden>
         <h3 id="residentAddTitle">Add islander</h3>
@@ -317,7 +321,16 @@
         </button>
         <h2 class="page-title">Manage parties</h2>
       </div>
-      <p class="page-sub" id="partyCountSub"></p>
+      <div class="party-list-toolbar">
+        <p class="page-sub" id="partyCountSub"></p>
+        <label class="party-sort-control" for="partySortMode">
+          <span>Sort by</span>
+          <select id="partySortMode">
+            <option value="custom">Custom order</option>
+            <option value="alphabetical">Alphabetical</option>
+          </select>
+        </label>
+      </div>
       <div id="partyList"></div>
       <button type="button" id="addPartyBtn" class="btn btn-secondary"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-plus"/></svg> Add a party</button>
       <form id="partyForm" class="party-form" hidden>
@@ -535,6 +548,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=51"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>

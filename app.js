@@ -2336,6 +2336,10 @@
     groups.innerHTML = '';
     Object.keys(PERSONALITIES).forEach(function (family) {
       var members = state.islanders.filter(function (isl) { return isl.family === family; });
+      members.sort(function (a, b) {
+        var typeOrder = a.type.localeCompare(b.type, 'en-AU', { sensitivity: 'base' });
+        return typeOrder || a.name.localeCompare(b.name, 'en-AU', { sensitivity: 'base' });
+      });
       var section = document.createElement('section');
       section.className = 'family-group';
       section.setAttribute('data-family', family);
@@ -2555,6 +2559,13 @@
   function renderPartyPage() {
     $('partyCountSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var list = $('partyList');
+    var sortMode = $('partySortMode').value;
+    var parties = state.parties.slice();
+    if (sortMode === 'alphabetical') {
+      parties.sort(function (a, b) {
+        return (a.name || 'Unnamed party').localeCompare(b.name || 'Unnamed party', 'en-AU', { sensitivity: 'base' });
+      });
+    }
     /* Move the form out of the list before rebuilding, or clearing
        the list would destroy the form element. */
     var form = $('partyForm');
@@ -2568,7 +2579,7 @@
       empty.textContent = 'No parties yet. Create one to reuse it in an election.';
       list.appendChild(empty);
     }
-    state.parties.forEach(function (party) {
+    parties.forEach(function (party, index) {
       var item = document.createElement('div');
       item.className = 'party-item';
       item.setAttribute('data-party-id', party.id);
@@ -2587,6 +2598,27 @@
       text.appendChild(sub);
       var actions = document.createElement('span');
       actions.className = 'party-item-actions';
+      if (sortMode === 'custom') {
+        var orderActions = document.createElement('span');
+        orderActions.className = 'party-order-actions';
+        var moveUp = document.createElement('button');
+        moveUp.type = 'button';
+        moveUp.className = 'party-move-btn party-move-up';
+        moveUp.disabled = index === 0;
+        moveUp.setAttribute('aria-label', 'Move ' + (party.name || 'unnamed party') + ' up');
+        moveUp.appendChild(svgIcon('back', 'icon-up'));
+        moveUp.addEventListener('click', function () { moveParty(party.id, -1); });
+        var moveDown = document.createElement('button');
+        moveDown.type = 'button';
+        moveDown.className = 'party-move-btn party-move-down';
+        moveDown.disabled = index === parties.length - 1;
+        moveDown.setAttribute('aria-label', 'Move ' + (party.name || 'unnamed party') + ' down');
+        moveDown.appendChild(svgIcon('back', 'icon-down'));
+        moveDown.addEventListener('click', function () { moveParty(party.id, 1); });
+        orderActions.appendChild(moveUp);
+        orderActions.appendChild(moveDown);
+        actions.appendChild(orderActions);
+      }
       var edit = document.createElement('button');
       edit.type = 'button';
       edit.className = 'party-edit-btn';
@@ -2611,6 +2643,25 @@
       list.appendChild(item);
     });
     placePartyForm();
+  }
+
+  function moveParty(id, offset) {
+    var from = state.parties.findIndex(function (party) { return party.id === id; });
+    var to = from + offset;
+    if (from < 0 || to < 0 || to >= state.parties.length) return;
+    var moved = state.parties.splice(from, 1)[0];
+    state.parties.splice(to, 0, moved);
+    save();
+    renderPartyPage();
+    var items = $('partyList').querySelectorAll('.party-item');
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].getAttribute('data-party-id') !== id) continue;
+      var preferred = offset < 0 ? '.party-move-up:not(:disabled)' : '.party-move-down:not(:disabled)';
+      var alternate = offset < 0 ? '.party-move-down:not(:disabled)' : '.party-move-up:not(:disabled)';
+      var focusTarget = items[i].querySelector(preferred) || items[i].querySelector(alternate);
+      if (focusTarget) focusTarget.focus();
+      break;
+    }
   }
 
   /* Put the party form where it belongs: in place of the party being
@@ -2846,6 +2897,7 @@
     showPartyPage();
   });
   $('addPartyBtn').addEventListener('click', function () { openPartyForm(null); });
+  $('partySortMode').addEventListener('change', renderPartyPage);
   $('partyFormCancel').addEventListener('click', function () { closePartyForm(); });
   $('partyLogoPreview').addEventListener('click', function () {
     renderPartyLogoOptions();
