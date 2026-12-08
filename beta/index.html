@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=56">
+  <link rel="stylesheet" href="beta.css?v=61">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -198,7 +198,10 @@
     <!-- Main page: shown after onboarding, once a beta save exists. -->
     <section id="mainPage" class="main-page" aria-label="Home" hidden>
       <div class="stats-card">
-        <h2 id="statsIslandName" class="stats-island-name"></h2>
+        <div class="stats-island-heading">
+          <button type="button" id="islandFlag" class="island-flag" aria-label="Choose island flag" aria-haspopup="dialog" aria-controls="islandFlagDialog"></button>
+          <h2 id="statsIslandName" class="stats-island-name"></h2>
+        </div>
         <div class="stats-grid">
           <div class="stat">
             <span class="stat-value" id="statsResidents">0</span>
@@ -484,6 +487,18 @@
     </section>
   </main>
 </div>
-<script src="app.js?v=27"></script>
+  <dialog id="islandFlagDialog" class="island-flag-dialog" aria-labelledby="islandFlagDialogTitle">
+    <div class="island-flag-dialog-content">
+      <div class="island-flag-dialog-header">
+        <div>
+          <h2 id="islandFlagDialogTitle">Choose an island flag</h2>
+          <p>Select one of the 20 designs for your island.</p>
+        </div>
+        <button type="button" id="closeIslandFlagDialog" class="island-flag-dialog-close" aria-label="Close flag picker">×</button>
+      </div>
+      <div id="islandFlagOptions" class="island-flag-options" role="group" aria-label="Available island flags"></div>
+    </div>
+  </dialog>
+<script src="app.js?v=31"></script>
 </body>
 </html>

@@ -45,7 +45,8 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var islandFlagSvgCounter = 0;
   var editingElectionId = null;
   var electionEditMode = false;
   var editingPartyId = null;
@@ -222,6 +223,99 @@
     return avatar;
   }
 
+  function createIslandFlag(flagIndex) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var palettes = [
+      ['#234e70', '#f4d35e', '#f7f4e8'],
+      ['#2d6a4f', '#f6bd60', '#f1f5e9'],
+      ['#5a3e85', '#eabf9f', '#f5f0e8'],
+      ['#b23a48', '#f6bd60', '#f7ede2'],
+      ['#15616d', '#ffe1a8', '#f8f4e3'],
+      ['#3d405b', '#e07a5f', '#f4f1de'],
+      ['#006d77', '#83c5be', '#edf6f9'],
+      ['#354f52', '#cad2c5', '#f6bd60']
+    ];
+    var index = Number.isInteger(flagIndex) && flagIndex >= 0 && flagIndex < 20 ? flagIndex : 0;
+    function makeElement(tag, attributes, parent) {
+      var element = document.createElementNS(ns, tag);
+      Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
+      if (parent) parent.appendChild(element);
+      return element;
+    }
+    var palette = palettes[Math.floor(index / 6) % palettes.length];
+    var design = index % 6;
+    var clipId = 'island-flag-clip-' + (++islandFlagSvgCounter);
+    var svg = makeElement('svg', { viewBox: '0 0 96 64', focusable: 'false', 'aria-hidden': 'true' });
+    var defs = makeElement('defs', {}, svg);
+    var clip = makeElement('clipPath', { id: clipId }, defs);
+    makeElement('rect', { x: 0, y: 0, width: 96, height: 64, rx: 9 }, clip);
+    var field = makeElement('g', { 'clip-path': 'url(#' + clipId + ')' }, svg);
+    makeElement('rect', { width: 96, height: 64, fill: palette[0] }, field);
+
+    if (design === 0) {
+      makeElement('rect', { y: 21, width: 96, height: 22, fill: palette[1] }, field);
+      makeElement('rect', { y: 43, width: 96, height: 21, fill: palette[2] }, field);
+    } else if (design === 1) {
+      makeElement('rect', { x: 32, width: 32, height: 64, fill: palette[1] }, field);
+      makeElement('rect', { x: 64, width: 32, height: 64, fill: palette[2] }, field);
+    } else if (design === 2) {
+      makeElement('path', { d: 'M0 0H96L0 64Z', fill: palette[1] }, field);
+      makeElement('path', { d: 'M96 0V64H0Z', fill: palette[2] }, field);
+    } else if (design === 3) {
+      makeElement('path', { d: 'M0 0H36L96 64H60Z', fill: palette[1] }, field);
+      makeElement('path', { d: 'M0 64H36L96 0H60Z', fill: palette[2] }, field);
+    } else if (design === 4) {
+      makeElement('rect', { width: 38, height: 30, fill: palette[1] }, field);
+      makeElement('path', { d: 'M38 0H96V64H0V30H38Z', fill: palette[2] }, field);
+    } else {
+      makeElement('rect', { y: 24, width: 96, height: 16, fill: palette[1] }, field);
+      makeElement('rect', { x: 40, width: 16, height: 64, fill: palette[1] }, field);
+      makeElement('rect', { y: 28, width: 96, height: 8, fill: palette[2] }, field);
+      makeElement('rect', { x: 44, width: 8, height: 64, fill: palette[2] }, field);
+    }
+
+    var emblem = Math.floor(index / 4) % 3;
+    if (emblem === 0) {
+      makeElement('circle', { cx: 48, cy: 32, r: 10, fill: palette[2], stroke: palette[1], 'stroke-width': 3 }, field);
+    } else if (emblem === 1) {
+      makeElement('path', { d: 'M48 18 61 32 48 46 35 32Z', fill: palette[2], stroke: palette[1], 'stroke-width': 3, 'stroke-linejoin': 'round' }, field);
+    } else {
+      makeElement('path', { d: 'M48 18 52 27 62 28 54 35 56 45 48 40 40 45 42 35 34 28 44 27Z', fill: palette[2], stroke: palette[1], 'stroke-width': 2, 'stroke-linejoin': 'round' }, field);
+    }
+    makeElement('rect', { x: 1, y: 1, width: 94, height: 62, rx: 8, fill: 'none', stroke: '#000000', 'stroke-opacity': 0.18, 'stroke-width': 2 }, svg);
+    return svg;
+  }
+
+  function getIslandFlagIndex() {
+    if (Number.isInteger(state.islandFlagId) && state.islandFlagId >= 0 && state.islandFlagId < 20) return state.islandFlagId;
+    return (Number(state.createdAt) >>> 0) % 20;
+  }
+
+  function renderIslandFlagOptions() {
+    var options = $('islandFlagOptions');
+    while (options.firstChild) options.removeChild(options.firstChild);
+    var selectedIndex = getIslandFlagIndex();
+    Array.from({ length: 20 }, function (_, index) { return index; }).forEach(function (flagIndex) {
+      var option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'island-flag-option';
+      option.setAttribute('aria-label', 'Flag ' + (flagIndex + 1));
+      option.setAttribute('aria-pressed', String(flagIndex === selectedIndex));
+      option.appendChild(createIslandFlag(flagIndex));
+      var label = document.createElement('span');
+      label.className = 'island-flag-option-label';
+      label.textContent = 'Flag ' + (flagIndex + 1);
+      option.appendChild(label);
+      option.addEventListener('click', function () {
+        state.islandFlagId = flagIndex;
+        save();
+        renderMainPage();
+        $('islandFlagDialog').close();
+      });
+      options.appendChild(option);
+    });
+  }
+
   /* Text ink on a party colour: dark ink on light colours, white on
      dark ones, using the same luminance crossover as the main site. */
   function inkOn(colour) {
@@ -382,7 +476,8 @@
       parties: demoParties,
       elections: [election],
       activeElectionId: election.id,
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      islandFlagId: null
     };
     /* Votes are generated after the demo islanders are in state,
        since generateVotes ranks a candidate for every islander. */
@@ -416,6 +511,7 @@
     state.formatVersion = 1;
     if (typeof state.islandName !== 'string') state.islandName = '';
     if (typeof state.createdAt !== 'number' || !isFinite(state.createdAt) || state.createdAt <= 0) state.createdAt = Date.now();
+    if (!Number.isInteger(state.islandFlagId) || state.islandFlagId < 0 || state.islandFlagId >= 20) state.islandFlagId = null;
     if (typeof state.activeElectionId !== 'string') state.activeElectionId = null;
     ensureArray(state, 'islanders', 'Islanders');
     ensureArray(state, 'parties', 'Parties');
@@ -1586,6 +1682,9 @@
 
   function renderMainPage() {
     $('statsIslandName').textContent = state.islandName || 'Your island';
+    var islandFlag = $('islandFlag');
+    while (islandFlag.firstChild) islandFlag.removeChild(islandFlag.firstChild);
+    islandFlag.appendChild(createIslandFlag(getIslandFlagIndex()));
     $('statsResidents').textContent = String(state.islanders.length);
     $('statsResidentsLabel').textContent = state.islanders.length === 1 ? 'Resident' : 'Residents';
     $('statsElections').textContent = String(state.elections.length);
@@ -1837,7 +1936,7 @@
           remove.type = 'button';
           remove.className = 'resident-remove';
           remove.setAttribute('aria-label', 'Remove ' + islander.name);
-          var icon = svgIcon('close');
+          var icon = svgIcon('trash');
           remove.appendChild(icon);
           remove.addEventListener('click', function () {
             removeIslander(islander.id);
@@ -2046,7 +2145,7 @@
       remove.type = 'button';
       remove.className = 'party-remove';
       remove.setAttribute('aria-label', 'Delete ' + (party.name || 'party'));
-      var removeIcon = svgIcon('close');
+      var removeIcon = svgIcon('trash');
       remove.appendChild(removeIcon);
       remove.addEventListener('click', function () {
         removeParty(party.id);
@@ -3331,7 +3430,7 @@
       remove.type = 'button';
       remove.className = 'resident-remove';
       remove.setAttribute('aria-label', 'Remove ' + islander.name);
-      var icon = svgIcon('close');
+      var icon = svgIcon('trash');
       remove.appendChild(icon);
       remove.addEventListener('click', function () {
         state.islanders.splice(i, 1);
@@ -3489,7 +3588,7 @@
       setDataStatus('Could not clear saved data from this browser: ' + e.message, true);
       return;
     }
-    state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+    state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null, islandFlagId: null };
     $('clearDataConfirm').hidden = true;
     $('clearDataBtn').hidden = false;
     setNav(false);
@@ -3530,6 +3629,14 @@
 
   $('manageIslandersCard').addEventListener('click', function () {
     showResidentPage();
+  });
+
+  $('islandFlag').addEventListener('click', function () {
+    renderIslandFlagOptions();
+    $('islandFlagDialog').showModal();
+  });
+  $('closeIslandFlagDialog').addEventListener('click', function () {
+    $('islandFlagDialog').close();
   });
 
   $('editElectionsBtn').addEventListener('click', function () {
