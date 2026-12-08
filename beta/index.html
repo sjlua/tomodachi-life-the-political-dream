@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="../styles.css?v=44">
-  <link rel="stylesheet" href="beta.css?v=43">
+  <link rel="stylesheet" href="beta.css?v=44">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -196,11 +196,11 @@
         <div class="stats-grid">
           <div class="stat">
             <span class="stat-value" id="statsResidents">0</span>
-            <span class="stat-label">Residents</span>
+            <span class="stat-label" id="statsResidentsLabel">Residents</span>
           </div>
           <div class="stat">
             <span class="stat-value" id="statsElections">0</span>
-            <span class="stat-label">Elections</span>
+            <span class="stat-label" id="statsElectionsLabel">Elections</span>
           </div>
           <div class="stat">
             <span class="stat-value" id="statsFirstUsed">-</span>
@@ -415,7 +415,7 @@
       </div>
 
       <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-play"/></svg> Run the election</h3>
+        <p class="count-summary" id="countSummary"></p>
         <button type="button" class="btn btn-primary" id="countBtn"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-play"/></svg> Run the election</button>
         <div id="tieBreakArea" class="tie-break-area" hidden>
           <p class="tie-break-text" id="tieBreakText"></p>
