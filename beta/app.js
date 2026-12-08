@@ -284,6 +284,7 @@
       if (!Array.isArray(party.memberIds)) party.memberIds = [];
       /* The leader is always a member. */
       if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
+      if (!party.swing || typeof party.swing !== 'object') party.swing = {};
       if (typeof party.colour !== 'string' || !party.colour) party.colour = DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
     });
     state.elections.forEach(function (election) {
@@ -308,6 +309,7 @@
         if (typeof p.leaderId !== 'string') p.leaderId = '';
         if (!Array.isArray(p.memberIds)) p.memberIds = [];
         if (p.leaderId && p.memberIds.indexOf(p.leaderId) === -1) p.memberIds.push(p.leaderId);
+        if (!p.swing || typeof p.swing !== 'object') p.swing = {};
         if (typeof p.colour !== 'string' || !p.colour) {
           var linked = p.partyId ? partyById(p.partyId) : null;
           p.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
@@ -366,12 +368,37 @@
     return (h >>> 0) / 4294967296;
   }
 
+  /* Level does not shape preferences; only the personality family,
+     the party swing and the seeded jitter do. */
   function scoreCandidateForVoter(cand, voter) {
     var prio = FAMILY_PRIORITY[voter.family] || Object.keys(PERSONALITIES);
     var familyScore = 4 - prio.indexOf(cand.family);
-    var levelScore = (cand.level || 1) / 20;
     var jitter = seededRandom(voter.name + '|' + cand.name) * 2;
-    return familyScore + levelScore + jitter;
+    return familyScore + jitter;
+  }
+
+  /* The word for a swing value: -2 to +2, one point per step. */
+  function swingWord(v) {
+    if (v <= -2) return 'Strongly against';
+    if (v === -1) return 'Against';
+    if (v === 1) return 'Favourable';
+    if (v >= 2) return 'Strongly favourable';
+    return 'Neutral';
+  }
+
+  /* How the voter's own party leans towards the candidate's party,
+     in further preferences. 0 when the voter has no party, or the
+     candidate's party has no swing set towards it. This is a nudge
+     on top of the family score, not a guarantee. */
+  function swingBonus(ownSlot, cand, election) {
+    if (!ownSlot || !ownSlot.swing) return 0;
+    var targetSlot = null;
+    for (var i = 0; i < election.parties.length; i++) {
+      if (election.parties[i].leaderId === cand.id) { targetSlot = election.parties[i]; break; }
+    }
+    if (!targetSlot || !targetSlot.partyId) return 0;
+    var v = ownSlot.swing[targetSlot.partyId];
+    return typeof v === 'number' ? v : 0;
   }
 
   /* The candidate ids (party leaders) for an election, in party order. */
@@ -395,24 +422,32 @@
     state.islanders.forEach(function (voter) {
       var ranked = candidates.slice();
       var ownPartyCandidate = null;
+      var ownSlot = null;
       var i;
       for (i = 0; i < election.parties.length; i++) {
-        if (election.parties[i].leaderId === voter.id) { ownPartyCandidate = voter.id; break; }
+        if (election.parties[i].leaderId === voter.id) { ownPartyCandidate = voter.id; ownSlot = election.parties[i]; break; }
       }
       if (!ownPartyCandidate) {
         for (i = 0; i < election.parties.length; i++) {
           var slot = election.parties[i];
           if (!slot.leaderId) continue;
-          if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; break; }
+          if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; ownSlot = slot; break; }
         }
+      }
+      /* Family score plus the party swing towards each candidate's
+         party. The swing only nudges further preferences; the own
+         party candidate is still forced first, and the jitter can
+         still outweigh a swing. */
+      function scoreWithSwing(cand) {
+        return scoreCandidateForVoter(cand, voter) + swingBonus(ownSlot, cand, election);
       }
       function byScore(a, b) {
         if (ownPartyCandidate) {
           if (a.id === ownPartyCandidate) return -1;
           if (b.id === ownPartyCandidate) return 1;
         }
-        var sa = scoreCandidateForVoter(a, voter);
-        var sb = scoreCandidateForVoter(b, voter);
+        var sa = scoreWithSwing(a);
+        var sb = scoreWithSwing(b);
         if (sb !== sa) return sb - sa;
         return a.name.localeCompare(b.name);
       }
@@ -422,8 +457,8 @@
       var top = ranked[0];
       var rest = ranked.slice(1);
       rest.sort(function (a, b) {
-        var sa = scoreCandidateForVoter(a, voter) + seededRandom(voter.name + '|low|' + a.name) * 2;
-        var sb = scoreCandidateForVoter(b, voter) + seededRandom(voter.name + '|low|' + b.name) * 2;
+        var sa = scoreWithSwing(a) + seededRandom(voter.name + '|low|' + a.name) * 2;
+        var sb = scoreWithSwing(b) + seededRandom(voter.name + '|low|' + b.name) * 2;
         if (sb !== sa) return sb - sa;
         return a.name.localeCompare(b.name);
       });
@@ -1734,6 +1769,41 @@
       members.appendChild(label);
     });
     syncLeaderMember();
+
+    /* Swing: one slider per other party, -2 to +2, default neutral.
+       Only non-zero values are stored; a missing key reads as 0. */
+    var swingWrap = $('partySwing');
+    swingWrap.innerHTML = '';
+    var others = state.parties.filter(function (p) { return !party || p.id !== party.id; });
+    if (others.length === 0) {
+      swingWrap.textContent = 'Add another party to set swing.';
+    } else {
+      others.forEach(function (other) {
+        var row = document.createElement('div');
+        row.className = 'swing-row';
+        var label = document.createElement('label');
+        label.textContent = other.name;
+        var slider = document.createElement('input');
+        slider.type = 'range';
+        slider.min = '-2';
+        slider.max = '2';
+        slider.step = '1';
+        slider.setAttribute('aria-label', 'Swing towards ' + other.name);
+        slider.dataset.targetId = other.id;
+        var current = (party && party.swing && typeof party.swing[other.id] === 'number') ? party.swing[other.id] : 0;
+        slider.value = String(current);
+        var valueLabel = document.createElement('span');
+        valueLabel.className = 'swing-value';
+        valueLabel.textContent = swingWord(current);
+        slider.addEventListener('input', function () {
+          valueLabel.textContent = swingWord(parseInt(slider.value, 10));
+        });
+        row.appendChild(label);
+        row.appendChild(slider);
+        row.appendChild(valueLabel);
+        swingWrap.appendChild(row);
+      });
+    }
     $('partyFormError').hidden = true;
     $('deletePartyConfirm').hidden = true;
     $('partyDeleteZone').hidden = !party;
@@ -1810,6 +1880,14 @@
     );
     /* The leader is always a member, even if the box state is stale. */
     if (leaderId && memberIds.indexOf(leaderId) === -1) memberIds.push(leaderId);
+    var swing = {};
+    Array.prototype.forEach.call(
+      document.querySelectorAll('#partySwing input[type="range"]'),
+      function (slider) {
+        var v = parseInt(slider.value, 10);
+        if (v) swing[slider.dataset.targetId] = v;
+      }
+    );
     if (!name || !leaderId) {
       $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a leader.';
       $('partyFormError').hidden = false;
@@ -1833,9 +1911,10 @@
         party.policy = policy;
         party.colour = colour;
         party.memberIds = memberIds;
+        party.swing = swing;
       }
     } else {
-      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, memberIds: memberIds });
+      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, memberIds: memberIds, swing: swing });
     }
     save();
     closePartyForm();
@@ -1963,6 +2042,7 @@
         party.policy = savedParty.policy;
         party.colour = partyColour(savedParty);
         party.memberIds = (savedParty.memberIds || []).slice();
+        party.swing = Object.assign({}, savedParty.swing || {});
         refreshVotesAfterLeaderChange();
         save();
         renderParties();
@@ -2108,7 +2188,7 @@
       return;
     }
     if (election.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated from each islander\'s personality, level, and a seeded random order, so the same island always votes the same way. Party members vote along party lines, putting their party\'s candidate first.';
+      hint.textContent = 'Votes are generated from each islander\'s personality, party swing, and a seeded random order, so the same island always votes the same way. Party members vote along party lines, putting their party\'s candidate first.';
       var formal = Object.keys(election.votes).length;
       summary.textContent = formal > 0 ? formal + ' islander' + (formal === 1 ? '' : 's') + ' voting.' : '';
       manual.hidden = true;
