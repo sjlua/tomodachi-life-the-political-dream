@@ -48,6 +48,9 @@
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
+  /* Election party cards are collapsed by default; this tracks which
+     slot indexes are open, so re-rendering keeps them open. */
+  var expandedPartySlots = {};
   var countTimerId = null;
   var countState = null;
 
@@ -181,7 +184,7 @@
   function createElection(candidateCount, name) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
-      parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
+      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
     }
     return {
       id: uid('e'),
@@ -222,13 +225,20 @@
     state.elections.forEach(function (election) {
       if (!Array.isArray(election.parties)) election.parties = [];
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
       }
       election.parties.forEach(function (p, idx) {
         if (typeof p.partyId !== 'string') p.partyId = '';
+        if (typeof p.name !== 'string') p.name = '';
+        if (!p.name && p.partyId) {
+          /* Older saves have no slot name; prefill it from the linked
+             party so the election screen shows it. */
+          var linkedName = partyById(p.partyId);
+          if (linkedName) p.name = linkedName.name;
+        }
         if (typeof p.slogan !== 'string') p.slogan = '';
         if (typeof p.policy !== 'string') p.policy = '';
         if (typeof p.leaderId !== 'string') p.leaderId = '';
@@ -254,7 +264,7 @@
     if (first && !first.countedAt) {
       first.candidateCount = state.candidateCount;
       while (first.parties.length < first.candidateCount) {
-        first.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
+        first.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
       }
       if (first.parties.length > first.candidateCount) {
         first.parties.length = first.candidateCount;
@@ -309,7 +319,10 @@
      themselves first; if they are a member of a running party, that
      party's candidate goes first, regardless of personality family.
      Everyone else is scored by family closeness, level, and a seeded
-     jitter, so the same island always fills the same way. */
+     jitter, so the same island always fills the same way. The top
+     choice uses that score, but the lower preferences get an extra
+     seeded jitter on top, so two voters from the same family do not
+     end up with near-identical ballots below the top spot. */
   function generateVotes(election) {
     var candidateIds = getCandidateIds(election);
     var candidates = candidateIds.map(islanderById).filter(function (c) { return !!c; });
@@ -328,7 +341,7 @@
           if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; break; }
         }
       }
-      ranked.sort(function (a, b) {
+      function byScore(a, b) {
         if (ownPartyCandidate) {
           if (a.id === ownPartyCandidate) return -1;
           if (b.id === ownPartyCandidate) return 1;
@@ -337,7 +350,19 @@
         var sb = scoreCandidateForVoter(b, voter);
         if (sb !== sa) return sb - sa;
         return a.name.localeCompare(b.name);
+      }
+      ranked.sort(byScore);
+      /* Re-order everything below the top choice with an extra
+         seeded jitter, so the lower preferences differ more. */
+      var top = ranked[0];
+      var rest = ranked.slice(1);
+      rest.sort(function (a, b) {
+        var sa = scoreCandidateForVoter(a, voter) + seededRandom(voter.name + '|low|' + a.name) * 2;
+        var sb = scoreCandidateForVoter(b, voter) + seededRandom(voter.name + '|low|' + b.name) * 2;
+        if (sb !== sa) return sb - sa;
+        return a.name.localeCompare(b.name);
       });
+      ranked = top ? [top].concat(rest) : rest;
       votes[voter.id] = ranked.map(function (c) { return c.id; });
     });
     return votes;
@@ -614,7 +639,8 @@
     }
     if (winSlot && winSlot.slogan) {
       var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
-      lede += ' The ' + (savedWinParty ? savedWinParty.name : 'winning party') + ' promised "' + winSlot.slogan + '"';
+      var winPartyName = (winSlot.name) ? winSlot.name : (savedWinParty ? savedWinParty.name : 'winning party');
+      lede += ' The ' + winPartyName + ' promised "' + winSlot.slogan + '"';
     }
     standfirst.textContent = lede;
     story.appendChild(standfirst);
@@ -626,7 +652,8 @@
     sw2.setAttribute('aria-hidden', 'true');
     storyMeta.appendChild(sw2);
     var savedParty2 = winSlot && winSlot.partyId ? partyById(winSlot.partyId) : null;
-    storyMeta.appendChild(document.createTextNode(' ' + (savedParty2 ? savedParty2.name : '') + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '')));
+    var winPartyName2 = (winSlot && winSlot.name) ? winSlot.name : (savedParty2 ? savedParty2.name : '');
+    storyMeta.appendChild(document.createTextNode(' ' + winPartyName2 + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '')));
     story.appendChild(storyMeta);
     content.appendChild(story);
 
@@ -679,7 +706,10 @@
       var share = result.formal > 0 ? (votes / result.formal * 100) : 0;
       var colour = slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0];
       var savedParty = slot && slot.partyId ? partyById(slot.partyId) : null;
-      var partyName = savedParty ? savedParty.name : (slot ? 'Party ' + (election.parties.indexOf(slot) + 1) : '');
+      /* The slot keeps its own name, set in the election screen, so
+         it stays even when the picker is cleared. Fall back to the
+         linked party's name, then a numbered label. */
+      var partyName = (slot && slot.name) ? slot.name : (savedParty ? savedParty.name : (slot ? 'Party ' + (election.parties.indexOf(slot) + 1) : ''));
       var swing = swingFor(id);
       var row = document.createElement('div');
       row.className = 'fp-row';
@@ -1112,24 +1142,13 @@
       leaderCard.hidden = false;
       var winner = leader.islander;
       $('leaderName').textContent = winner ? winner.name : leader.election.winnerName;
-      var detail = leader.election.winnerTitle + ' · ' + leader.election.name;
-      if (winner) detail += ' · ' + winner.type + ' · Level ' + winner.level;
-      $('leaderDetail').textContent = detail;
-      /* The card takes the winning party's colour, with readable ink
-         on it, so the leader reads as their party's leader. */
-      var winParty = winningPartyOf(leader.election);
-      var winColour = winParty ? partyColour(winParty) : null;
-      if (winColour) {
-        leaderCard.style.background = winColour;
-        leaderCard.style.borderColor = winColour;
-        leaderCard.style.color = inkOn(winColour);
-        leaderCard.classList.add('has-colour');
-      } else {
-        leaderCard.style.background = '';
-        leaderCard.style.borderColor = '';
-        leaderCard.style.color = '';
-        leaderCard.classList.remove('has-colour');
-      }
+      /* Only the key details: the title and the election name. The
+         card itself is MNN branded in CSS. */
+      $('leaderDetail').textContent = leader.election.winnerTitle + ' · ' + leader.election.name;
+      leaderCard.style.background = '';
+      leaderCard.style.borderColor = '';
+      leaderCard.style.color = '';
+      leaderCard.classList.remove('has-colour');
     } else {
       leaderCard.hidden = true;
     }
@@ -1719,10 +1738,51 @@
     election.parties.forEach(function (party, i) {
       var card = document.createElement('div');
       card.className = 'party-card';
-      var title = document.createElement('h4');
-      title.className = 'party-card-title';
-      title.textContent = 'Party ' + (i + 1);
-      card.appendChild(title);
+      /* Collapsible by default: the header shows the slot and its
+         leader, and the fields hide until it is opened. */
+      var isOpen = !!expandedPartySlots[i];
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'party-card-toggle';
+      toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      var toggleTitle = document.createElement('span');
+      toggleTitle.className = 'party-card-title';
+      var leader = party.leaderId ? islanderById(party.leaderId) : null;
+      toggleTitle.textContent = 'Party ' + (i + 1) + (leader ? ' · ' + leader.name : (party.name ? ' · ' + party.name : ''));
+      toggle.appendChild(toggleTitle);
+      var chevron = document.createElement('span');
+      chevron.className = 'material-symbols-outlined';
+      chevron.setAttribute('aria-hidden', 'true');
+      chevron.textContent = isOpen ? 'expand_less' : 'expand_more';
+      toggle.appendChild(chevron);
+      toggle.addEventListener('click', function () {
+        if (expandedPartySlots[i]) delete expandedPartySlots[i]; else expandedPartySlots[i] = true;
+        renderParties();
+      });
+      card.appendChild(toggle);
+      var body = document.createElement('div');
+      body.className = 'party-card-body';
+      body.hidden = !isOpen;
+      card.appendChild(body);
+
+      /* The party name, set here in the election screen. Picking a
+         pre-made party prefills it; clearing the picker leaves the
+         name editable, since the slot keeps its own name. The slot
+         is linked to the standalone party by partyId, so the name
+         can change without breaking the link. */
+      var nameField = document.createElement('div');
+      nameField.className = 'field';
+      var nameLabel = document.createElement('label');
+      nameLabel.textContent = 'Party name';
+      var nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.maxLength = 60;
+      nameInput.placeholder = 'e.g. Build Party';
+      nameInput.value = party.name || '';
+      nameInput.addEventListener('change', function () { party.name = nameInput.value.trim(); save(); renderParties(); });
+      nameField.appendChild(nameLabel);
+      nameField.appendChild(nameInput);
+      body.appendChild(nameField);
 
       /* Pick a pre-made party to prefill this slot. */
       var partyField = document.createElement('div');
@@ -1744,8 +1804,16 @@
       });
       partySelect.addEventListener('change', function () {
         var savedParty = partyById(partySelect.value);
-        if (!savedParty) return;
+        if (!savedParty) {
+          /* Cleared back to "Choose a party": drop the link but keep
+             the name and other fields, so they stay editable here. */
+          party.partyId = '';
+          save();
+          renderParties();
+          return;
+        }
         party.partyId = savedParty.id;
+        party.name = savedParty.name;
         party.leaderId = savedParty.leaderId;
         party.slogan = savedParty.slogan;
         party.policy = savedParty.policy;
@@ -1757,7 +1825,7 @@
       });
       partyField.appendChild(partyLabel);
       partyField.appendChild(partySelect);
-      card.appendChild(partyField);
+      body.appendChild(partyField);
 
       var colourField = document.createElement('div');
       colourField.className = 'field';
@@ -1782,7 +1850,7 @@
       colourWrap.appendChild(colourValue);
       colourField.appendChild(colourLabel);
       colourField.appendChild(colourWrap);
-      card.appendChild(colourField);
+      body.appendChild(colourField);
 
       var leaderField = document.createElement('div');
       leaderField.className = 'field';
@@ -1808,7 +1876,7 @@
       });
       leaderField.appendChild(leaderLabel);
       leaderField.appendChild(leaderSelect);
-      card.appendChild(leaderField);
+      body.appendChild(leaderField);
 
       var sloganField = document.createElement('div');
       sloganField.className = 'field';
@@ -1822,7 +1890,7 @@
       sloganInput.addEventListener('change', function () { party.slogan = sloganInput.value.trim(); save(); });
       sloganField.appendChild(sloganLabel);
       sloganField.appendChild(sloganInput);
-      card.appendChild(sloganField);
+      body.appendChild(sloganField);
 
       var policyField = document.createElement('div');
       policyField.className = 'field';
@@ -1836,7 +1904,7 @@
       policyInput.addEventListener('change', function () { party.policy = policyInput.value.trim(); save(); });
       policyField.appendChild(policyLabel);
       policyField.appendChild(policyInput);
-      card.appendChild(policyField);
+      body.appendChild(policyField);
 
       list.appendChild(card);
     });
@@ -1875,7 +1943,7 @@
       return;
     }
     if (election.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated from each islander\'s personality, level, and a seeded random order, so the same island always votes the same way.';
+      hint.textContent = 'Votes are generated from each islander\'s personality, level, and a seeded random order, so the same island always votes the same way. Party members vote along party lines, putting their party\'s candidate first.';
       var formal = Object.keys(election.votes).length;
       summary.textContent = formal > 0 ? formal + ' islander' + (formal === 1 ? '' : 's') + ' voting.' : '';
       manual.hidden = true;
@@ -2175,7 +2243,7 @@
       if (!election) return;
       election.candidateCount = parseInt(radio.value, 10);
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
