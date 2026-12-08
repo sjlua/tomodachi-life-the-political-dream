@@ -288,9 +288,20 @@ body {
     padding: 20px;
   }
 
+  /* The sidebar gets the same panel treatment, so it has a defined
+     bottom edge for the main panel to line up with. Without it the
+     sidebar has no visible bottom and the alignment cannot be seen. */
+  .sidebar {
+    background: var(--cream-dark);
+    border: 1px solid var(--line-soft);
+    border-radius: 24px;
+    padding: 20px;
+  }
+
   /* In dark mode the cream-dark token equals the card colour, so
      use the darker cream for the panel instead. */
   :root[data-theme="dark"] .main-page { background: var(--cream); }
+  :root[data-theme="dark"] .sidebar { background: var(--cream); }
 }
 
 /* Sidebar buttons use the beta's 12px radius, not the shared pill. */
