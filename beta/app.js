@@ -971,6 +971,12 @@
   function renderResidentPage() {
     $('residentCountSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
     var groups = $('familyGroups');
+    /* Move the add/edit form out of the groups before rebuilding, or
+       clearing the groups would destroy the form element. */
+    var form = $('residentAddForm');
+    if (form.parentNode && form.parentNode !== $('residentPage')) {
+      $('residentPage').appendChild(form);
+    }
     groups.innerHTML = '';
     Object.keys(PERSONALITIES).forEach(function (family) {
       var members = state.islanders.filter(function (isl) { return isl.family === family; });
@@ -1010,6 +1016,7 @@
         members.forEach(function (islander) {
           var li = document.createElement('li');
           li.className = 'resident-item';
+          li.setAttribute('data-islander-id', islander.id);
           li.setAttribute('data-family', islander.family);
           var text = document.createElement('div');
           text.className = 'resident-item-text';
@@ -1053,6 +1060,38 @@
       }
       groups.appendChild(section);
     });
+    placeResidentForm();
+  }
+
+  /* Put the add/edit form where it belongs: in place of the resident
+     being edited (that card hides while the form is open), at the end
+     of the family group when adding, or back at the end of the page
+     when the form is closed. */
+  function placeResidentForm() {
+    var form = $('residentAddForm');
+    var page = $('residentPage');
+    var prev = page.querySelector('.resident-item.is-editing');
+    if (prev) prev.classList.remove('is-editing');
+    if (form.hidden) {
+      if (form.parentNode !== page) page.appendChild(form);
+      return;
+    }
+    if (editingResidentId) {
+      var item = page.querySelector('.resident-item[data-islander-id="' + editingResidentId + '"]');
+      if (item) {
+        item.classList.add('is-editing');
+        item.parentNode.insertBefore(form, item);
+        return;
+      }
+    }
+    if (addingFamily) {
+      var group = page.querySelector('.family-group[data-family="' + addingFamily + '"]');
+      if (group) {
+        group.appendChild(form);
+        return;
+      }
+    }
+    if (form.parentNode !== page) page.appendChild(form);
   }
 
   function openResidentAddForm(family) {
@@ -1074,6 +1113,7 @@
     $('residentAddLevel').value = '1';
     $('residentAddError').hidden = true;
     $('residentAddForm').hidden = false;
+    placeResidentForm();
     $('residentAddName').focus();
   }
 
@@ -1106,6 +1146,7 @@
     $('residentAddSubmit').textContent = 'Save';
     $('residentAddError').hidden = true;
     $('residentAddForm').hidden = false;
+    placeResidentForm();
     $('residentAddName').focus();
   }
 
@@ -1114,6 +1155,7 @@
     addingFamily = null;
     editingResidentId = null;
     $('residentAddSubmit').textContent = 'Add islander';
+    placeResidentForm();
   }
 
   $('residentBack').addEventListener('click', function () {
@@ -1158,6 +1200,12 @@
   function renderPartyPage() {
     $('partyCountSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var list = $('partyList');
+    /* Move the form out of the list before rebuilding, or clearing
+       the list would destroy the form element. */
+    var form = $('partyForm');
+    if (form.parentNode && form.parentNode !== $('partyPage')) {
+      $('partyPage').appendChild(form);
+    }
     list.innerHTML = '';
     if (state.parties.length === 0) {
       var empty = document.createElement('p');
@@ -1168,6 +1216,7 @@
     state.parties.forEach(function (party) {
       var item = document.createElement('div');
       item.className = 'party-item';
+      item.setAttribute('data-party-id', party.id);
       var swatch = document.createElement('span');
       swatch.className = 'party-swatch';
       swatch.style.background = partyColour(party);
@@ -1216,6 +1265,30 @@
       item.appendChild(actions);
       list.appendChild(item);
     });
+    placePartyForm();
+  }
+
+  /* Put the party form where it belongs: in place of the party being
+     edited (that card hides while the form is open), or back at the
+     end of the page when the form is closed or adding a new party. */
+  function placePartyForm() {
+    var form = $('partyForm');
+    var page = $('partyPage');
+    var prev = page.querySelector('.party-item.is-editing');
+    if (prev) prev.classList.remove('is-editing');
+    if (form.hidden) {
+      if (form.parentNode !== page) page.appendChild(form);
+      return;
+    }
+    if (editingPartyId) {
+      var item = page.querySelector('.party-item[data-party-id="' + editingPartyId + '"]');
+      if (item) {
+        item.classList.add('is-editing');
+        item.parentNode.insertBefore(form, item);
+        return;
+      }
+    }
+    if (form.parentNode !== page) page.appendChild(form);
   }
 
   function removeParty(id) {
@@ -1272,6 +1345,7 @@
     $('deletePartyConfirm').hidden = true;
     $('partyDeleteZone').hidden = !party;
     $('partyForm').hidden = false;
+    placePartyForm();
     $('partyName').focus();
   }
 
@@ -1281,6 +1355,7 @@
     $('deletePartyConfirm').hidden = true;
     $('deletePartyBtn').hidden = false;
     editingPartyId = null;
+    placePartyForm();
   }
 
   /* Delete the party being edited, from the button at the bottom
