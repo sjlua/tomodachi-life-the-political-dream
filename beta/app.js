@@ -1050,7 +1050,7 @@
     var runner = runnerId ? islanderById(runnerId) : null;
     var winVotes = result.tcp && result.tcp.counts ? (result.tcp.counts[result.winner] || 0) : (firstCounts[result.winner] || 0);
     var runVotes = runnerId && result.tcp && result.tcp.counts ? (result.tcp.counts[runnerId] || 0) : 0;
-    var lede = (winner ? winner.name : election.winnerName) + ' has won ' + election.name + ' and will be ' + election.winnerTitle + ' of ' + (state.islandName || 'the island') + '.';
+    var lede = (winner ? winner.name : election.winnerName) + ' has won ' + election.name + ' and will be the ' + election.winnerTitle + ' of ' + (state.islandName || 'the island') + '.';
     if (runner && runVotes > 0) {
       lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes in the final count, ahead of ' + runner.name + ' on ' + runVotes + '.';
     } else {
@@ -1059,7 +1059,7 @@
     if (winSlot && winSlot.slogan) {
       var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
       var winPartyName = (winSlot.name) ? winSlot.name : (savedWinParty ? savedWinParty.name : 'winning party');
-      lede += ' The ' + winPartyName + ' promised "' + winSlot.slogan + '"';
+      lede += ' The ' + winPartyName + ' key policy was "' + winSlot.slogan + '"';
     }
     standfirst.textContent = lede;
     story.appendChild(standfirst);
@@ -1361,8 +1361,11 @@
       } else {
         line = REACTION_LINES.eliminated(cand, fin.round, fin.votes);
       }
+      var reactionParty = election.parties.filter(function (party) { return party.leaderId === id; })[0];
       reactPool.push({
         name: cand.name,
+        person: cand,
+        colour: reactionParty ? partyColour(reactionParty) : '',
         line: line,
         icon: fin.outcome === 'won' ? 'trophy' : fin.outcome === 'second' ? 'chart' : 'close',
         kind: fin.outcome === 'won' ? 'winner' : fin.outcome === 'second' ? 'runner-up' : 'eliminated'
@@ -1378,6 +1381,7 @@
         : REACTION_LINES.votedFirst(voter, pick);
       reactPool.push({
         name: voter.name,
+        person: voter,
         line: line2,
         icon: pick.id === result.winner ? 'check' : 'vote',
         kind: pick.id === result.winner ? 'backed-winner' : 'first-choice'
@@ -1411,7 +1415,8 @@
     shown.forEach(function (rp) {
       var row = document.createElement('div');
       row.className = 'mnn-reaction mnn-reaction--' + rp.kind;
-      row.appendChild(svgIcon(rp.icon, 'mnn-reaction-icon'));
+      if (rp.person) row.appendChild(createTemplateAvatar(rp.person, 'small', rp.colour));
+      else row.appendChild(svgIcon(rp.icon, 'mnn-reaction-icon'));
       var copy = document.createElement('div');
       copy.className = 'mnn-reaction-copy';
       var who = document.createElement('p');
@@ -1469,53 +1474,11 @@
     var votesHint = document.createElement('p');
     votesHint.className = 'results-votes-hint';
     votesHint.appendChild(svgIcon('info', 'icon-small'));
-    votesHint.appendChild(document.createTextNode(' Change a ranking, then rerun the count to update this result.'));
+    votesHint.appendChild(document.createTextNode(' Drag candidates or use the arrow controls to change a ranking, then rerun the count to update this result.'));
     votesBody.appendChild(votesHint);
     var manual = document.createElement('div');
     manual.className = 'results-votes-list';
-    state.islanders.forEach(function (voter) {
-      var ranking = election.votes[voter.id] || [];
-      var card = document.createElement('div');
-      card.className = 'voter-card';
-      var name = document.createElement('p');
-      name.className = 'voter-name';
-      name.textContent = voter.name;
-      card.appendChild(name);
-      var ranks = document.createElement('div');
-      ranks.className = 'voter-ranks';
-      candidateIds.forEach(function (candidateId, rank) {
-        var field = document.createElement('div');
-        field.className = 'field';
-        var label = document.createElement('label');
-        label.textContent = (rank + 1) + (rank === 0 ? 'st' : rank === 1 ? 'nd' : rank === 2 ? 'rd' : 'th') + ' preference';
-        var select = document.createElement('select');
-        var none = document.createElement('option');
-        none.value = '';
-        none.textContent = 'Choose';
-        select.appendChild(none);
-        candidateIds.forEach(function (id) {
-          var cand = islanderById(id);
-          if (!cand) return;
-          var opt = document.createElement('option');
-          opt.value = id;
-          opt.textContent = cand.name;
-          if (ranking[rank] === id) opt.selected = true;
-          select.appendChild(opt);
-        });
-        select.addEventListener('change', function () {
-          var next = (election.votes[voter.id] || []).slice();
-          while (next.length < candidateIds.length) next.push('');
-          next[rank] = select.value;
-          election.votes[voter.id] = next;
-          save();
-        });
-        field.appendChild(label);
-        field.appendChild(select);
-        ranks.appendChild(field);
-      });
-      card.appendChild(ranks);
-      manual.appendChild(card);
-    });
+    renderManualVotes(election, manual, true);
     votesBody.appendChild(manual);
     var rerunBtn = document.createElement('button');
     rerunBtn.type = 'button';
@@ -1640,11 +1603,8 @@
       leaderCard.hidden = false;
       var winner = leader.islander;
       var winnerName = winner ? winner.name : leader.election.winnerName;
-      /* The main line is the title and the winner, and the detail
-         line is the winning party and the election name. The card
-         takes the winning party's colour, and the MNN badge marks it
-         as MNN branding, so the party colour is not mistaken for a
-         plain party block. */
+      /* The main line is the title and winner; the detail line names
+         the winning party and election. The card uses the party colour. */
       $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
       var winParty = winningPartyOf(leader.election);
       var partyName = '';
@@ -1682,7 +1642,9 @@
     var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
     sorted.forEach(function (election) {
       var li = document.createElement('li');
-      li.className = 'election-item' + (electionEditMode ? ' is-managing' : '');
+      li.className = 'election-item' + (electionEditMode ? ' is-managing' : '') + (election.winnerName ? ' has-winner' : '');
+      var winningParty = winningPartyOf(election);
+      if (election.winnerName && winningParty) li.style.setProperty('--winner-colour', partyColour(winningParty));
       li.addEventListener('click', function (event) {
         if (electionEditMode || event.target.closest('button, input, form')) return;
         if (election.winnerName) showResultsPage(election.id);
@@ -1753,7 +1715,12 @@
       } else if (election.winnerName) {
         var status = document.createElement('span');
         status.className = 'election-item-status is-winner';
-        status.textContent = election.winnerName;
+        var winner = election.winnerId ? islanderById(election.winnerId) : null;
+        if (winner) status.appendChild(createTemplateAvatar(winner, 'small', winningParty ? partyColour(winningParty) : undefined));
+        var winnerName = document.createElement('span');
+        winnerName.className = 'election-item-winner-name';
+        winnerName.textContent = election.winnerName;
+        status.appendChild(winnerName);
         actions.appendChild(status);
         var results = document.createElement('button');
         results.type = 'button';
@@ -2771,11 +2738,11 @@
     }
   }
 
-  function renderManualVotes() {
-    var election = getEditingElection();
+  function renderManualVotes(electionOverride, manualOverride, isResultsBreakdown) {
+    var election = electionOverride || getEditingElection();
     if (!election) return;
     var candidateIds = getCandidateIds(election);
-    var manual = $('manualVotes');
+    var manual = manualOverride || $('manualVotes');
     var hasRenderedCards = !!manual.querySelector('.manual-voter-card');
     var openVoterIds = {};
     Array.prototype.forEach.call(manual.querySelectorAll('.manual-voter-card[open]'), function (card) {
@@ -2859,8 +2826,12 @@
       function saveRanking(nextRanking, focusCandidateId, focusAction) {
         election.votes[voter.id] = nextRanking;
         save();
-        renderCountArea();
-        renderManualVotes();
+        if (isResultsBreakdown) {
+          renderManualVotes(election, manual, true);
+        } else {
+          renderCountArea();
+          renderManualVotes();
+        }
         if (!focusCandidateId) return;
         var updatedCard = Array.prototype.find.call(manual.querySelectorAll('.manual-voter-card'), function (item) {
           return item.dataset.voterId === voter.id;
@@ -2890,6 +2861,9 @@
         position.textContent = rankIndex === null ? '—' : String(rankIndex + 1);
         var candidateInfo = document.createElement('span');
         candidateInfo.className = 'voter-candidate-info';
+        if (candidate) candidateInfo.appendChild(createTemplateAvatar(candidate, 'small', candidateParty ? partyColour(candidateParty) : undefined));
+        var candidateCopy = document.createElement('span');
+        candidateCopy.className = 'voter-candidate-copy';
         var candidateName = document.createElement('span');
         candidateName.className = 'voter-candidate-name';
         candidateName.textContent = candidate ? candidate.name : 'Unknown candidate';
@@ -2903,8 +2877,9 @@
           candidatePartyLabel.appendChild(candidateSwatch);
         }
         candidatePartyLabel.appendChild(document.createTextNode(candidatePartyName));
-        candidateInfo.appendChild(candidateName);
-        candidateInfo.appendChild(candidatePartyLabel);
+        candidateCopy.appendChild(candidateName);
+        candidateCopy.appendChild(candidatePartyLabel);
+        candidateInfo.appendChild(candidateCopy);
         row.appendChild(position);
         row.appendChild(candidateInfo);
         var dragHandle = document.createElement('span');
