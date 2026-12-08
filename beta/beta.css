@@ -32,8 +32,12 @@
      but in black/grey. */
   --line-soft: #d4d4d4;
   --line-input: #c8c8c8;
-  --solid-ring: 0 0 0 2px rgba(0, 0, 0, 0.12);
-  --solid-ring-strong: 0 0 0 2px rgba(0, 0, 0, 0.15);
+  /* Solid ring shadow, like the white outline around the Tomodachi
+     personality pills but in black/grey. It needs to read as a
+     solid dark outline, not a faint hairline: 3px at 28% black on
+     cards, 2px at 38% on the smaller form fields. */
+  --solid-ring: 0 0 0 3px rgba(0, 0, 0, 0.28);
+  --solid-ring-strong: 0 0 0 2px rgba(0, 0, 0, 0.38);
 }
 :root[data-theme="dark"] {
   --family-confident: #8ab4f8;
@@ -43,8 +47,8 @@
   --green-ink: #8fd694;
   --row-grey: #2b2b2b;
   /* In dark mode the solid ring is light, so it reads on dark cards. */
-  --solid-ring: 0 0 0 2px rgba(255, 255, 255, 0.18);
-  --solid-ring-strong: 0 0 0 2px rgba(255, 255, 255, 0.25);
+  --solid-ring: 0 0 0 3px rgba(255, 255, 255, 0.35);
+  --solid-ring-strong: 0 0 0 2px rgba(255, 255, 255, 0.45);
 }
 
 /* ---------- Top bar icon ---------- */
