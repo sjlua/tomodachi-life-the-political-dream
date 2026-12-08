@@ -347,10 +347,13 @@ body {
   font-weight: 700;
 }
 .leader-detail { margin: 2px 0 0; color: var(--muted); font-size: 0.9rem; }
-/* When the leader card takes the winning party's colour, its label
-   and detail inherit the card's ink at full strength. No opacity here:
-   fading the text would drop it below WCAG AA on the party colour. */
+/* When the leader card takes the winning party's colour, its label,
+   name and detail inherit the card's ink at full strength. The
+   inherit is needed, not just the card colour: Pico sets a colour on
+   p elements, which would otherwise beat the inherited ink. No
+   opacity here: fading the text would drop it below WCAG AA. */
 .leader-card.has-colour .leader-label,
+.leader-card.has-colour .leader-name,
 .leader-card.has-colour .leader-detail { color: inherit; }
 
 /* Party colour picker: a colour chip plus its hex value. */
@@ -708,6 +711,13 @@ body {
   text-transform: uppercase;
 }
 .results-winner-name {
+  /* Undo the main site's global h2 pill, as for .page-title. */
+  align-self: auto;
+  display: block;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
   margin: 0;
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
   font-size: 1.9rem;
@@ -715,6 +725,13 @@ body {
   line-height: 1.15;
 }
 .results-winner-detail { margin: 6px 0 0; font-size: 0.95rem; }
+/* The banner sets its ink inline from the winning party's colour.
+   Every line inherits it: Pico sets a colour on p and h2 elements,
+   which would otherwise beat the inherited ink and leave dark text
+   on a dark party colour. */
+.results-winner .results-elected,
+.results-winner .results-winner-name,
+.results-winner .results-winner-detail { color: inherit; }
 .results-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
@@ -766,8 +783,10 @@ body {
 .results-votes-body { margin-top: 12px; }
 .results-votes-body .btn { margin-top: 12px; }
 /* The rerun button uses the accessible green: white on the brand
-   green is only about 3.6:1, below WCAG AA for normal text. */
-.results-votes-body .btn-primary { background: #0b6e00; border-color: #0b6e00; }
+   green is only about 3.6:1, below WCAG AA for normal text. The
+   colour is set too: the base .btn-primary uses dark text, which
+   would be unreadable on this darker green. */
+.results-votes-body .btn-primary { background: #0b6e00; border-color: #0b6e00; color: #fff; }
 .results-votes-list { margin-top: 4px; }
 
 /* ---------- Party management ---------- */
