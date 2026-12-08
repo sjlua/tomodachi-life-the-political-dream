@@ -281,15 +281,25 @@ body {
     min-height: 100vh;
   }
 
-  main { display: flex; flex-direction: column; }
+  main {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    /* Drop the shared main padding on desktop, or the panel sits
+       24px lower than the sidebar at the top and 32px higher at
+       the bottom. */
+    padding: 0;
+  }
 
   /* Rounded background card behind the main-page cards. It fills
      the column, so its bottom lines up with the sidebar. The tint
      sits between the page background and the white cards inside,
-     so they stand out. */
+     so they stand out. margin: 0 is required: the base rule's
+     auto margins centre the page and stop it stretching. */
   .main-page {
     flex: 1;
     max-width: none;
+    margin: 0;
     background: var(--cream-dark);
     border: 1px solid var(--line-soft);
     border-radius: 24px;
