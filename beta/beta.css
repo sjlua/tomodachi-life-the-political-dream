@@ -981,6 +981,49 @@ body {
   .fp-swing { font-size: 0.95rem; }
   .fp-row .results-winner-tag { font-size: 0.7rem; padding: 2px 7px; }
 }
+
+/* iPhone layout (Apple HIG): the HIG's table-view pattern is that the
+   container runs near edge-to-edge while the text inside stays inset.
+   Below 1200px the page side margin drops from 16px to 8px, so the
+   cards sit closer to the screen edge and use more of the width, and
+   the cards' own inner padding rises from 16px to 20px, so the text
+   sits further from the card edge. The text ends up 28px from the
+   screen edge, comfortably inside the HIG's 16pt content margin, and
+   the 8px card inset keeps the cards clear of the display's rounded
+   corners. This applies to every screen: onboarding, main, residents,
+   parties, election and results. */
+@media (max-width: 1199px) {
+  .onboarding,
+  .main-page,
+  .page {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .stats-card,
+  .nav-card,
+  .new-election-form,
+  .resident-add-form,
+  .election-card,
+  .party-card,
+  .mnn-story,
+  .results-card,
+  .party-form {
+    padding: 20px;
+  }
+  .mnn-masthead,
+  .mnn-breaking {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .resident-item,
+  .election-item,
+  .party-item,
+  .voter-card,
+  .leader-card {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
 .results-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
