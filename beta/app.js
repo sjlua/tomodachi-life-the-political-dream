@@ -10,7 +10,9 @@
    results page (first preferences, two-candidate preferred, round by
    round, and an editable vote breakdown). Saves to its own key
    (tlpl-beta-v1) so it never touches the main site's save (tlpl-v1).
-   Add ?onboarding to the URL to force the wizard open again for testing. */
+   Add ?onboarding to the URL to force the wizard open again for testing.
+   Segmented controls and primary actions use an accessible dark
+   green with white text, not the brand green with dark text. */
 (function () {
   'use strict';
 
