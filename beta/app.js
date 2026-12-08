@@ -2799,9 +2799,15 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
+  function saveFileTimestamp(date) {
+    function pad(value) { return String(value).padStart(2, '0'); }
+    return pad(date.getDate()) + '-' + pad(date.getMonth() + 1) + '-' + date.getFullYear() +
+      '_' + pad(date.getHours()) + '-' + pad(date.getMinutes()) + '-' + pad(date.getSeconds());
+  }
+
   $('saveDataBtn').addEventListener('click', function () {
     save();
-    download('tomodachi-political-dream-beta.json', JSON.stringify(state, null, 2));
+    download('tomodachi-political-dream-beta-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
     setNav(false);
   });
 
