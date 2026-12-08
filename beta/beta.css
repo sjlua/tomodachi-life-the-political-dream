@@ -249,7 +249,7 @@ html { background: var(--cream); }
 body {
   min-height: 100vh;
   background:
-    radial-gradient(circle 520px at 50% 8%, rgba(18, 157, 0, 0.10), transparent 70%),
+    radial-gradient(circle 560px at 50% 0%, rgba(18, 157, 0, 0.16), transparent 70%),
     var(--cream);
 }
 
@@ -906,7 +906,12 @@ body {
     min-height: calc(100vh - 48px);
     margin: 24px auto;
     padding: 20px;
-    background: var(--cream-dark);
+    /* The faint green circle glow, layered over the panel colour:
+       the panel covers the body's glow on desktop, so the glow is
+       repeated here to stay visible inside it. */
+    background:
+      radial-gradient(circle 560px at 50% 0%, rgba(18, 157, 0, 0.16), transparent 70%),
+      var(--cream-dark);
     border: 1px solid var(--line-soft);
     border-radius: 24px;
   }
@@ -936,6 +941,11 @@ body {
   .sidebar { max-height: none; }
 
   /* In dark mode the cream-dark token equals the card colour, so
-     use the darker cream for the shell instead. */
-  :root[data-theme="dark"] .app-shell { background: var(--cream); }
+     use the darker cream for the shell instead. The glow is repeated
+     here too, so it stays visible inside the panel. */
+  :root[data-theme="dark"] .app-shell {
+    background:
+      radial-gradient(circle 560px at 50% 0%, rgba(18, 157, 0, 0.16), transparent 70%),
+      var(--cream);
+  }
 }
