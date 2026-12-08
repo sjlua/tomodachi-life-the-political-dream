@@ -53,7 +53,7 @@
 
 /* ---------- Top bar icon ---------- */
 /* Material icon in the menu button, sized to match the old 30px SVG. */
-.menu-toggle .icon { width: 30px; height: 30px; }
+.menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
 
 /* ---------- Visibility ---------- */
 /* Hidden sections stay hidden even when a display rule applies. */
