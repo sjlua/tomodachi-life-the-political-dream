@@ -3,8 +3,9 @@
    First launch (no beta save in storage) walks the user through island
    details, then adding islanders, then lands on the main page: a stats
    card, a manage-islanders card, and the elections list. The first
-   election is created when onboarding finishes; the plus button adds
-   more. Each election can be edited: race type, candidate count,
+   election is created at setup only if at least one islander exists;
+   the plus button adds more. Each election can be edited: race type,
+   candidate count,
    parties (leader, slogan, key policy), votes (generated or manual),
    and a preferential count with a timer. Counted elections have a
    results page (first preferences, two-candidate preferred, round by
@@ -43,7 +44,8 @@
 
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-  var state = { islandName: '', candidateCount: 4, islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+  var DEFAULT_CANDIDATE_COUNT = 4;
+  var state = { islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
   var editingElectionId = null;
   var editingPartyId = null;
   var addingFamily = null;
@@ -179,7 +181,6 @@
       var data = JSON.parse(raw);
       if (!data || typeof data !== 'object') return null;
       if (typeof data.islandName !== 'string') data.islandName = '';
-      if (!isValidCandidateCount(data.candidateCount)) data.candidateCount = 4;
       if (!Array.isArray(data.islanders)) data.islanders = [];
       if (!Array.isArray(data.parties)) data.parties = [];
       if (!Array.isArray(data.elections)) data.elections = [];
@@ -253,7 +254,6 @@
     });
     state = {
       islandName: 'Demo Island',
-      candidateCount: 4,
       islanders: demoIslanders,
       parties: demoParties,
       elections: [election],
@@ -268,10 +268,9 @@
     showMainPage();
   }
 
-  /* Make sure the state has a first-used date, a first election, and
-     an active election. Used after loading an older save and on Finish. */
+  /* Make sure the state has a first-used date and a valid active
+     election. Used after loading a save and on Finish. */
   function normaliseState() {
-    if (!isValidCandidateCount(state.candidateCount)) state.candidateCount = 4;
     if (!Array.isArray(state.elections)) state.elections = [];
     if (!state.createdAt) state.createdAt = Date.now();
     /* Islanders get a stable id so twin names and party leaders stay
@@ -293,7 +292,7 @@
       if (typeof party.colour !== 'string' || !party.colour) party.colour = DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
     });
     state.elections.forEach(function (election) {
-      if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = state.candidateCount;
+      if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = DEFAULT_CANDIDATE_COUNT;
       if (!Array.isArray(election.parties)) election.parties = [];
       while (election.parties.length < election.candidateCount) {
         election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
@@ -326,22 +325,8 @@
       if (!election.tieBreaks || typeof election.tieBreaks !== 'object') election.tieBreaks = {};
       if (typeof election.winnerTitle !== 'string' || !election.winnerTitle) election.winnerTitle = 'Mayor';
     });
-    if (state.elections.length === 0) {
-      state.elections.push(createElection(state.candidateCount));
-    }
-    if (!state.activeElectionId) state.activeElectionId = state.elections[0].id;
-    /* A re-run of onboarding with a different candidate count updates
-       the first election, as long as it has not been run yet. A counted
-       election is history and keeps its count. */
-    var first = state.elections.slice().sort(function (a, b) { return a.createdAt - b.createdAt; })[0];
-    if (first && !first.countedAt) {
-      first.candidateCount = state.candidateCount;
-      while (first.parties.length < first.candidateCount) {
-        first.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
-      }
-      if (first.parties.length > first.candidateCount) {
-        first.parties.length = first.candidateCount;
-      }
+    if (!electionById(state.activeElectionId)) {
+      state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
     }
   }
 
@@ -1292,15 +1277,8 @@
     window.scrollTo(0, 0);
   }
 
-  function readCandidateCount() {
-    var checked = document.querySelector('input[name="candidateCount"]:checked');
-    return checked ? parseInt(checked.value, 10) : 4;
-  }
-
   function prefillWizard() {
     islandNameInput.value = state.islandName || '';
-    var radio = document.querySelector('input[name="candidateCount"][value="' + state.candidateCount + '"]');
-    if (radio) radio.checked = true;
     renderIslanders();
     updateFinishState();
   }
@@ -1316,6 +1294,9 @@
     $('statsFirstUsed').textContent = state.createdAt ? formatMonthYear(state.createdAt) : '-';
     $('manageIslandersSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
+    var canCreateElection = state.islanders.length > 0;
+    $('addElectionBtn').disabled = !canCreateElection;
+    $('electionCreateHint').hidden = canCreateElection;
 
     var leader = getCurrentLeader();
     var leaderCard = $('leaderCard');
@@ -2725,16 +2706,11 @@
   }
 
   function updateFinishState() {
-    var needed = state.candidateCount;
     var have = state.islanders.length;
-    var remaining = needed - have;
-    if (remaining > 0) {
-      finishBtn.disabled = true;
-      islanderHintEl.textContent = 'Add at least ' + remaining + ' more islander' + (remaining === 1 ? '' : 's') + ' to continue.';
-    } else {
-      finishBtn.disabled = false;
-      islanderHintEl.textContent = have + ' islander' + (have === 1 ? '' : 's') + ' ready for a ' + needed + '-candidate race. You can add more if you like.';
-    }
+    finishBtn.disabled = false;
+    islanderHintEl.textContent = have === 0
+      ? 'You can finish now and add islanders later. Add at least one before creating an election.'
+      : have + ' islander' + (have === 1 ? '' : 's') + ' added. You can finish now or add more.';
   }
 
   function buildPersonalityOptions() {
@@ -2822,7 +2798,6 @@
         var data = JSON.parse(reader.result);
         if (!data || typeof data !== 'object') throw new Error('bad file');
         if (typeof data.islandName !== 'string') data.islandName = '';
-        if (!isValidCandidateCount(data.candidateCount)) data.candidateCount = 4;
         if (!Array.isArray(data.islanders)) data.islanders = [];
         if (!Array.isArray(data.parties)) data.parties = [];
         if (!Array.isArray(data.elections)) data.elections = [];
@@ -2853,7 +2828,7 @@
   });
   $('clearDataConfirmBtn').addEventListener('click', function () {
     try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { /* already gone */ }
-    state = { islandName: '', candidateCount: 4, islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
+    state = { islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null };
     $('clearDataConfirm').hidden = true;
     $('clearDataBtn').hidden = false;
     setNav(false);
@@ -2897,6 +2872,10 @@
   /* The plus button opens a small form so the election can be named
      as it is created, instead of always starting as "Election N". */
   $('addElectionBtn').addEventListener('click', function () {
+    if (state.islanders.length === 0) {
+      $('electionCreateHint').hidden = false;
+      return;
+    }
     $('newElectionName').value = 'Election ' + (state.elections.length + 1);
     $('newElectionForm').hidden = false;
     $('newElectionName').focus();
@@ -2907,8 +2886,13 @@
   });
   $('newElectionForm').addEventListener('submit', function (ev) {
     ev.preventDefault();
+    if (state.islanders.length === 0) {
+      $('newElectionForm').hidden = true;
+      $('electionCreateHint').hidden = false;
+      return;
+    }
     var name = $('newElectionName').value.trim() || ('Election ' + (state.elections.length + 1));
-    var election = createElection(state.candidateCount, name);
+    var election = createElection(DEFAULT_CANDIDATE_COUNT, name);
     state.elections.push(election);
     state.activeElectionId = election.id;
     save();
@@ -2928,7 +2912,6 @@
     }
     islandNameError.hidden = true;
     state.islandName = name;
-    state.candidateCount = readCandidateCount();
     updateFinishState();
     goToPage(2);
   });
@@ -2950,14 +2933,6 @@
   /* Page 2 -> Page 1. */
   document.getElementById('backToIsland').addEventListener('click', function () {
     goToPage(1);
-  });
-
-  /* Candidate count changes update how many islanders are needed. */
-  Array.prototype.forEach.call(document.querySelectorAll('input[name="candidateCount"]'), function (radio) {
-    radio.addEventListener('change', function () {
-      state.candidateCount = readCandidateCount();
-      updateFinishState();
-    });
   });
 
   /* Add an islander to the list. */
@@ -2990,9 +2965,14 @@
     islanderFormError.hidden = true;
   });
 
-  /* Finish: save, then land on the main page. */
+  /* Finish: create the first election only when there is at least one
+     islander, then land on the main page. */
   finishBtn.addEventListener('click', function () {
-    if (state.islanders.length < state.candidateCount) return;
+    if (state.islanders.length > 0 && state.elections.length === 0) {
+      var firstElection = createElection(DEFAULT_CANDIDATE_COUNT);
+      state.elections.push(firstElection);
+      state.activeElectionId = firstElection.id;
+    }
     normaliseState();
     save();
     showMainPage();

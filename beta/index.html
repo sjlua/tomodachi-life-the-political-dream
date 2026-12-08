@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Political Dream</title>
-<meta name="description" content="Simulate a 3- or 4-party preferential-voting election among your Tomodachi Life: Living the Dream islanders. No politics in the game, so we run the election ourselves.">
+<meta name="description" content="Create parties, shape votes and run preferential elections for your Tomodachi Life: Living the Dream islanders.">
 <script>
     /* Appearance: resolve Light / Dark / System before first paint so
        the page never flashes the wrong theme. */
@@ -129,45 +129,31 @@
       <!-- Page 1: island details -->
       <div class="onboarding-page" id="pageIsland">
         <h2 tabindex="-1" id="pageIslandHeading">Your island</h2>
-        <p class="onboarding-sub">Give your island a name and choose how many candidates will run in the election.</p>
+        <p class="onboarding-sub">Give your island a name to get started.</p>
         <div class="field">
           <label for="islandName">Island name</label>
           <input type="text" id="islandName" name="islandName" placeholder="e.g. Trium" autocomplete="off" maxlength="60">
           <p class="field-error" id="islandNameError" hidden>Give your island a name to continue.</p>
         </div>
-        <fieldset class="field">
-          <legend>How many candidates?</legend>
-          <div class="candidate-segmented">
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="2">
-              <span>2</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="3">
-              <span>3</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="4" checked>
-              <span>4</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="5">
-              <span>5</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="6">
-              <span>6</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="7">
-              <span>7</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="candidateCount" value="8">
-              <span>8</span>
-            </label>
-          </div>
-        </fieldset>
+        <section class="onboarding-features" aria-labelledby="featuresTitle">
+          <h3 id="featuresTitle">Explore the features</h3>
+          <details class="feature-card">
+            <summary><span>Build your island</span><svg class="icon icon-down" aria-hidden="true"><use href="#icon-back"/></svg></summary>
+            <p>Add residents and personalities to shape how they vote.</p>
+          </details>
+          <details class="feature-card">
+            <summary><span>Create parties</span><svg class="icon icon-down" aria-hidden="true"><use href="#icon-back"/></svg></summary>
+            <p>Choose party leaders, members, colours, slogans and policies.</p>
+          </details>
+          <details class="feature-card">
+            <summary><span>Shape every election</span><svg class="icon icon-down" aria-hidden="true"><use href="#icon-back"/></svg></summary>
+            <p>Choose 2–8 candidates, generate draft votes, then edit rankings by hand.</p>
+          </details>
+          <details class="feature-card">
+            <summary><span>Follow the count</span><svg class="icon icon-down" aria-hidden="true"><use href="#icon-back"/></svg></summary>
+            <p>Watch preferences transfer round by round and see the final results.</p>
+          </details>
+        </section>
         <div class="onboarding-nav">
           <button type="button" class="btn btn-primary" id="toIslanders">Continue</button>
         </div>
@@ -181,7 +167,7 @@
       <!-- Page 2: add islanders -->
       <div class="onboarding-page" id="pageIslanders" hidden>
         <h2 tabindex="-1" id="pageIslandersHeading">Add your islanders</h2>
-        <p class="onboarding-sub">Add the Miis who live on your island. You need at least as many islanders as candidates.</p>
+        <p class="onboarding-sub">Add islanders now or later. At least one is needed before you can create an election.</p>
         <form id="islanderForm" class="islander-form">
           <div class="field">
             <label for="islanderName">Name <span class="required-star" aria-hidden="true">*</span></label>
@@ -209,7 +195,7 @@
         <p class="onboarding-hint" id="islanderHint"></p>
         <div class="onboarding-nav">
           <button type="button" class="btn btn-secondary" id="backToIsland">Back</button>
-          <button type="button" class="btn btn-primary" id="finishSetup" disabled>Finish setup</button>
+          <button type="button" class="btn btn-primary" id="finishSetup">Finish setup</button>
         </div>
       </div>
     </section>
@@ -265,6 +251,7 @@
             <svg class="icon" aria-hidden="true"><use href="#icon-plus"/></svg>
           </button>
         </div>
+        <p class="election-create-hint" id="electionCreateHint" hidden>Add at least one islander before creating an election.</p>
         <ul id="electionList" class="election-list"></ul>
         <form id="newElectionForm" class="new-election-form" hidden>
           <div class="field">

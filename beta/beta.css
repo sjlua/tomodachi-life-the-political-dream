@@ -27,6 +27,7 @@
   --cream: #ffffff;
   --cream-dark: #ececec;
   --sidebar-surface: #e3e3e3;
+  --shell-surface: #f8f8f8;
   /* No green outlines: the border tokens are neutral greys, and the
      main surfaces use a solid dark shadow ring instead of a border,
      like the white outline around the Tomodachi personality pills
@@ -48,6 +49,7 @@
   --green-ink: #8fd694;
   --row-grey: #2b2b2b;
   --sidebar-surface: #2b2b2b;
+  --shell-surface: #2b2b2b;
   /* In dark mode the solid ring is light, so it reads on dark cards. */
   --solid-ring: 0 0 0 3px rgba(255, 255, 255, 0.35);
   --solid-ring-strong: 0 0 0 2px rgba(255, 255, 255, 0.45);
@@ -115,6 +117,37 @@
 }
 .onboarding-page h2:focus { outline: none; }
 .onboarding-sub { margin: 0 0 16px; color: var(--muted); }
+.onboarding-features { margin: 20px 0; }
+.onboarding-features h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.feature-card {
+  margin: 0 0 8px;
+  padding: 0 12px;
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+.feature-card:last-child { margin-bottom: 0; }
+.feature-card summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.feature-card summary > span { flex: 1 1 auto; min-width: 0; }
+.feature-card summary > .icon {
+  flex: 0 0 24px;
+  color: var(--muted);
+}
+.feature-card[open] summary > .icon { transform: rotate(90deg); }
+.feature-card summary::after { display: none; }
+.feature-card summary::-webkit-details-marker { display: none; }
+.feature-card summary::marker { content: ""; }
+.feature-card summary:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: -3px; }
+.feature-card p { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
 
 /* ---------- Fields ---------- */
 .onboarding-page .field { margin-bottom: 20px; }
@@ -501,6 +534,8 @@ body {
   cursor: pointer;
 }
 .add-election-btn .icon { width: 24px; height: 24px; }
+.add-election-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.election-create-hint { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
 .election-list {
   list-style: none;
   padding: 0;
@@ -1054,6 +1089,16 @@ body {
 .election-card-title .icon,
 .results-card-title .icon,
 .sidebar-title .icon { width: 24px; height: 24px; vertical-align: -5px; }
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sidebar-title .icon {
+  flex: 0 0 24px;
+  margin-right: 0;
+  vertical-align: middle;
+}
 
 /* iPhone layout (Apple HIG): the HIG's table-view pattern is that the
    container runs near edge-to-edge while the text inside stays inset.
@@ -1280,6 +1325,12 @@ body {
    earlier desktop block was silently overridden by them and the
    panel stayed a narrow centred box. Keep desktop overrides here. */
 @media (min-width: 1200px) {
+  .onboarding {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+  }
+
   /* The shell itself is the background card: it stretches from the
      sidebar's left edge to the screen's right edge, inset 24px on
      every side (the same as the vertical), and fills the height
@@ -1291,11 +1342,11 @@ body {
     min-height: calc(100vh - 48px);
     margin: 24px auto;
     padding: 20px;
-    /* Flat light grey panel with the same soft green glow layered
+    /* Near-white panel with the same soft green glow layered
        over it, so it stays visible inside the panel. */
     background:
       radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
-      var(--cream-dark);
+      var(--shell-surface);
     border: 0;
     box-shadow: var(--solid-ring);
     border-radius: 24px;
@@ -1328,13 +1379,11 @@ body {
     border-radius: 16px;
   }
 
-  /* In dark mode the cream-dark token equals the card colour, so
-     use the darker cream for the shell instead. Flat, with the same
-     soft glow. */
+  /* Use a distinct charcoal surface for the shell in dark mode. */
   :root[data-theme="dark"] .app-shell {
     background:
       radial-gradient(circle 700px at 50% 0%, rgba(18, 157, 0, 0.08), transparent 70%),
-      var(--cream);
+      var(--shell-surface);
     border: 0;
     box-shadow: var(--solid-ring);
   }
@@ -1354,6 +1403,7 @@ body {
 .resident-item,
 .candidate-segmented,
 .appearance-segmented,
+.feature-card,
 .results-card,
 .voter-card,
 .mnn-story,
