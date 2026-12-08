@@ -26,6 +26,7 @@
      shared light-green cream tokens. */
   --cream: #ffffff;
   --cream-dark: #ececec;
+  --sidebar-surface: #e3e3e3;
   /* No green outlines: the border tokens are neutral greys, and the
      main surfaces use a solid dark shadow ring instead of a border,
      like the white outline around the Tomodachi personality pills
@@ -46,6 +47,7 @@
   --family-reserved: #5fd6a0;
   --green-ink: #8fd694;
   --row-grey: #2b2b2b;
+  --sidebar-surface: #2b2b2b;
   /* In dark mode the solid ring is light, so it reads on dark cards. */
   --solid-ring: 0 0 0 3px rgba(255, 255, 255, 0.35);
   --solid-ring-strong: 0 0 0 2px rgba(255, 255, 255, 0.45);
@@ -324,6 +326,7 @@ body {
 }
 
 .app-shell { max-width: 1320px; margin: 0 auto; }
+.sidebar { background: var(--sidebar-surface); }
 
 @media (max-width: 1199px) {
   main, .app-shell { padding-top: 0; }
@@ -541,6 +544,22 @@ body {
    control: the shared .sidebar-title has margin 0, so without this
    the heading sits right on the control's top edge. */
 .sidebar-appearance .sidebar-title { margin-bottom: 8px; }
+.sidebar-credits {
+  /* Keep the solid ring inside the sidebar's scrollport, which clips
+     shadows at its left and right edges. */
+  margin: 0 4px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.sidebar-credits-title { margin: 8px 0 0; color: var(--ink); font-weight: 700; }
+.sidebar-credits-note { margin: 4px 0 0; font-size: 0.75rem; line-height: 1.35; }
+.sidebar-credits-links { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+.sidebar-credits-links .credit-link { min-height: 32px; height: 32px; gap: 4px; padding: 0 8px; border-width: 1px; border-radius: 12px; font-size: 0.78rem; box-shadow: none; }
+.sidebar-credits-links .icon { width: 15px; height: 15px; }
 /* Clear data sits on its own row under Save and Load, full width,
    with its warning below it. The save row wraps so the confirm
    does not squeeze in beside the buttons. */
@@ -1302,9 +1321,12 @@ body {
     padding: 0;
   }
 
-  /* Let the sidebar stretch to the row height. It stays transparent
-     inside the shell card. */
-  .sidebar { max-height: none; }
+  /* The sidebar reads as its own pane against the main content. */
+  .sidebar {
+    max-height: none;
+    padding: 16px;
+    border-radius: 16px;
+  }
 
   /* In dark mode the cream-dark token equals the card colour, so
      use the darker cream for the shell instead. Flat, with the same
@@ -1341,7 +1363,8 @@ body {
 .party-form,
 .resident-add-form,
 .new-election-form,
-.member-check {
+.member-check,
+.sidebar-credits {
   border: 0;
   box-shadow: var(--solid-ring);
 }
