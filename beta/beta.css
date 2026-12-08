@@ -938,7 +938,7 @@ body {
   display: flex;
   justify-content: flex-end;
   gap: 16px;
-  padding: 0 12px 6px;
+  padding: 0 14px 6px;
   font-weight: 800;
   font-size: 0.95rem;
 }
@@ -965,7 +965,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px;
+  padding: 12px 14px;
 }
 .fp-names { flex: 1 1 auto; min-width: 0; }
 .fp-candidate { font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
@@ -979,7 +979,7 @@ body {
    slightly below 768px: smaller type, tighter padding and gaps. */
 @media (max-width: 768px) {
   .fp-head { font-size: 0.9rem; gap: 12px; }
-  .fp-body { padding: 10px; gap: 10px; }
+  .fp-body { padding: 10px 14px; gap: 10px; }
   .fp-candidate { font-size: 0.95rem; }
   .fp-party { font-size: 0.9rem; }
   .fp-nums { gap: 12px; }
