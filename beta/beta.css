@@ -126,8 +126,10 @@
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 .candidate-segment:has(input:checked) span {
-  background: var(--green);
-  color: #1c1c1c;
+  /* Accessible green with white text: dark text on the brand green
+     is only about 3.6:1, below WCAG AA. White on #0b6e00 is 6.5:1. */
+  background: #0b6e00;
+  color: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 .candidate-segment:has(input:focus-visible) span {
@@ -485,8 +487,10 @@ body {
   transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 .appearance-segment:has(input:checked) span {
-  background: var(--green);
-  color: #1c1c1c;
+  /* Accessible green with white text, as for the candidate picker:
+     dark text on the brand green is only about 3.6:1. */
+  background: #0b6e00;
+  color: #fff;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 .appearance-segment:has(input:focus-visible) span {
