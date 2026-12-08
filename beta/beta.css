@@ -539,6 +539,18 @@ body {
    control: the shared .sidebar-title has margin 0, so without this
    the heading sits right on the control's top edge. */
 .sidebar-appearance .sidebar-title { margin-bottom: 8px; }
+/* Clear data sits on its own row under Save and Load, full width,
+   with its warning below it. The save row wraps so the confirm
+   does not squeeze in beside the buttons. */
+.sidebar-save { flex-wrap: wrap; }
+.sidebar-save #clearDataBtn { flex: 1 1 100%; }
+.sidebar-save #clearDataConfirm { flex: 1 1 100%; }
+/* A hint that follows a segmented control directly (the vote mode
+   hint under Generate/Manual) has no gap: the shared .field-hint
+   rule sets margin 0, and the control is a plain div, not a form
+   input with a bottom margin. Give it the same 8px gap the hints
+   inside a .field get from the field's flex gap. */
+.candidate-segmented + .field-hint { margin-top: 8px; }
 .appearance-segmented {
   display: flex;
   gap: 2px;
@@ -756,6 +768,9 @@ body {
   transition: width 0.3s linear;
 }
 .count-timer { color: var(--muted); font-size: 0.9rem; margin: 8px 0 12px; }
+/* Once the results are in, a card-wide button leads to the MNN
+   results page for that election. */
+.count-results-btn { width: 100%; margin-top: 16px; }
 .count-result[hidden] { display: none; }
 .count-winner {
   margin: 16px 0 0;
@@ -964,8 +979,10 @@ body {
 .results-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 /* The tables are wider than a phone (the round-by-round table has a
    column per candidate plus the eliminated column), so they scroll
-   sideways inside the card instead of being cut off at its edge. */
-.results-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+   sideways inside the card instead of being cut off at its edge.
+   The wrapper is rounded like the cards, so the blue header corners
+   match the corner radii everywhere else. */
+.results-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
 .results-table-wrap .results-table { min-width: 560px; }
 .results-table th, .results-table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line-soft); }
 .results-table tr:last-child th, .results-table tr:last-child td { border-bottom: 0; }
