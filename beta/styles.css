@@ -75,7 +75,7 @@
 }
 .field-error[hidden] { display: none; }
 
-/* Candidate count: an iOS-style segmented control (2 / 3 / 4). */
+/* Candidate count: an iOS-style segmented control (2–8). */
 .candidate-segmented {
   display: flex;
   gap: 2px;

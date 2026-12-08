@@ -48,6 +48,9 @@
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
+  function isValidCandidateCount(count) {
+    return Number.isInteger(count) && count >= 2 && count <= 8;
+  }
   /* Election party cards are collapsed by default; this tracks which
      slot indexes are open, so re-rendering keeps them open. */
   var expandedPartySlots = {};
@@ -175,7 +178,7 @@
       var data = JSON.parse(raw);
       if (!data || typeof data !== 'object') return null;
       if (typeof data.islandName !== 'string') data.islandName = '';
-      if ([2, 3, 4].indexOf(data.candidateCount) === -1) data.candidateCount = 4;
+      if (!isValidCandidateCount(data.candidateCount)) data.candidateCount = 4;
       if (!Array.isArray(data.islanders)) data.islanders = [];
       if (!Array.isArray(data.parties)) data.parties = [];
       if (!Array.isArray(data.elections)) data.elections = [];
@@ -267,6 +270,7 @@
   /* Make sure the state has a first-used date, a first election, and
      an active election. Used after loading an older save and on Finish. */
   function normaliseState() {
+    if (!isValidCandidateCount(state.candidateCount)) state.candidateCount = 4;
     if (!Array.isArray(state.elections)) state.elections = [];
     if (!state.createdAt) state.createdAt = Date.now();
     /* Islanders get a stable id so twin names and party leaders stay
@@ -288,6 +292,7 @@
       if (typeof party.colour !== 'string' || !party.colour) party.colour = DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
     });
     state.elections.forEach(function (election) {
+      if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = state.candidateCount;
       if (!Array.isArray(election.parties)) election.parties = [];
       while (election.parties.length < election.candidateCount) {
         election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
@@ -2706,7 +2711,7 @@
         var data = JSON.parse(reader.result);
         if (!data || typeof data !== 'object') throw new Error('bad file');
         if (typeof data.islandName !== 'string') data.islandName = '';
-        if ([2, 3, 4].indexOf(data.candidateCount) === -1) data.candidateCount = 4;
+        if (!isValidCandidateCount(data.candidateCount)) data.candidateCount = 4;
         if (!Array.isArray(data.islanders)) data.islanders = [];
         if (!Array.isArray(data.parties)) data.parties = [];
         if (!Array.isArray(data.elections)) data.elections = [];

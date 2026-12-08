@@ -121,7 +121,7 @@
 .field-error { margin: 6px 0 0; color: var(--red); font-size: 0.9rem; }
 
 /* ---------- Candidate count: segmented control ---------- */
-/* An iOS-style segmented control (2 / 3 / 4). */
+/* An iOS-style segmented control (2–8). */
 .candidate-segmented {
   display: flex;
   gap: 2px;
