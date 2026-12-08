@@ -52,6 +52,8 @@
   var residentPageEl = document.getElementById('residentPage');
   var partyPageEl = document.getElementById('partyPage');
   var electionPageEl = document.getElementById('electionPage');
+  var resultsPageEl = document.getElementById('resultsPage');
+  var resultsElectionId = null;
   var pageIslandEl = document.getElementById('pageIsland');
   var pageIslandersEl = document.getElementById('pageIslanders');
   var progressFill = document.getElementById('progressFill');
@@ -94,6 +96,39 @@
     return null;
   }
 
+  /* Party colours, matching the main site's defaults. A party's colour
+     is stored on the party and copied into an election slot when the
+     party is picked, so a past election keeps its colours as history. */
+  var DEFAULT_PARTY_COLOURS = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
+
+  function partyColour(party) {
+    if (party && typeof party.colour === 'string' && party.colour) return party.colour;
+    return DEFAULT_PARTY_COLOURS[0];
+  }
+
+  /* Text ink on a party colour: dark ink on light colours, white on
+     dark ones, using the same luminance crossover as the main site. */
+  function inkOn(colour) {
+    var c = (colour || '').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var r = parseInt(c.substr(0, 2), 16) / 255;
+    var g = parseInt(c.substr(2, 2), 16) / 255;
+    var b = parseInt(c.substr(4, 2), 16) / 255;
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return '#1c1c1c';
+    function lin(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    return lum > 0.179 ? '#1c1c1c' : '#ffffff';
+  }
+
+  /* The party that won an election: the slot whose leader is the winner. */
+  function winningPartyOf(election) {
+    if (!election || !election.winnerId || !Array.isArray(election.parties)) return null;
+    for (var i = 0; i < election.parties.length; i++) {
+      if (election.parties[i].leaderId === election.winnerId) return election.parties[i];
+    }
+    return null;
+  }
+
   function getEditingElection() { return electionById(editingElectionId); }
 
   /* ---------- Storage ---------- */
@@ -128,7 +163,7 @@
   function createElection(candidateCount) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
-      parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
+      parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
     }
     return {
       id: uid('e'),
@@ -157,28 +192,33 @@
       if (!isl.id) isl.id = uid('m');
     });
     if (!Array.isArray(state.parties)) state.parties = [];
-    state.parties.forEach(function (party) {
+    state.parties.forEach(function (party, idx) {
       if (!party.id) party.id = uid('p');
       if (typeof party.name !== 'string') party.name = '';
       if (typeof party.leaderId !== 'string') party.leaderId = '';
       if (typeof party.slogan !== 'string') party.slogan = '';
       if (typeof party.policy !== 'string') party.policy = '';
       if (!Array.isArray(party.memberIds)) party.memberIds = [];
+      if (typeof party.colour !== 'string' || !party.colour) party.colour = DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
     });
     state.elections.forEach(function (election) {
       if (!Array.isArray(election.parties)) election.parties = [];
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
+        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
       }
-      election.parties.forEach(function (p) {
+      election.parties.forEach(function (p, idx) {
         if (typeof p.partyId !== 'string') p.partyId = '';
         if (typeof p.slogan !== 'string') p.slogan = '';
         if (typeof p.policy !== 'string') p.policy = '';
         if (typeof p.leaderId !== 'string') p.leaderId = '';
         if (!Array.isArray(p.memberIds)) p.memberIds = [];
+        if (typeof p.colour !== 'string' || !p.colour) {
+          var linked = p.partyId ? partyById(p.partyId) : null;
+          p.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[idx % DEFAULT_PARTY_COLOURS.length];
+        }
       });
       if (election.voteMode !== 'manual') election.voteMode = 'auto';
       if (!election.votes || typeof election.votes !== 'object') election.votes = {};
@@ -196,7 +236,7 @@
     if (first && !first.countedAt) {
       first.candidateCount = state.candidateCount;
       while (first.parties.length < first.candidateCount) {
-        first.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
+        first.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
       }
       if (first.parties.length > first.candidateCount) {
         first.parties.length = first.candidateCount;
@@ -429,6 +469,7 @@
     residentPageEl.hidden = true;
     partyPageEl.hidden = true;
     electionPageEl.hidden = true;
+    resultsPageEl.hidden = true;
   }
 
   function showMainPage() {
@@ -465,6 +506,319 @@
     renderElectionPage();
     window.scrollTo(0, 0);
   }
+
+  function showResultsPage(electionId) {
+    resultsElectionId = electionId;
+    hideAllPages();
+    resultsPageEl.hidden = false;
+    renderResultsPage();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Results page ---------- */
+
+  var resultsTieNote = '';
+
+  function renderResultsPage() {
+    var election = electionById(resultsElectionId);
+    var content = $('resultsContent');
+    content.innerHTML = '';
+    if (!election) { showMainPage(); return; }
+    $('resultsPageTitle').textContent = election.name + ' results';
+    var result = election.countResult;
+    if (!result || !election.winnerName) {
+      var none = document.createElement('p');
+      none.className = 'page-sub';
+      none.textContent = 'This election has not been counted yet.';
+      content.appendChild(none);
+      return;
+    }
+    var candidateIds = getCandidateIds(election);
+    var winner = islanderById(result.winner);
+    var winParty = winningPartyOf(election);
+    var winColour = winParty ? partyColour(winParty) : DEFAULT_PARTY_COLOURS[0];
+    var winInk = inkOn(winColour);
+
+    /* Winner banner in the winning party's colour. */
+    var banner = document.createElement('div');
+    banner.className = 'results-winner';
+    banner.style.background = winColour;
+    banner.style.borderColor = winColour;
+    banner.style.color = winInk;
+    var elected = document.createElement('p');
+    elected.className = 'results-elected';
+    elected.textContent = 'Elected';
+    banner.appendChild(elected);
+    var wname = document.createElement('p');
+    wname.className = 'results-winner-name';
+    wname.textContent = winner ? winner.name : election.winnerName;
+    banner.appendChild(wname);
+    var wdetail = document.createElement('p');
+    wdetail.className = 'results-winner-detail';
+    wdetail.textContent = election.winnerTitle + ' · ' + election.name + ' · ' + result.formal + ' formal votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal' : '');
+    banner.appendChild(wdetail);
+    content.appendChild(banner);
+
+    /* Candidate table: first preferences and share. */
+    var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
+    var ordered = candidateIds.slice().sort(function (a, b) { return (firstCounts[b] || 0) - (firstCounts[a] || 0); });
+    var tableCard = document.createElement('div');
+    tableCard.className = 'results-card';
+    var tableTitle = document.createElement('h3');
+    tableTitle.className = 'results-card-title';
+    tableTitle.textContent = 'First preferences';
+    tableCard.appendChild(tableTitle);
+    var table = document.createElement('table');
+    table.className = 'results-table';
+    var head = document.createElement('tr');
+    ['Candidate', 'Party', 'Votes', '%'].forEach(function (h) {
+      var th = document.createElement('th');
+      th.textContent = h;
+      head.appendChild(th);
+    });
+    table.appendChild(head);
+    ordered.forEach(function (id) {
+      var cand = islanderById(id);
+      var slot = null;
+      election.parties.forEach(function (p) { if (p.leaderId === id) slot = p; });
+      var votes = firstCounts[id] || 0;
+      var share = result.formal > 0 ? (votes / result.formal * 100) : 0;
+      var tr = document.createElement('tr');
+      var nameTd = document.createElement('td');
+      var sw = document.createElement('span');
+      sw.className = 'party-swatch';
+      sw.style.background = slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0];
+      sw.setAttribute('aria-hidden', 'true');
+      nameTd.appendChild(sw);
+      nameTd.appendChild(document.createTextNode(' ' + (cand ? cand.name : id)));
+      if (id === result.winner) {
+        var tag = document.createElement('span');
+        tag.className = 'results-winner-tag';
+        tag.textContent = 'Elected';
+        nameTd.appendChild(document.createTextNode(' '));
+        nameTd.appendChild(tag);
+      }
+      tr.appendChild(nameTd);
+      var partyTd = document.createElement('td');
+      var savedParty = slot && slot.partyId ? partyById(slot.partyId) : null;
+      partyTd.textContent = savedParty ? savedParty.name : (slot && slot.slogan ? 'Party ' + (election.parties.indexOf(slot) + 1) : '');
+      tr.appendChild(partyTd);
+      var votesTd = document.createElement('td');
+      votesTd.className = 'num';
+      votesTd.textContent = String(votes);
+      tr.appendChild(votesTd);
+      var pctTd = document.createElement('td');
+      pctTd.className = 'num';
+      pctTd.textContent = share.toFixed(1) + '%';
+      tr.appendChild(pctTd);
+      table.appendChild(tr);
+    });
+    tableCard.appendChild(table);
+    content.appendChild(tableCard);
+
+    /* Two-candidate-preferred bar, when there is a final two. */
+    if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
+      var tcpCard = document.createElement('div');
+      tcpCard.className = 'results-card';
+      var tcpTitle = document.createElement('h3');
+      tcpTitle.className = 'results-card-title';
+      tcpTitle.textContent = 'Two-candidate preferred';
+      tcpCard.appendChild(tcpTitle);
+      var a = result.tcp.candidates[0];
+      var b = result.tcp.candidates[1];
+      var ca = result.tcp.counts[a] || 0;
+      var cb = result.tcp.counts[b] || 0;
+      var total = ca + cb;
+      var pa = total > 0 ? (ca / total * 100) : 50;
+      var bar = document.createElement('div');
+      bar.className = 'tcp-bar';
+      var segA = document.createElement('div');
+      segA.className = 'tcp-seg';
+      segA.style.width = pa + '%';
+      segA.style.background = partyColour((election.parties || []).filter(function (p) { return p.leaderId === a; })[0] || null);
+      bar.appendChild(segA);
+      var segB = document.createElement('div');
+      segB.className = 'tcp-seg';
+      segB.style.width = (100 - pa) + '%';
+      segB.style.background = partyColour((election.parties || []).filter(function (p) { return p.leaderId === b; })[0] || null);
+      bar.appendChild(segB);
+      tcpCard.appendChild(bar);
+      var tcpLabel = document.createElement('p');
+      tcpLabel.className = 'tcp-label';
+      var candA = islanderById(a);
+      var candB = islanderById(b);
+      tcpLabel.textContent = (candA ? candA.name : a) + ' ' + ca + ' (' + pa.toFixed(1) + '%) · ' + (candB ? candB.name : b) + ' ' + cb + ' (' + (100 - pa).toFixed(1) + '%)';
+      tcpCard.appendChild(tcpLabel);
+      content.appendChild(tcpCard);
+    }
+
+    /* Round by round: every round of the preferential count. */
+    var roundsCard = document.createElement('div');
+    roundsCard.className = 'results-card';
+    var roundsTitle = document.createElement('h3');
+    roundsTitle.className = 'results-card-title';
+    roundsTitle.textContent = 'Round by round';
+    roundsCard.appendChild(roundsTitle);
+    var roundsTable = document.createElement('table');
+    roundsTable.className = 'results-table';
+    var rhead = document.createElement('tr');
+    var rh0 = document.createElement('th');
+    rh0.textContent = 'Round';
+    rhead.appendChild(rh0);
+    ordered.forEach(function (id) {
+      var cand = islanderById(id);
+      var th = document.createElement('th');
+      th.className = 'num';
+      th.textContent = cand ? cand.name : id;
+      rhead.appendChild(th);
+    });
+    var rhE = document.createElement('th');
+    rhE.textContent = 'Eliminated';
+    rhead.appendChild(rhE);
+    roundsTable.appendChild(rhead);
+    result.rounds.forEach(function (round) {
+      var tr = document.createElement('tr');
+      var rd = document.createElement('td');
+      rd.textContent = String(round.round);
+      tr.appendChild(rd);
+      ordered.forEach(function (id) {
+        var td = document.createElement('td');
+        td.className = 'num';
+        td.textContent = round.remaining.indexOf(id) === -1 ? '-' : String(round.counts[id] || 0);
+        tr.appendChild(td);
+      });
+      var ed = document.createElement('td');
+      var elim = round.eliminated ? islanderById(round.eliminated) : null;
+      ed.textContent = elim ? elim.name : (round.winner ? 'Winner' : '');
+      tr.appendChild(ed);
+      roundsTable.appendChild(tr);
+    });
+    roundsCard.appendChild(roundsTable);
+    (result.notes || []).forEach(function (note) {
+      var n = document.createElement('p');
+      n.className = 'count-detail';
+      n.textContent = note;
+      roundsCard.appendChild(n);
+    });
+    content.appendChild(roundsCard);
+
+    /* Vote breakdown: minimised by default. Expand it to see and
+       change each voter's ranking, then rerun the count. */
+    var votesCard = document.createElement('div');
+    votesCard.className = 'results-card';
+    var votesToggle = document.createElement('button');
+    votesToggle.type = 'button';
+    votesToggle.className = 'results-votes-toggle';
+    var votesToggleText = document.createElement('span');
+    votesToggleText.textContent = 'Vote breakdown';
+    var votesToggleIcon = document.createElement('span');
+    votesToggleIcon.className = 'material-symbols-outlined';
+    votesToggleIcon.setAttribute('aria-hidden', 'true');
+    votesToggleIcon.textContent = 'expand_more';
+    votesToggle.appendChild(votesToggleText);
+    votesToggle.appendChild(votesToggleIcon);
+    votesCard.appendChild(votesToggle);
+    var votesBody = document.createElement('div');
+    votesBody.className = 'results-votes-body';
+    votesBody.hidden = true;
+    votesToggle.addEventListener('click', function () {
+      votesBody.hidden = !votesBody.hidden;
+      votesToggleIcon.textContent = votesBody.hidden ? 'expand_more' : 'expand_less';
+    });
+    var votesHint = document.createElement('p');
+    votesHint.className = 'page-sub';
+    votesHint.textContent = 'Change a ranking, then rerun the count to update this result.';
+    votesBody.appendChild(votesHint);
+    var manual = document.createElement('div');
+    manual.className = 'results-votes-list';
+    state.islanders.forEach(function (voter) {
+      var ranking = election.votes[voter.id] || [];
+      var card = document.createElement('div');
+      card.className = 'voter-card';
+      var name = document.createElement('p');
+      name.className = 'voter-name';
+      name.textContent = voter.name;
+      card.appendChild(name);
+      var ranks = document.createElement('div');
+      ranks.className = 'voter-ranks';
+      candidateIds.forEach(function (candidateId, rank) {
+        var field = document.createElement('div');
+        field.className = 'field';
+        var label = document.createElement('label');
+        label.textContent = (rank + 1) + (rank === 0 ? 'st' : rank === 1 ? 'nd' : rank === 2 ? 'rd' : 'th') + ' preference';
+        var select = document.createElement('select');
+        var none = document.createElement('option');
+        none.value = '';
+        none.textContent = 'Choose';
+        select.appendChild(none);
+        candidateIds.forEach(function (id) {
+          var cand = islanderById(id);
+          if (!cand) return;
+          var opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = cand.name;
+          if (ranking[rank] === id) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.addEventListener('change', function () {
+          var next = (election.votes[voter.id] || []).slice();
+          while (next.length < candidateIds.length) next.push('');
+          next[rank] = select.value;
+          election.votes[voter.id] = next;
+          save();
+        });
+        field.appendChild(label);
+        field.appendChild(select);
+        ranks.appendChild(field);
+      });
+      card.appendChild(ranks);
+      manual.appendChild(card);
+    });
+    votesBody.appendChild(manual);
+    var rerunBtn = document.createElement('button');
+    rerunBtn.type = 'button';
+    rerunBtn.className = 'btn btn-primary';
+    rerunBtn.textContent = 'Rerun the count';
+    rerunBtn.addEventListener('click', function () { rerunResultsCount(); });
+    votesBody.appendChild(rerunBtn);
+    if (resultsTieNote) {
+      var tieNote = document.createElement('p');
+      tieNote.className = 'field-error';
+      tieNote.textContent = resultsTieNote;
+      votesBody.appendChild(tieNote);
+      resultsTieNote = '';
+    }
+    votesCard.appendChild(votesBody);
+    content.appendChild(votesCard);
+  }
+
+  /* Rerun the count from the results page, without the timer: the
+     result is already on screen, so the new count lands at once. */
+  function rerunResultsCount() {
+    var election = electionById(resultsElectionId);
+    if (!election) return;
+    var candidateIds = getCandidateIds(election);
+    if (candidateIds.length !== election.candidateCount) return;
+    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var result = countPreferential(ballots, candidateIds, election.tieBreaks || {});
+    if (result.status === 'tie' || !result.winner) {
+      resultsTieNote = 'The rerun tied. Open the election to choose the winner.';
+      renderResultsPage();
+      return;
+    }
+    var winner = islanderById(result.winner);
+    election.countResult = result;
+    election.countedAt = Date.now();
+    election.winnerId = result.winner;
+    election.winnerName = winner ? winner.name : '';
+    election.activeElectionId = election.id;
+    state.activeElectionId = election.id;
+    save();
+    renderResultsPage();
+    renderMainPage();
+  }
+
+  $('resultsBack').addEventListener('click', function () { showMainPage(); });
 
   function goToPage(n) {
     var isPage1 = n === 1;
@@ -509,6 +863,21 @@
       var detail = leader.election.winnerTitle + ' · ' + leader.election.name;
       if (winner) detail += ' · ' + winner.type + ' · Level ' + winner.level;
       $('leaderDetail').textContent = detail;
+      /* The card takes the winning party's colour, with readable ink
+         on it, so the leader reads as their party's leader. */
+      var winParty = winningPartyOf(leader.election);
+      var winColour = winParty ? partyColour(winParty) : null;
+      if (winColour) {
+        leaderCard.style.background = winColour;
+        leaderCard.style.borderColor = winColour;
+        leaderCard.style.color = inkOn(winColour);
+        leaderCard.classList.add('has-colour');
+      } else {
+        leaderCard.style.background = '';
+        leaderCard.style.borderColor = '';
+        leaderCard.style.color = '';
+        leaderCard.classList.remove('has-colour');
+      }
     } else {
       leaderCard.hidden = true;
     }
@@ -540,6 +909,12 @@
         status.className = 'election-item-status is-winner';
         status.textContent = election.winnerName;
         actions.appendChild(status);
+        var results = document.createElement('button');
+        results.type = 'button';
+        results.className = 'election-results-btn';
+        results.textContent = 'See results';
+        results.addEventListener('click', function () { showResultsPage(election.id); });
+        actions.appendChild(results);
       } else {
         var status2 = document.createElement('span');
         status2.className = 'election-item-status';
@@ -783,6 +1158,11 @@
     state.parties.forEach(function (party) {
       var item = document.createElement('div');
       item.className = 'party-item';
+      var swatch = document.createElement('span');
+      swatch.className = 'party-swatch';
+      swatch.style.background = partyColour(party);
+      swatch.setAttribute('aria-hidden', 'true');
+      item.appendChild(swatch);
       var text = document.createElement('div');
       text.className = 'party-item-text';
       var name = document.createElement('div');
@@ -845,6 +1225,9 @@
     var party = partyId ? partyById(partyId) : null;
     $('partyFormTitle').textContent = party ? 'Edit party' : 'New party';
     $('partyName').value = party ? party.name : '';
+    var colour = party ? partyColour(party) : DEFAULT_PARTY_COLOURS[state.parties.length % DEFAULT_PARTY_COLOURS.length];
+    $('partyColour').value = colour;
+    $('partyColourValue').textContent = colour;
     var leaderSelect = $('partyLeader');
     leaderSelect.innerHTML = '';
     var none = document.createElement('option');
@@ -942,6 +1325,7 @@
     var leaderId = $('partyLeader').value;
     var slogan = $('partySlogan').value.trim();
     var policy = $('partyPolicy').value.trim();
+    var colour = $('partyColour').value || DEFAULT_PARTY_COLOURS[0];
     var memberIds = Array.prototype.map.call(
       document.querySelectorAll('#partyMembers input[type="checkbox"]:checked'),
       function (box) { return box.value; }
@@ -967,10 +1351,11 @@
         party.leaderId = leaderId;
         party.slogan = slogan;
         party.policy = policy;
+        party.colour = colour;
         party.memberIds = memberIds;
       }
     } else {
-      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, memberIds: memberIds });
+      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, memberIds: memberIds });
     }
     save();
     closePartyForm();
@@ -978,6 +1363,7 @@
   });
   $('partyName').addEventListener('input', function () { $('partyFormError').hidden = true; });
   $('partyLeader').addEventListener('change', function () { $('partyFormError').hidden = true; });
+  $('partyColour').addEventListener('input', function () { $('partyColourValue').textContent = $('partyColour').value; });
 
   /* ---------- Election management ---------- */
 
@@ -1035,6 +1421,7 @@
         party.leaderId = savedParty.leaderId;
         party.slogan = savedParty.slogan;
         party.policy = savedParty.policy;
+        party.colour = partyColour(savedParty);
         party.memberIds = (savedParty.memberIds || []).slice();
         refreshVotesAfterLeaderChange();
         save();
@@ -1043,6 +1430,31 @@
       partyField.appendChild(partyLabel);
       partyField.appendChild(partySelect);
       card.appendChild(partyField);
+
+      var colourField = document.createElement('div');
+      colourField.className = 'field';
+      var colourLabel = document.createElement('label');
+      colourLabel.textContent = 'Colour';
+      var colourWrap = document.createElement('div');
+      colourWrap.className = 'colour-field';
+      var colourInput = document.createElement('input');
+      colourInput.type = 'color';
+      colourInput.className = 'colour-swatch';
+      colourInput.value = partyColour(party);
+      colourInput.setAttribute('aria-label', 'Party colour for party ' + (i + 1));
+      var colourValue = document.createElement('span');
+      colourValue.className = 'colour-value';
+      colourValue.textContent = partyColour(party);
+      colourInput.addEventListener('input', function () {
+        party.colour = colourInput.value;
+        colourValue.textContent = colourInput.value;
+        save();
+      });
+      colourWrap.appendChild(colourInput);
+      colourWrap.appendChild(colourValue);
+      colourField.appendChild(colourLabel);
+      colourField.appendChild(colourWrap);
+      card.appendChild(colourField);
 
       var leaderField = document.createElement('div');
       leaderField.className = 'field';
@@ -1420,7 +1832,7 @@
       if (!election) return;
       election.candidateCount = parseInt(radio.value, 10);
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [] });
+        election.parties.push({ partyId: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '' });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;
