@@ -1560,10 +1560,13 @@
     } else {
       lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes.';
     }
-    if (winSlot && winSlot.slogan) {
+    if (winSlot) {
       var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
       var winPartyName = (winSlot.name) ? winSlot.name : (savedWinParty ? savedWinParty.name : 'winning party');
-      lede += ' The ' + winPartyName + ' key policy was "' + winSlot.slogan + '"';
+      var partyDetails = [];
+      if (winSlot.slogan) partyDetails.push('the slogan "' + winSlot.slogan + '"');
+      if (winSlot.policy) partyDetails.push('the key policy "' + winSlot.policy + '"');
+      if (partyDetails.length) lede += ' The ' + winPartyName + ' campaigned on ' + partyDetails.join(' and ') + '.';
     }
     standfirst.textContent = lede;
     story.appendChild(standfirst);
