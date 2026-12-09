@@ -3789,7 +3789,19 @@
     }
     $('tieBreakArea').hidden = true;
     var duration = countDurationMs(result);
-    countState = { election: election, result: result, duration: duration, start: Date.now(), shownRound: -1 };
+    var startedAt = Date.now();
+    var roundCount = Math.max(1, result.rounds.length);
+    var roundInterval = Math.max(700, duration / roundCount);
+    duration = Math.max(duration, roundInterval * roundCount);
+    countState = {
+      election: election,
+      result: result,
+      start: startedAt,
+      endAt: startedAt + duration,
+      roundInterval: roundInterval,
+      nextRoundAt: startedAt,
+      shownRound: -1
+    };
     $('countResult').hidden = true;
     $('countResult').innerHTML = '';
     $('countArea').hidden = false;
@@ -3882,27 +3894,35 @@
 
   function tickCount() {
     if (!countState) return;
-    var elapsed = Date.now() - countState.start;
-    var progress = Math.min(elapsed / countState.duration, 1);
-    $('countProgressFill').style.width = Math.round(progress * 100) + '%';
-    var remainingSeconds = Math.max(0, Math.ceil((countState.duration - elapsed) / 1000));
-    var minutes = Math.floor(remainingSeconds / 60);
-    var seconds = remainingSeconds % 60;
-    $('countTimer').textContent = minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' remaining';
-    var roundIndex = Math.min(Math.floor(progress * countState.result.rounds.length), countState.result.rounds.length - 1);
-    if (roundIndex > countState.shownRound) {
-      countState.shownRound = roundIndex;
-      var round = countState.result.rounds[roundIndex];
+    var now = Date.now();
+    var roundCount = countState.result.rounds.length;
+    var elapsed = now - countState.start;
+    // Reveal one round at a time so delayed timer ticks cannot skip ahead.
+    if (countState.shownRound < roundCount - 1 && now >= countState.nextRoundAt) {
+      countState.shownRound += 1;
+      var round = countState.result.rounds[countState.shownRound];
       var chart = $('countLiveRound');
       chart.innerHTML = '';
-      if (countState.result.rounds.length === 1 && round.remaining.length === 2) {
+      if (roundCount === 1 && round.remaining.length === 2) {
         $('countStatus').textContent = 'Counting first preferences…';
       } else {
         $('countStatus').textContent = 'Round ' + round.round + ' vote totals';
         chart.appendChild(renderCountRound(round, countState.election));
       }
+      countState.nextRoundAt = now + countState.roundInterval;
+      countState.endAt = Math.max(
+        countState.endAt,
+        now + countState.roundInterval * (roundCount - countState.shownRound)
+      );
     }
-    if (progress >= 1) finishCount();
+    var effectiveDuration = countState.endAt - countState.start;
+    var progress = Math.min(elapsed / effectiveDuration, 1);
+    $('countProgressFill').style.width = Math.round(progress * 100) + '%';
+    var remainingSeconds = Math.max(0, Math.ceil((countState.endAt - now) / 1000));
+    var minutes = Math.floor(remainingSeconds / 60);
+    var seconds = remainingSeconds % 60;
+    $('countTimer').textContent = minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' remaining';
+    if (now >= countState.endAt && countState.shownRound >= roundCount - 1) finishCount();
   }
 
   function finishCount() {
