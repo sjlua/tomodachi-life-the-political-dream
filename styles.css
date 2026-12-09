@@ -57,12 +57,12 @@
    controls (selects, scrollbars, the colour picker) follow. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --cream: #202020;
-  --cream-dark: #2b2b2b;
-  --cream-deep: #3a3a3a;
-  --page-top: #262626;
-  --ink: #f2f2f2;
-  --muted: #b8b8b8;
+  --cream: #181b1f;
+  --cream-dark: #252a2f;
+  --cream-deep: #343a40;
+  --page-top: #202429;
+  --ink: #f1f3f5;
+  --muted: #b3bac1;
   --orange: #129d00;
   --orange-dark: #1eb400;
   --focus: #35d41a;
@@ -71,15 +71,15 @@
   --sky-light: #2c4a3a;
   --sky-dark: #9fd8b8;
   --sky-pale: #1e2e24;
-  --card: #2b2b2b;
-  --line-soft: #444444;
-  --line-input: #555555;
+  --card: #24292e;
+  --line-soft: #3d444b;
+  --line-input: #505861;
   --yellow: #8a6d00;
   --yellow-light: #8a6d00;
   --green: #7bc47f;
   --red: #ff9d94;
   --focus-ring: #7bc47f;
-  --focus-tint: #333d31;
+  --focus-tint: #293329;
 }
 /* White text on the lighter dark-mode green is unreadable, so the
    Elected tag and done step numbers get dark text in dark mode. */
