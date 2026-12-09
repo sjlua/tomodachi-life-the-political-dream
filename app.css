@@ -663,7 +663,7 @@ body {
   gap: 12px;
   padding: 12px 16px;
   background: var(--card);
-  border: 1px solid var(--line-soft);
+  border: 3px solid var(--line-soft);
   border-radius: 12px;
   cursor: pointer;
 }
@@ -726,8 +726,6 @@ body {
   border-top: 1px solid var(--line-soft);
 }
 .sidebar-leadership .sidebar-title { margin-bottom: 8px; }
-.leadership-mode-toggle { display: flex; align-items: center; gap: 8px; margin: 0 4px; font-weight: 700; }
-.leadership-mode-toggle input { width: 20px; height: 20px; margin: 0; accent-color: #0b6e00; }
 .sidebar-leadership .field-hint { margin: 6px 4px 0; }
 .sidebar-credits {
   margin: 0 4px;
@@ -1334,7 +1332,7 @@ body {
   padding: 20px;
   margin-bottom: 0;
 }
-.mnn-story-heading { display: flex; align-items: center; gap: 14px; }
+.mnn-story-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
 .mnn-story-heading .template-avatar { width: 52px; height: 52px; }
 .mnn-winner-mark {
   display: grid;
@@ -1348,7 +1346,7 @@ body {
   box-shadow: 0 0 0 2px var(--winner-colour);
 }
 .mnn-winner-mark .icon { width: 26px; height: 26px; }
-.mnn-story-heading-copy { min-width: 0; }
+.mnn-story-heading-copy { flex: 1 1 auto; min-width: 0; }
 .mnn-headline {
   margin: 0;
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
@@ -1365,9 +1363,11 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 12px 0 0;
+  max-width: 32%;
+  margin: 0 0 0 auto;
   color: var(--muted);
   font-size: 0.9rem;
+  text-align: right;
 }
 .mnn-story-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
 .mnn-story-stat { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px 12px; border-radius: 12px; background: var(--card); color: var(--muted); font-size: 0.85rem; font-weight: 700; }
@@ -1614,6 +1614,7 @@ body {
 .tcp-seg { height: 100%; }
 .tcp-candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .tcp-candidate { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.tcp-candidate:nth-child(2) { justify-self: end; }
 .tcp-candidate .template-avatar { width: 38px; height: 38px; }
 .tcp-candidate-copy { display: flex; flex-direction: column; min-width: 0; font-size: 0.85rem; }
 .tcp-candidate-copy strong,
@@ -1708,6 +1709,7 @@ body {
   .mnn-bug-name { font-size: 1.3rem; }
   .mnn-clock { max-width: 45%; font-size: 0.75rem; }
   .mnn-story { padding: 16px; }
+  .mnn-story-meta { flex: 0 0 100%; max-width: none; justify-content: flex-end; }
   .mnn-story-stats { grid-template-columns: 1fr; }
   .mnn-story-stat { padding: 8px 10px; }
   .results-votes-total { display: none; }
@@ -1743,6 +1745,7 @@ body {
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-areas:
     "logo text"
+    "members members"
     "actions actions";
   align-items: center;
   column-gap: 12px;
@@ -1754,6 +1757,8 @@ body {
   margin-bottom: 12px;
 }
 .party-item > .party-logo { grid-area: logo; }
+.party-member-avatars { grid-area: members; justify-self: end; }
+.party-member-avatars[hidden] { display: none; }
 .party-swatch {
   flex: 0 0 auto;
   width: 16px;
@@ -1794,6 +1799,7 @@ body {
   align-items: center;
   gap: 4px;
   min-height: 36px;
+  margin: 0;
   padding: 0 12px;
   border: 1px solid var(--line-soft);
   border-radius: var(--radius-pill);
@@ -1811,6 +1817,7 @@ body {
   justify-content: center;
   width: 36px;
   height: 36px;
+  margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-pill);
@@ -2167,7 +2174,7 @@ body {
     radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--winner-colour, var(--green-ink)) 14%, transparent), transparent 48%),
     var(--card);
   box-shadow:
-    0 0 0 2px color-mix(in srgb, var(--winner-colour, var(--green-ink)) 55%, transparent),
+    0 0 0 3px color-mix(in srgb, var(--winner-colour, var(--green-ink)) 55%, transparent),
     0 6px 20px color-mix(in srgb, var(--winner-colour, var(--green-ink)) 18%, transparent);
 }
 .mnn-story {

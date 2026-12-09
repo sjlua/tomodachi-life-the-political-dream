@@ -1592,6 +1592,16 @@
     standfirst.className = 'mnn-standfirst';
     var winSlot = null;
     election.parties.forEach(function (p) { if (p.leaderId === result.winner) winSlot = p; });
+    var storyMeta = document.createElement('p');
+    storyMeta.className = 'mnn-story-meta';
+    var sw2 = document.createElement('span');
+    sw2.className = 'party-swatch';
+    sw2.style.background = winColour;
+    sw2.setAttribute('aria-hidden', 'true');
+    storyMeta.appendChild(sw2);
+    var winPartyName2 = winSlot && winSlot.name ? winSlot.name : '';
+    storyMeta.appendChild(document.createTextNode(' ' + winPartyName2));
+    storyHeading.appendChild(storyMeta);
     var runnerId = null;
     if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
       runnerId = result.tcp.candidates[0] === result.winner ? result.tcp.candidates[1] : result.tcp.candidates[0];
@@ -1608,16 +1618,6 @@
     }
     standfirst.textContent = lede;
     story.appendChild(standfirst);
-    var storyMeta = document.createElement('p');
-    storyMeta.className = 'mnn-story-meta';
-    var sw2 = document.createElement('span');
-    sw2.className = 'party-swatch';
-    sw2.style.background = winColour;
-    sw2.setAttribute('aria-hidden', 'true');
-    storyMeta.appendChild(sw2);
-    var winPartyName2 = winSlot && winSlot.name ? winSlot.name : '';
-    storyMeta.appendChild(document.createTextNode(' ' + winPartyName2));
-    story.appendChild(storyMeta);
     if (reporter) {
       var reporterByline = document.createElement('div');
       reporterByline.className = 'mnn-reporter';
@@ -2797,10 +2797,29 @@
       var sub = document.createElement('div');
       sub.className = 'party-item-sub';
       var leader = islanderById(party.leaderId);
-      var memberCount = (party.memberIds || []).length;
+      var partyMembers = state.islanders.filter(function (islander) {
+        return (party.memberIds || []).indexOf(islander.id) !== -1;
+      });
+      var memberCount = partyMembers.length;
       sub.textContent = (leader ? leader.name : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
       text.appendChild(name);
       text.appendChild(sub);
+      var memberAvatars = document.createElement('span');
+      memberAvatars.className = 'resident-avatar-stack party-member-avatars';
+      memberAvatars.hidden = memberCount === 0;
+      memberAvatars.setAttribute('role', 'img');
+      memberAvatars.setAttribute('aria-label', 'Party members: ' + partyMembers.map(function (member) { return member.name; }).join(', '));
+      memberAvatars.title = 'Party members: ' + partyMembers.map(function (member) { return member.name; }).join(', ');
+      partyMembers.slice(0, 3).forEach(function (member) {
+        memberAvatars.appendChild(createTemplateAvatar(member, 'small'));
+      });
+      if (memberCount > 3) {
+        var memberOverflow = document.createElement('span');
+        memberOverflow.className = 'resident-avatar-overflow';
+        memberOverflow.textContent = '+' + (memberCount - 3);
+        memberAvatars.appendChild(memberOverflow);
+      }
+      item.appendChild(memberAvatars);
       var actions = document.createElement('span');
       actions.className = 'party-item-actions';
       if (sortMode === 'custom') {
@@ -4465,16 +4484,20 @@
   }
 
   function initLeadershipMode() {
-    var toggle = $('multiLeadershipToggle');
-    toggle.checked = multiLeadershipMode;
-    toggle.addEventListener('change', function () {
-      multiLeadershipMode = toggle.checked;
-      try {
-        localStorage.setItem(MULTI_LEADERSHIP_KEY, String(multiLeadershipMode));
-      } catch (error) {
-        setDataStatus('Could not save the leadership display preference: ' + error.message, true);
-      }
-      renderMainPage();
+    var selectedValue = multiLeadershipMode ? 'multiple' : 'single';
+    var selectedMode = document.querySelector('input[name="leadershipMode"][value="' + selectedValue + '"]');
+    if (selectedMode) selectedMode.checked = true;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="leadershipMode"]'), function (mode) {
+      mode.addEventListener('change', function () {
+        if (!mode.checked) return;
+        multiLeadershipMode = mode.value === 'multiple';
+        try {
+          localStorage.setItem(MULTI_LEADERSHIP_KEY, String(multiLeadershipMode));
+        } catch (error) {
+          setDataStatus('Could not save the leadership display preference: ' + error.message, true);
+        }
+        renderMainPage();
+      });
     });
   }
 

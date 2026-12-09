@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="styles.css?v=44">
-  <link rel="stylesheet" href="app.css?v=90">
+  <link rel="stylesheet" href="app.css?v=95">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -110,10 +110,16 @@
     </section>
     <section class="sidebar-leadership" aria-labelledby="leadershipModeLabel">
       <h2 class="sidebar-title" id="leadershipModeLabel"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-trophy"/></svg> Leadership</h2>
-      <label class="leadership-mode-toggle">
-        <input type="checkbox" id="multiLeadershipToggle">
-        <span>Multiple offices</span>
-      </label>
+      <div class="appearance-segmented leadership-mode-segmented" role="radiogroup" aria-labelledby="leadershipModeLabel">
+        <label class="appearance-segment">
+          <input type="radio" name="leadershipMode" value="single">
+          <span>Single leader</span>
+        </label>
+        <label class="appearance-segment">
+          <input type="radio" name="leadershipMode" value="multiple">
+          <span>Multiple leaders</span>
+        </label>
+      </div>
       <p class="field-hint">Show up to 3 current leaders, one per office title.</p>
     </section>
     <section class="sidebar-credits" aria-label="Credits">
@@ -557,6 +563,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=67"></script>
+<script src="app.js?v=70"></script>
 </body>
 </html>
