@@ -1242,7 +1242,7 @@
     var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
     var parts = [
       '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">',
-      '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient></defs>',
+      '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient><clipPath id="tcp-share-clip"><rect x="835" y="557" width="250" height="14" rx="7"/></clipPath></defs>',
       '<rect width="1200" height="720" fill="url(#share-bg)"/>',
       '<rect width="1200" height="102" fill="#1565c0"/>',
       shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18, 1),
@@ -1283,14 +1283,28 @@
       parts.push(shareSvgText(stat.label, 855, stat.y, 12, '#68778d', 800, 20, 1));
       parts.push(shareSvgText(stat.value, 855, stat.y + 28, 24, '#142033', 800, 12, 1));
     });
-    var finalists = result.tcp && result.tcp.candidates ? result.tcp.candidates : [];
-    var runnerId = finalists.length === 2 ? (finalists[0] === result.winner ? finalists[1] : finalists[0]) : null;
-    var runner = runnerId ? islanderById(runnerId) : null;
-    if (runner) {
-      var runnerVotes = Number(result.tcp.counts[runnerId]) || 0;
-      parts.push(shareSvgText('FINAL COUNT', 835, 548, 12, '#68778d', 800, 18, 1));
-      parts.push(shareSvgText('Runner-up: ' + runner.name, 835, 577, 16, '#142033', 700, 27, 1));
-      parts.push(shareSvgText(runnerVotes + ' votes', 835, 606, 14, '#536174', 600, 16, 1));
+    var finalists = result.tcp && Array.isArray(result.tcp.candidates) ? result.tcp.candidates : [];
+    if (finalists.length === 2) {
+      var tcpA = finalists[0] === result.winner ? finalists[0] : finalists[1];
+      var tcpB = tcpA === finalists[0] ? finalists[1] : finalists[0];
+      var tcpVotesA = Number(result.tcp.counts[tcpA]) || 0;
+      var tcpVotesB = Number(result.tcp.counts[tcpB]) || 0;
+      var tcpTotal = tcpVotesA + tcpVotesB;
+      var tcpShareA = tcpTotal ? tcpVotesA / tcpTotal * 100 : 50;
+      var tcpPersonA = islanderById(tcpA);
+      var tcpPersonB = islanderById(tcpB);
+      var tcpPartyA = election.parties.filter(function (party) { return party.leaderId === tcpA; })[0];
+      var tcpPartyB = election.parties.filter(function (party) { return party.leaderId === tcpB; })[0];
+      parts.push(shareSvgText('TWO-CANDIDATE PREFERRED', 835, 524, 12, '#68778d', 800, 30, 1));
+      parts.push(shareSvgText(tcpPersonA ? tcpPersonA.name : 'Winner', 835, 548, 12, '#142033', 700, 18, 1));
+      parts.push(shareSvgText(tcpPersonB ? tcpPersonB.name : 'Runner-up', 1085, 548, 12, '#142033', 700, 18, 1, 'end'));
+      parts.push('<rect x="835" y="557" width="250" height="14" rx="7" fill="#e7edf5"/>');
+      parts.push('<g clip-path="url(#tcp-share-clip)">');
+      parts.push('<rect x="835" y="557" width="' + (250 * tcpShareA / 100).toFixed(1) + '" height="14" fill="' + shareSafeColour(partyColour(tcpPartyA)) + '"/>');
+      parts.push('<rect x="' + (835 + 250 * tcpShareA / 100).toFixed(1) + '" y="557" width="' + (250 * (100 - tcpShareA) / 100).toFixed(1) + '" height="14" fill="' + shareSafeColour(partyColour(tcpPartyB)) + '"/>');
+      parts.push('</g>');
+      parts.push(shareSvgText(tcpVotesA + ' votes · ' + tcpShareA.toFixed(1) + '%', 835, 596, 11, '#536174', 700, 22, 1));
+      parts.push(shareSvgText(tcpVotesB + ' votes · ' + (100 - tcpShareA).toFixed(1) + '%', 1085, 596, 11, '#536174', 700, 22, 1, 'end'));
     }
     parts.push(shareSvgText('Mii News Network · The Political Dream', 600, 702, 13, '#68778d', 600, 42, 1, 'middle'));
     parts.push('</svg>');
@@ -1312,7 +1326,6 @@
     var rows = Math.ceil(candidates.length / 2);
     var rowHeight = 144;
     var rowGap = 14;
-    var contentHeight = rows * rowHeight + Math.max(0, rows - 1) * rowGap;
     var height = lineupShareHeight(candidates.length);
     var cardTop = 250;
     var electionDate = election.countedAt || election.createdAt;
@@ -1331,7 +1344,7 @@
       islandFlag,
       shareSvgText(state.islandName || 'Your island', 1058, 70, 16, '#ffffff', 700, 22, 1, 'end'),
       '<rect y="76" width="1200" height="40" fill="#c62828"/>',
-      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 58, 102, 15, '#ffffff', 800, 28, 1),
+      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 58, 102, 15, '#ffffff', 800, 50, 1),
       shareSvgText('ELECTION DATE · ' + dateLabel, 1142, 102, 15, '#ffffff', 700, 30, 1, 'end'),
       '<rect y="116" width="1200" height="110" fill="url(#lineup-bg)"/>',
       shareSvgText('THE RACE IS ON', 58, 164, 40, '#ffffff', 800, 28, 1),
@@ -1379,12 +1392,13 @@
         clearTimeout(timeoutId);
         URL.revokeObjectURL(svgUrl);
         var canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
+        var scale = 2;
+        canvas.width = width * scale;
+        canvas.height = height * scale;
         try {
           var context = canvas.getContext('2d');
           if (!context) throw new Error('Canvas is unavailable.');
-          context.drawImage(image, 0, 0, width, height);
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
           var dataUrl = canvas.toDataURL('image/png');
           var encoded = dataUrl.slice(dataUrl.indexOf(',') + 1);
           var binary = window.atob(encoded);
