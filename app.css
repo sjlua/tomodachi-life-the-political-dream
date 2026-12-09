@@ -2212,21 +2212,20 @@ body {
   padding: 8px 10px;
   border: 0;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--office-colour) 14%, var(--card));
   color: var(--ink);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--office-colour) 48%, transparent);
   text-align: left;
   cursor: pointer;
   font: inherit;
 }
-.leader-mini-card:hover { background: color-mix(in srgb, var(--office-colour) 22%, var(--card)); }
+.leader-mini-card:hover { filter: brightness(1.08); }
 .leader-mini-visuals { position: relative; flex: 0 0 36px; width: 36px; height: 36px; }
 .leader-mini-visuals .template-avatar { width: 34px; height: 34px; }
 .leader-mini-visuals .party-logo { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border: 1px solid var(--card); border-radius: 5px; }
 .leader-mini-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
-.leader-mini-office { color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
-.leader-mini-name { overflow-wrap: anywhere; font-size: 0.95rem; }
-.leader-mini-party { overflow-wrap: anywhere; color: var(--muted); font-size: 0.75rem; }
+.leader-mini-office { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.leader-mini-name { overflow-wrap: anywhere; font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 0.95rem; font-weight: 700; line-height: 1.15; }
+.leader-mini-party { overflow-wrap: anywhere; font-size: 0.75rem; font-weight: 700; }
 .leader-identity { gap: 14px; }
 .leader-visuals { flex-basis: 53px; width: 53px; height: 53px; }
 .leader-visuals .template-avatar { width: 44px; height: 44px; }

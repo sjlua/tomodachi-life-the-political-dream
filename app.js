@@ -1235,8 +1235,15 @@
 
   function reporterForElection(election) {
     var candidateIds = getCandidateIds(election);
+    var partyAffiliates = Object.create(null);
+    (election.parties || []).concat(state.parties || []).forEach(function (party) {
+      if (party.leaderId) partyAffiliates[party.leaderId] = true;
+      (party.memberIds || []).forEach(function (id) {
+        partyAffiliates[id] = true;
+      });
+    });
     var reporters = state.islanders.filter(function (islander) {
-      return candidateIds.indexOf(islander.id) === -1;
+      return candidateIds.indexOf(islander.id) === -1 && !partyAffiliates[islander.id];
     });
     if (!reporters.length) return null;
     var seed = String(election.id || election.name || 'election');
@@ -2348,12 +2355,14 @@
           official.textContent = winnerName;
           var party = document.createElement('span');
           party.className = 'leader-mini-party';
-          party.textContent = partyName + ' forms government';
+          party.textContent = partyName;
           copy.appendChild(office);
           copy.appendChild(official);
           copy.appendChild(party);
           card.appendChild(visuals);
           card.appendChild(copy);
+          card.style.background = leaderColour;
+          card.style.color = inkOn(leaderColour);
           card.addEventListener('click', function () { showResultsPage(leader.election.id); });
           leadersMulti.appendChild(card);
         });
