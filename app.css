@@ -1306,6 +1306,18 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+.mnn-article { display: grid; gap: 12px; min-width: 0; }
+.mnn-article-results { display: grid; gap: 12px; min-width: 0; }
+.mnn-article-results-title {
+  margin: 4px 0 0;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #1565c0;
+  color: #1565c0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
 /* Top story: the winner as the headline, with a lede written from
    the count. */
 .mnn-story {
@@ -1334,9 +1346,10 @@ body {
 .mnn-headline {
   margin: 0;
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-size: clamp(1.5rem, 3.5vw, 2.2rem);
+  font-size: clamp(1.7rem, 4vw, 2.9rem);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
 }
 .mnn-standfirst { margin: 16px 0 0; font-size: 1rem; line-height: 1.55; }
 .mnn-story-meta {
@@ -1640,15 +1653,17 @@ body {
 @media (min-width: 920px) {
   #resultsContent { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mnn-broadcast-header,
-  #resultsContent > .mnn-story,
+  #resultsContent > .mnn-article,
   #resultsContent > .mnn-signoff,
   #resultsContent > .results-rounds,
   #resultsContent > .results-reactions,
   #resultsContent > .results-votes,
   #resultsContent > .danger-zone { grid-column: 1 / -1; }
-  #resultsContent > .results-first-preferences,
-  #resultsContent > .results-tcp { grid-column: span 1; }
-  #resultsContent > .results-first-preferences.results-full { grid-column: 1 / -1; }
+  .mnn-article-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mnn-article-results-title { grid-column: 1 / -1; }
+  .mnn-article-results > .results-first-preferences,
+  .mnn-article-results > .results-tcp { grid-column: span 1; }
+  .mnn-article-results > .results-first-preferences.results-full { grid-column: 1 / -1; }
 }
 
 @media (min-width: 720px) {

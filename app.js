@@ -1310,45 +1310,56 @@
       };
     });
     var rows = Math.ceil(candidates.length / 2);
-    var rowHeight = 178;
-    var rowGap = 18;
+    var rowHeight = 144;
+    var rowGap = 14;
     var contentHeight = rows * rowHeight + Math.max(0, rows - 1) * rowGap;
     var height = lineupShareHeight(candidates.length);
-    var cardTop = 264 + Math.max(0, Math.round((height - (264 + contentHeight + 104)) / 2));
-    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 22, 86, 58);
+    var cardTop = 250;
+    var electionDate = election.countedAt || election.createdAt;
+    var dateLabel = electionDate
+      ? new Date(electionDate).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
+      : 'Date not recorded';
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1080, 10, 72, 48);
     var parts = [
       '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="' + height + '" viewBox="0 0 1200 ' + height + '">',
       '<defs><linearGradient id="lineup-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101e42"/><stop offset="1" stop-color="#172b55"/></linearGradient></defs>',
       '<rect width="1200" height="' + height + '" fill="#eef2f8"/>',
-      '<rect width="1200" height="236" fill="url(#lineup-bg)"/>',
-      shareSvgText('MII NEWS NETWORK', 58, 50, 16, '#9fc5ff', 800, 24, 1),
+      '<rect width="1200" height="76" fill="#1565c0"/>',
+      shareSvgText('Mii News', 58, 50, 33, '#ffffff', 800, 18, 1),
+      '<rect x="245" y="24" width="66" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
+      shareSvgText('MNN', 278, 47, 17, '#ffffff', 800, 6, 1, 'middle'),
       islandFlag,
-      shareSvgText(state.islandName || 'Your island', 1048, 102, 18, '#ffffff', 700, 22, 1, 'end'),
-      shareSvgText('THE RACE IS ON', 58, 118, 44, '#ffffff', 800, 28, 1),
-      shareSvgText(election.name, 58, 166, 25, '#dbe7ff', 700, 42, 1),
-      shareSvgText((election.winnerTitle || 'Mayor') + ' · ' + candidates.length + ' candidates', 58, 208, 16, '#9fc5ff', 700, 38, 1)
+      shareSvgText(state.islandName || 'Your island', 1058, 70, 16, '#ffffff', 700, 22, 1, 'end'),
+      '<rect y="76" width="1200" height="40" fill="#c62828"/>',
+      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 58, 102, 15, '#ffffff', 800, 28, 1),
+      shareSvgText('ELECTION DATE · ' + dateLabel, 1142, 102, 15, '#ffffff', 700, 30, 1, 'end'),
+      '<rect y="116" width="1200" height="110" fill="url(#lineup-bg)"/>',
+      shareSvgText('THE RACE IS ON', 58, 164, 40, '#ffffff', 800, 28, 1),
+      shareSvgText(election.name, 58, 201, 22, '#dbe7ff', 700, 42, 1),
+      shareSvgText((election.winnerTitle || 'Mayor') + ' · ' + candidates.length + ' candidates', 1142, 199, 15, '#9fc5ff', 700, 38, 1, 'end')
     ];
     candidates.forEach(function (candidate, index) {
       var column = index % 2;
       var row = Math.floor(index / 2);
       var x = 56 + column * 556;
       var y = cardTop + row * (rowHeight + rowGap);
-      var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 24, y + 54, 72, 72);
+      var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 22, y + 39, 66, 66);
       parts.push('<rect x="' + x + '" y="' + y + '" width="532" height="' + rowHeight + '" rx="22" fill="#ffffff"/>');
       parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.colour + '"/>');
       parts.push(logo);
-      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 120, y + 40, 13, candidate.colour, 800, 18, 1));
-      parts.push(shareSvgText(candidate.name, x + 120, y + 79, 27, '#172033', 800, 26, 2));
-      parts.push(shareSvgText(candidate.partyName, x + 120, y + 143, 17, '#58677d', 700, 36, 1));
+      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 108, y + 34, 12, candidate.colour, 800, 18, 1));
+      parts.push(shareSvgText(candidate.name, x + 108, y + 69, 25, '#172033', 800, 26, 2));
+      parts.push(shareSvgText(candidate.partyName, x + 108, y + 119, 16, '#58677d', 700, 36, 1));
     });
-    parts.push(shareSvgText('The candidates are set. Who will win?', 600, height - 46, 16, '#52627a', 700, 42, 1, 'middle'));
+    parts.push('<line x1="56" y1="' + (height - 43) + '" x2="1144" y2="' + (height - 43) + '" stroke="#d7dfeb" stroke-width="2"/>');
+    parts.push(shareSvgText('MII NEWS NETWORK · THE POLITICAL DREAM', 600, height - 18, 12, '#52627a', 700, 42, 1, 'middle'));
     parts.push('</svg>');
     return parts.join('');
   }
 
   function lineupShareHeight(candidateCount) {
     var rows = Math.ceil(candidateCount / 2);
-    return Math.max(720, 264 + rows * 178 + Math.max(0, rows - 1) * 18 + 104);
+    return Math.max(480, 250 + rows * 144 + Math.max(0, rows - 1) * 14 + 86);
   }
 
   function renderShareSvgToPng(svgMarkup, width, height) {
@@ -1411,11 +1422,19 @@
     return name || 'election';
   }
 
+  function isMobileDevice() {
+    if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') {
+      return navigator.userAgentData.mobile;
+    }
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
   function shareSvgImage(svgMarkup, width, height, fileName, title, caption) {
     setDataStatus('Preparing share image…', false);
     renderShareSvgToPng(svgMarkup, width, height).then(function (blob) {
-      setDataStatus('Opening share options…', false);
-      if (typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+      if (isMobileDevice() && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        setDataStatus('Opening share options…', false);
         var file = new File([blob], fileName, { type: 'image/png' });
         var canShareFile = false;
         try {
@@ -1499,6 +1518,8 @@
 
     /* Top story: the winner as the headline, with a lede built from
        the count and the winning party's slogan. */
+    var article = document.createElement('article');
+    article.className = 'mnn-article';
     var story = document.createElement('div');
     story.className = 'mnn-story';
     story.style.setProperty('--winner-colour', winColour);
@@ -1573,7 +1594,14 @@
       storyStats.appendChild(statItem);
     });
     story.appendChild(storyStats);
-    content.appendChild(story);
+    article.appendChild(story);
+    content.appendChild(article);
+    var articleResults = document.createElement('div');
+    articleResults.className = 'mnn-article-results';
+    var articleResultsTitle = document.createElement('h3');
+    articleResultsTitle.className = 'mnn-article-results-title';
+    articleResultsTitle.textContent = 'How the vote landed';
+    articleResults.appendChild(articleResultsTitle);
 
     /* First preferences, as bar cards in the style of a broadcast
        results graphic: each row is the candidate's party colour,
@@ -1688,7 +1716,7 @@
       fpList.appendChild(row);
     });
     tableCard.appendChild(fpList);
-    content.appendChild(tableCard);
+    articleResults.appendChild(tableCard);
 
     /* Two-candidate-preferred bar, when there is a final two. */
     if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
@@ -1743,8 +1771,9 @@
         tcpCandidates.appendChild(candidateLabel);
       });
       tcpCard.appendChild(tcpCandidates);
-      content.appendChild(tcpCard);
+      articleResults.insertBefore(tcpCard, tableCard);
     }
+    article.appendChild(articleResults);
 
     /* Round by round: every round of the preferential count. */
     var roundsCard = document.createElement('div');
@@ -1945,7 +1974,7 @@
     shareResultsButton.type = 'button';
     shareResultsButton.className = 'btn btn-secondary share-image-button';
     shareResultsButton.appendChild(svgIcon('share', 'icon-small'));
-    shareResultsButton.appendChild(document.createTextNode(' Share MNN report'));
+    shareResultsButton.appendChild(document.createTextNode(isMobileDevice() ? ' Share MNN report' : ' Download MNN report'));
     shareResultsButton.addEventListener('click', function () {
       try {
         shareSvgImage(
@@ -3335,6 +3364,7 @@
       list.appendChild(card);
     });
     $('shareLineupBtn').hidden = !hasCompleteCandidateLineup(election);
+    $('shareLineupLabel').textContent = isMobileDevice() ? 'Share candidate lineup' : 'Download candidate lineup';
   }
 
   /* When leaders or the candidate count change, the stored votes can
