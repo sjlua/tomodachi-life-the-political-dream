@@ -686,14 +686,12 @@ body {
 .election-item-name { font-weight: 700; overflow-wrap: anywhere; }
 .election-item-sub { color: var(--muted); font-size: 0.9rem; }
 .election-item-status { flex: 0 0 auto; color: var(--muted); font-size: 0.9rem; }
-/* The winner name uses the accessible green: the brand green on white
-   is only about 3.6:1, below WCAG AA for normal text. */
 .election-item-status.is-winner {
   display: flex;
   align-items: center;
   gap: 8px;
   max-width: min(42vw, 260px);
-  color: var(--green-ink);
+  color: var(--winner-colour, var(--green-ink));
   font-weight: 700;
 }
 .election-item-winner-name { min-width: 0; overflow-wrap: anywhere; }
@@ -1351,6 +1349,7 @@ body {
   line-height: 1.08;
   overflow-wrap: anywhere;
 }
+.mnn-headline-winner { color: var(--winner-colour); }
 .mnn-standfirst { margin: 16px 0 0; font-size: 1rem; line-height: 1.55; }
 .mnn-story-meta {
   display: flex;
@@ -1713,36 +1712,21 @@ body {
   padding: 6px 32px 6px 10px;
 }
 .party-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "logo text"
+    "actions actions";
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
+  row-gap: 10px;
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   padding: 12px 16px;
   margin-bottom: 12px;
 }
-/* On a phone the party row is too cramped: the logo, name, reorder,
-   Edit and delete buttons leave the name about 66px wide, so
-   "Progress" splits as "Progre / ss" and "members" as "member / s".
-   Stack the row so the name gets the full width and the actions sit
-   below it, right-aligned. */
-@media (max-width: 768px) {
-  .party-item {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-areas:
-      "logo text"
-      "actions actions";
-    column-gap: 12px;
-    row-gap: 10px;
-    align-items: center;
-    padding: 12px 16px;
-  }
-  .party-item > .party-logo { grid-area: logo; }
-  .party-item-text { grid-area: text; }
-  .party-item-actions { grid-area: actions; justify-self: end; }
-}
+.party-item > .party-logo { grid-area: logo; }
 .party-swatch {
   flex: 0 0 auto;
   width: 16px;
@@ -1750,10 +1734,10 @@ body {
   border-radius: 50%;
   border: 1px solid var(--line-soft);
 }
-.party-item-text { flex: 1 1 auto; min-width: 0; }
+.party-item-text { grid-area: text; min-width: 0; }
 .party-item-name { font-weight: 700; }
 .party-item-sub { color: var(--muted); font-size: 0.9rem; }
-.party-item-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+.party-item-actions { grid-area: actions; justify-self: center; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .party-order-actions { display: flex; align-items: center; gap: 4px; }
 .party-move-btn {
   display: inline-flex;
@@ -2149,6 +2133,24 @@ body {
 }
 .nav-card { border-radius: var(--home-radius-card); }
 .election-item { border-radius: var(--home-radius-compact); }
+.election-item.has-winner {
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--winner-colour, var(--green-ink)) 24%, transparent), transparent 56%),
+    radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--winner-colour, var(--green-ink)) 14%, transparent), transparent 48%),
+    var(--card);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--winner-colour, var(--green-ink)) 55%, transparent),
+    0 6px 20px color-mix(in srgb, var(--winner-colour, var(--green-ink)) 18%, transparent);
+}
+.mnn-story {
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--winner-colour) 14%, var(--card)), var(--card) 72%);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--winner-colour) 55%, transparent),
+    0 8px 24px color-mix(in srgb, var(--winner-colour) 18%, transparent);
+}
 .leader-card {
   margin-top: clamp(12px, 1.5vw, 16px);
   margin-bottom: 0;

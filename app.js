@@ -1553,7 +1553,11 @@
     storyHeadingCopy.appendChild(storyKicker);
     var headline = document.createElement('h3');
     headline.className = 'mnn-headline';
-    headline.textContent = (winner ? winner.name : election.winnerName) + ' wins ' + election.name;
+    var headlineWinner = document.createElement('span');
+    headlineWinner.className = 'mnn-headline-winner';
+    headlineWinner.textContent = winner ? winner.name : election.winnerName;
+    headline.appendChild(headlineWinner);
+    headline.appendChild(document.createTextNode(' wins ' + election.name));
     storyHeadingCopy.appendChild(headline);
     storyHeading.appendChild(storyHeadingCopy);
     story.appendChild(storyHeading);
@@ -2198,7 +2202,7 @@
       $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
       var winParty = winningPartyOf(leader.election);
       var partyName = winParty ? (winParty.name || '') : '';
-      $('leaderDetail').textContent = (partyName ? partyName + ' - ' : '') + leader.election.name;
+      $('leaderDetail').textContent = (partyName || winnerName) + ' forms government.';
       var leaderColour = partyColour(winParty);
       leaderCard.style.background = leaderColour;
       leaderCard.style.color = inkOn(leaderColour);
@@ -2257,7 +2261,10 @@
       }
       var sub = document.createElement('div');
       sub.className = 'election-item-sub';
-      sub.textContent = election.candidateCount + ' candidates · ' + formatShortDate(election.createdAt);
+      var electionDateLabel = election.countedAt
+        ? 'Voted ' + formatShortDate(election.countedAt)
+        : 'Created ' + formatShortDate(election.createdAt);
+      sub.textContent = election.candidateCount + ' candidates · ' + electionDateLabel;
       text.appendChild(electionEditMode ? nameInput : name);
       text.appendChild(sub);
 
@@ -2278,6 +2285,7 @@
           }
           nameInput.setCustomValidity('');
           election.name = newName;
+          electionEditMode = false;
           save();
           renderElections();
         }
