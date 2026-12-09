@@ -3542,7 +3542,7 @@
         row.draggable = true;
         var position = document.createElement('span');
         position.className = 'voter-rank-number';
-        position.textContent = rankIndex === null ? '—' : String(rankIndex + 1);
+        position.textContent = rankIndex === null ? '-' : String(rankIndex + 1);
         var candidateInfo = document.createElement('span');
         candidateInfo.className = 'voter-candidate-info';
         if (candidate) candidateInfo.appendChild(createTemplateAvatar(candidate, 'small', candidateParty ? partyColour(candidateParty) : undefined));

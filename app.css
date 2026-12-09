@@ -1450,8 +1450,12 @@ body {
 }
 .fp-names { flex: 1 1 auto; min-width: 0; }
 .fp-body > .template-avatar { width: 42px; height: 42px; }
-.fp-candidate { font-weight: 800; font-size: 1.05rem; overflow-wrap: anywhere; }
-.fp-party { color: var(--muted); font-size: 0.95rem; overflow-wrap: anywhere; }
+/* Break at word boundaries, not mid-word. `overflow-wrap: anywhere`
+   split party names like "Progress" into "Progres / s Party" and
+   "Traditional" into "Traditio / nal" on a phone. `break-word` still
+   breaks a single over-long word as a fallback, but prefers the space. */
+.fp-candidate { font-weight: 800; font-size: 1.05rem; overflow-wrap: break-word; }
+.fp-party { color: var(--muted); font-size: 0.95rem; overflow-wrap: break-word; }
 .fp-nums { flex: 0 0 auto; display: flex; align-items: flex-start; gap: 16px; }
 .fp-vote { min-width: 64px; text-align: right; }
 .fp-pct { font-weight: 800; font-size: 1.05rem; }
@@ -1460,11 +1464,14 @@ body {
 /* First preferences read large on a phone, so scale them down
    slightly below 768px: smaller type, tighter padding and gaps. */
 @media (max-width: 768px) {
-  .fp-head { font-size: 0.9rem; gap: 12px; }
+  .fp-head { font-size: 0.9rem; gap: 8px; }
+  .fp-head-vote, .fp-head-swing { min-width: 56px; }
   .fp-body { padding: 10px 14px; gap: 10px; }
+  .fp-body > .template-avatar { width: 36px; height: 36px; }
   .fp-candidate { font-size: 0.95rem; }
   .fp-party { font-size: 0.9rem; }
-  .fp-nums { gap: 12px; }
+  .fp-nums { gap: 8px; }
+  .fp-vote, .fp-swing { min-width: 56px; }
   .fp-pct { font-size: 0.95rem; }
   .fp-count { font-size: 0.85rem; }
   .fp-swing { font-size: 0.95rem; }
@@ -1576,6 +1583,7 @@ body {
 .results-table th.num, .results-table td.num { text-align: right; }
 .results-winner-tag {
   display: inline-block;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   /* Fixed accessible green, not the brand green: white on #129d00 is
