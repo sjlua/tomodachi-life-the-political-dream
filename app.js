@@ -1561,8 +1561,7 @@
       lede += ' ' + (winner ? winner.name : election.winnerName) + ' took ' + winVotes + ' of ' + result.formal + ' votes.';
     }
     if (winSlot) {
-      var savedWinParty = winSlot.partyId ? partyById(winSlot.partyId) : null;
-      var winPartyName = (winSlot.name) ? winSlot.name : (savedWinParty ? savedWinParty.name : 'winning party');
+      var winPartyName = winSlot.name || 'winning party';
       var partyDetails = [];
       if (winSlot.slogan) partyDetails.push('the slogan "' + winSlot.slogan + '"');
       if (winSlot.policy) partyDetails.push('the key policy "' + winSlot.policy + '"');
@@ -1577,8 +1576,7 @@
     sw2.style.background = winColour;
     sw2.setAttribute('aria-hidden', 'true');
     storyMeta.appendChild(sw2);
-    var savedParty2 = winSlot && winSlot.partyId ? partyById(winSlot.partyId) : null;
-    var winPartyName2 = (winSlot && winSlot.name) ? winSlot.name : (savedParty2 ? savedParty2.name : '');
+    var winPartyName2 = winSlot && winSlot.name ? winSlot.name : '';
     storyMeta.appendChild(document.createTextNode(' ' + winPartyName2 + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '')));
     story.appendChild(storyMeta);
     var storyStats = document.createElement('div');
@@ -1659,11 +1657,7 @@
       var votes = firstCounts[id] || 0;
       var share = result.formal > 0 ? (votes / result.formal * 100) : 0;
       var colour = slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0];
-      var savedParty = slot && slot.partyId ? partyById(slot.partyId) : null;
-      /* The slot keeps its own name, set in the election screen, so
-         it stays even when the picker is cleared. Fall back to the
-         linked party's name, then a numbered label. */
-      var partyName = (slot && slot.name) ? slot.name : (savedParty ? savedParty.name : (slot ? 'Party ' + (election.parties.indexOf(slot) + 1) : ''));
+      var partyName = (slot && slot.name) ? slot.name : (slot ? 'Party ' + (election.parties.indexOf(slot) + 1) : '');
       var swing = swingFor(id);
       var row = document.createElement('div');
       row.className = 'fp-row';
@@ -2189,14 +2183,7 @@
          the winning party and election. The card uses the party colour. */
       $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
       var winParty = winningPartyOf(leader.election);
-      var partyName = '';
-      if (winParty) {
-        partyName = winParty.name || '';
-        if (!partyName && winParty.partyId) {
-          var linked = partyById(winParty.partyId);
-          if (linked) partyName = linked.name;
-        }
-      }
+      var partyName = winParty ? (winParty.name || '') : '';
       $('leaderDetail').textContent = (partyName ? partyName + ' - ' : '') + leader.election.name;
       var leaderColour = partyColour(winParty);
       leaderCard.style.background = leaderColour;
@@ -3532,9 +3519,8 @@
       function makeCandidateRow(candidateId, rankIndex) {
         var candidate = islanderById(candidateId);
         var candidateParty = election.parties.filter(function (party) { return party.leaderId === candidateId; })[0];
-        var savedParty = candidateParty && candidateParty.partyId ? partyById(candidateParty.partyId) : null;
         var candidatePartyName = candidateParty
-          ? (candidateParty.name || (savedParty && savedParty.name) || 'Unnamed party')
+          ? (candidateParty.name || 'Unnamed party')
           : 'Independent';
         var row = document.createElement('li');
         row.className = 'voter-rank-item';
