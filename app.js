@@ -48,7 +48,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retiredOffices: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -72,6 +72,7 @@
   var partyPageEl = document.getElementById('partyPage');
   var electionPageEl = document.getElementById('electionPage');
   var resultsPageEl = document.getElementById('resultsPage');
+  var historyPageEl = document.getElementById('historyPage');
   var resultsElectionId = null;
   var pageIslandEl = document.getElementById('pageIsland');
   var pageIslandersEl = document.getElementById('pageIslanders');
@@ -522,6 +523,18 @@
 
   /* ---------- Elections ---------- */
 
+  /* The default winner title for a new election. 'Mayor' unless it is
+     retired, in which case the first active office title is used. The
+     save-time guard on the race type field is the real enforcement. */
+  function defaultWinnerTitle() {
+    if (!isOfficeRetired('Mayor')) return 'Mayor';
+    var offices = listOffices();
+    for (var i = 0; i < offices.length; i++) {
+      if (!retiredOfficeFor(offices[i].titleKey)) return offices[i].title;
+    }
+    return 'Mayor';
+  }
+
   function createElection(candidateCount, name) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
@@ -534,7 +547,7 @@
       createdAt: Date.now(),
       countedAt: null,
       winnerName: null,
-      winnerTitle: 'Mayor',
+      winnerTitle: defaultWinnerTitle(),
       parties: parties,
       voteMode: 'auto',
       votes: {},
@@ -620,6 +633,26 @@
     ensureArray(state, 'islanders', 'Islanders');
     ensureArray(state, 'parties', 'Parties');
     ensureArray(state, 'elections', 'Elections');
+    ensureArray(state, 'retiredOffices', 'Retired offices');
+    /* A retired office keeps its display title, a lowercase key, the
+       date it was retired, and its last holder and election so the
+       history page can show them. Entries without a title are dropped,
+       and a title can only be retired once. */
+    var retiredKeys = Object.create(null);
+    state.retiredOffices = state.retiredOffices.filter(function (entry) {
+      if (!isRecord(entry)) return false;
+      if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
+      entry.title = entry.title.trim();
+      entry.titleKey = entry.title.toLocaleLowerCase();
+      if (retiredKeys[entry.titleKey]) return false;
+      retiredKeys[entry.titleKey] = true;
+      if (typeof entry.retiredAt !== 'number' || !isFinite(entry.retiredAt) || entry.retiredAt <= 0) entry.retiredAt = Date.now();
+      if (typeof entry.lastWinnerId !== 'string') entry.lastWinnerId = '';
+      if (typeof entry.lastWinnerName !== 'string') entry.lastWinnerName = '';
+      if (typeof entry.lastElectionId !== 'string') entry.lastElectionId = '';
+      if (typeof entry.lastElectionName !== 'string') entry.lastElectionName = '';
+      return true;
+    });
 
     var islanderIds = Object.create(null);
     state.islanders.forEach(function (islander, index) {
@@ -794,6 +827,25 @@
     return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear();
   }
 
+  /* Retired offices: an office title that will never be filled again.
+     Its elections stay in history, but it has no current leader and
+     no new election can use its title. */
+  function titleKeyOf(title) {
+    return String(title || '').trim().toLocaleLowerCase();
+  }
+
+  function retiredOfficeFor(titleKey) {
+    var retired = state.retiredOffices || [];
+    for (var i = 0; i < retired.length; i++) {
+      if (retired[i].titleKey === titleKey) return retired[i];
+    }
+    return null;
+  }
+
+  function isOfficeRetired(title) {
+    return !!retiredOfficeFor(titleKeyOf(title));
+  }
+
   /* The latest result for each office, with the most recently counted
      election taking precedence when an office has been elected more than once. */
   function getCurrentLeaders() {
@@ -806,6 +858,7 @@
       var titleKey = title.toLocaleLowerCase();
       if (seenTitles[titleKey]) return;
       seenTitles[titleKey] = true;
+      if (retiredOfficeFor(titleKey)) return;
       leaders.push({
         election: election,
         islander: islanderById(election.winnerId) || null,
@@ -813,6 +866,161 @@
       });
     });
     return leaders.slice(0, 3);
+  }
+
+  /* All office titles ever used, from every election's winner title
+     (counted or not), deduped case-insensitively. Display casing comes
+     from the most recent election using that title. */
+  function listOffices() {
+    var byKey = Object.create(null);
+    var sorted = state.elections.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+    sorted.forEach(function (election) {
+      var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
+      var key = title.toLocaleLowerCase();
+      if (!byKey[key]) byKey[key] = { title: title, titleKey: key };
+    });
+    var offices = Object.keys(byKey).map(function (key) { return byKey[key]; });
+    offices.sort(function (a, b) {
+      var at = a.title.toLocaleLowerCase();
+      var bt = b.title.toLocaleLowerCase();
+      return at < bt ? -1 : (at > bt ? 1 : 0);
+    });
+    return offices;
+  }
+
+  /* The latest counted election for an office title, ignoring whether
+     the office is retired, so a retired office still shows its last holder. */
+  function latestCountedElectionForTitle(titleKey) {
+    var counted = state.elections.filter(function (e) {
+      return e.countedAt && e.winnerName && titleKeyOf(e.winnerTitle) === titleKey;
+    });
+    counted.sort(function (a, b) { return b.countedAt - a.countedAt; });
+    return counted[0] || null;
+  }
+
+  /* Which office is waiting for a retire confirmation in the sidebar
+     list. Only one confirmation is shown at a time. */
+  var pendingRetireTitleKey = null;
+
+  function retireOffice(titleKey) {
+    var offices = listOffices();
+    var office = null;
+    for (var i = 0; i < offices.length; i++) {
+      if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
+    }
+    if (!office || retiredOfficeFor(titleKey)) return;
+    var holder = latestCountedElectionForTitle(titleKey);
+    state.retiredOffices.push({
+      title: office.title,
+      titleKey: titleKey,
+      retiredAt: Date.now(),
+      lastWinnerId: holder ? (holder.winnerId || '') : '',
+      lastWinnerName: holder ? (holder.winnerName || '') : '',
+      lastElectionId: holder ? holder.id : '',
+      lastElectionName: holder ? holder.name : ''
+    });
+    pendingRetireTitleKey = null;
+    save();
+    renderMainPage();
+  }
+
+  function restoreOffice(titleKey) {
+    state.retiredOffices = (state.retiredOffices || []).filter(function (entry) { return entry.titleKey !== titleKey; });
+    pendingRetireTitleKey = null;
+    save();
+    renderMainPage();
+  }
+
+  /* The offices list in the sidebar Leadership section: every office
+     title, its status, its current or last holder, and a Retire or
+     Restore button. Retired offices stay in the list so the retirement
+     is visible and can be undone. */
+  function renderLeadershipOffices() {
+    var container = $('leadershipOffices');
+    if (!container) return;
+    container.innerHTML = '';
+    var offices = listOffices();
+    if (offices.length === 0) {
+      var hint = document.createElement('p');
+      hint.className = 'field-hint';
+      hint.textContent = 'No offices yet. Offices appear here once an election has a winner title.';
+      container.appendChild(hint);
+      return;
+    }
+    var heading = document.createElement('p');
+    heading.className = 'leadership-offices-title';
+    heading.textContent = 'Offices';
+    container.appendChild(heading);
+    offices.forEach(function (office) {
+      var retired = retiredOfficeFor(office.titleKey);
+      var holder = latestCountedElectionForTitle(office.titleKey);
+      var row = document.createElement('div');
+      row.className = 'leadership-office' + (retired ? ' is-retired' : '');
+      var head = document.createElement('div');
+      head.className = 'leadership-office-head';
+      var name = document.createElement('span');
+      name.className = 'leadership-office-title';
+      name.textContent = office.title;
+      head.appendChild(name);
+      var status = document.createElement('span');
+      status.className = 'leadership-office-status' + (retired ? ' is-retired' : ' is-active');
+      status.textContent = retired ? 'Retired' : 'Active';
+      head.appendChild(status);
+      row.appendChild(head);
+      var detail = document.createElement('p');
+      detail.className = 'leadership-office-detail';
+      if (retired) {
+        detail.textContent = (holder ? 'Last held by ' + holder.winnerName : 'No holder') + ' · Retired ' + formatShortDate(retired.retiredAt);
+      } else {
+        detail.textContent = holder ? 'Held by ' + holder.winnerName : 'No holder yet';
+      }
+      row.appendChild(detail);
+      if (pendingRetireTitleKey === office.titleKey) {
+        var confirm = document.createElement('div');
+        confirm.className = 'delete-confirm';
+        var confirmText = document.createElement('p');
+        confirmText.textContent = 'Retire the ' + office.title + ' office? Its current leader will no longer be shown as a leader, and no new election can use this title. The past elections stay in history. This can be undone.';
+        confirm.appendChild(confirmText);
+        var actions = document.createElement('div');
+        actions.className = 'form-actions';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', function () {
+          pendingRetireTitleKey = null;
+          renderLeadershipOffices();
+        });
+        var retireBtn = document.createElement('button');
+        retireBtn.type = 'button';
+        retireBtn.className = 'btn btn-danger';
+        retireBtn.textContent = 'Retire office';
+        retireBtn.addEventListener('click', function () { retireOffice(office.titleKey); });
+        actions.appendChild(cancelBtn);
+        actions.appendChild(retireBtn);
+        confirm.appendChild(actions);
+        row.appendChild(confirm);
+      } else {
+        var rowActions = document.createElement('div');
+        rowActions.className = 'leadership-office-actions';
+        var actionBtn = document.createElement('button');
+        actionBtn.type = 'button';
+        actionBtn.className = 'btn btn-secondary';
+        if (retired) {
+          actionBtn.textContent = 'Restore';
+          actionBtn.addEventListener('click', function () { restoreOffice(office.titleKey); });
+        } else {
+          actionBtn.textContent = 'Retire';
+          actionBtn.addEventListener('click', function () {
+            pendingRetireTitleKey = office.titleKey;
+            renderLeadershipOffices();
+          });
+        }
+        rowActions.appendChild(actionBtn);
+        row.appendChild(rowActions);
+      }
+      container.appendChild(row);
+    });
   }
 
   /* ---------- Auto-fill (ported from the main site) ---------- */
@@ -1067,6 +1275,7 @@
     partyPageEl.hidden = true;
     electionPageEl.hidden = true;
     resultsPageEl.hidden = true;
+    historyPageEl.hidden = true;
   }
 
   function showMainPage() {
@@ -1136,6 +1345,197 @@
     resultsPageEl.hidden = false;
     renderResultsPage();
     window.scrollTo(0, 0);
+  }
+
+  function showHistoryPage() {
+    hideAllPages();
+    historyPageEl.hidden = false;
+    renderHistoryPage();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Elected Officials History ---------- */
+
+  /* One term per counted election, grouped by office title. A term ends
+     when the next counted election for the same office is held
+     (replaced) or when the office is retired. A term with no end is
+     still in office. Nothing here is stored; it is all derived from
+     the counted elections and the retired offices. */
+  function buildHistoryTerms() {
+    var byTitle = Object.create(null);
+    var counted = state.elections.filter(function (e) { return e.countedAt && e.winnerName; });
+    counted.sort(function (a, b) { return a.countedAt - b.countedAt; });
+    counted.forEach(function (election) {
+      var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
+      var key = title.toLocaleLowerCase();
+      if (!byTitle[key]) byTitle[key] = { title: title, titleKey: key, terms: [] };
+      byTitle[key].terms.push({
+        title: title,
+        titleKey: key,
+        winnerId: election.winnerId || '',
+        winnerName: election.winnerName,
+        electionId: election.id,
+        electionName: election.name,
+        electedAt: election.countedAt,
+        endAt: null,
+        endReason: null,
+        replacedBy: '',
+        party: winningPartyOf(election),
+        formalVotes: election.countResult && typeof election.countResult.formal === 'number' ? election.countResult.formal : null
+      });
+    });
+    var wings = Object.keys(byTitle).map(function (key) { return byTitle[key]; });
+    wings.forEach(function (wing) {
+      var retired = retiredOfficeFor(wing.titleKey);
+      wing.retired = retired || null;
+      wing.terms.forEach(function (term, i) {
+        var next = wing.terms[i + 1];
+        if (next) {
+          term.endAt = next.electedAt;
+          term.endReason = 'replaced';
+          term.replacedBy = next.winnerName;
+        } else if (retired) {
+          term.endAt = retired.retiredAt;
+          term.endReason = 'retired';
+        }
+      });
+      wing.latestAt = wing.terms.length ? wing.terms[wing.terms.length - 1].electedAt : 0;
+    });
+    /* Wings by most recent activity first; within a wing, the most
+       recent term first. */
+    wings.sort(function (a, b) { return b.latestAt - a.latestAt; });
+    wings.forEach(function (wing) { wing.terms.reverse(); });
+    return wings;
+  }
+
+  /* The museum gallery: an MNN archive masthead, a lede built from the
+     real counts, then one wing per office with a framed exhibit for
+     each term. Only dates, names and counts from the real elections
+     and retired offices are shown; nothing is invented. */
+  function renderHistoryPage() {
+    var content = $('historyContent');
+    content.innerHTML = '';
+    var wings = buildHistoryTerms();
+
+    var header = document.createElement('div');
+    header.className = 'mnn-broadcast-header';
+    var masthead = document.createElement('div');
+    masthead.className = 'mnn-masthead';
+    var bug = document.createElement('div');
+    bug.className = 'mnn-bug';
+    bug.appendChild(svgIcon('news', 'mnn-bug-icon'));
+    var bugName = document.createElement('span');
+    bugName.className = 'mnn-bug-name';
+    bugName.textContent = 'Mii News Network';
+    bug.appendChild(bugName);
+    var bugNet = document.createElement('span');
+    bugNet.className = 'mnn-bug-net';
+    bugNet.textContent = 'MNN';
+    bug.appendChild(bugNet);
+    masthead.appendChild(bug);
+    header.appendChild(masthead);
+    var banner = document.createElement('div');
+    banner.className = 'mnn-breaking';
+    banner.appendChild(svgIcon('book', 'icon-small'));
+    banner.appendChild(document.createTextNode(' MNN Archive'));
+    header.appendChild(banner);
+    content.appendChild(header);
+
+    var totalTerms = 0;
+    var officials = Object.create(null);
+    var firstElected = null;
+    wings.forEach(function (wing) {
+      wing.terms.forEach(function (term) {
+        totalTerms++;
+        officials[term.winnerId || term.winnerName] = true;
+        if (!firstElected || term.electedAt < firstElected) firstElected = term.electedAt;
+      });
+    });
+    var totalOfficials = Object.keys(officials).length;
+
+    var intro = document.createElement('div');
+    intro.className = 'history-intro';
+    var headline = document.createElement('h3');
+    headline.className = 'history-headline';
+    headline.textContent = 'The Elected Officials of ' + (state.islandName || 'the island');
+    intro.appendChild(headline);
+    var lede = document.createElement('p');
+    lede.className = 'history-lede';
+    if (totalTerms === 0) {
+      lede.textContent = 'No officials have been elected yet.';
+    } else {
+      lede.textContent = totalOfficials + (totalOfficials === 1 ? ' official has' : ' officials have') + ' held ' + wings.length + (wings.length === 1 ? ' office' : ' offices') + ' on ' + (state.islandName || 'the island') + (firstElected ? ', beginning with the first election on ' + formatShortDate(firstElected) + '.' : '.');
+    }
+    intro.appendChild(lede);
+    content.appendChild(intro);
+
+    if (totalTerms === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'history-empty';
+      empty.textContent = 'No officials have been elected yet. Run an election and its winner will appear here.';
+      content.appendChild(empty);
+      return;
+    }
+
+    wings.forEach(function (wing) {
+      var section = document.createElement('section');
+      section.className = 'history-wing';
+      var wingTitle = document.createElement('h3');
+      wingTitle.className = 'history-wing-title';
+      wingTitle.textContent = wing.title;
+      section.appendChild(wingTitle);
+      var grid = document.createElement('div');
+      grid.className = 'history-exhibits';
+      wing.terms.forEach(function (term) {
+        var status = term.endReason === 'replaced' ? 'Replaced' : (term.endReason === 'retired' ? 'Retired' : 'Current');
+        var card = document.createElement('article');
+        card.className = 'history-exhibit';
+        var badge = document.createElement('span');
+        badge.className = 'history-status history-status-' + status.toLowerCase();
+        badge.textContent = status;
+        card.appendChild(badge);
+        var islander = term.winnerId ? islanderById(term.winnerId) : null;
+        var party = term.party;
+        var colour = partyColour(party);
+        if (islander) card.appendChild(createTemplateAvatar(islander, 'large', colour));
+        var name = document.createElement('h4');
+        name.className = 'history-exhibit-name';
+        name.textContent = term.winnerName;
+        card.appendChild(name);
+        var office = document.createElement('p');
+        office.className = 'history-exhibit-office';
+        office.textContent = term.title;
+        card.appendChild(office);
+        var partyLine = document.createElement('p');
+        partyLine.className = 'history-exhibit-party';
+        var swatch = document.createElement('span');
+        swatch.className = 'party-swatch';
+        swatch.style.background = colour;
+        swatch.setAttribute('aria-hidden', 'true');
+        partyLine.appendChild(swatch);
+        partyLine.appendChild(document.createTextNode(' ' + (party && party.name ? party.name : 'Independent')));
+        card.appendChild(partyLine);
+        var plaque = document.createElement('dl');
+        plaque.className = 'history-plaque';
+        function plaqueLine(label, value) {
+          var dt = document.createElement('dt');
+          dt.textContent = label;
+          var dd = document.createElement('dd');
+          dd.textContent = value;
+          plaque.appendChild(dt);
+          plaque.appendChild(dd);
+        }
+        plaqueLine('Elected', formatShortDate(term.electedAt) + ' · ' + term.electionName);
+        if (term.endReason === 'replaced') plaqueLine('Replaced', formatShortDate(term.endAt) + ' by ' + term.replacedBy);
+        if (term.endReason === 'retired') plaqueLine('Retired', formatShortDate(term.endAt));
+        if (!term.endReason) plaqueLine('Status', 'Currently in office');
+        if (term.formalVotes !== null) plaqueLine('Formal votes', String(term.formalVotes));
+        card.appendChild(plaque);
+        grid.appendChild(card);
+      });
+      section.appendChild(grid);
+      content.appendChild(section);
+    });
   }
 
   /* ---------- Results page ---------- */
@@ -2260,6 +2660,8 @@
 
   $('resultsBack').addEventListener('click', function () { showMainPage(); });
 
+  $('historyBack').addEventListener('click', function () { showMainPage(); });
+
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -2394,6 +2796,7 @@
       }
     }
 
+    renderLeadershipOffices();
     renderElections();
   }
 
@@ -3239,6 +3642,7 @@
     $('countArea').hidden = true;
     $('deleteElectionConfirm').hidden = true;
     $('deleteElectionBtn').hidden = false;
+    $('raceTypeError').hidden = true;
     $('electionNameInput').value = election.name;
     $('raceTypeInput').value = election.winnerTitle || 'Mayor';
     var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
@@ -4217,8 +4621,20 @@
     var election = getEditingElection();
     if (!election) return;
     var title = $('raceTypeInput').value.trim();
+    /* A retired office cannot be used again until it is restored
+       under Leadership. The field is left on the current title. */
+    if (title && isOfficeRetired(title)) {
+      $('raceTypeError').textContent = title + ' is a retired office. Restore it under Leadership to use it again.';
+      $('raceTypeError').hidden = false;
+      $('raceTypeInput').value = election.winnerTitle || 'Mayor';
+      return;
+    }
+    $('raceTypeError').hidden = true;
     election.winnerTitle = title || 'Mayor';
     save();
+  });
+  $('raceTypeInput').addEventListener('input', function () {
+    $('raceTypeError').hidden = true;
   });
 
   Array.prototype.forEach.call(document.querySelectorAll('input[name="electionCandidateCount"]'), function (radio) {
@@ -4508,12 +4924,20 @@
         renderMainPage();
       });
     });
+    $('historyLink').addEventListener('click', function () {
+      setNav(false);
+      showHistoryPage();
+    });
   }
 
   /* ---------- Main page actions ---------- */
 
   $('manageIslandersCard').addEventListener('click', function () {
     showResidentPage();
+  });
+
+  $('historyCard').addEventListener('click', function () {
+    showHistoryPage();
   });
 
   $('islandFlag').addEventListener('click', function () {
