@@ -1769,9 +1769,10 @@
   }
 
   /* History stats, all computed from the real terms: headline tiles
-     and donut charts for terms by party, by office and by how they
-     ended. No data is invented; a chart with one slice is 100%. */
-  var HISTORY_OFFICE_PALETTE = ['#386ec4', '#dc3718', '#de8201', '#00925b', '#7c5cbf', '#8d6e63', '#546e7a', '#ad1457'];
+     and donut charts for terms by party, officials by personality
+     family, and by how they ended. No data is invented; a chart
+     with one slice is 100%. */
+  var HISTORY_FAMILY_COLOURS = { 'Confident': '#386ec4', 'Energetic': '#dc3718', 'Easy-going': '#de8201', 'Reserved': '#00925b' };
   var HISTORY_ENDING_COLOURS = { current: '#0b6e00', replaced: '#1565c0', retired: '#424242', transferred: '#6a1b9a' };
   var HISTORY_ENDING_LABELS = { current: 'Currently in office', replaced: 'Replaced', retired: 'Retired', transferred: 'Transferred' };
 
@@ -1801,9 +1802,27 @@
       if (!byPartyMap[name]) byPartyMap[name] = { label: name, colour: term.party && term.party.name ? partyColour(term.party) : '#757575', count: 0 };
       byPartyMap[name].count++;
     });
-    var byOfficeMap = Object.create(null);
-    wings.forEach(function (wing, i) {
-      byOfficeMap[wing.titleKey] = { label: wing.title, colour: HISTORY_OFFICE_PALETTE[i % HISTORY_OFFICE_PALETTE.length], count: wing.terms.length };
+    /* The winner's personality family: from the islander record, or
+       from an islander with the same name if the record is gone
+       (removed, or re-added under a new id). A term whose family
+       cannot be recovered is counted as Unknown, so the chart stays
+       consistent with the total number of terms. Families with no
+       officials are left out entirely. */
+    function familyForTerm(term) {
+      var islander = term.winnerId ? islanderById(term.winnerId) : null;
+      if (islander) return islander.family || TYPE_TO_FAMILY[islander.type] || '';
+      if (term.winnerName) {
+        var byName = null;
+        state.islanders.forEach(function (isl) { if (isl.name === term.winnerName) byName = isl; });
+        if (byName) return byName.family || TYPE_TO_FAMILY[byName.type] || '';
+      }
+      return '';
+    }
+    var byFamilyMap = Object.create(null);
+    terms.forEach(function (term) {
+      var family = familyForTerm(term) || 'Unknown';
+      if (!byFamilyMap[family]) byFamilyMap[family] = { label: family, colour: HISTORY_FAMILY_COLOURS[family] || '#757575', count: 0 };
+      byFamilyMap[family].count++;
     });
     var byEndingMap = Object.create(null);
     terms.forEach(function (term) {
@@ -1817,7 +1836,7 @@
       totalTerms: totalTerms,
       longest: longest,
       byParty: slicesFrom(byPartyMap),
-      byOffice: slicesFrom(byOfficeMap),
+      byFamily: slicesFrom(byFamilyMap),
       byEnding: slicesFrom(byEndingMap)
     };
   }
@@ -1985,7 +2004,7 @@
     var charts = document.createElement('div');
     charts.className = 'history-charts';
     charts.appendChild(historyDonutChart('Terms by party', stats.byParty, stats.totalTerms));
-    charts.appendChild(historyDonutChart('Terms by office', stats.byOffice, stats.totalTerms));
+    charts.appendChild(historyDonutChart('Officials by personality family', stats.byFamily, stats.totalTerms));
     charts.appendChild(historyDonutChart('How terms ended', stats.byEnding, stats.totalTerms));
     statsSection.appendChild(charts);
     content.appendChild(statsSection);

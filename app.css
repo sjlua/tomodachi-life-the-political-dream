@@ -2437,90 +2437,112 @@ textarea,
 }
 
 /* ---------- Leadership offices (retire / restore / transfer) ---------- */
-.officials-list { display: grid; gap: 8px; margin-top: 16px; }
-.leadership-offices-title { margin: 0 4px; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.officials-list { display: grid; gap: var(--s2); margin-top: var(--s2); }
+.leadership-offices-title { margin: 0 var(--s0); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 /* Each office is a profile card for the person in office: a party
    coloured band on top, a large portrait, the holder's name in
    Fraunces and the party name with its emblem. Retired offices are
-   muted: a grey band and a dulled portrait. */
-.leadership-office { padding: 0 0 12px; overflow: hidden; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
-.leadership-office-band { height: 8px; background: var(--office-colour, var(--line-soft)); }
+   muted: a grey band and a dulled portrait.
+   Spacing follows the site scale, shared with the history exhibits:
+   16px card padding, 8px between stacked rows, 16px between cards.
+   The band is absolutely positioned over the card's top padding so
+   the card keeps the same 16px padding on every side. On desktop
+   the card is a two-column grid: profile and detail on the left,
+   the actions grouped in a right-hand column, so the card fills
+   its width instead of leaving an empty right side. */
+.leadership-office { position: relative; display: grid; grid-template-columns: 1fr; padding: var(--s2); overflow: hidden; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
+.leadership-office-band { position: absolute; top: 0; left: 0; right: 0; height: 8px; background: var(--office-colour, var(--line-soft)); }
 .leadership-office.is-retired .leadership-office-band { background: var(--line-soft); }
-.leadership-office-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 12px 0; }
+.leadership-office-head { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s1); }
 .leadership-office-title { font-weight: 700; overflow-wrap: break-word; }
 .leadership-office-status { flex: 0 0 auto; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .leadership-office-status.is-active { color: var(--green-ink); }
 .leadership-office-status.is-retired { color: var(--red); }
-.leadership-office-profile { display: flex; align-items: center; gap: 12px; padding: 10px 12px 0; }
+.leadership-office-profile { display: flex; align-items: center; gap: var(--s-mid); margin-top: var(--s1); }
 .leadership-office-profile .template-avatar { width: 56px; height: 56px; flex: 0 0 auto; }
 .leadership-office.is-retired .template-avatar { filter: grayscale(0.6); opacity: 0.85; }
 .leadership-office-profile-copy { min-width: 0; }
 .leadership-office-holder { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.25rem; line-height: 1.2; margin: 0; overflow-wrap: break-word; }
-.leadership-office-party { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 0.9rem; font-weight: 700; overflow-wrap: break-word; }
-.leadership-office-detail { margin: 8px 12px 0; font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
-.leadership-office-actions { margin: 8px 12px 0; display: flex; gap: 8px; flex-wrap: wrap; }
-.leadership-office-actions .btn { min-height: 32px; padding: 4px 12px; font-size: 0.85rem; }
-.leadership-office .delete-confirm { margin: 10px 12px 0; }
-.transfer-hint { margin: 8px 12px 0; }
-.transfer-picker { margin: 12px 12px 0; display: grid; gap: 8px; }
+.leadership-office-party { display: flex; align-items: center; gap: var(--s1); margin: var(--s0) 0 0; font-size: 0.9rem; font-weight: 700; overflow-wrap: break-word; }
+.leadership-office-detail { margin: var(--s1) 0 0; font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
+.leadership-office-actions { display: flex; gap: var(--s1); flex-wrap: wrap; margin-top: var(--s1); }
+.leadership-office-actions .btn { flex: 1 1 auto; min-height: 32px; padding: var(--s0) var(--s-mid); font-size: 0.85rem; }
+.leadership-office .delete-confirm { grid-column: 1 / -1; margin: var(--s-mid) 0 0; }
+.transfer-hint { grid-column: 1 / -1; margin: var(--s1) 0 0; }
+.transfer-picker { grid-column: 1 / -1; margin: var(--s-mid) 0 0; display: grid; gap: var(--s1); }
 .transfer-picker-title { margin: 0; font-size: 0.85rem; font-weight: 800; }
-.transfer-candidate { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: break-word; }
+.transfer-candidate { display: flex; align-items: center; gap: var(--s-mid); padding: var(--s1); border: 1px solid var(--line-soft); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: break-word; }
 .transfer-candidate .template-avatar { width: 36px; height: 36px; flex: 0 0 auto; }
 .transfer-candidate.is-selected { border-color: var(--green-ink); box-shadow: 0 0 0 1px var(--green-ink); }
-.transfer-confirm { display: flex; gap: 8px; flex-wrap: wrap; }
+.transfer-confirm { display: flex; gap: var(--s1); flex-wrap: wrap; }
+@media (min-width: 769px) {
+  .leadership-office { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); }
+  .leadership-office-profile { grid-column: 1; grid-row: 2; }
+  .leadership-office-detail { grid-column: 1; grid-row: 3; }
+  .leadership-office-actions { grid-column: 2; grid-row: 2 / 4; align-self: center; flex-direction: column; margin-top: 0; }
+  .leadership-office-actions .btn { flex: 0 0 auto; }
+}
 
 /* ---------- History of officials: MNN museum gallery ---------- */
 /* The gallery is deliberately distinct from the main app: a framed
    museum-plaque look with serif Fraunces names, small-caps plaque
    labels and a double-rule frame around each exhibit. */
-.history-intro { margin: 16px 0 4px; }
-.history-headline { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; }
+.history-intro { margin: var(--s2) 0 var(--s0); }
+.history-headline { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.2; margin: 0 0 var(--s1); }
 .history-lede { margin: 0; color: var(--muted); }
-.history-empty { margin: 24px 0; }
+.history-empty { margin: var(--s3) 0; }
 /* Brass and the plaque tint are decorative only (frames and panel
    backgrounds), never used for text, so contrast is unaffected. */
 :root { --brass: #a98a2e; --plaque-tint: #f7f3e8; }
 :root[data-theme="dark"] { --brass: #c9a227; --plaque-tint: #2a2620; }
-/* ---------- History stats: headline tiles and donut charts ---------- */
-.history-stats { margin-top: 24px; }
-.history-stats-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.15rem; margin: 0 0 12px; }
-.history-stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.history-stat-tile { padding: 14px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); text-align: center; }
+/* ---------- History stats: headline tiles and donut charts ----------
+   Section gaps are 24px, list gaps 16px, in-card gaps 8px and
+   12px, all from the site spacing scale. */
+.history-stats { margin-top: var(--s3); }
+.history-stats-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.15rem; margin: 0 0 var(--s-mid); }
+.history-stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-mid); }
+.history-stat-tile { padding: var(--s-mid); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); text-align: center; }
 .history-stat-value { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.15; overflow-wrap: break-word; }
 .history-stat-tile-name .history-stat-value { font-size: 1.2rem; }
-.history-stat-label { margin-top: 2px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.history-stat-sub { margin-top: 2px; font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
-.history-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
-.history-chart { padding: 16px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
-.history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 4px; text-align: center; }
-.history-donut { width: 140px; height: 140px; margin: 12px auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
+.history-stat-label { margin-top: var(--s0); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.history-stat-sub { margin-top: var(--s0); font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
+.history-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
+.history-chart { padding: var(--s2); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
+.history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 var(--s0); text-align: center; }
+.history-donut { width: 140px; height: 140px; margin: var(--s-mid) auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
 .history-donut-centre { width: 84px; height: 84px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .history-donut-total { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.4rem; font-weight: 700; line-height: 1; color: var(--ink); }
-.history-donut-caption { margin-top: 2px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.history-legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.9rem; }
-.history-legend li { display: flex; align-items: baseline; gap: 8px; }
+.history-donut-caption { margin-top: var(--s0); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.history-legend { list-style: none; margin: var(--s-mid) 0 0; padding: 0; display: grid; gap: var(--s0); font-size: 0.9rem; }
+.history-legend li { display: flex; align-items: baseline; gap: var(--s1); }
 .history-legend-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; align-self: center; }
 .history-legend-label { flex: 1 1 auto; overflow-wrap: break-word; }
 .history-legend-value { flex: 0 0 auto; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.history-wing { margin-top: 28px; }
-.history-wing-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 2px solid var(--line-soft); }
+.history-wing { margin-top: var(--s3); }
+.history-wing-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-mid); flex-wrap: wrap; padding-bottom: var(--s1); border-bottom: 2px solid var(--line-soft); }
 .history-wing-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.35rem; margin: 0; overflow-wrap: break-word; }
-.history-note-editor { margin-top: 12px; display: grid; gap: 8px; }
+.history-note-editor { margin-top: var(--s-mid); display: grid; gap: var(--s1); }
 .history-note-input { width: 100%; min-height: 72px; resize: vertical; }
-.history-exhibits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+/* The exhibits are a centred gallery: each card is at most 480px
+   wide, so a lone exhibit is a centred plaque rather than a wide
+   empty box, and the cards sit centred in the wing. */
+.history-exhibits { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 480px)); gap: var(--s2); justify-content: center; margin-top: var(--s2); }
 /* The exhibit is a centred hall-of-fame plaque: a double frame
-   (outer border plus an inner brass hairline), a large portrait with
-   a brass ring, and the details in a tinted plaque panel. */
-.history-exhibit { position: relative; padding: 18px 16px 16px; border: 1px solid var(--line-soft); outline: 1px solid var(--line-soft); outline-offset: 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--brass); background: var(--card); text-align: center; }
-.history-exhibit .template-avatar { width: 104px; height: 104px; margin: 0 auto; border: 3px solid var(--brass); outline: 1px solid var(--brass); outline-offset: 3px; }
-.history-exhibit-name { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.5rem; line-height: 1.2; margin: 12px 0 0; text-align: center; overflow-wrap: break-word; }
-.history-exhibit-office { margin: 4px 0 0; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
-.history-exhibit-party { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 0; font-weight: 700; overflow-wrap: break-word; }
-.history-plaque-panel { max-width: 420px; margin: 14px auto 0; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--plaque-tint); }
-.history-plaque { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; text-align: left; font-size: 0.9rem; }
+   (outer border plus an inner brass hairline), a portrait with a
+   brass ring, and the details in a tinted plaque panel that spans
+   the full content width of the card. Spacing follows the site
+   scale, shared with the office cards: 16px card padding, 8px
+   between stacked rows, 12px before the plaque panel. */
+.history-exhibit { position: relative; padding: var(--s2); border: 1px solid var(--line-soft); outline: 1px solid var(--line-soft); outline-offset: 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--brass); background: var(--card); text-align: center; }
+.history-exhibit .template-avatar { width: 88px; height: 88px; margin: 0 auto; border: 3px solid var(--brass); outline: 1px solid var(--brass); outline-offset: 3px; }
+.history-exhibit-name { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.5rem; line-height: 1.2; margin: var(--s1) 0 0; text-align: center; overflow-wrap: break-word; }
+.history-exhibit-office { margin: var(--s0) 0 0; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
+.history-exhibit-party { display: flex; align-items: center; justify-content: center; gap: var(--s1); margin: var(--s1) 0 0; font-weight: 700; overflow-wrap: break-word; }
+.history-plaque-panel { margin: var(--s-mid) 0 0; padding: var(--s-mid) var(--s2); border: 1px solid var(--line-soft); border-radius: 8px; background: var(--plaque-tint); }
+.history-plaque { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--s0) var(--s-mid); text-align: left; font-size: 0.9rem; }
 .history-plaque dt { font-variant: small-caps; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
 .history-plaque dd { margin: 0; overflow-wrap: break-word; }
-.history-plaque-note { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.history-plaque-note { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s1); flex-wrap: wrap; }
 .history-plaque-note-text { flex: 1 1 auto; }
 /* The row button is small: its text matches the plaque text size,
    with compact padding. The Add a note variant is a subtle text
@@ -2530,7 +2552,7 @@ textarea,
 /* Status badges use white text on colours that pass WCAG AA:
    #0b6e00 is 6.47:1, #1565c0 is 5.75:1, #424242 is 9.5:1,
    #6a1b9a is about 9.4:1. */
-.history-status { position: absolute; top: 12px; right: 12px; padding: 2px 8px; border-radius: 999px; background: #424242; color: #fff; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.history-status { position: absolute; top: var(--s-mid); right: var(--s-mid); padding: 2px 8px; border-radius: 999px; background: #424242; color: #fff; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
 .history-status-current { background: #0b6e00; }
 .history-status-replaced { background: #1565c0; }
 .history-status-retired { background: #424242; }
@@ -2539,5 +2561,4 @@ textarea,
   .history-exhibits { grid-template-columns: 1fr; }
   .history-stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-charts { grid-template-columns: 1fr; }
-  .leadership-office-actions .btn { flex: 1 1 auto; }
 }

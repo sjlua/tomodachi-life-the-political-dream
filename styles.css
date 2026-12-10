@@ -12,8 +12,12 @@
 
 :root {
   color-scheme: light;
-  /* Spacing scale, 8px base */
+  /* Spacing scale: 4, 8, 12, 16, 24, 32px. Card padding, gaps and
+     section margins use these tokens so spacing stays consistent
+     across pages instead of drifting into one-off values. */
+  --s0: 4px;
   --s1: 8px;
+  --s-mid: 12px;
   --s2: 16px;
   --s3: 24px;
   --s4: 32px;
