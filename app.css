@@ -10,8 +10,10 @@
 :root {
   --family-confident: #386ec4;
   --family-energetic: #dc3718;
-  --family-easy-going: #de8201;
-  --family-reserved: #00925b;
+  /* Darkened so the family subheadings pass WCAG AA 4.5:1 as
+     text on white: Easy-going 5.1:1, Reserved 5.4:1. */
+  --family-easy-going: #a35c00;
+  --family-reserved: #007a4d;
   /* A green dark enough for WCAG AA both as text on white (6.5:1)
      and as a background for white text (6.5:1). The brand green
      #129d00 is only about 3.6:1 either way, so it is kept for large
@@ -62,8 +64,9 @@
 }
 
 /* ---------- Top bar icon ---------- */
-/* Material icon in the menu button, sized to match the old 30px SVG. */
-.menu-toggle .material-symbols-outlined { font-size: 30px; line-height: 1; }
+/* The menu button uses the hand-coded SVG sprite; the icon is sized
+   to the 30px the old Material Symbols glyph had. */
+.menu-toggle .icon { width: 30px; height: 30px; }
 
 /* ---------- Visibility ---------- */
 /* Hidden sections stay hidden even when a display rule applies. */
@@ -2562,4 +2565,152 @@ textarea,
   .history-exhibits { grid-template-columns: 1fr; }
   .history-stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-charts { grid-template-columns: 1fr; }
+}
+
+/* ---------- Prod-readiness fixes: new UI ---------- */
+/* Warning tint for notices that are not errors: amber on white in
+   light mode (text #6b4300, about 9:1), pale amber on dark brown in
+   dark mode (about 8:1). */
+.counted-warning,
+.stale-result-note,
+.corrupt-save-notice {
+  background: #fff7e0;
+  color: #6b4300;
+  border: 1px solid #e8c96a;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0 0 16px;
+}
+:root[data-theme="dark"] .counted-warning,
+:root[data-theme="dark"] .stale-result-note,
+:root[data-theme="dark"] .corrupt-save-notice {
+  background: #33291a;
+  color: #ffd28a;
+  border-color: #6b5a2e;
+}
+.counted-warning p,
+.stale-result-note p,
+.corrupt-save-notice p { margin: 0 0 8px; }
+.counted-warning p:last-child,
+.stale-result-note p:last-child,
+.corrupt-save-notice p:last-child { margin-bottom: 0; }
+/* The corrupt-save notice sits above the app shell, full width. */
+.corrupt-save-notice { margin: 16px 16px 0; }
+/* Dismiss button inside the fixed status toast. */
+.data-status-dismiss {
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* "No leader" flag on a party in the list. */
+.party-flag-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff7e0;
+  color: #6b4300;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .party-flag-badge {
+  background: #33291a;
+  color: #ffd28a;
+}
+/* Inline warning text, for example a shared Mii URL. */
+.field-warning {
+  color: #6b4300;
+  font-size: 0.9rem;
+  margin: 8px 0 0;
+}
+:root[data-theme="dark"] .field-warning { color: #ffd28a; }
+/* A partly-ranked ballot on a manual voter card. */
+.voter-rank-warning {
+  display: block;
+  color: #6b4300;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+:root[data-theme="dark"] .voter-rank-warning { color: #ffd28a; }
+/* Majority tag on a round-by-round card. The green ink is 6.5:1
+   against white, so white text on it passes WCAG AA. */
+.count-majority {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--green-ink);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+/* A delete confirm inserted as a row after a list item. */
+.delete-confirm-row { list-style: none; margin: 8px 0; }
+/* Non-affiliation line at the bottom of the main page. */
+.main-footer-note {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 24px 0 0;
+  padding: 0 16px;
+}
+/* Message shown when JavaScript is off. */
+.noscript-message {
+  background: #fff7e0;
+  color: #6b4300;
+  padding: 12px 16px;
+  margin: 0;
+  text-align: center;
+  font-weight: 700;
+}
+/* Rename button beside the island name on the main page. */
+.rename-island-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rename-island-btn:hover { color: var(--accent); border-color: var(--accent); }
+.rename-island-btn .icon { width: 20px; height: 20px; }
+.rename-island-input {
+  font: inherit;
+  font-size: 1.5rem;
+  font-weight: 700;
+  width: 100%;
+  max-width: 320px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-input);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+/* ---------- Touch targets (S22) ---------- */
+/* On touch devices the 32/36px icon buttons grow to 44px. */
+@media (pointer: coarse) {
+  .party-move-btn,
+  .resident-remove,
+  .resident-edit,
+  .family-add-btn,
+  .party-remove,
+  .rename-island-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .party-edit-btn,
+  .election-edit-btn {
+    min-height: 44px;
+  }
 }

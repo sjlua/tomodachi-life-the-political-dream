@@ -53,9 +53,12 @@
   var editingPartyLogoId = 0;
   var editingElectionId = null;
   var electionEditMode = false;
+  var pendingDeleteElectionId = null;
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
+  var partyFormPreviousLeaderId = '';
+  var miiWarningFor = '';
   var returnToElectionAfterPartyPage = false;
   function isValidCandidateCount(count) {
     return Number.isInteger(count) && count >= 2 && count <= 8;
@@ -65,6 +68,30 @@
   var expandedPartySlots = {};
   var countTimerId = null;
   var countState = null;
+
+  /* Names shared by two or more residents need their personality
+     type shown beside them so the two people can be told apart.
+     Unique names are shown on their own. */
+  function duplicateNameSet() {
+    var counts = Object.create(null);
+    state.islanders.forEach(function (islander) {
+      counts[islander.name] = (counts[islander.name] || 0) + 1;
+    });
+    var dupes = Object.create(null);
+    Object.keys(counts).forEach(function (name) {
+      if (counts[name] > 1) dupes[name] = true;
+    });
+    return dupes;
+  }
+  function displayName(person) {
+    if (!person) return '';
+    var dupes = duplicateNameSet();
+    return dupes[person.name] && person.type ? person.name + ' \u00b7 ' + person.type : person.name;
+  }
+  function displayNameForId(id) {
+    var person = islanderById(id);
+    return person ? displayName(person) : '';
+  }
 
   var onboardingEl = document.getElementById('onboarding');
   var mainPageEl = document.getElementById('mainPage');
@@ -436,6 +463,33 @@
     return lum > 0.179 ? '#1c1c1c' : '#ffffff';
   }
 
+  /* WCAG contrast between two hex colours, for the party-colour
+     policy: a party colour is only usable when the ink written on
+     it passes AA (4.5:1). */
+  function relativeLuminance(colour) {
+    var c = (colour || '').replace('#', '');
+    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
+    var r = parseInt(c.substr(0, 2), 16) / 255;
+    var g = parseInt(c.substr(2, 2), 16) / 255;
+    var b = parseInt(c.substr(4, 2), 16) / 255;
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return 0;
+    function lin(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+  function contrastRatio(colourA, colourB) {
+    var l1 = relativeLuminance(colourA);
+    var l2 = relativeLuminance(colourB);
+    var hi = Math.max(l1, l2);
+    var lo = Math.min(l1, l2);
+    return (hi + 0.05) / (lo + 0.05);
+  }
+  /* A party colour passes when the ink actually written on it
+     (inkOn) reaches 4.5:1. A mid-grey fails with either ink. */
+  function partyColourPasses(colour) {
+    if (typeof colour !== 'string' || !/^#[0-9a-f]{6}$/i.test(colour)) return false;
+    return contrastRatio(colour, inkOn(colour)) >= 4.5;
+  }
+
   /* Blend party colours into the active theme's surface so their
      overlaid text remains legible in both light and dark modes. */
   function tintColour(colour, lightMix) {
@@ -487,10 +541,88 @@
     status.className = 'data-status' + (isError ? ' is-error' : '');
     status.hidden = !message;
     if (dataStatusTimer) clearTimeout(dataStatusTimer);
-    if (message) {
+    /* Errors stay until the user dismisses them, so a data-loss
+       notice cannot vanish unread. Only success messages hide. */
+    if (message && !isError) {
       dataStatusTimer = setTimeout(function () { status.hidden = true; }, 6000);
     }
+    var dismiss = status.querySelector('.data-status-dismiss');
+    if (dismiss) dismiss.remove();
+    if (message && isError) {
+      var dismissBtn = document.createElement('button');
+      dismissBtn.type = 'button';
+      dismissBtn.className = 'data-status-dismiss';
+      dismissBtn.textContent = 'Dismiss';
+      dismissBtn.addEventListener('click', function () { status.hidden = true; });
+      status.appendChild(dismissBtn);
+    }
   }
+
+  /* The raw text of a save that could not be read, kept so the
+     user can download it before anything overwrites it. Null when
+     the stored save is fine or there is none. */
+  var corruptSaveRaw = null;
+  var corruptSaveAcknowledged = false;
+
+  /* A wizard draft, saved as the user types, so a reload or a
+     closed tab does not lose an island that has not been finished
+     yet. Only used when no saved island exists. */
+  var WIZARD_DRAFT_KEY = 'tlpl-wizard-draft';
+
+  function onboardingCandidateCount() {
+    var checked = document.querySelector('input[name="onboardingCandidateCount"]:checked');
+    var count = checked ? parseInt(checked.value, 10) : DEFAULT_CANDIDATE_COUNT;
+    return isValidCandidateCount(count) ? count : DEFAULT_CANDIDATE_COUNT;
+  }
+
+  function saveWizardDraft() {
+    try {
+      localStorage.setItem(WIZARD_DRAFT_KEY, JSON.stringify({
+        islandName: islandNameInput.value.trim() || state.islandName || '',
+        candidateCount: onboardingCandidateCount(),
+        islanders: state.islanders
+      }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function clearWizardDraft() {
+    try { localStorage.removeItem(WIZARD_DRAFT_KEY); } catch (e) {}
+  }
+
+  function loadWizardDraft() {
+    try {
+      var raw = localStorage.getItem(WIZARD_DRAFT_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object' || !Array.isArray(data.islanders)) return null;
+      return data;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function showCorruptSaveNotice() {
+    var notice = $('corruptSaveNotice');
+    if (notice) notice.hidden = false;
+  }
+
+  $('downloadCorruptSaveBtn').addEventListener('click', function () {
+    if (!corruptSaveRaw) return;
+    download('tomodachi-political-dream-damaged-' + saveFileTimestamp(new Date()) + '.json', corruptSaveRaw);
+    /* A downloaded copy is safe, so finishing setup may now
+       replace the damaged save. */
+    corruptSaveAcknowledged = true;
+    setDataStatus('Damaged data downloaded. You can finish setup now; the damaged copy is safe in the download.', false);
+  });
+  $('discardCorruptSaveBtn').addEventListener('click', function () {
+    corruptSaveRaw = null;
+    corruptSaveAcknowledged = true;
+    $('corruptSaveNotice').hidden = true;
+    setDataStatus('Damaged data discarded. Finishing setup will start a fresh island.', false);
+  });
 
   function loadSaved() {
     var raw;
@@ -506,8 +638,42 @@
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Saved data must be a JSON object.');
       return data;
     } catch (e) {
+      /* Keep the raw text: finishing setup would otherwise
+         overwrite the only copy. */
+      corruptSaveRaw = raw;
+      corruptSaveAcknowledged = false;
       setDataStatus('Saved data could not be read: ' + e.message, true);
+      showCorruptSaveNotice();
       return null;
+    }
+  }
+
+  /* A file only counts as Political Dream data when it names an
+     island or lists islanders. Anything else is rejected rather
+     than loaded as a blank island. */
+  function looksLikeIslandData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    if (typeof data.islandName === 'string' && data.islandName.trim()) return true;
+    return Array.isArray(data.islanders);
+  }
+
+  /* Anything worth keeping: a named island, residents, parties or
+     elections. Used to decide whether a replace needs a confirm
+     and a backup first. */
+  function hasSavedIsland() {
+    return !!(state.islandName || state.islanders.length || state.parties.length || state.elections.length);
+  }
+
+  /* Download the current island as a backup file, in the same
+     format as Save data. Returns false when the download could
+     not be started. */
+  function downloadBackup() {
+    try {
+      normaliseState();
+      download('tomodachi-political-dream-backup-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 
@@ -597,18 +763,27 @@
     election.votes = generateVotes(election);
     normaliseState();
     save();
+    clearWizardDraft();
     showMainPage();
   }
+
+  /* Warnings collected while cleaning a loaded file, so the load
+     can report what was dropped or reset instead of failing. */
+  var normaliseWarnings = [];
 
   /* Make sure the state has a first-used date and a valid active
      election. Used after loading a save and on Finish. */
   function normaliseState() {
+    normaliseWarnings = [];
     function isRecord(value) {
       return !!value && typeof value === 'object' && !Array.isArray(value);
     }
     function ensureArray(record, key, label) {
       if (typeof record[key] === 'undefined' || record[key] === null) record[key] = [];
-      if (!Array.isArray(record[key])) throw new Error(label + ' must be a list.');
+      if (!Array.isArray(record[key])) {
+        normaliseWarnings.push(label + ' was not a list, so it was reset.');
+        record[key] = [];
+      }
       return record[key];
     }
     function setUniqueId(record, prefix, seen) {
@@ -693,14 +868,15 @@
     });
 
     var islanderIds = Object.create(null);
+    var droppedResidents = 0;
+    state.islanders = state.islanders.filter(function (islander) {
+      if (!isRecord(islander)) { droppedResidents++; return false; }
+      if (typeof islander.name !== 'string' || !islander.name.trim()) { droppedResidents++; return false; }
+      if (typeof islander.type !== 'string' || !TYPE_TO_FAMILY[islander.type]) { droppedResidents++; return false; }
+      return true;
+    });
+    if (droppedResidents > 0) normaliseWarnings.push(droppedResidents + (droppedResidents === 1 ? ' resident' : ' residents') + ' could not be read, so ' + (droppedResidents === 1 ? 'it was' : 'they were') + ' left out.');
     state.islanders.forEach(function (islander, index) {
-      if (!isRecord(islander)) throw new Error('Resident ' + (index + 1) + ' must be an object.');
-      if (typeof islander.name !== 'string' || !islander.name.trim()) {
-        throw new Error('Resident ' + (index + 1) + ' needs a name.');
-      }
-      if (typeof islander.type !== 'string' || !TYPE_TO_FAMILY[islander.type]) {
-        throw new Error('Resident ' + (index + 1) + ' needs a valid personality.');
-      }
       islander.name = islander.name.trim();
       islander.family = TYPE_TO_FAMILY[islander.type];
       setUniqueId(islander, 'm', islanderIds);
@@ -708,15 +884,23 @@
       islander.miiShareUrl = islander.miiShareUrl.trim();
       if (islander.miiShareUrl) {
         var miiShare = parseTomodachiShareMiiUrl(islander.miiShareUrl);
-        if (!miiShare) throw new Error('Resident ' + (index + 1) + ' has an invalid Tomodachi Share Mii URL.');
-        islander.miiShareUrl = miiShare.value;
+        if (!miiShare) {
+          normaliseWarnings.push(islander.name + ' had an invalid Tomodachi Share Mii URL, so the link was removed.');
+          islander.miiShareUrl = '';
+        } else {
+          islander.miiShareUrl = miiShare.value;
+        }
       }
-      delete islander.level;
     });
 
     var partyIds = Object.create(null);
+    var droppedParties = 0;
+    state.parties = state.parties.filter(function (party) {
+      if (!isRecord(party)) { droppedParties++; return false; }
+      return true;
+    });
+    if (droppedParties > 0) normaliseWarnings.push(droppedParties + (droppedParties === 1 ? ' party' : ' parties') + ' could not be read, so ' + (droppedParties === 1 ? 'it was' : 'they were') + ' left out.');
     state.parties.forEach(function (party, index) {
-      if (!isRecord(party)) throw new Error('Party ' + (index + 1) + ' must be an object.');
       setUniqueId(party, 'p', partyIds);
       if (typeof party.name !== 'string') party.name = '';
       if (typeof party.leaderId !== 'string' || !islanderIds[party.leaderId]) party.leaderId = '';
@@ -728,7 +912,10 @@
       });
       if (party.leaderId && party.memberIds.indexOf(party.leaderId) === -1) party.memberIds.push(party.leaderId);
       if (!isRecord(party.swing)) party.swing = {};
-      if (!validColour(party.colour)) party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+      if (!validColour(party.colour) || !partyColourPasses(party.colour)) {
+        if (validColour(party.colour)) normaliseWarnings.push((party.name || 'A party') + ' had a colour without enough contrast for its text, so it was replaced.');
+        party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+      }
       if (!Number.isInteger(party.logoId) || party.logoId < 0 || party.logoId >= 30) party.logoId = defaultPartyLogoId(party.id);
     });
 
@@ -744,8 +931,13 @@
     });
 
     var electionIds = Object.create(null);
+    var droppedElections = 0;
+    state.elections = state.elections.filter(function (election) {
+      if (!isRecord(election)) { droppedElections++; return false; }
+      return true;
+    });
+    if (droppedElections > 0) normaliseWarnings.push(droppedElections + (droppedElections === 1 ? ' election' : ' elections') + ' could not be read, so ' + (droppedElections === 1 ? 'it was' : 'they were') + ' left out.');
     state.elections.forEach(function (election, electionIndex) {
-      if (!isRecord(election)) throw new Error('Election ' + (electionIndex + 1) + ' must be an object.');
       setUniqueId(election, 'e', electionIds);
       if (typeof election.name !== 'string' || !election.name.trim()) election.name = 'Election ' + (electionIndex + 1);
       if (!isValidCandidateCount(election.candidateCount)) election.candidateCount = DEFAULT_CANDIDATE_COUNT;
@@ -753,6 +945,17 @@
       if (typeof election.countedAt !== 'number' || !isFinite(election.countedAt) || election.countedAt <= 0) election.countedAt = null;
       if (typeof election.winnerTitle !== 'string' || !election.winnerTitle) election.winnerTitle = 'Mayor';
       if (typeof election.voteMode !== 'string' || (election.voteMode !== 'manual' && election.voteMode !== 'auto')) election.voteMode = 'auto';
+      /* Old saves stored election parties as an object keyed by
+         candidate id. Migrate it to a list instead of rejecting
+         the whole file. */
+      if (isRecord(election.parties)) {
+        var migratedParties = [];
+        Object.keys(election.parties).forEach(function (key) {
+          if (isRecord(election.parties[key])) migratedParties.push(election.parties[key]);
+        });
+        election.parties = migratedParties;
+        normaliseWarnings.push('An older election stored its parties in an old format, so it was converted.');
+      }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
         election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30, swing: {} });
@@ -763,7 +966,11 @@
       var usedPartyIds = Object.create(null);
       var usedLeaderIds = Object.create(null);
       election.parties.forEach(function (slot, index) {
-        if (!isRecord(slot)) throw new Error('Party slot ' + (index + 1) + ' in ' + election.name + ' must be an object.');
+        if (!isRecord(slot)) {
+          normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
+          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % 30, swing: {} };
+          slot = election.parties[index];
+        }
         if (typeof slot.partyId !== 'string' || !partyIds[slot.partyId] || usedPartyIds[slot.partyId]) slot.partyId = '';
         if (slot.partyId) usedPartyIds[slot.partyId] = true;
         if (typeof slot.name !== 'string') slot.name = '';
@@ -773,7 +980,14 @@
         }
         if (typeof slot.slogan !== 'string') slot.slogan = '';
         if (typeof slot.policy !== 'string') slot.policy = '';
-        if (typeof slot.leaderId !== 'string' || !islanderIds[slot.leaderId] || usedLeaderIds[slot.leaderId]) slot.leaderId = '';
+        /* A counted election keeps its winner even after that
+           islander is deleted: the winner's name stays on the
+           result and in history, as a former islander. The slot
+           keeps the id so the stored rounds still match. */
+        var isPreservedWinner = election.countResult && isRecord(election.countResult) &&
+          typeof election.countResult.winner === 'string' &&
+          election.countResult.winner === slot.leaderId && !islanderIds[slot.leaderId];
+        if (typeof slot.leaderId !== 'string' || (!islanderIds[slot.leaderId] && !isPreservedWinner) || usedLeaderIds[slot.leaderId]) slot.leaderId = '';
         if (slot.leaderId) {
           usedLeaderIds[slot.leaderId] = true;
           candidateIds.push(slot.leaderId);
@@ -793,7 +1007,7 @@
         });
         slot.swing = slotSwing;
         var linked = slot.partyId ? partyById(slot.partyId) : null;
-        if (!validColour(slot.colour)) slot.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
+        if (!validColour(slot.colour) || !partyColourPasses(slot.colour)) slot.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
         if (!Number.isInteger(slot.logoId) || slot.logoId < 0 || slot.logoId >= 30) {
           slot.logoId = linked ? linked.logoId : defaultPartyLogoId(election.id + '-' + index);
         }
@@ -842,13 +1056,24 @@
         else election.countResult.notes = election.countResult.notes.filter(function (note) { return typeof note === 'string'; });
         election.winnerId = election.countResult.winner;
         var winner = islanderById(election.winnerId);
-        election.winnerName = winner ? winner.name : '';
+        /* The winner may be a former islander (deleted after
+           winning); the stored name is kept so the result and
+           history still name them. */
+        election.winnerName = winner ? winner.name : (election.winnerName || '');
         if (!election.countedAt) election.countedAt = Date.now();
       } else {
         election.winnerId = null;
         election.winnerName = null;
         election.countedAt = null;
+        /* A result that did not survive leaves no preserved
+           winner: any slot leader who is no longer an islander
+           is cleared so the lineup can be rebuilt. */
+        election.parties.forEach(function (slot) {
+          if (slot.leaderId && !islanderIds[slot.leaderId]) slot.leaderId = '';
+        });
       }
+      if (!election.countResult) election.resultStale = false;
+      else if (typeof election.resultStale !== 'boolean') election.resultStale = false;
     });
     if (!electionById(state.activeElectionId)) {
       state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
@@ -931,6 +1156,24 @@
           election.countedAt > entry.endedAt;
       });
       return !rebuilt;
+    });
+
+    /* Prune retirements and notes whose term no longer exists (the
+       election was deleted, or its result was lost when a candidate
+       was removed). Otherwise orphaned records pile up in the save
+       and can never be reached again. */
+    var liveTermIds = Object.create(null);
+    state.elections.forEach(function (election) {
+      if (election.countedAt && election.winnerName) liveTermIds['election:' + election.id] = true;
+    });
+    (state.transfers || []).forEach(function (transfer) {
+      if (transfer.id) liveTermIds['transfer:' + transfer.id] = true;
+    });
+    state.retirements = state.retirements.filter(function (entry) {
+      return liveTermIds[entry.termId];
+    });
+    Object.keys(state.officialNotes).forEach(function (key) {
+      if (!liveTermIds[key]) delete state.officialNotes[key];
     });
   }
 
@@ -1021,18 +1264,49 @@
   /* Transfers: the latest transfer for an office after a given time.
      Transfers are stored in the order they were made; when two share
      a timestamp the later entry wins. */
-  function latestTransferForTitle(titleKey, afterAt) {
+  /* The latest transfer for an office. A transfer applies when it
+     belongs to the latest counted election for the title (same
+     election id, and the same person it was transferred from), so
+     rerunning the count with the same winner does not undo it; a
+     rerun that changes the winner leaves the transfer behind. Old
+     transfers without an election id fall back to the timestamp. */
+  function latestTransferForTitle(titleKey, election) {
     var best = null;
     var bestIndex = -1;
     (state.transfers || []).forEach(function (transfer, index) {
       if (transfer.titleKey !== titleKey) return;
-      if (transfer.transferredAt < (afterAt || 0)) return;
+      if (!election) return;
+      var matchesElection = !!transfer.electionId && transfer.electionId === election.id &&
+        transfer.fromId === election.winnerId;
+      var afterCount = transfer.transferredAt >= (election.countedAt || 0) &&
+        (!transfer.electionId || transfer.electionId === election.id);
+      if (!matchesElection && !afterCount) return;
       if (!best || transfer.transferredAt > best.transferredAt || (transfer.transferredAt === best.transferredAt && index > bestIndex)) {
         best = transfer;
         bestIndex = index;
       }
     });
     return best;
+  }
+
+  /* A transfer made after the occupier of its term retired cannot
+     have happened: the office was vacant. Ignore it, matching the
+     history builder. */
+  function transferBlockedByRetirement(transfer, election) {
+    var base = retirementFor('election:' + election.id);
+    if (base && base.retiredAt <= transfer.transferredAt) return true;
+    var retirements = state.retirements || [];
+    for (var i = 0; i < retirements.length; i++) {
+      var entry = retirements[i];
+      if (entry.titleKey !== transfer.titleKey) continue;
+      if (typeof entry.termId !== 'string' || entry.termId.indexOf('transfer:') !== 0) continue;
+      if (entry.retiredAt > transfer.transferredAt) continue;
+      var priorId = entry.termId.slice('transfer:'.length);
+      var prior = null;
+      (state.transfers || []).forEach(function (tr) { if (tr.id === priorId) prior = tr; });
+      if (prior && prior.electionId === election.id) return true;
+    }
+    return false;
   }
 
   /* The person currently holding an office: the winner of the latest
@@ -1043,7 +1317,8 @@
   function currentHolderForTitle(titleKey) {
     var election = latestCountedElectionForTitle(titleKey);
     if (!election) return null;
-    var transfer = latestTransferForTitle(titleKey, election.countedAt);
+    var transfer = latestTransferForTitle(titleKey, election);
+    if (transfer && transferBlockedByRetirement(transfer, election)) transfer = null;
     if (transfer) {
       return {
         election: election,
@@ -1062,6 +1337,16 @@
       winnerId: election.winnerId || '',
       winnerName: election.winnerName
     };
+  }
+
+  /* Offices left vacant by retiring the occupier. A title that has
+     never been elected is not counted: it has no leader yet, but
+     nobody vacated it. */
+  function countRetirementVacancies() {
+    return listOffices().filter(function (office) {
+      var holder = currentHolderForTitle(office.titleKey);
+      return !!holder && !!retirementFor(holder.termId);
+    }).length;
   }
 
   /* The person currently leading an office, or null when the office
@@ -1235,7 +1520,7 @@
      office vacant; the title stays free for a future election. */
   function renderOfficialsPage() {
     var offices = listOffices();
-    var vacantCount = offices.filter(function (office) { return !currentLeaderForTitle(office.titleKey); }).length;
+    var vacantCount = countRetirementVacancies();
     var officialsTitle = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('officialsPageTitle').textContent = officialsTitle;
     officialsPageEl.setAttribute('aria-label', officialsTitle);
@@ -1268,7 +1553,7 @@
       var lastHolder = currentHolderForTitle(office.titleKey);
       var retirement = lastHolder ? retirementFor(lastHolder.termId) : null;
       var vacant = !holder;
-      var holderName = holder ? holder.winnerName : '';
+      var holderName = holder ? (holder.islander ? displayName(holder.islander) : holder.winnerName) : '';
       var party = holder ? winningPartyOf(holder.election) : null;
       var colour = party ? partyColour(party) : '';
       var candidates = holder ? transferCandidatesForTitle(office.titleKey) : [];
@@ -1439,7 +1724,7 @@
             candidateBtn.setAttribute('aria-pressed', String(pendingTransferCandidateId === candidate.id));
             candidateBtn.appendChild(createTemplateAvatar(candidate, 'small', colour));
             var candidateName = document.createElement('span');
-            candidateName.textContent = candidate.name;
+            candidateName.textContent = displayName(candidate);
             candidateBtn.appendChild(candidateName);
             candidateBtn.addEventListener('click', function () {
               pendingTransferCandidateId = candidate.id;
@@ -1640,6 +1925,15 @@
         if (counts[id] > total / 2) winnerId = id;
       });
       if (winnerId && !majorityWinner) { majorityWinner = winnerId; round.majority = winnerId; }
+      /* A strict majority decides the election on the spot: the
+         leader's votes can only grow as others are eliminated, so
+         there is nothing left to count. Stopping here also avoids
+         a meaningless tie-break over candidates who cannot win. */
+      if (winnerId && remaining.length > 2) {
+        round.winner = winnerId;
+        rounds.push(round);
+        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: winnerId, tcp: null, notes: notes, tie: null };
+      }
       if (remaining.length === 1) {
         round.winner = remaining[0];
         rounds.push(round);
@@ -1743,10 +2037,18 @@
     officialsPageEl.hidden = true;
   }
 
+  /* Move keyboard focus to the page title on navigation, so keyboard
+     users do not have to Tab from the top on every page change. */
+  function focusPageTitle(id) {
+    var heading = $(id);
+    if (heading) heading.focus();
+  }
+
   function showMainPage() {
     hideAllPages();
     mainPageEl.hidden = false;
     renderMainPage();
+    focusPageTitle('statsIslandName');
     window.scrollTo(0, 0);
   }
 
@@ -1760,6 +2062,7 @@
     hideAllPages();
     residentPageEl.hidden = false;
     renderResidentPage();
+    focusPageTitle('residentPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -1767,7 +2070,28 @@
     hideAllPages();
     partyPageEl.hidden = false;
     renderPartyPage();
+    focusPageTitle('partyPageTitle');
     window.scrollTo(0, 0);
+  }
+
+  /* Copy a party's swing into every uncounted election slot that
+     uses it, regenerating auto-mode votes when the swing changed. */
+  function syncPartySwingToElections(party) {
+    state.elections.forEach(function (election) {
+      if (election.countResult) return;
+      var changed = false;
+      election.parties.forEach(function (slot) {
+        if (slot.partyId !== party.id) return;
+        if (JSON.stringify(slot.swing || {}) !== JSON.stringify(party.swing || {})) {
+          slot.swing = Object.assign({}, party.swing || {});
+          changed = true;
+        }
+      });
+      if (changed && election.voteMode === 'auto') {
+        election.votes = generateVotes(election);
+        election.tieBreaks = {};
+      }
+    });
   }
 
   function syncElectionSwingFromManagedParties() {
@@ -1801,6 +2125,7 @@
     hideAllPages();
     electionPageEl.hidden = false;
     renderElectionPage();
+    focusPageTitle('electionPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -1809,6 +2134,7 @@
     hideAllPages();
     resultsPageEl.hidden = false;
     renderResultsPage();
+    focusPageTitle('resultsPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -1816,6 +2142,7 @@
     hideAllPages();
     historyPageEl.hidden = false;
     renderHistoryPage();
+    focusPageTitle('historyPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -1823,6 +2150,7 @@
     hideAllPages();
     officialsPageEl.hidden = false;
     renderOfficialsPage();
+    focusPageTitle('officialsPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -1873,9 +2201,17 @@
       var wing = byTitle[transfer.titleKey];
       if (!wing) return;
       var active = null;
+      /* Prefer the term of the election the transfer belongs to:
+         a rerun bumps that election's counted date past the
+         transfer, and the timestamp alone would miss it. */
       wing.terms.forEach(function (term) {
-        if (term.electedAt <= transfer.transferredAt && (!active || term.electedAt > active.electedAt)) active = term;
+        if (term.electionId === transfer.electionId && !term.viaTransfer) active = term;
       });
+      if (!active) {
+        wing.terms.forEach(function (term) {
+          if (term.electedAt <= transfer.transferredAt && (!active || term.electedAt > active.electedAt)) active = term;
+        });
+      }
       if (!active || active.endReason) return;
       var activeRetirement = retirementFor(active.termId);
       if (activeRetirement && activeRetirement.retiredAt <= transfer.transferredAt) return;
@@ -1946,13 +2282,22 @@
     pendingNoteTermId = null;
     save();
     renderHistoryPage();
+    focusNoteButton(termId);
+  }
+
+  /* Return focus to the exhibit's Add/Edit note button after the
+     editor closes. */
+  function focusNoteButton(termId) {
+    var card = document.querySelector('.history-exhibit[data-term-id="' + termId + '"]');
+    var btn = card && card.querySelector('.history-note-row-btn');
+    if (btn) btn.focus();
   }
 
   /* History stats, all computed from the real terms: headline tiles
      and donut charts for terms by party, officials by personality
      family, and by how they ended. No data is invented; a chart
      with one slice is 100%. */
-  var HISTORY_FAMILY_COLOURS = { 'Confident': '#386ec4', 'Energetic': '#dc3718', 'Easy-going': '#de8201', 'Reserved': '#00925b' };
+  var HISTORY_FAMILY_COLOURS = { 'Confident': '#386ec4', 'Energetic': '#dc3718', 'Easy-going': '#a35c00', 'Reserved': '#007a4d' };
   var HISTORY_ENDING_COLOURS = { current: '#0b6e00', replaced: '#1565c0', retired: '#424242', transferred: '#6a1b9a' };
   var HISTORY_ENDING_LABELS = { current: 'Currently in office', replaced: 'Replaced', retired: 'Retired', transferred: 'Transferred' };
 
@@ -1971,10 +2316,18 @@
       if (!longest || days > longest.days) longest = { name: term.winnerName, title: term.title, days: days };
     });
     function slicesFrom(map) {
-      return Object.keys(map).map(function (key) { return map[key]; }).sort(function (a, b) { return b.count - a.count; }).map(function (slice) {
+      var slices = Object.keys(map).map(function (key) { return map[key]; }).sort(function (a, b) { return b.count - a.count; }).map(function (slice) {
         slice.pct = totalTerms ? Math.round(slice.count / totalTerms * 100) : 0;
         return slice;
       });
+      /* Rounded slices must add to 100: put the rounding remainder
+         on the largest slice. */
+      if (totalTerms && slices.length > 1) {
+        var sum = 0;
+        slices.forEach(function (slice) { sum += slice.pct; });
+        slices[0].pct += 100 - sum;
+      }
+      return slices;
     }
     var byPartyMap = Object.create(null);
     terms.forEach(function (term) {
@@ -2205,6 +2558,7 @@
         var status = term.endReason === 'replaced' ? 'Replaced' : (term.endReason === 'retired' ? 'Retired' : (term.endReason === 'transferred' ? 'Transferred' : 'Current'));
         var card = document.createElement('article');
         card.className = 'history-exhibit';
+        card.dataset.termId = term.termId;
         var badge = document.createElement('span');
         badge.className = 'history-status history-status-' + status.toLowerCase();
         badge.textContent = status;
@@ -2215,7 +2569,7 @@
         if (islander) card.appendChild(createTemplateAvatar(islander, 'large', colour));
         var name = document.createElement('h4');
         name.className = 'history-exhibit-name';
-        name.textContent = term.winnerName;
+        name.textContent = islander ? displayName(islander) : term.winnerName;
         card.appendChild(name);
         var office = document.createElement('p');
         office.className = 'history-exhibit-office';
@@ -2261,6 +2615,8 @@
         function openNoteEditor() {
           pendingNoteTermId = term.termId;
           renderHistoryPage();
+          var input = document.querySelector('.history-note-editor .history-note-input');
+          if (input) input.focus();
         }
         if (termNote) {
           var noteText = document.createElement('span');
@@ -2306,6 +2662,7 @@
           noteCancel.addEventListener('click', function () {
             pendingNoteTermId = null;
             renderHistoryPage();
+            focusNoteButton(term.termId);
           });
           var noteSave = document.createElement('button');
           noteSave.type = 'button';
@@ -2364,7 +2721,7 @@
     }
   };
 
-  var resultsTieNote = '';
+  var resultsTie = null;
 
   function escapeShareText(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (character) {
@@ -2715,6 +3072,12 @@
       content.appendChild(none);
       return;
     }
+    var staleBanner = document.createElement('p');
+    staleBanner.id = 'resultsStaleBanner';
+    staleBanner.className = 'stale-result-note';
+    staleBanner.textContent = 'Votes changed since this result was counted. Rerun the count to update it.';
+    staleBanner.hidden = !election.resultStale;
+    content.appendChild(staleBanner);
     var candidateIds = getCandidateIds(election);
     var reporter = reporterForElection(election);
     var winner = islanderById(result.winner);
@@ -2818,7 +3181,7 @@
       reporterByline.className = 'mnn-reporter';
       reporterByline.appendChild(createTemplateAvatar(reporter, 'small'));
       var reporterText = document.createElement('span');
-      reporterText.textContent = 'Reported by ' + reporter.name;
+      reporterText.textContent = 'Reported by ' + displayName(reporter);
       reporterByline.appendChild(reporterText);
       story.appendChild(reporterByline);
     }
@@ -2920,7 +3283,7 @@
       names.className = 'fp-names';
       var candName = document.createElement('div');
       candName.className = 'fp-candidate';
-      candName.textContent = cand ? cand.name : id;
+      candName.textContent = cand ? displayName(cand) : (id === result.winner ? election.winnerName : id);
       if (id === result.winner) {
         var tag = document.createElement('span');
         tag.className = 'results-winner-tag';
@@ -3002,7 +3365,7 @@
         var candidateCopy = document.createElement('div');
         candidateCopy.className = 'tcp-candidate-copy';
         var candidateName = document.createElement('strong');
-        candidateName.textContent = candidate.person ? candidate.person.name : candidate.id;
+        candidateName.textContent = candidate.person ? displayName(candidate.person) : (candidate.id === result.winner ? election.winnerName : candidate.id);
         var candidateVotes = document.createElement('span');
         candidateVotes.textContent = candidate.votes + ' votes · ' + candidate.share.toFixed(1) + '%';
         candidateCopy.appendChild(candidateName);
@@ -3152,6 +3515,17 @@
     roundsWrap.className = 'results-table-wrap';
     roundsWrap.appendChild(roundsTable);
     roundsCard.appendChild(roundsWrap);
+    var majorityRound = null;
+    result.rounds.forEach(function (round) {
+      if (round.majority && !majorityRound) majorityRound = round;
+    });
+    if (majorityRound) {
+      var majorityNote = document.createElement('p');
+      majorityNote.className = 'count-detail';
+      var majorityPerson = islanderById(majorityRound.majority);
+      majorityNote.textContent = (majorityPerson ? displayName(majorityPerson) : (majorityRound.majority === result.winner ? election.winnerName : majorityRound.majority)) + ' reached a majority in round ' + majorityRound.round + '.';
+      roundsCard.appendChild(majorityNote);
+    }
     (result.notes || []).forEach(function (note) {
       var n = document.createElement('p');
       n.className = 'count-detail';
@@ -3189,7 +3563,9 @@
     }
     var reactPool = [];
     candidateIds.forEach(function (id) {
-      var cand = islanderById(id);
+      /* A deleted winner is kept as a former islander, so their
+         reaction still shows with the stored name. */
+      var cand = islanderById(id) || (id === result.winner ? { id: id, name: election.winnerName || 'Winner' } : null);
       if (!cand) return;
       var fin = candidateFinish(id);
       var line;
@@ -3205,7 +3581,7 @@
       var reactionParty = election.parties.filter(function (party) { return party.leaderId === id; })[0];
       reactPool.push({
         id: id,
-        name: cand.name,
+        name: displayName(cand),
         person: cand,
         colour: reactionParty ? partyColour(reactionParty) : '',
         line: line,
@@ -3241,7 +3617,7 @@
       }
       reactPool.push({
         id: voter.id,
-        name: voter.name,
+        name: displayName(voter),
         person: voter,
         line: line2,
         icon: reactionIcon,
@@ -3349,10 +3725,18 @@
     votesBody.className = 'results-votes-body';
     votesBody.id = 'resultsVotesBody';
     votesBody.hidden = true;
+    var votesRendered = false;
     votesToggle.addEventListener('click', function () {
       votesBody.hidden = !votesBody.hidden;
       votesToggle.setAttribute('aria-expanded', votesBody.hidden ? 'false' : 'true');
       votesToggleIcon.setAttribute('class', 'icon ' + (votesBody.hidden ? 'icon-down' : 'icon-up'));
+      /* The breakdown is built on first expand, not when the page
+         loads, so a long voter list costs nothing until it is
+         opened. */
+      if (!votesBody.hidden && !votesRendered) {
+        votesRendered = true;
+        renderManualVotes(election, manual, true);
+      }
     });
     var votesHint = document.createElement('p');
     votesHint.className = 'results-votes-hint';
@@ -3361,22 +3745,62 @@
     votesBody.appendChild(votesHint);
     var manual = document.createElement('div');
     manual.className = 'results-votes-list';
-    renderManualVotes(election, manual, true);
     votesBody.appendChild(manual);
     var rerunBtn = document.createElement('button');
     rerunBtn.type = 'button';
     rerunBtn.className = 'btn btn-primary';
     rerunBtn.appendChild(svgIcon('reset', 'icon-small'));
     rerunBtn.appendChild(document.createTextNode(' Rerun the count'));
-    rerunBtn.addEventListener('click', function () { rerunResultsCount(); });
+    rerunBtn.addEventListener('click', function () {
+      /* A fresh rerun starts from the current votes, so any
+         tie-break choice made for earlier votes must not decide
+         this one. (A choice made in the tie area below is set
+         after this, by that button's own handler.) */
+      election.tieBreaks = {};
+      save();
+      rerunResultsCount();
+    });
     votesBody.appendChild(rerunBtn);
-    if (resultsTieNote) {
-      var tieNote = document.createElement('p');
-      tieNote.className = 'field-error';
-      tieNote.textContent = resultsTieNote;
-      votesBody.appendChild(tieNote);
-      resultsTieNote = '';
+    /* A rerun that ties is decided here, on the results page:
+       the same choice the election page offers, with the rule
+       stated, so a counted election never needs a dead end. */
+    var rerunTieArea = document.createElement('div');
+    rerunTieArea.className = 'tie-break-area';
+    rerunTieArea.hidden = !resultsTie;
+    var rerunTieText = document.createElement('p');
+    rerunTieText.className = 'tie-break-text';
+    if (resultsTie) {
+      var tieVotes = resultsTie.counts[resultsTie.candidates[0]];
+      rerunTieText.textContent = (resultsTie.final
+        ? 'The rerun tied at ' + tieVotes + ' votes each in the final round. Choose the winner.'
+        : 'The rerun tied at ' + tieVotes + ' votes each in round ' + resultsTie.round + '. Choose who to eliminate.') +
+        ' Ties are broken by first preferences. If first preferences are also tied, you choose.';
     }
+    rerunTieArea.appendChild(rerunTieText);
+    var rerunTieOptions = document.createElement('div');
+    rerunTieOptions.className = 'tie-break-options';
+    if (resultsTie) {
+      resultsTie.candidates.forEach(function (id) {
+        var cand = islanderById(id);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary';
+        btn.textContent = resultsTie.final
+          ? (cand ? displayName(cand) : (id === election.winnerId ? election.winnerName : id)) + ' wins'
+          : 'Eliminate ' + (cand ? displayName(cand) : id);
+        btn.addEventListener('click', function () {
+          if (!election.tieBreaks) election.tieBreaks = {};
+          if (resultsTie.final) election.tieBreaks[String(resultsTie.round)] = { winner: id };
+          else election.tieBreaks[String(resultsTie.round)] = { eliminate: id };
+          resultsTie = null;
+          save();
+          rerunResultsCount();
+        });
+        rerunTieOptions.appendChild(btn);
+      });
+    }
+    rerunTieArea.appendChild(rerunTieOptions);
+    votesBody.appendChild(rerunTieArea);
     votesCard.appendChild(votesBody);
     content.appendChild(votesCard);
 
@@ -3384,6 +3808,13 @@
        The confirm is inline, as on the election page. */
     var danger = document.createElement('div');
     danger.className = 'danger-zone';
+    var editResultsBtn = document.createElement('button');
+    editResultsBtn.type = 'button';
+    editResultsBtn.className = 'btn btn-secondary';
+    editResultsBtn.appendChild(svgIcon('edit', 'icon-small'));
+    editResultsBtn.appendChild(document.createTextNode(' Edit election'));
+    editResultsBtn.addEventListener('click', function () { showElectionPage(election.id); });
+    danger.appendChild(editResultsBtn);
     var delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn-danger';
@@ -3393,7 +3824,7 @@
     delConfirm.className = 'delete-confirm';
     delConfirm.hidden = true;
     var delText = document.createElement('p');
-    delText.textContent = 'Delete this election? This cannot be undone.';
+    delText.textContent = 'Delete this election? Its results and history entries will disappear too. This cannot be undone.';
     delConfirm.appendChild(delText);
     var delActions = document.createElement('div');
     delActions.className = 'form-actions';
@@ -3429,22 +3860,46 @@
     if (candidateIds.length !== election.candidateCount) return;
     var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
     var result = countPreferential(ballots, candidateIds, election.tieBreaks || {});
-    if (result.status === 'tie' || !result.winner) {
-      resultsTieNote = 'The rerun tied. Open the election to choose the winner.';
+    if (result.status === 'tie') {
+      resultsTie = result.tie;
       renderResultsPage();
       return;
     }
+    if (!result.winner) {
+      /* No formal votes: the old result no longer describes this
+         election, so it is cleared rather than left on display. */
+      resultsTie = null;
+      election.countResult = null;
+      election.countedAt = null;
+      election.winnerName = null;
+      election.winnerId = null;
+      election.resultStale = false;
+      election.tieBreaks = {};
+      save();
+      renderResultsPage();
+      renderMainPage();
+      setDataStatus('No formal votes. Complete the rankings, then rerun the count.', true);
+      return;
+    }
+    var previousWinnerId = election.winnerId;
     var winner = islanderById(result.winner);
     election.countResult = result;
     election.countedAt = Date.now();
     election.winnerId = result.winner;
-    election.winnerName = winner ? winner.name : '';
+    election.winnerName = winner ? winner.name : (election.winnerName || '');
+    election.resultStale = false;
     election.activeElectionId = election.id;
     state.activeElectionId = election.id;
     rebuildOfficeIfEnded(election);
     save();
     renderResultsPage();
     renderMainPage();
+    /* A winner change leaves the earlier transfer behind; say so
+       rather than quietly dropping it. */
+    if (previousWinnerId && previousWinnerId !== result.winner) {
+      var staleTransfers = (state.transfers || []).filter(function (transfer) { return transfer.electionId === election.id; });
+      if (staleTransfers.length) setDataStatus('The winner changed, so the earlier transfer for this election no longer applies.', false);
+    }
   }
 
   $('resultsBack').addEventListener('click', function () { showMainPage(); });
@@ -3473,7 +3928,8 @@
   /* ---------- Main page ---------- */
 
   function renderMainPage() {
-    $('statsIslandName').textContent = state.islandName || 'Your island';
+    var statsNameEl = $('statsIslandName');
+    if (statsNameEl) statsNameEl.textContent = state.islandName || 'Your island';
     var islandFlag = $('islandFlag');
     while (islandFlag.firstChild) islandFlag.removeChild(islandFlag.firstChild);
     islandFlag.appendChild(createIslandFlag(getIslandFlagIndex()));
@@ -3509,7 +3965,7 @@
     }
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var officeCount = listOffices().length;
-    var vacantCount = listOffices().filter(function (office) { return !currentLeaderForTitle(office.titleKey); }).length;
+    var vacantCount = countRetirementVacancies();
     $('manageOfficialsTitle').textContent = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('manageOfficialsSub').textContent = officeCount + (officeCount === 1 ? ' office' : ' offices') +
       (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
@@ -3529,7 +3985,7 @@
         leadersMulti.style.setProperty('--office-count', String(currentLeaders.length));
         currentLeaders.forEach(function (leader) {
           var winner = leader.islander;
-          var winnerName = leader.winnerName || (winner ? winner.name : leader.election.winnerName);
+          var winnerName = winner ? displayName(winner) : (leader.winnerName || leader.election.winnerName);
           var winParty = winningPartyOf(leader.election);
           var leaderColour = partyColour(winParty);
           var partyName = winParty && winParty.name ? winParty.name : 'Independent';
@@ -3570,7 +4026,7 @@
       if (leader) {
         leaderCard.hidden = false;
         var winner = leader.islander;
-        var winnerName = leader.winnerName || (winner ? winner.name : leader.election.winnerName);
+        var winnerName = winner ? displayName(winner) : (leader.winnerName || leader.election.winnerName);
         $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
         var winParty = winningPartyOf(leader.election);
         var partyName = winParty ? (winParty.name || '') : '';
@@ -3642,44 +4098,69 @@
       var actions = document.createElement('span');
       actions.className = 'election-item-actions';
       if (electionEditMode) {
-        var saveName = document.createElement('button');
-        saveName.type = 'button';
-        saveName.className = 'btn btn-secondary';
-        saveName.appendChild(svgIcon('check', 'icon-small'));
-        saveName.appendChild(document.createTextNode('Save'));
-        function commitElectionName() {
-          var newName = nameInput.value.trim();
-          if (!newName) {
-            nameInput.setCustomValidity('Enter an election name.');
-            nameInput.reportValidity();
-            return;
-          }
-          nameInput.setCustomValidity('');
-          election.name = newName;
-          electionEditMode = false;
-          save();
-          renderElections();
+        if (pendingDeleteElectionId === election.id) {
+          /* Inline confirm in place of the rename controls: deleting
+             a counted election also removes its history entries. */
+          sub.textContent = 'Delete "' + election.name + '"?' + (election.winnerName ? ' Its results and history entries will disappear too.' : '') + ' This cannot be undone.';
+          var cancelDelete = document.createElement('button');
+          cancelDelete.type = 'button';
+          cancelDelete.className = 'btn btn-secondary';
+          cancelDelete.textContent = 'Cancel';
+          cancelDelete.addEventListener('click', function () {
+            pendingDeleteElectionId = null;
+            renderElections();
+          });
+          var confirmDelete = document.createElement('button');
+          confirmDelete.type = 'button';
+          confirmDelete.className = 'btn btn-danger';
+          confirmDelete.appendChild(svgIcon('trash', 'icon-small'));
+          confirmDelete.appendChild(document.createTextNode('Delete'));
+          confirmDelete.addEventListener('click', function () {
+            pendingDeleteElectionId = null;
+            deleteElection(election.id);
+            renderMainPage();
+          });
+          actions.appendChild(cancelDelete);
+          actions.appendChild(confirmDelete);
+        } else {
+          var saveName = document.createElement('button');
+          saveName.type = 'button';
+          saveName.className = 'btn btn-secondary';
+          saveName.appendChild(svgIcon('check', 'icon-small'));
+          saveName.appendChild(document.createTextNode('Save'));
+          var commitElectionName = function () {
+            var newName = nameInput.value.trim();
+            if (!newName) {
+              nameInput.setCustomValidity('Enter an election name.');
+              nameInput.reportValidity();
+              return;
+            }
+            nameInput.setCustomValidity('');
+            election.name = newName;
+            electionEditMode = false;
+            save();
+            renderElections();
+          };
+          nameInput.addEventListener('input', function () { nameInput.setCustomValidity(''); });
+          nameInput.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              commitElectionName();
+            }
+          });
+          saveName.addEventListener('click', commitElectionName);
+          var remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'btn btn-danger';
+          remove.appendChild(svgIcon('trash', 'icon-small'));
+          remove.appendChild(document.createTextNode('Delete'));
+          remove.addEventListener('click', function () {
+            pendingDeleteElectionId = election.id;
+            renderElections();
+          });
+          actions.appendChild(saveName);
+          actions.appendChild(remove);
         }
-        nameInput.addEventListener('input', function () { nameInput.setCustomValidity(''); });
-        nameInput.addEventListener('keydown', function (event) {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            commitElectionName();
-          }
-        });
-        saveName.addEventListener('click', commitElectionName);
-        var remove = document.createElement('button');
-        remove.type = 'button';
-        remove.className = 'btn btn-danger';
-        remove.appendChild(svgIcon('trash', 'icon-small'));
-        remove.appendChild(document.createTextNode('Delete'));
-        remove.addEventListener('click', function () {
-          if (!window.confirm('Delete "' + election.name + '"? This cannot be undone.')) return;
-          deleteElection(election.id);
-          renderMainPage();
-        });
-        actions.appendChild(saveName);
-        actions.appendChild(remove);
       } else if (election.winnerName) {
         var status = document.createElement('span');
         status.className = 'election-item-status is-winner';
@@ -3687,7 +4168,7 @@
         if (winner) status.appendChild(createTemplateAvatar(winner, 'small', winningParty ? partyColour(winningParty) : undefined));
         var winnerName = document.createElement('span');
         winnerName.className = 'election-item-winner-name';
-        winnerName.textContent = election.winnerName;
+        winnerName.textContent = winner ? displayName(winner) : election.winnerName;
         status.appendChild(winnerName);
         actions.appendChild(status);
         var results = document.createElement('button');
@@ -3696,6 +4177,13 @@
         results.textContent = 'See results';
         results.addEventListener('click', function () { showResultsPage(election.id); });
         actions.appendChild(results);
+        var editCounted = document.createElement('button');
+        editCounted.type = 'button';
+        editCounted.className = 'election-edit-btn';
+        editCounted.appendChild(svgIcon('edit'));
+        editCounted.appendChild(document.createTextNode('Edit'));
+        editCounted.addEventListener('click', function () { showElectionPage(election.id); });
+        actions.appendChild(editCounted);
       } else {
         var status2 = document.createElement('span');
         status2.className = 'election-item-status';
@@ -3718,7 +4206,53 @@
 
   /* ---------- Resident management ---------- */
 
+  /* What a resident is involved in, for delete confirmations:
+     party leader or member, candidate, winner, office holder. */
+  function describeIslanderInvolvement(id) {
+    var person = islanderById(id);
+    var name = person ? person.name : 'This resident';
+    var lines = [];
+    state.parties.forEach(function (party) {
+      if (party.leaderId === id) lines.push(name + ' leads the ' + (party.name || 'Unnamed party') + '.');
+      else if ((party.memberIds || []).indexOf(id) !== -1) lines.push(name + ' is a member of the ' + (party.name || 'Unnamed party') + '.');
+    });
+    state.elections.forEach(function (election) {
+      var isCandidate = false;
+      var isWinner = election.winnerId === id;
+      election.parties.forEach(function (slot) {
+        if (slot.leaderId === id) isCandidate = true;
+      });
+      if (isWinner) lines.push(name + ' is the winner of ' + election.name + '. The result will keep ' + name + '\'s name, but ' + name + ' will no longer be an islander.');
+      else if (isCandidate && election.countResult) lines.push(name + ' is a candidate in ' + election.name + '. Deleting ' + name + ' will erase that election\'s result.');
+      else if (isCandidate) lines.push(name + ' is a candidate in ' + election.name + '.');
+    });
+    listOffices().forEach(function (office) {
+      var holder = currentHolderForTitle(office.titleKey);
+      if (holder && holder.winnerId === id && holder.election.winnerId !== id) lines.push(name + ' currently holds the ' + office.title + ' office.');
+    });
+    return lines;
+  }
+
+  /* Recompute a counted election's formal/informal totals from the
+     ballots that remain, after a voter is removed. */
+  function recomputeCountTotals(election) {
+    if (!election.countResult) return;
+    var candidateIds = getCandidateIds(election);
+    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
+    election.countResult.formal = formal;
+    election.countResult.informal = ballots.length - formal;
+  }
+
   function removeIslander(id) {
+    /* Elections that lose a candidate need their votes repaired so
+       the remaining ballots stay usable. */
+    var removedCandidateFrom = [];
+    state.elections.forEach(function (election) {
+      election.parties.forEach(function (p) {
+        if (p.leaderId === id) removedCandidateFrom.push(election);
+      });
+    });
     state.islanders = state.islanders.filter(function (isl) { return isl.id !== id; });
     /* Clean up any party that used them as a leader or a member. */
     state.parties.forEach(function (party) {
@@ -3728,10 +4262,38 @@
     /* Clean up any election that used them as a leader or a voter. */
     state.elections.forEach(function (election) {
       election.parties.forEach(function (p) {
-        if (p.leaderId === id) p.leaderId = '';
+        /* A counted election keeps its winner's slot so the result
+           survives; normaliseState preserves the winner as a
+           former islander. */
+        if (p.leaderId === id && !(election.countResult && election.winnerId === id)) p.leaderId = '';
         p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
       });
       if (election.votes) delete election.votes[id];
+    });
+    /* Repair the votes of elections that lost a candidate. A counted
+       election whose winner was removed keeps its result; any other
+       counted election loses its result when its lineup changes. */
+    removedCandidateFrom.forEach(function (election) {
+      if (election.countResult && election.winnerId === id) return;
+      if (election.countResult) {
+        election.countResult = null;
+        election.countedAt = null;
+        election.winnerName = null;
+        election.winnerId = null;
+        election.tieBreaks = {};
+        election.resultStale = false;
+      }
+      election.tieBreaks = {};
+      if (election.voteMode === 'auto') election.votes = generateVotes(election);
+      else {
+        Object.keys(election.votes).forEach(function (voterId) {
+          election.votes[voterId] = election.votes[voterId].filter(function (candidateId) { return candidateId !== id; });
+        });
+      }
+    });
+    /* A voter removed from a counted election changes its totals. */
+    state.elections.forEach(function (election) {
+      if (election.countResult) recomputeCountTotals(election);
     });
     save();
   }
@@ -3812,8 +4374,36 @@
           var icon = svgIcon('trash');
           remove.appendChild(icon);
           remove.addEventListener('click', function () {
-            removeIslander(islander.id);
-            renderResidentPage();
+            var involvement = describeIslanderInvolvement(islander.id);
+            var confirmBox = document.createElement('div');
+            confirmBox.className = 'delete-confirm resident-delete-confirm';
+            var confirmText = document.createElement('p');
+            confirmText.textContent = 'Remove ' + islander.name + '?' + (involvement.length ? ' ' + involvement.join(' ') : '') + ' This cannot be undone.';
+            confirmBox.appendChild(confirmText);
+            var actions = document.createElement('div');
+            actions.className = 'form-actions';
+            var cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.className = 'btn btn-secondary';
+            cancelBtn.textContent = 'Cancel';
+            cancelBtn.addEventListener('click', function () { renderResidentPage(); });
+            var confirmBtn = document.createElement('button');
+            confirmBtn.type = 'button';
+            confirmBtn.className = 'btn btn-danger';
+            confirmBtn.textContent = 'Remove';
+            confirmBtn.addEventListener('click', function () {
+              removeIslander(islander.id);
+              renderResidentPage();
+            });
+            actions.appendChild(cancelBtn);
+            actions.appendChild(confirmBtn);
+            confirmBox.appendChild(actions);
+            var confirmLi = document.createElement('li');
+            confirmLi.className = 'delete-confirm-row';
+            confirmLi.appendChild(confirmBox);
+            li.parentNode.insertBefore(confirmLi, li.nextSibling);
+            remove.disabled = true;
+            confirmBtn.focus();
           });
           li.appendChild(text);
           li.appendChild(editBtn);
@@ -3859,6 +4449,8 @@
   }
 
   function openResidentAddForm(family) {
+    miiWarningFor = '';
+    $('residentAddMiiWarning').hidden = true;
     addingFamily = family;
     $('residentAddTitle').textContent = 'Add a ' + family + ' islander';
     var select = $('residentAddPersonality');
@@ -3906,6 +4498,8 @@
       select.appendChild(group);
     });
     $('residentAddName').value = islander.name;
+    miiWarningFor = '';
+    $('residentAddMiiWarning').hidden = true;
     $('residentAddMiiShareUrl').value = islander.miiShareUrl || '';
     $('residentAddSubmit').textContent = 'Save';
     $('residentAddError').hidden = true;
@@ -3915,6 +4509,8 @@
   }
 
   function closeResidentAddForm() {
+    $('residentAddMiiWarning').hidden = true;
+    miiWarningFor = '';
     $('residentAddForm').hidden = true;
     addingFamily = null;
     editingResidentId = null;
@@ -3946,6 +4542,22 @@
       return;
     }
     var miiShareUrl = miiShare ? miiShare.value : '';
+    /* Two residents sharing one Mii is allowed (twins are a real
+       case), but it is usually a mistake, so warn and save only
+       once the warning has been seen for this URL. */
+    if (miiShareUrl) {
+      var otherUser = null;
+      state.islanders.forEach(function (other) {
+        if (other.id !== editingResidentId && other.miiShareUrl === miiShareUrl) otherUser = other;
+      });
+      if (otherUser && miiWarningFor !== miiShareUrl) {
+        $('residentAddMiiWarning').textContent = otherUser.name + ' already uses this Mii. If they are twins, that is fine. Save again to confirm.';
+        $('residentAddMiiWarning').hidden = false;
+        miiWarningFor = miiShareUrl;
+        $('residentAddMiiShareUrl').focus();
+        return;
+      }
+    }
     $('residentAddError').hidden = true;
     if (editingResidentId) {
       var existing = islanderById(editingResidentId);
@@ -3964,7 +4576,25 @@
   });
   $('residentAddName').addEventListener('input', function () { $('residentAddError').hidden = true; });
   $('residentAddPersonality').addEventListener('change', function () { $('residentAddError').hidden = true; });
-  $('residentAddMiiShareUrl').addEventListener('input', function () { $('residentAddError').hidden = true; });
+  $('residentAddMiiShareUrl').addEventListener('input', function () {
+    $('residentAddError').hidden = true;
+    var value = $('residentAddMiiShareUrl').value.trim();
+    var parsed = value ? parseTomodachiShareMiiUrl(value) : null;
+    var warning = $('residentAddMiiWarning');
+    if (parsed) {
+      var other = null;
+      state.islanders.forEach(function (resident) {
+        if (resident.id !== editingResidentId && resident.miiShareUrl === parsed.value) other = resident;
+      });
+      if (other) {
+        warning.textContent = other.name + ' already uses this Mii. If they are twins, that is fine.';
+        warning.hidden = false;
+        return;
+      }
+    }
+    warning.hidden = true;
+    miiWarningFor = '';
+  });
 
   /* ---------- Party management ---------- */
 
@@ -4008,9 +4638,15 @@
         return (party.memberIds || []).indexOf(islander.id) !== -1;
       });
       var memberCount = partyMembers.length;
-      sub.textContent = (leader ? leader.name : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
+      sub.textContent = (leader ? displayName(leader) : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
       text.appendChild(name);
       text.appendChild(sub);
+      if (!leader) {
+        var noLeaderBadge = document.createElement('span');
+        noLeaderBadge.className = 'party-flag-badge';
+        noLeaderBadge.textContent = 'No leader';
+        text.appendChild(noLeaderBadge);
+      }
       var memberAvatars = document.createElement('span');
       memberAvatars.className = 'resident-avatar-stack party-member-avatars';
       memberAvatars.hidden = memberCount === 0;
@@ -4064,8 +4700,32 @@
       var removeIcon = svgIcon('trash');
       remove.appendChild(removeIcon);
       remove.addEventListener('click', function () {
-        removeParty(party.id);
-        renderPartyPage();
+        var confirmBox = document.createElement('div');
+        confirmBox.className = 'delete-confirm party-delete-confirm';
+        var confirmText = document.createElement('p');
+        confirmText.textContent = 'Delete ' + (party.name || 'this party') + '? Existing elections keep their saved party details; it will no longer be available for future elections. This cannot be undone.';
+        confirmBox.appendChild(confirmText);
+        var actions = document.createElement('div');
+        actions.className = 'form-actions';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', function () { renderPartyPage(); });
+        var confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'btn btn-danger';
+        confirmBtn.textContent = 'Delete';
+        confirmBtn.addEventListener('click', function () {
+          removeParty(party.id);
+          renderPartyPage();
+        });
+        actions.appendChild(cancelBtn);
+        actions.appendChild(confirmBtn);
+        confirmBox.appendChild(actions);
+        item.parentNode.insertBefore(confirmBox, item.nextSibling);
+        remove.disabled = true;
+        confirmBtn.focus();
       });
       actions.appendChild(edit);
       actions.appendChild(remove);
@@ -4131,8 +4791,9 @@
   }
 
   /* The leader is always a member, so their box is checked and locked
-     while they lead. Anyone who stops leading keeps their member tick
-     and the box unlocks, so they stay a member unless unchecked. */
+     while they lead. When the leader changes, the ex-leader's box is
+     unchecked (see the leader change handler), so they leave the
+     party unless they are ticked again. */
   function syncLeaderMember() {
     var leaderId = $('partyLeader').value;
     Array.prototype.forEach.call(
@@ -4159,6 +4820,7 @@
   function openPartyForm(partyId) {
     editingPartyId = partyId || null;
     var party = partyId ? partyById(partyId) : null;
+    partyFormPreviousLeaderId = party ? party.leaderId : '';
     $('partyMemberSelection').open = false;
     $('partyFormTitle').textContent = party ? 'Edit party' : 'New party';
     $('partyName').value = party ? party.name : '';
@@ -4176,7 +4838,7 @@
     state.islanders.forEach(function (isl) {
       var opt = document.createElement('option');
       opt.value = isl.id;
-      opt.textContent = isl.name + ' · ' + isl.type;
+      opt.textContent = displayName(isl);
       if (party && isl.id === party.leaderId) opt.selected = true;
       leaderSelect.appendChild(opt);
     });
@@ -4388,6 +5050,12 @@
       if (!name) $('partyName').focus(); else $('partyLeader').focus();
       return;
     }
+    if (!partyColourPasses(colour)) {
+      $('partyFormError').textContent = 'Choose a darker or lighter colour. This one does not have enough contrast for its text.';
+      $('partyFormError').hidden = false;
+      $('partyColour').focus();
+      return;
+    }
     var conflict = findPartyConflict(leaderId, memberIds, editingPartyId);
     if (conflict) {
       var person = islanderById(conflict.personId);
@@ -4396,21 +5064,21 @@
       return;
     }
     $('partyFormError').hidden = true;
-    if (editingPartyId) {
-      var party = partyById(editingPartyId);
-      if (party) {
-        party.name = name;
-        party.leaderId = leaderId;
-        party.slogan = slogan;
-        party.policy = policy;
-        party.colour = colour;
-        party.logoId = logoId;
-        party.memberIds = memberIds;
-        party.swing = swing;
-      }
+    var savedParty = editingPartyId ? partyById(editingPartyId) : null;
+    if (savedParty) {
+      savedParty.name = name;
+      savedParty.leaderId = leaderId;
+      savedParty.slogan = slogan;
+      savedParty.policy = policy;
+      savedParty.colour = colour;
+      savedParty.logoId = logoId;
+      savedParty.memberIds = memberIds;
+      savedParty.swing = swing;
     } else {
-      state.parties.push({ id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing });
+      savedParty = { id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing };
+      state.parties.push(savedParty);
     }
+    syncPartySwingToElections(savedParty);
     save();
     closePartyForm();
     renderPartyPage();
@@ -4418,6 +5086,15 @@
   $('partyName').addEventListener('input', function () { $('partyFormError').hidden = true; });
   $('partyLeader').addEventListener('change', function () {
     $('partyFormError').hidden = true;
+    /* The previous leader leaves the party when a new leader is
+       chosen: their member box is unchecked, so a later conflict
+       error names the person just picked, not the ex-leader. */
+    var nextLeaderId = $('partyLeader').value;
+    if (partyFormPreviousLeaderId && partyFormPreviousLeaderId !== nextLeaderId) {
+      var exBox = document.querySelector('#partyMembers input[type="checkbox"][value="' + partyFormPreviousLeaderId + '"]');
+      if (exBox) exBox.checked = false;
+    }
+    partyFormPreviousLeaderId = nextLeaderId;
     syncLeaderMember();
     updatePartyMemberSummary();
   });
@@ -4434,11 +5111,18 @@
     if (!election) { showMainPage(); return; }
     $('electionPageTitle').textContent = election.name;
     $('tieBreakArea').hidden = true;
+    $('countedElectionWarning').hidden = !election.countResult;
     $('countArea').hidden = true;
     $('deleteElectionConfirm').hidden = true;
     $('deleteElectionBtn').hidden = false;
     $('electionNameInput').value = election.name;
     $('raceTypeInput').value = election.winnerTitle || 'Mayor';
+    var deleteElectionText = document.querySelector('#deleteElectionConfirm p');
+    if (deleteElectionText) {
+      deleteElectionText.textContent = election.countResult
+        ? 'Delete this election? Its results and history entries will disappear too. This cannot be undone.'
+        : 'Delete this election? This cannot be undone.';
+    }
     var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
     if (countRadio) countRadio.checked = true;
     renderParties();
@@ -4531,6 +5215,10 @@
           return j !== i && other.partyId === savedParty.id;
         });
         if (usedElsewhere && savedParty.id !== party.partyId) return;
+        /* A party with no leader has no candidate, so it is not
+           offered here (except this slot's own, so an older save
+           can be fixed). */
+        if (!islanderById(savedParty.leaderId) && savedParty.id !== party.partyId) return;
         var opt = document.createElement('option');
         opt.value = savedParty.id;
         opt.textContent = savedParty.name;
@@ -4632,6 +5320,14 @@
       colourValue.className = 'colour-value';
       colourValue.textContent = partyColour(party);
       colourInput.addEventListener('input', function () {
+        /* A colour whose text would not have enough contrast
+           cannot be saved: put the old colour back and say why. */
+        if (!partyColourPasses(colourInput.value)) {
+          setDataStatus('That colour does not have enough contrast for its text. Choose a darker or lighter colour.', true);
+          colourInput.value = partyColour(party);
+          colourValue.textContent = partyColour(party);
+          return;
+        }
         party.colour = colourInput.value;
         colourValue.textContent = colourInput.value;
         save();
@@ -4655,12 +5351,25 @@
       state.islanders.forEach(function (isl) {
         var opt = document.createElement('option');
         opt.value = isl.id;
-        opt.textContent = isl.name + ' · ' + isl.type;
+        opt.textContent = displayName(isl);
         if (isl.id === party.leaderId) opt.selected = true;
         leaderSelect.appendChild(opt);
       });
       leaderSelect.addEventListener('change', function () {
-        party.leaderId = leaderSelect.value;
+        var chosenId = leaderSelect.value;
+        var duplicateSlot = -1;
+        if (chosenId) {
+          election.parties.forEach(function (other, j) {
+            if (j !== i && other.leaderId === chosenId) duplicateSlot = j;
+          });
+        }
+        if (duplicateSlot !== -1) {
+          var dupPerson = islanderById(chosenId);
+          setDataStatus((dupPerson ? dupPerson.name : 'That islander') + ' already leads Party ' + (duplicateSlot + 1) + '. Choose a different leader.', true);
+          leaderSelect.value = party.leaderId || '';
+          return;
+        }
+        party.leaderId = chosenId;
         refreshVotesAfterLeaderChange();
         save();
         /* Re-render so the card header picks up the new leader name. */
@@ -4775,12 +5484,25 @@
   function refreshVotesAfterLeaderChange() {
     var election = getEditingElection();
     if (!election) return;
-    election.votes = generateVotes(election);
+    /* Manual rankings survive a lineup change for the candidates
+       who stay, in order; a new candidate simply starts unranked.
+       Generated votes are rebuilt from scratch. */
+    if (election.voteMode === 'manual') {
+      var candidateIds = getCandidateIds(election);
+      Object.keys(election.votes).forEach(function (voterId) {
+        election.votes[voterId] = election.votes[voterId].filter(function (candidateId) {
+          return candidateIds.indexOf(candidateId) !== -1;
+        });
+      });
+    } else {
+      election.votes = generateVotes(election);
+    }
     election.countResult = null;
     election.countedAt = null;
     election.winnerName = null;
     election.winnerId = null;
     election.tieBreaks = {};
+    election.resultStale = false;
     $('tieBreakArea').hidden = true;
     renderVoteMode();
     renderCountArea();
@@ -4805,8 +5527,12 @@
     }
     if (election.voteMode === 'auto') {
       hint.textContent = 'Votes are generated from each islander\'s personality and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.';
-      var formal = Object.keys(election.votes).length;
-      summary.textContent = formal > 0 ? formal + ' islander' + (formal === 1 ? '' : 's') + ' voting.' : '';
+      var autoBallots = Object.keys(election.votes).map(function (voterId) { return election.votes[voterId]; });
+      var formal = autoBallots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
+      var informal = autoBallots.length - formal;
+      summary.textContent = formal > 0
+        ? formal + ' formal vote' + (formal === 1 ? '' : 's') + (informal > 0 ? ' · ' + informal + ' incomplete' : '') + '.'
+        : '';
       manual.hidden = true;
       draftButton.hidden = true;
     } else {
@@ -4816,6 +5542,245 @@
       draftButton.hidden = false;
       renderManualVotes();
     }
+  }
+
+  /* Build one voter card. Extracted from renderManualVotes so a
+     ranking change can rebuild just that card instead of the whole
+     list, keeping the other cards open and focus in place. */
+  function buildManualVoterCard(election, voter, candidateIds, isResultsBreakdown, manual, wasOpen) {
+    var savedRanking = Array.isArray(election.votes[voter.id]) ? election.votes[voter.id] : [];
+    var ranking = [];
+    savedRanking.forEach(function (id) {
+      if (candidateIds.indexOf(id) !== -1 && ranking.indexOf(id) === -1) ranking.push(id);
+    });
+    var unrankedIds = candidateIds.filter(function (id) { return ranking.indexOf(id) === -1; });
+
+    var card = document.createElement('details');
+    card.className = 'manual-voter-card';
+    card.dataset.voterId = voter.id;
+    card.open = wasOpen;
+
+    var cardSummary = document.createElement('summary');
+    cardSummary.className = 'manual-voter-summary';
+    cardSummary.appendChild(createTemplateAvatar(voter, 'small'));
+    var summaryCopy = document.createElement('span');
+    summaryCopy.className = 'manual-voter-summary-copy';
+    var name = document.createElement('span');
+    name.className = 'manual-voter-name';
+    name.textContent = voter.name;
+    summaryCopy.appendChild(name);
+    var profile = document.createElement('span');
+    profile.className = 'voter-profile';
+    var personality = document.createElement('span');
+    personality.className = 'voter-personality';
+    var family = voter.family || TYPE_TO_FAMILY[voter.type] || '';
+    personality.dataset.family = family;
+    personality.textContent = [voter.type, family].filter(Boolean).join(' · ');
+    profile.appendChild(personality);
+    var voterParties = state.parties.filter(function (party) {
+      return (party.memberIds || []).indexOf(voter.id) !== -1 || party.leaderId === voter.id;
+    });
+    if (voterParties.length === 0) {
+      var independent = document.createElement('span');
+      independent.className = 'voter-party-chip';
+      independent.textContent = 'Independent';
+      profile.appendChild(independent);
+    } else {
+      voterParties.forEach(function (party) {
+        var partyChip = document.createElement('span');
+        partyChip.className = 'voter-party-chip';
+        var partySwatch = document.createElement('span');
+        partySwatch.className = 'voter-party-swatch';
+        partySwatch.style.background = partyColour(party);
+        partySwatch.setAttribute('aria-hidden', 'true');
+        var partyName = document.createElement('span');
+        partyName.textContent = party.name || 'Unnamed party';
+        partyChip.appendChild(partySwatch);
+        partyChip.appendChild(partyName);
+        profile.appendChild(partyChip);
+      });
+    }
+    summaryCopy.appendChild(profile);
+    var rankCount = document.createElement('span');
+    rankCount.className = 'voter-rank-count' + (ranking.length === candidateIds.length ? ' is-complete' : '');
+    rankCount.textContent = ranking.length + ' of ' + candidateIds.length + ' ranked';
+    if (ranking.length > 0 && ranking.length < candidateIds.length) {
+      var rankWarning = document.createElement('span');
+      rankWarning.className = 'voter-rank-warning';
+      rankWarning.textContent = 'Incomplete, will not count';
+      summaryCopy.appendChild(rankWarning);
+    }
+    var disclosureIcon = svgIcon('back', 'icon-down');
+    cardSummary.appendChild(summaryCopy);
+    cardSummary.appendChild(rankCount);
+    cardSummary.appendChild(disclosureIcon);
+    card.appendChild(cardSummary);
+
+    var editor = document.createElement('div');
+    editor.className = 'voter-editor';
+    var editorHeading = document.createElement('div');
+    editorHeading.className = 'voter-editor-heading';
+    var rankingTitle = document.createElement('h4');
+    rankingTitle.textContent = 'Preferences';
+    editorHeading.appendChild(rankingTitle);
+    var rankedList = document.createElement('ol');
+    rankedList.className = 'manual-voter-ranks';
+    rankedList.setAttribute('aria-label', voter.name + '\'s ranked preferences');
+
+    function saveRanking(nextRanking, focusCandidateId, focusAction) {
+      election.votes[voter.id] = nextRanking;
+      /* A ranking changed after the count: the stored result is
+         stale until the count is rerun, and a tie-break choice
+         made against the old votes must not decide the new ones. */
+      if (election.countResult) {
+        election.resultStale = true;
+        var staleBanner = document.getElementById('resultsStaleBanner');
+        if (staleBanner) staleBanner.hidden = false;
+      }
+      election.tieBreaks = {};
+      save();
+      /* Only the card that changed is rebuilt, so the other
+         cards keep their open state and focus stays put. */
+      var freshCard = buildManualVoterCard(election, voter, getCandidateIds(election), isResultsBreakdown, manual, true);
+      card.replaceWith(freshCard);
+      if (!isResultsBreakdown) renderCountArea();
+      if (!focusCandidateId) return;
+      var updatedCard = Array.prototype.find.call(manual.querySelectorAll('.manual-voter-card'), function (item) {
+        return item.dataset.voterId === voter.id;
+      });
+      var updatedRow = updatedCard && Array.prototype.find.call(updatedCard.querySelectorAll('.voter-rank-item'), function (item) {
+        return item.dataset.candidateId === focusCandidateId;
+      });
+      var focusButton = updatedRow && updatedRow.querySelector('[data-move="' + focusAction + '"]');
+      if (!focusButton || focusButton.disabled) focusButton = updatedRow && updatedRow.querySelector('button:not(:disabled)');
+      if (focusButton) focusButton.focus();
+      else if (updatedCard) updatedCard.querySelector('.manual-voter-summary').focus();
+    }
+
+    function makeCandidateRow(candidateId, rankIndex) {
+      var candidate = islanderById(candidateId);
+      var candidateParty = election.parties.filter(function (party) { return party.leaderId === candidateId; })[0];
+      var candidatePartyName = candidateParty
+        ? (candidateParty.name || 'Unnamed party')
+        : 'Independent';
+      var row = document.createElement('li');
+      row.className = 'voter-rank-item';
+      row.dataset.candidateId = candidateId;
+      row.draggable = true;
+      var position = document.createElement('span');
+      position.className = 'voter-rank-number';
+      position.textContent = rankIndex === null ? '-' : String(rankIndex + 1);
+      var candidateInfo = document.createElement('span');
+      candidateInfo.className = 'voter-candidate-info';
+      if (candidate) candidateInfo.appendChild(createTemplateAvatar(candidate, 'small', candidateParty ? partyColour(candidateParty) : undefined));
+      var candidateCopy = document.createElement('span');
+      candidateCopy.className = 'voter-candidate-copy';
+      var candidateName = document.createElement('span');
+      candidateName.className = 'voter-candidate-name';
+      candidateName.textContent = candidate ? candidate.name : 'Unknown candidate';
+      var candidatePartyLabel = document.createElement('span');
+      candidatePartyLabel.className = 'voter-candidate-party';
+      if (candidateParty) {
+        var candidateSwatch = document.createElement('span');
+        candidateSwatch.className = 'voter-party-swatch';
+        candidateSwatch.style.background = partyColour(candidateParty);
+        candidateSwatch.setAttribute('aria-hidden', 'true');
+        candidatePartyLabel.appendChild(candidateSwatch);
+      }
+      candidatePartyLabel.appendChild(document.createTextNode(candidatePartyName));
+      candidateCopy.appendChild(candidateName);
+      candidateCopy.appendChild(candidatePartyLabel);
+      candidateInfo.appendChild(candidateCopy);
+      row.appendChild(position);
+      row.appendChild(candidateInfo);
+      var dragHandle = document.createElement('span');
+      dragHandle.className = 'voter-drag-handle';
+      dragHandle.setAttribute('aria-hidden', 'true');
+      dragHandle.appendChild(svgIcon('list', 'icon-small'));
+      row.appendChild(dragHandle);
+
+      var actions = document.createElement('span');
+      actions.className = 'voter-rank-actions';
+      if (rankIndex === null) {
+        var addButton = document.createElement('button');
+        addButton.type = 'button';
+        addButton.className = 'voter-add-rank-btn';
+        addButton.setAttribute('aria-label', 'Add ' + (candidate ? candidate.name : 'candidate') + ' to the ranking');
+        addButton.appendChild(svgIcon('plus', 'icon-small'));
+        addButton.addEventListener('click', function () {
+          var next = ranking.concat([candidateId]);
+          saveRanking(next, candidateId, 'up');
+        });
+        actions.appendChild(addButton);
+      } else {
+        ['up', 'down'].forEach(function (direction) {
+          var moveButton = document.createElement('button');
+          moveButton.type = 'button';
+          moveButton.className = 'voter-move-btn';
+          moveButton.dataset.move = direction;
+          moveButton.disabled = direction === 'up' ? rankIndex === 0 : rankIndex === ranking.length - 1;
+          moveButton.setAttribute('aria-label', 'Move ' + (candidate ? candidate.name : 'candidate') + ' ' + direction);
+          moveButton.appendChild(svgIcon('back', direction === 'up' ? 'icon-up' : 'icon-down'));
+          moveButton.addEventListener('click', function () {
+            var next = ranking.slice();
+            var nextIndex = rankIndex + (direction === 'up' ? -1 : 1);
+            var moved = next.splice(rankIndex, 1)[0];
+            next.splice(nextIndex, 0, moved);
+            saveRanking(next, candidateId, direction);
+          });
+          actions.appendChild(moveButton);
+        });
+      }
+      row.appendChild(actions);
+
+      row.addEventListener('dragstart', function (event) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', candidateId);
+        row.classList.add('is-dragging');
+      });
+      row.addEventListener('dragend', function () { row.classList.remove('is-dragging'); });
+      return row;
+    }
+
+    ranking.forEach(function (candidateId, rankIndex) {
+      rankedList.appendChild(makeCandidateRow(candidateId, rankIndex));
+    });
+    rankedList.addEventListener('dragover', function (event) { event.preventDefault(); });
+    rankedList.addEventListener('drop', function (event) {
+      event.preventDefault();
+      var draggedId = event.dataTransfer.getData('text/plain');
+      if (candidateIds.indexOf(draggedId) === -1) return;
+      var target = event.target.closest('.voter-rank-item');
+      if (target && target.dataset.candidateId === draggedId) return;
+      var next = ranking.filter(function (id) { return id !== draggedId; });
+      var insertAt = next.length;
+      if (target) {
+        var targetIndex = next.indexOf(target.dataset.candidateId);
+        if (targetIndex !== -1) {
+          var targetBounds = target.getBoundingClientRect();
+          insertAt = targetIndex + (event.clientY > targetBounds.top + targetBounds.height / 2 ? 1 : 0);
+        }
+      }
+      next.splice(insertAt, 0, draggedId);
+      saveRanking(next);
+    });
+
+    editor.appendChild(editorHeading);
+    editor.appendChild(rankedList);
+    if (unrankedIds.length > 0) {
+      var unrankedTitle = document.createElement('h4');
+      unrankedTitle.className = 'voter-unranked-title';
+      unrankedTitle.textContent = 'Not ranked yet';
+      var unrankedList = document.createElement('ul');
+      unrankedList.className = 'manual-voter-ranks voter-unranked-list';
+      unrankedIds.forEach(function (candidateId) {
+        unrankedList.appendChild(makeCandidateRow(candidateId, null));
+      });
+      editor.appendChild(unrankedTitle);
+      editor.appendChild(unrankedList);
+    }
+    card.appendChild(editor);
+    return card;
   }
 
   function renderManualVotes(electionOverride, manualOverride, isResultsBreakdown) {
@@ -4833,225 +5798,7 @@
       return a.name.localeCompare(b.name, 'en-AU', { sensitivity: 'base' });
     });
     voters.forEach(function (voter, voterIndex) {
-      var savedRanking = Array.isArray(election.votes[voter.id]) ? election.votes[voter.id] : [];
-      var ranking = [];
-      savedRanking.forEach(function (id) {
-        if (candidateIds.indexOf(id) !== -1 && ranking.indexOf(id) === -1) ranking.push(id);
-      });
-      var unrankedIds = candidateIds.filter(function (id) { return ranking.indexOf(id) === -1; });
-
-      var card = document.createElement('details');
-      card.className = 'manual-voter-card';
-      card.dataset.voterId = voter.id;
-      card.open = hasRenderedCards ? !!openVoterIds[voter.id] : voterIndex === 0;
-
-      var cardSummary = document.createElement('summary');
-      cardSummary.className = 'manual-voter-summary';
-      cardSummary.appendChild(createTemplateAvatar(voter, 'small'));
-      var summaryCopy = document.createElement('span');
-      summaryCopy.className = 'manual-voter-summary-copy';
-      var name = document.createElement('span');
-      name.className = 'manual-voter-name';
-      name.textContent = voter.name;
-      summaryCopy.appendChild(name);
-      var profile = document.createElement('span');
-      profile.className = 'voter-profile';
-      var personality = document.createElement('span');
-      personality.className = 'voter-personality';
-      var family = voter.family || TYPE_TO_FAMILY[voter.type] || '';
-      personality.dataset.family = family;
-      personality.textContent = [voter.type, family].filter(Boolean).join(' · ');
-      profile.appendChild(personality);
-      var voterParties = state.parties.filter(function (party) {
-        return (party.memberIds || []).indexOf(voter.id) !== -1 || party.leaderId === voter.id;
-      });
-      if (voterParties.length === 0) {
-        var independent = document.createElement('span');
-        independent.className = 'voter-party-chip';
-        independent.textContent = 'Independent';
-        profile.appendChild(independent);
-      } else {
-        voterParties.forEach(function (party) {
-          var partyChip = document.createElement('span');
-          partyChip.className = 'voter-party-chip';
-          var partySwatch = document.createElement('span');
-          partySwatch.className = 'voter-party-swatch';
-          partySwatch.style.background = partyColour(party);
-          partySwatch.setAttribute('aria-hidden', 'true');
-          var partyName = document.createElement('span');
-          partyName.textContent = party.name || 'Unnamed party';
-          partyChip.appendChild(partySwatch);
-          partyChip.appendChild(partyName);
-          profile.appendChild(partyChip);
-        });
-      }
-      summaryCopy.appendChild(profile);
-      var rankCount = document.createElement('span');
-      rankCount.className = 'voter-rank-count' + (ranking.length === candidateIds.length ? ' is-complete' : '');
-      rankCount.textContent = ranking.length + ' of ' + candidateIds.length + ' ranked';
-      var disclosureIcon = svgIcon('back', 'icon-down');
-      cardSummary.appendChild(summaryCopy);
-      cardSummary.appendChild(rankCount);
-      cardSummary.appendChild(disclosureIcon);
-      card.appendChild(cardSummary);
-
-      var editor = document.createElement('div');
-      editor.className = 'voter-editor';
-      var editorHeading = document.createElement('div');
-      editorHeading.className = 'voter-editor-heading';
-      var rankingTitle = document.createElement('h4');
-      rankingTitle.textContent = 'Preferences';
-      editorHeading.appendChild(rankingTitle);
-      var rankedList = document.createElement('ol');
-      rankedList.className = 'manual-voter-ranks';
-      rankedList.setAttribute('aria-label', voter.name + '\'s ranked preferences');
-
-      function saveRanking(nextRanking, focusCandidateId, focusAction) {
-        election.votes[voter.id] = nextRanking;
-        save();
-        if (isResultsBreakdown) {
-          renderManualVotes(election, manual, true);
-        } else {
-          renderCountArea();
-          renderManualVotes();
-        }
-        if (!focusCandidateId) return;
-        var updatedCard = Array.prototype.find.call(manual.querySelectorAll('.manual-voter-card'), function (item) {
-          return item.dataset.voterId === voter.id;
-        });
-        var updatedRow = updatedCard && Array.prototype.find.call(updatedCard.querySelectorAll('.voter-rank-item'), function (item) {
-          return item.dataset.candidateId === focusCandidateId;
-        });
-        var focusButton = updatedRow && updatedRow.querySelector('[data-move="' + focusAction + '"]');
-        if (!focusButton || focusButton.disabled) focusButton = updatedRow && updatedRow.querySelector('button:not(:disabled)');
-        if (focusButton) focusButton.focus();
-        else if (updatedCard) updatedCard.querySelector('.manual-voter-summary').focus();
-      }
-
-      function makeCandidateRow(candidateId, rankIndex) {
-        var candidate = islanderById(candidateId);
-        var candidateParty = election.parties.filter(function (party) { return party.leaderId === candidateId; })[0];
-        var candidatePartyName = candidateParty
-          ? (candidateParty.name || 'Unnamed party')
-          : 'Independent';
-        var row = document.createElement('li');
-        row.className = 'voter-rank-item';
-        row.dataset.candidateId = candidateId;
-        row.draggable = true;
-        var position = document.createElement('span');
-        position.className = 'voter-rank-number';
-        position.textContent = rankIndex === null ? '-' : String(rankIndex + 1);
-        var candidateInfo = document.createElement('span');
-        candidateInfo.className = 'voter-candidate-info';
-        if (candidate) candidateInfo.appendChild(createTemplateAvatar(candidate, 'small', candidateParty ? partyColour(candidateParty) : undefined));
-        var candidateCopy = document.createElement('span');
-        candidateCopy.className = 'voter-candidate-copy';
-        var candidateName = document.createElement('span');
-        candidateName.className = 'voter-candidate-name';
-        candidateName.textContent = candidate ? candidate.name : 'Unknown candidate';
-        var candidatePartyLabel = document.createElement('span');
-        candidatePartyLabel.className = 'voter-candidate-party';
-        if (candidateParty) {
-          var candidateSwatch = document.createElement('span');
-          candidateSwatch.className = 'voter-party-swatch';
-          candidateSwatch.style.background = partyColour(candidateParty);
-          candidateSwatch.setAttribute('aria-hidden', 'true');
-          candidatePartyLabel.appendChild(candidateSwatch);
-        }
-        candidatePartyLabel.appendChild(document.createTextNode(candidatePartyName));
-        candidateCopy.appendChild(candidateName);
-        candidateCopy.appendChild(candidatePartyLabel);
-        candidateInfo.appendChild(candidateCopy);
-        row.appendChild(position);
-        row.appendChild(candidateInfo);
-        var dragHandle = document.createElement('span');
-        dragHandle.className = 'voter-drag-handle';
-        dragHandle.setAttribute('aria-hidden', 'true');
-        dragHandle.appendChild(svgIcon('list', 'icon-small'));
-        row.appendChild(dragHandle);
-
-        var actions = document.createElement('span');
-        actions.className = 'voter-rank-actions';
-        if (rankIndex === null) {
-          var addButton = document.createElement('button');
-          addButton.type = 'button';
-          addButton.className = 'voter-add-rank-btn';
-          addButton.setAttribute('aria-label', 'Add ' + (candidate ? candidate.name : 'candidate') + ' to the ranking');
-          addButton.appendChild(svgIcon('plus', 'icon-small'));
-          addButton.addEventListener('click', function () {
-            var next = ranking.concat([candidateId]);
-            saveRanking(next, candidateId, 'up');
-          });
-          actions.appendChild(addButton);
-        } else {
-          ['up', 'down'].forEach(function (direction) {
-            var moveButton = document.createElement('button');
-            moveButton.type = 'button';
-            moveButton.className = 'voter-move-btn';
-            moveButton.dataset.move = direction;
-            moveButton.disabled = direction === 'up' ? rankIndex === 0 : rankIndex === ranking.length - 1;
-            moveButton.setAttribute('aria-label', 'Move ' + (candidate ? candidate.name : 'candidate') + ' ' + direction);
-            moveButton.appendChild(svgIcon('back', direction === 'up' ? 'icon-up' : 'icon-down'));
-            moveButton.addEventListener('click', function () {
-              var next = ranking.slice();
-              var nextIndex = rankIndex + (direction === 'up' ? -1 : 1);
-              var moved = next.splice(rankIndex, 1)[0];
-              next.splice(nextIndex, 0, moved);
-              saveRanking(next, candidateId, direction);
-            });
-            actions.appendChild(moveButton);
-          });
-        }
-        row.appendChild(actions);
-
-        row.addEventListener('dragstart', function (event) {
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData('text/plain', candidateId);
-          row.classList.add('is-dragging');
-        });
-        row.addEventListener('dragend', function () { row.classList.remove('is-dragging'); });
-        return row;
-      }
-
-      ranking.forEach(function (candidateId, rankIndex) {
-        rankedList.appendChild(makeCandidateRow(candidateId, rankIndex));
-      });
-      rankedList.addEventListener('dragover', function (event) { event.preventDefault(); });
-      rankedList.addEventListener('drop', function (event) {
-        event.preventDefault();
-        var draggedId = event.dataTransfer.getData('text/plain');
-        if (candidateIds.indexOf(draggedId) === -1) return;
-        var target = event.target.closest('.voter-rank-item');
-        if (target && target.dataset.candidateId === draggedId) return;
-        var next = ranking.filter(function (id) { return id !== draggedId; });
-        var insertAt = next.length;
-        if (target) {
-          var targetIndex = next.indexOf(target.dataset.candidateId);
-          if (targetIndex !== -1) {
-            var targetBounds = target.getBoundingClientRect();
-            insertAt = targetIndex + (event.clientY > targetBounds.top + targetBounds.height / 2 ? 1 : 0);
-          }
-        }
-        next.splice(insertAt, 0, draggedId);
-        saveRanking(next);
-      });
-
-      editor.appendChild(editorHeading);
-      editor.appendChild(rankedList);
-      if (unrankedIds.length > 0) {
-        var unrankedTitle = document.createElement('h4');
-        unrankedTitle.className = 'voter-unranked-title';
-        unrankedTitle.textContent = 'Not ranked yet';
-        var unrankedList = document.createElement('ul');
-        unrankedList.className = 'manual-voter-ranks voter-unranked-list';
-        unrankedIds.forEach(function (candidateId) {
-          unrankedList.appendChild(makeCandidateRow(candidateId, null));
-        });
-        editor.appendChild(unrankedTitle);
-        editor.appendChild(unrankedList);
-      }
-      card.appendChild(editor);
-      manual.appendChild(card);
+      manual.appendChild(buildManualVoterCard(election, voter, candidateIds, isResultsBreakdown, manual, hasRenderedCards ? !!openVoterIds[voter.id] : voterIndex === 0));
     });
   }
 
@@ -5067,15 +5814,27 @@
     /* The card has no title (the button says it), so a short summary
        fills the space instead: how many formal votes are ready. */
     var summary = $('countSummary');
+    var informal = ballots.length - formal;
     if (ready) {
-      summary.textContent = formal + ' formal vote' + (formal === 1 ? '' : 's') + ' · ' + candidateIds.length + ' candidate' + (candidateIds.length === 1 ? '' : 's');
+      summary.textContent = formal + ' formal vote' + (formal === 1 ? '' : 's') +
+        (informal > 0 ? ' · ' + informal + ' incomplete' : '') +
+        ' · ' + candidateIds.length + ' candidate' + (candidateIds.length === 1 ? '' : 's');
     } else if (candidateIds.length < election.candidateCount) {
       summary.textContent = 'Choose a leader for every party first.';
+    } else if (formal === 0 && ballots.length > 0) {
+      summary.textContent = 'No formal votes yet. ' + informal + ' ballot' + (informal === 1 ? ' is' : 's are') + ' incomplete and will not count.';
     } else {
       summary.textContent = 'No formal votes yet.';
     }
     if (election.countResult) {
       showCountResult(election);
+      if (election.resultStale) {
+        var staleNote = document.createElement('p');
+        staleNote.className = 'stale-result-note';
+        staleNote.textContent = 'Votes changed since this result was counted. Rerun the count to update it.';
+        var area = $('countResult');
+        area.insertBefore(staleNote, area.firstChild);
+      }
     } else {
       $('countResult').hidden = true;
       $('countResult').innerHTML = '';
@@ -5138,6 +5897,12 @@
         eliminated.className = 'count-eliminated';
         eliminated.textContent = ((islanderById(round.eliminated) || {}).name || 'Candidate') + ' eliminated';
         roundHeader.appendChild(eliminated);
+      }
+      if (round.majority) {
+        var majorityTag = document.createElement('span');
+        majorityTag.className = 'count-majority';
+        majorityTag.textContent = 'Majority';
+        roundHeader.appendChild(majorityTag);
       }
       roundCard.appendChild(roundHeader);
       var voteRows = document.createElement('div');
@@ -5207,7 +5972,7 @@
     $('countResult').innerHTML = '';
     $('countArea').hidden = false;
     $('countBtn').disabled = true;
-    $('countStatus').textContent = 'Counting the votes';
+    $('countStatus').textContent = 'Revealing the count';
     $('countLiveRound').innerHTML = '';
     $('countProgressFill').style.width = '0%';
     $('countTimer').textContent = '';
@@ -5227,9 +5992,10 @@
     var area = $('tieBreakArea');
     area.hidden = false;
     var votes = tie.counts[tie.candidates[0]];
-    $('tieBreakText').textContent = tie.final
+    $('tieBreakText').textContent = (tie.final
       ? 'Tied at ' + votes + ' votes each in the final round. Choose the winner.'
-      : 'Tied at ' + votes + ' votes each in round ' + tie.round + '. Choose who to eliminate.';
+      : 'Tied at ' + votes + ' votes each in round ' + tie.round + '. Choose who to eliminate.') +
+      ' Ties are broken by first preferences. If first preferences are also tied, you choose.';
     var options = $('tieBreakOptions');
     options.innerHTML = '';
     tie.candidates.forEach(function (id) {
@@ -5305,16 +6071,12 @@
       var chart = $('countLiveRound');
       chart.innerHTML = '';
       if (roundCount === 1 && round.remaining.length === 2) {
-        $('countStatus').textContent = 'Counting first preferences…';
+        $('countStatus').textContent = 'Revealing first preferences…';
       } else {
         $('countStatus').textContent = 'Round ' + round.round + ' vote totals';
         chart.appendChild(renderCountRound(round, countState.election));
       }
       countState.nextRoundAt = now + countState.roundInterval;
-      countState.endAt = Math.max(
-        countState.endAt,
-        now + countState.roundInterval * (roundCount - countState.shownRound)
-      );
     }
     var effectiveDuration = countState.endAt - countState.start;
     var progress = Math.min(elapsed / effectiveDuration, 1);
@@ -5335,7 +6097,8 @@
     election.countResult = result;
     election.countedAt = Date.now();
     election.winnerId = result.winner;
-    election.winnerName = winner ? winner.name : '';
+    election.winnerName = winner ? winner.name : (election.winnerName || '');
+    election.resultStale = false;
     election.activeElectionId = election.id;
     state.activeElectionId = election.id;
     rebuildOfficeIfEnded(election);
@@ -5374,6 +6137,21 @@
 
   /* Delete this election, from the button at the bottom of its page. */
   function deleteElection(id) {
+    var transferIds = [];
+    (state.transfers || []).forEach(function (transfer) {
+      if (transfer.electionId === id) transferIds.push(transfer.id);
+    });
+    state.transfers = (state.transfers || []).filter(function (transfer) { return transfer.electionId !== id; });
+    state.retirements = (state.retirements || []).filter(function (entry) {
+      if (entry.termId === 'election:' + id) return false;
+      if (typeof entry.termId === 'string' && entry.termId.indexOf('transfer:') === 0 &&
+          transferIds.indexOf(entry.termId.slice('transfer:'.length)) !== -1) return false;
+      return true;
+    });
+    Object.keys(state.officialNotes || {}).forEach(function (key) {
+      if (key === 'election:' + id) delete state.officialNotes[key];
+      if (key.indexOf('transfer:') === 0 && transferIds.indexOf(key.slice('transfer:'.length)) !== -1) delete state.officialNotes[key];
+    });
     state.elections = state.elections.filter(function (e) { return e.id !== id; });
     if (state.activeElectionId === id) {
       var remaining = state.elections.slice().sort(function (x, y) { return (y.createdAt || 0) - (x.createdAt || 0); });
@@ -5449,9 +6227,19 @@
       var election = getEditingElection();
       if (!election) return;
       election.voteMode = radio.value;
+      /* Switching to Generate replaces the votes, so any stored
+         result no longer matches them. Tie-break choices belong
+         to the old votes either way. */
       if (election.voteMode === 'auto') {
         election.votes = generateVotes(election);
-      } else if (Object.keys(election.votes).length === 0) {
+        election.countResult = null;
+        election.countedAt = null;
+        election.winnerName = null;
+        election.winnerId = null;
+        election.resultStale = false;
+      }
+      election.tieBreaks = {};
+      if (election.voteMode === 'manual' && Object.keys(election.votes).length === 0) {
         election.votes = generateVotes(election);
       }
       save();
@@ -5460,14 +6248,26 @@
     });
   });
 
+  /* Generating draft votes replaces hand-made rankings, so it
+     asks first. The count is cleared with the votes. */
   $('generateDraftVotesBtn').addEventListener('click', function () {
     var election = getEditingElection();
     if (!election) return;
+    $('generateDraftConfirm').hidden = false;
+  });
+  $('generateDraftCancelBtn').addEventListener('click', function () {
+    $('generateDraftConfirm').hidden = true;
+  });
+  $('generateDraftConfirmBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    if (!election) return;
+    $('generateDraftConfirm').hidden = true;
     election.votes = generateVotes(election);
     election.countResult = null;
     election.countedAt = null;
     election.winnerName = null;
     election.winnerId = null;
+    election.resultStale = false;
     election.tieBreaks = {};
     $('tieBreakArea').hidden = true;
     save();
@@ -5501,9 +6301,52 @@
       var icon = svgIcon('trash');
       remove.appendChild(icon);
       remove.addEventListener('click', function () {
-        state.islanders.splice(i, 1);
-        renderIslanders();
-        updateFinishState();
+        /* During setup the islander may already belong to parties
+           or elections (when setup is re-run). Deleting them goes
+           through the same removal as the resident page, with a
+           confirm naming what they are involved in. */
+        var involvement = describeIslanderInvolvement(islander.id);
+        if (involvement.length === 0) {
+          removeIslander(islander.id);
+          renderIslanders();
+          updateFinishState();
+          saveWizardDraft();
+          return;
+        }
+        var confirmBox = document.createElement('div');
+        confirmBox.className = 'delete-confirm resident-delete-confirm';
+        var confirmText = document.createElement('p');
+        confirmText.textContent = 'Remove ' + islander.name + '? ' + involvement.join(' ') + ' This cannot be undone.';
+        confirmBox.appendChild(confirmText);
+        var actions = document.createElement('div');
+        actions.className = 'form-actions';
+        var cancelBtn = document.createElement('button');
+        cancelBtn.type = 'button';
+        cancelBtn.className = 'btn btn-secondary';
+        cancelBtn.textContent = 'Cancel';
+        cancelBtn.addEventListener('click', function () {
+          confirmLi.remove();
+          remove.disabled = false;
+        });
+        var confirmBtn = document.createElement('button');
+        confirmBtn.type = 'button';
+        confirmBtn.className = 'btn btn-danger';
+        confirmBtn.textContent = 'Remove';
+        confirmBtn.addEventListener('click', function () {
+          removeIslander(islander.id);
+          renderIslanders();
+          updateFinishState();
+          saveWizardDraft();
+        });
+        actions.appendChild(cancelBtn);
+        actions.appendChild(confirmBtn);
+        confirmBox.appendChild(actions);
+        var confirmLi = document.createElement('li');
+        confirmLi.className = 'delete-confirm-row';
+        confirmLi.appendChild(confirmBox);
+        li.parentNode.insertBefore(confirmLi, li.nextSibling);
+        remove.disabled = true;
+        confirmBtn.focus();
       });
       li.appendChild(text);
       li.appendChild(remove);
@@ -5603,7 +6446,24 @@
   });
 
   var loadDataFile = $('loadDataFile');
-  $('loadDataBtn').addEventListener('click', function () { loadDataFile.click(); });
+  $('loadDataBtn').addEventListener('click', function () {
+    if (hasSavedIsland()) {
+      $('loadDataConfirm').hidden = false;
+    } else {
+      loadDataFile.click();
+    }
+  });
+  $('loadDataCancelBtn').addEventListener('click', function () {
+    $('loadDataConfirm').hidden = true;
+  });
+  $('loadDataConfirmBtn').addEventListener('click', function () {
+    $('loadDataConfirm').hidden = true;
+    if (!downloadBackup()) {
+      setDataStatus('Could not download a backup of your current island. Load cancelled.', true);
+      return;
+    }
+    loadDataFile.click();
+  });
   loadDataFile.addEventListener('change', function () {
     var file = loadDataFile.files && loadDataFile.files[0];
     if (!file) return;
@@ -5613,13 +6473,20 @@
       try {
         var data = JSON.parse(reader.result);
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('The selected file must contain a JSON object.');
+        if (!looksLikeIslandData(data)) throw new Error('That file does not look like Political Dream data. It needs an island name or a list of islanders.');
         state = data;
         normaliseState();
+        /* save() normalises again, which clears the warnings, so
+           keep this load's warnings before saving. */
+        var loadWarnings = normaliseWarnings.slice();
         prefillWizard();
         var savedLocally = save();
+        clearWizardDraft();
         showMainPage();
         setNav(false);
-        setDataStatus(savedLocally ? 'Data loaded successfully.' : 'Data loaded, but could not be saved in browser storage.', !savedLocally);
+        var message = savedLocally ? 'Data loaded successfully.' : 'Data loaded, but could not be saved in browser storage.';
+        if (loadWarnings.length) message += ' ' + loadWarnings.join(' ');
+        setDataStatus(message, !savedLocally || loadWarnings.length > 0);
       } catch (e) {
         state = previousState;
         setDataStatus('Could not load data: ' + e.message, true);
@@ -5650,6 +6517,10 @@
     $('clearDataBtn').hidden = false;
   });
   $('clearDataConfirmBtn').addEventListener('click', function () {
+    if (hasSavedIsland() && !downloadBackup()) {
+      setDataStatus('Could not download a backup of your current island. Clear cancelled.', true);
+      return;
+    }
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch (e) {
@@ -5660,9 +6531,55 @@
     $('clearDataConfirm').hidden = true;
     $('clearDataBtn').hidden = false;
     setNav(false);
+    clearWizardDraft();
     prefillWizard();
     showOnboarding(1);
     setDataStatus('Saved data cleared.');
+  });
+
+  /* ---------- Island rename (S5) ---------- */
+
+  $('renameIslandBtn').addEventListener('click', function () {
+    var nameEl = $('statsIslandName');
+    if (!nameEl || nameEl.tagName === 'INPUT') return;
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'rename-island-input';
+    input.value = state.islandName || '';
+    input.setAttribute('aria-label', 'Island name');
+    input.maxLength = 60;
+    nameEl.replaceWith(input);
+    input.focus();
+    input.select();
+    var finished = false;
+    var done = function (keep) {
+      if (finished) return;
+      finished = true;
+      var next = input.value.trim();
+      if (keep && !next) {
+        finished = false;
+        setDataStatus('Give the island a name.', true);
+        input.focus();
+        return;
+      }
+      var heading = document.createElement('h2');
+      heading.id = 'statsIslandName';
+      heading.className = 'stats-island-name';
+      heading.tabIndex = -1;
+      heading.textContent = keep ? next : (state.islandName || 'Your island');
+      input.replaceWith(heading);
+      if (keep) {
+        state.islandName = next;
+        if (!save()) return;
+        renderMainPage();
+        focusPageTitle('statsIslandName');
+      }
+    };
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); done(true); }
+      if (e.key === 'Escape') { e.preventDefault(); done(false); }
+    });
+    input.addEventListener('blur', function () { done(true); });
   });
 
   /* ---------- Appearance ---------- */
@@ -5735,6 +6652,7 @@
 
   $('editElectionsBtn').addEventListener('click', function () {
     electionEditMode = !electionEditMode;
+    pendingDeleteElectionId = null;
     renderElections();
   });
 
@@ -5782,21 +6700,57 @@
     islandNameError.hidden = true;
     state.islandName = name;
     updateFinishState();
+    saveWizardDraft();
     goToPage(2);
   });
   islandNameInput.addEventListener('input', function () {
     islandNameError.hidden = true;
+    saveWizardDraft();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="onboardingCandidateCount"]'), function (radio) {
+    radio.addEventListener('change', function () { saveWizardDraft(); });
   });
 
   /* The first screen also offers a demo or a saved island, like a
      login page. "Try a demo election" loads a ready-made island so
      the election can be counted straight away; "Load saved island
      data" opens the same file picker as the sidebar Load data. */
+  /* "Try a demo election" and "Load saved island data" replace
+     whatever is already here, so when an island exists they ask
+     first and download a backup before replacing it. */
+  var pendingOnboardingReplace = null;
   document.getElementById('tryDemoBtn').addEventListener('click', function () {
-    loadDemo();
+    if (hasSavedIsland()) {
+      pendingOnboardingReplace = 'demo';
+      $('onboardingReplaceText').textContent = 'Try a demo election? This will replace your current island. A backup of your current island will be downloaded first.';
+      $('onboardingReplaceConfirm').hidden = false;
+    } else {
+      loadDemo();
+    }
   });
   document.getElementById('onboardingLoadBtn').addEventListener('click', function () {
-    $('loadDataFile').click();
+    if (hasSavedIsland()) {
+      pendingOnboardingReplace = 'load';
+      $('onboardingReplaceText').textContent = 'Load a saved island? This will replace your current island. A backup of your current island will be downloaded first.';
+      $('onboardingReplaceConfirm').hidden = false;
+    } else {
+      $('loadDataFile').click();
+    }
+  });
+  document.getElementById('onboardingReplaceCancelBtn').addEventListener('click', function () {
+    pendingOnboardingReplace = null;
+    $('onboardingReplaceConfirm').hidden = true;
+  });
+  document.getElementById('onboardingReplaceConfirmBtn').addEventListener('click', function () {
+    var action = pendingOnboardingReplace;
+    pendingOnboardingReplace = null;
+    $('onboardingReplaceConfirm').hidden = true;
+    if (!downloadBackup()) {
+      setDataStatus('Could not download a backup of your current island. Cancelled.', true);
+      return;
+    }
+    if (action === 'demo') loadDemo();
+    else $('loadDataFile').click();
   });
 
   /* Page 2 -> Page 1. */
@@ -5821,6 +6775,7 @@
     islanderPersonalitySelect.value = '';
     renderIslanders();
     updateFinishState();
+    saveWizardDraft();
     islanderNameInput.focus();
   });
   islanderNameInput.addEventListener('input', function () {
@@ -5833,14 +6788,42 @@
   /* Finish: create the first election only when there is at least one
      islander, then land on the main page. */
   finishBtn.addEventListener('click', function () {
+    /* A damaged save that has not been dealt with must not be
+       overwritten by finishing setup. */
+    if (corruptSaveRaw && !corruptSaveAcknowledged) {
+      setDataStatus('Your saved island data looks damaged. Download a copy from the notice at the top before finishing setup.', true);
+      var notice = $('corruptSaveNotice');
+      if (notice) notice.hidden = false;
+      return;
+    }
     if (state.islanders.length > 0 && state.elections.length === 0) {
-      var firstElection = createElection(DEFAULT_CANDIDATE_COUNT);
+      var firstElection = createElection(onboardingCandidateCount());
       state.elections.push(firstElection);
       state.activeElectionId = firstElection.id;
+    } else if (state.elections.length > 0 && state.islanders.length > 0) {
+      /* Re-running setup: an un-run first election takes the
+         candidate count chosen this time. A counted election
+         keeps its count. */
+      var first = state.elections[0];
+      if (first && !first.countResult) first.candidateCount = onboardingCandidateCount();
     }
     normaliseState();
-    save();
+    /* A failed save is not a finished setup: stay here and say so. */
+    if (!save()) return;
+    clearWizardDraft();
     showMainPage();
+  });
+
+  /* If the wizard draft could not be saved (storage full or
+     unavailable), warn before the page is left, so the island is
+     not lost without the user knowing. */
+  window.addEventListener('beforeunload', function (event) {
+    if (onboardingEl.hidden) return;
+    if (state.islanders.length === 0 && !islandNameInput.value.trim()) return;
+    if (!saveWizardDraft()) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
   });
 
   /* Boot. */
@@ -5865,6 +6848,16 @@
   if (saved && !forceOnboarding) {
     showMainPage();
   } else {
+    if (!saved) {
+      var draft = loadWizardDraft();
+      if (draft) {
+        state.islandName = draft.islandName || '';
+        state.islanders = draft.islanders || [];
+        islandNameInput.value = state.islandName;
+        var draftCount = document.querySelector('input[name="onboardingCandidateCount"][value="' + draft.candidateCount + '"]');
+        if (draftCount) draftCount.checked = true;
+      }
+    }
     renderIslanders();
     updateFinishState();
     showOnboarding(1);

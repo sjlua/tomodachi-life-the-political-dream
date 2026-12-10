@@ -899,7 +899,6 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
 }
 .islander-head { display: flex; gap: var(--s2); align-items: center; min-width: 0; }
 .islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
-.islander-level { font-weight: 700; color: var(--muted); }
 .islander-item .meta > * { margin: 0; }
 .islander-personality { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .islander-item .hint { margin: 0; }

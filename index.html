@@ -20,11 +20,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
-  <link rel="stylesheet" href="styles.css?v=46">
-  <link rel="stylesheet" href="app.css?v=103">
+  <link rel="stylesheet" href="styles.css?v=47">
+  <link rel="stylesheet" href="app.css?v=104">
 </head>
 <body>
+<a class="skip-link" href="#main">Skip to main content</a>
+<noscript><p class="noscript-message">The Political Dream needs JavaScript to run. Please enable JavaScript in your browser to use it.</p></noscript>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="icon-island" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
@@ -60,18 +61,25 @@
     <symbol id="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   </defs>
 <div class="mobile-topbar">
-  <button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu"><span class="material-symbols-outlined" aria-hidden="true">menu</span></button>
+  <button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu"><svg class="icon" aria-hidden="true"><use href="#icon-menu"/></svg></button>
   <span class="mobile-topbar-title">The Political Dream</span>
 </div>
 <div class="nav-backdrop" id="navBackdrop" hidden></div>
 <div id="dataStatus" class="data-status" role="status" aria-live="polite" hidden></div>
+<div id="corruptSaveNotice" class="corrupt-save-notice" hidden>
+  <p><strong>Your saved island data looks damaged.</strong> It could not be read, so setup is showing instead. Download a copy before you finish setup, or it will be replaced.</p>
+  <div class="form-actions">
+    <button type="button" class="btn btn-secondary" id="downloadCorruptSaveBtn">Download damaged data</button>
+    <button type="button" class="btn btn-danger" id="discardCorruptSaveBtn">Discard damaged data</button>
+  </div>
+</div>
 
 <div class="app-shell">
   <!-- Settings sidebar: a sticky column on desktop, a slide-in drawer on mobile. -->
   <aside class="sidebar" id="mobileNav" aria-label="Settings">
     <div class="drawer-header">
       <span class="drawer-title">Menu</span>
-      <button type="button" id="menuClose" class="drawer-close" aria-label="Close menu"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+      <button type="button" id="menuClose" class="drawer-close" aria-label="Close menu"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
     </div>
     <div class="sidebar-logo" aria-label="The Political Dream">
       <span class="sidebar-logo-eyebrow">Tomodachi Life</span>
@@ -80,10 +88,17 @@
     <section class="sidebar-save" aria-label="Data">
       <button type="button" id="saveDataBtn" class="btn btn-secondary"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-download"/></svg> Save data</button>
       <button type="button" id="loadDataBtn" class="btn btn-secondary"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-upload"/></svg> Load data</button>
+      <div id="loadDataConfirm" class="delete-confirm" hidden>
+        <p>Load a saved island? This will replace your current island. A backup of your current island will be downloaded first.</p>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="loadDataCancelBtn">Cancel</button>
+          <button type="button" class="btn btn-primary" id="loadDataConfirmBtn">Replace island</button>
+        </div>
+      </div>
       <input type="file" id="loadDataFile" accept="application/json,.json" hidden>
       <button type="button" id="clearDataBtn" class="btn btn-danger"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-trash"/></svg> Clear data</button>
       <div id="clearDataConfirm" class="delete-confirm" hidden>
-        <p>Clear all island data? This deletes your island, residents, parties and every election. This cannot be undone.</p>
+        <p>Clear all island data? This deletes your island, residents, parties and every election. A backup of your current island will be downloaded first. This cannot be undone.</p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="clearDataCancelBtn">Cancel</button>
           <button type="button" class="btn btn-danger" id="clearDataConfirmBtn">Clear everything</button>
@@ -133,7 +148,7 @@
     </section>
   </aside>
 
-  <main id="main">
+  <main id="main" tabindex="-1">
     <!-- Onboarding: shown on first launch, when no island data is saved. -->
     <section id="onboarding" class="onboarding" aria-label="Set up your island" hidden>
       <div class="onboarding-progress" aria-hidden="true">
@@ -150,6 +165,41 @@
           <input type="text" id="islandName" name="islandName" placeholder="e.g. Trium" autocomplete="off" maxlength="60">
           <p class="field-error" id="islandNameError" hidden>Give your island a name to continue.</p>
         </div>
+        <fieldset class="field onboarding-candidate-count">
+          <legend>How many candidates in the first election?</legend>
+          <div class="candidate-segmented">
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="2">
+              <span>2</span>
+            </label>
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="3">
+              <span>3</span>
+            </label>
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="4" checked>
+              <span>4</span>
+            </label>
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="5">
+              <span>5</span>
+            </label>
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="6">
+              <span>6</span>
+            </label>
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="7">
+              <span>7</span>
+            </label>
+            <label class="candidate-segment">
+              <input type="radio" name="onboardingCandidateCount" value="8">
+              <span>8</span>
+            </label>
+          </div>
+          <p class="field-hint">You can change this later on the election page.</p>
+        </fieldset>
+        <p class="field-hint">You can finish setup after naming your island and add islanders later.</p>
         <section class="onboarding-features" aria-labelledby="featuresTitle">
           <h3 id="featuresTitle">Explore the features</h3>
           <details class="feature-card">
@@ -176,6 +226,13 @@
           <button type="button" class="btn btn-secondary" id="tryDemoBtn">Try a demo election</button>
           <div class="onboarding-divider" aria-hidden="true"><span>OR</span></div>
           <button type="button" class="btn btn-secondary" id="onboardingLoadBtn">Load saved island data</button>
+          <div id="onboardingReplaceConfirm" class="delete-confirm" hidden>
+            <p id="onboardingReplaceText"></p>
+            <div class="form-actions">
+              <button type="button" class="btn btn-secondary" id="onboardingReplaceCancelBtn">Cancel</button>
+              <button type="button" class="btn btn-primary" id="onboardingReplaceConfirmBtn">Replace island</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -214,7 +271,8 @@
       <div class="stats-card">
         <div class="stats-island-heading">
           <button type="button" id="islandFlag" class="island-flag" aria-label="Choose island flag" aria-haspopup="dialog" aria-controls="islandFlagDialog"></button>
-          <h2 id="statsIslandName" class="stats-island-name"></h2>
+          <h2 id="statsIslandName" class="stats-island-name" tabindex="-1"></h2>
+          <button type="button" id="renameIslandBtn" class="rename-island-btn" aria-label="Rename island"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-edit"/></svg></button>
         </div>
         <div class="stats-grid">
           <div class="stat">
@@ -307,6 +365,7 @@
           </div>
         </form>
       </section>
+      <p class="main-footer-note">The Political Dream is a fan-made project and is not affiliated with Nintendo.</p>
     </section>
 
     <!-- Resident management: residents grouped by personality family. -->
@@ -315,7 +374,7 @@
         <button type="button" id="residentBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title">Manage islanders</h2>
+        <h2 class="page-title" id="residentPageTitle" tabindex="-1">Manage islanders</h2>
       </div>
       <p class="page-sub" id="residentCountSub"></p>
       <p class="resident-entry-tip field-hint">
@@ -337,6 +396,7 @@
           <label for="residentAddMiiShareUrl">Tomodachi Share Mii URL (optional)</label>
           <input type="url" id="residentAddMiiShareUrl" maxlength="300" autocomplete="url" placeholder="https://tomodachishare.com/mii/48640">
           <p class="field-hint">Use a Mii page link or its direct image URL. If it cannot load, the Micah portrait is used instead.</p>
+          <p class="field-warning" id="residentAddMiiWarning" hidden></p>
         </div>
         <p class="field-error" id="residentAddError" hidden></p>
         <div class="form-actions">
@@ -352,7 +412,7 @@
         <button type="button" id="partyBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title">Manage parties</h2>
+        <h2 class="page-title" id="partyPageTitle" tabindex="-1">Manage parties</h2>
       </div>
       <div class="party-list-toolbar">
         <p class="page-sub" id="partyCountSub"></p>
@@ -438,7 +498,7 @@
         <button type="button" id="electionBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title" id="electionPageTitle">Election 1</h2>
+        <h2 class="page-title" id="electionPageTitle" tabindex="-1">Election 1</h2>
       </div>
 
       <div class="election-card">
@@ -514,18 +574,29 @@
         <p class="field-hint" id="voteModeHint"></p>
         <div id="voteSummary"></div>
         <button type="button" class="btn btn-secondary" id="generateDraftVotesBtn" hidden><svg class="icon icon-small" aria-hidden="true"><use href="#icon-sparkle"/></svg> Generate draft votes</button>
+        <div id="generateDraftConfirm" class="delete-confirm" hidden>
+          <p>Replace your current rankings with generated draft votes? Your hand-made rankings will be lost.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="generateDraftCancelBtn">Cancel</button>
+            <button type="button" class="btn btn-primary" id="generateDraftConfirmBtn">Generate draft votes</button>
+          </div>
+        </div>
         <div id="manualVotes" hidden></div>
       </div>
 
       <div class="election-card">
+        <div id="countedElectionWarning" class="counted-warning" hidden>
+          <p>This election has already been counted. Changing the parties, votes or candidate count will clear the result.</p>
+        </div>
         <p class="count-summary" id="countSummary"></p>
         <button type="button" class="btn btn-primary" id="countBtn"><svg class="icon icon-small" aria-hidden="true"><use href="#icon-play"/></svg> Run the election</button>
+        <p class="field-hint" id="tieBreakRuleHint">Ties are broken by first preferences. If first preferences are also tied, you choose.</p>
         <div id="tieBreakArea" class="tie-break-area" hidden>
           <p class="tie-break-text" id="tieBreakText"></p>
           <div id="tieBreakOptions" class="tie-break-options"></div>
         </div>
         <div id="countArea" hidden>
-          <p class="count-status" id="countStatus">Counting the votes</p>
+          <p class="count-status" id="countStatus">Revealing the count</p>
           <div class="count-live-round" id="countLiveRound" aria-live="polite"></div>
           <div class="count-progress"><div class="count-progress-fill" id="countProgressFill"></div></div>
           <p class="count-timer" id="countTimer"></p>
@@ -551,7 +622,7 @@
         <button type="button" id="resultsBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title" id="resultsPageTitle">Results</h2>
+        <h2 class="page-title" id="resultsPageTitle" tabindex="-1">Results</h2>
       </div>
       <div id="resultsContent"></div>
     </section>
@@ -561,7 +632,7 @@
         <button type="button" id="officialsBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title" id="officialsPageTitle">Manage officials</h2>
+        <h2 class="page-title" id="officialsPageTitle" tabindex="-1">Manage officials</h2>
       </div>
       <p class="page-sub" id="officialsCountSub"></p>
       <div id="officialsList" class="officials-list" aria-label="Offices"></div>
@@ -572,7 +643,7 @@
         <button type="button" id="historyBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title">History of officials</h2>
+        <h2 class="page-title" id="historyPageTitle" tabindex="-1">History of officials</h2>
       </div>
       <div id="historyContent"></div>
     </section>
@@ -602,6 +673,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=79"></script>
+<script src="app.js?v=80"></script>
 </body>
 </html>
