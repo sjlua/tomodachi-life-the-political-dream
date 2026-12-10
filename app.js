@@ -48,7 +48,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retiredOffices: [], officialNotes: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retirements: [], officialNotes: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -524,15 +524,10 @@
 
   /* ---------- Elections ---------- */
 
-  /* The default winner title for a new election. 'Mayor' unless it is
-     retired, in which case the first active office title is used. The
-     save-time guard on the race type field is the real enforcement. */
+  /* The default winner title for a new election. Titles are never
+     blocked: retiring an occupier leaves the title free for a
+     future election. */
   function defaultWinnerTitle() {
-    if (!isOfficeRetired('Mayor')) return 'Mayor';
-    var offices = listOffices();
-    for (var i = 0; i < offices.length; i++) {
-      if (!retiredOfficeFor(offices[i].titleKey)) return offices[i].title;
-    }
     return 'Mayor';
   }
 
@@ -634,24 +629,26 @@
     ensureArray(state, 'islanders', 'Islanders');
     ensureArray(state, 'parties', 'Parties');
     ensureArray(state, 'elections', 'Elections');
-    ensureArray(state, 'retiredOffices', 'Retired offices');
-    /* A retired office keeps its display title, a lowercase key, the
-       date it was retired, and its last holder and election so the
-       history page can show them. Entries without a title are dropped,
-       and a title can only be retired once. */
-    var retiredKeys = Object.create(null);
-    state.retiredOffices = state.retiredOffices.filter(function (entry) {
+    ensureArray(state, 'retirements', 'Retirements');
+    /* A retirement applies to one occupier (one term), not to the
+       office title. It keeps the term id, the office title, the
+       holder, and the date the occupier retired. Entries without a
+       term id or a title are dropped, and a term can only be
+       retired once. */
+    var retirementKeys = Object.create(null);
+    state.retirements = state.retirements.filter(function (entry) {
       if (!isRecord(entry)) return false;
+      if (typeof entry.termId !== 'string' || !entry.termId.trim()) return false;
+      entry.termId = entry.termId.trim();
+      if (retirementKeys[entry.termId]) return false;
+      retirementKeys[entry.termId] = true;
       if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
       entry.title = entry.title.trim();
-      entry.titleKey = entry.title.toLocaleLowerCase();
-      if (retiredKeys[entry.titleKey]) return false;
-      retiredKeys[entry.titleKey] = true;
+      if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
+      entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+      if (typeof entry.holderId !== 'string') entry.holderId = '';
+      if (typeof entry.holderName !== 'string') entry.holderName = '';
       if (typeof entry.retiredAt !== 'number' || !isFinite(entry.retiredAt) || entry.retiredAt <= 0) entry.retiredAt = Date.now();
-      if (typeof entry.lastWinnerId !== 'string') entry.lastWinnerId = '';
-      if (typeof entry.lastWinnerName !== 'string') entry.lastWinnerName = '';
-      if (typeof entry.lastElectionId !== 'string') entry.lastElectionId = '';
-      if (typeof entry.lastElectionName !== 'string') entry.lastElectionName = '';
       return true;
     });
 
@@ -857,6 +854,36 @@
       state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
     }
 
+    /* Migrate the old per-title retired offices onto the latest term
+       of each title. The person stays retired, but the title is free
+       for future elections. An office with no counted election has
+       no term to retire, so its entry is dropped. */
+    if (Array.isArray(state.retiredOffices)) {
+      var oldRetired = state.retiredOffices;
+      var migratedKeys = Object.create(null);
+      state.retirements.forEach(function (entry) { migratedKeys[entry.termId] = true; });
+      oldRetired.forEach(function (entry) {
+        if (!isRecord(entry)) return;
+        var titleKey = typeof entry.titleKey === 'string' && entry.titleKey.trim() ? entry.titleKey.trim().toLocaleLowerCase() : titleKeyOf(entry.title);
+        if (!titleKey) return;
+        var holder = currentHolderForTitle(titleKey);
+        if (!holder) return;
+        var termId = holder.transfer ? 'transfer:' + holder.transfer.id : 'election:' + holder.election.id;
+        if (migratedKeys[termId]) return;
+        migratedKeys[termId] = true;
+        var title = typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim() : String(holder.election.winnerTitle || 'Mayor').trim();
+        state.retirements.push({
+          termId: termId,
+          title: title,
+          titleKey: titleKey,
+          holderId: holder.winnerId || '',
+          holderName: holder.winnerName || '',
+          retiredAt: typeof entry.retiredAt === 'number' && isFinite(entry.retiredAt) && entry.retiredAt > 0 ? entry.retiredAt : Date.now()
+        });
+      });
+      delete state.retiredOffices;
+    }
+
     /* Migrate the short-lived per-office notes onto the latest term of
        each office, then drop the old field. A note is only kept when
        the office has a term to attach it to. */
@@ -888,23 +915,20 @@
     return d.getDate() + ' ' + MONTHS_SHORT[d.getMonth()] + ' ' + d.getFullYear();
   }
 
-  /* Retired offices: an office title that will never be filled again.
-     Its elections stay in history, but it has no current leader and
-     no new election can use its title. */
+  /* Retirements: a retirement applies to one occupier (one term),
+     not to the office title. The office is vacant until the next
+     election for that title, and the title stays free for future
+     elections. */
   function titleKeyOf(title) {
     return String(title || '').trim().toLocaleLowerCase();
   }
 
-  function retiredOfficeFor(titleKey) {
-    var retired = state.retiredOffices || [];
-    for (var i = 0; i < retired.length; i++) {
-      if (retired[i].titleKey === titleKey) return retired[i];
+  function retirementFor(termId) {
+    var retirements = state.retirements || [];
+    for (var i = 0; i < retirements.length; i++) {
+      if (retirements[i].termId === termId) return retirements[i];
     }
     return null;
-  }
-
-  function isOfficeRetired(title) {
-    return !!retiredOfficeFor(titleKeyOf(title));
   }
 
   /* The latest result for each office, with the most recently counted
@@ -919,9 +943,11 @@
       var titleKey = title.toLocaleLowerCase();
       if (seenTitles[titleKey]) return;
       seenTitles[titleKey] = true;
-      if (retiredOfficeFor(titleKey)) return;
       var holder = currentHolderForTitle(titleKey);
       if (!holder) return;
+      /* A retired occupier leaves the office vacant: no leader for
+         this title until the next election for it. */
+      if (retirementFor(holder.termId)) return;
       leaders.push({
         election: holder.election,
         islander: holder.islander,
@@ -953,7 +979,9 @@
 
   /* The person currently holding an office: the winner of the latest
      counted election, or the target of the latest transfer after that
-     election. A later counted election supersedes any transfer. */
+     election. A later counted election supersedes any transfer. The
+     termId identifies the exact term in office, so a retirement can
+     be matched to it. */
   function currentHolderForTitle(titleKey) {
     var election = latestCountedElectionForTitle(titleKey);
     if (!election) return null;
@@ -962,6 +990,7 @@
       return {
         election: election,
         transfer: transfer,
+        termId: 'transfer:' + transfer.id,
         islander: islanderById(transfer.toId) || null,
         winnerId: transfer.toId,
         winnerName: transfer.toName
@@ -970,10 +999,21 @@
     return {
       election: election,
       transfer: null,
+      termId: 'election:' + election.id,
       islander: islanderById(election.winnerId) || null,
       winnerId: election.winnerId || '',
       winnerName: election.winnerName
     };
+  }
+
+  /* The person currently leading an office, or null when the office
+     is vacant: no election has been counted for it yet, or the
+     latest occupier was retired. */
+  function currentLeaderForTitle(titleKey) {
+    var holder = currentHolderForTitle(titleKey);
+    if (!holder) return null;
+    if (retirementFor(holder.termId)) return null;
+    return holder;
   }
 
   /* The other members of the current holder's party, who a position
@@ -1016,8 +1056,9 @@
     return offices;
   }
 
-  /* The latest counted election for an office title, ignoring whether
-     the office is retired, so a retired office still shows its last holder. */
+  /* The latest counted election for an office title. Retirement is
+     checked separately, so a retired occupier's last election is
+     still findable here. */
   function latestCountedElectionForTitle(titleKey) {
     var counted = state.elections.filter(function (e) {
       return e.countedAt && e.winnerName && titleKeyOf(e.winnerTitle) === titleKey;
@@ -1037,22 +1078,25 @@
   var pendingTransferTitleKey = null;
   var pendingTransferCandidateId = null;
 
-  function retireOffice(titleKey) {
+  /* Retire the occupier of an office (the person), not the office
+     itself. The office is vacant until the next election for that
+     title, and the title stays free for future elections. */
+  function retireOccupier(titleKey) {
+    var holder = currentLeaderForTitle(titleKey);
+    if (!holder) return;
     var offices = listOffices();
     var office = null;
     for (var i = 0; i < offices.length; i++) {
       if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
     }
-    if (!office || retiredOfficeFor(titleKey)) return;
-    var holder = currentHolderForTitle(titleKey);
-    state.retiredOffices.push({
+    if (!office || retirementFor(holder.termId)) return;
+    state.retirements.push({
+      termId: holder.termId,
       title: office.title,
       titleKey: titleKey,
-      retiredAt: Date.now(),
-      lastWinnerId: holder ? (holder.winnerId || '') : '',
-      lastWinnerName: holder ? (holder.winnerName || '') : '',
-      lastElectionId: holder ? holder.election.id : '',
-      lastElectionName: holder ? holder.election.name : ''
+      holderId: holder.winnerId || '',
+      holderName: holder.winnerName || '',
+      retiredAt: Date.now()
     });
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
@@ -1062,8 +1106,13 @@
     renderMainPage();
   }
 
-  function restoreOffice(titleKey) {
-    state.retiredOffices = (state.retiredOffices || []).filter(function (entry) { return entry.titleKey !== titleKey; });
+  /* Restore a retired occupier, but only while their term is still
+     the latest one for the title. If a later election or transfer
+     superseded it, the retirement is historical only. */
+  function restoreOccupier(titleKey) {
+    var holder = currentHolderForTitle(titleKey);
+    if (!holder || !retirementFor(holder.termId)) return;
+    state.retirements = (state.retirements || []).filter(function (entry) { return entry.termId !== holder.termId; });
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
@@ -1076,9 +1125,9 @@
      holder's party. The election record itself is not changed: the
      original winner stays the election winner. */
   function transferOffice(titleKey, toId) {
-    var holder = currentHolderForTitle(titleKey);
+    var holder = currentLeaderForTitle(titleKey);
     var candidate = islanderById(toId);
-    if (!holder || !candidate || retiredOfficeFor(titleKey)) return;
+    if (!holder || !candidate) return;
     if (holder.winnerId === toId) return;
     state.transfers.push({
       id: uid('t'),
@@ -1099,17 +1148,17 @@
   }
 
   /* The offices list on the Manage officials page: every office
-     title, its status, its current or last holder, and a Retire or
-     Restore button. Retired offices stay in the list so the retirement
-     is visible and can be undone. */
+     title, its status, its current holder (or Vacant), and Retire,
+     Restore or Transfer buttons. A retired occupier leaves the
+     office vacant; the title stays free for a future election. */
   function renderOfficialsPage() {
     var offices = listOffices();
-    var retiredCount = (state.retiredOffices || []).length;
+    var vacantCount = offices.filter(function (office) { return !currentLeaderForTitle(office.titleKey); }).length;
     var officialsTitle = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('officialsPageTitle').textContent = officialsTitle;
     officialsPageEl.setAttribute('aria-label', officialsTitle);
     $('officialsCountSub').textContent = offices.length + (offices.length === 1 ? ' office' : ' offices') +
-      (retiredCount > 0 ? ', ' + retiredCount + ' retired' : '');
+      (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
     renderOfficialsList();
   }
 
@@ -1130,15 +1179,20 @@
     heading.textContent = 'Offices';
     container.appendChild(heading);
     offices.forEach(function (office) {
-      var retired = retiredOfficeFor(office.titleKey);
-      var holder = currentHolderForTitle(office.titleKey);
+      /* holder is the current leader, or null when the office is
+         vacant. lastHolder is the latest occupier regardless, so a
+         vacant office can still show who held it last. */
+      var holder = currentLeaderForTitle(office.titleKey);
+      var lastHolder = currentHolderForTitle(office.titleKey);
+      var retirement = lastHolder ? retirementFor(lastHolder.termId) : null;
+      var vacant = !holder;
       var holderName = holder ? holder.winnerName : '';
       var party = holder ? winningPartyOf(holder.election) : null;
       var colour = party ? partyColour(party) : '';
-      var candidates = (!retired && holder) ? transferCandidatesForTitle(office.titleKey) : [];
+      var candidates = holder ? transferCandidatesForTitle(office.titleKey) : [];
       var row = document.createElement('div');
-      row.className = 'leadership-office' + (retired ? ' is-retired' : '');
-      if (!retired && colour) row.style.setProperty('--office-colour', colour);
+      row.className = 'leadership-office' + (vacant ? ' is-vacant' : '');
+      if (!vacant && colour) row.style.setProperty('--office-colour', colour);
       var band = document.createElement('div');
       band.className = 'leadership-office-band';
       band.setAttribute('aria-hidden', 'true');
@@ -1150,8 +1204,8 @@
       name.textContent = office.title;
       head.appendChild(name);
       var status = document.createElement('span');
-      status.className = 'leadership-office-status' + (retired ? ' is-retired' : ' is-active');
-      status.textContent = retired ? 'Retired' : 'Active';
+      status.className = 'leadership-office-status' + (vacant ? ' is-vacant' : ' is-active');
+      status.textContent = vacant ? 'Vacant' : 'Active';
       head.appendChild(status);
       row.appendChild(head);
       var profile = document.createElement('div');
@@ -1161,7 +1215,7 @@
       profileCopy.className = 'leadership-office-profile-copy';
       var holderEl = document.createElement('h3');
       holderEl.className = 'leadership-office-holder';
-      holderEl.textContent = holderName || 'No holder yet';
+      holderEl.textContent = holderName || 'Vacant';
       profileCopy.appendChild(holderEl);
       if (party && party.name) {
         var partyLine = document.createElement('p');
@@ -1174,21 +1228,21 @@
       row.appendChild(profile);
       var detail = document.createElement('p');
       detail.className = 'leadership-office-detail';
-      if (retired) {
-        detail.textContent = (holderName ? 'Last held by ' + holderName : 'No holder') + ' · Retired ' + formatShortDate(retired.retiredAt);
-      } else if (holder && holder.transfer) {
+      if (holder && holder.transfer) {
         detail.textContent = 'Held by ' + holderName + ' · Transferred from ' + holder.transfer.fromName + ' on ' + formatShortDate(holder.transfer.transferredAt);
       } else if (holder) {
         detail.textContent = 'Held by ' + holderName + ' · Elected ' + formatShortDate(holder.election.countedAt);
+      } else if (retirement) {
+        detail.textContent = 'Last held by ' + (retirement.holderName || (lastHolder ? lastHolder.winnerName : '')) + ' · Vacant since ' + formatShortDate(retirement.retiredAt);
       } else {
-        detail.textContent = 'No holder yet';
+        detail.textContent = 'No leader yet';
       }
       row.appendChild(detail);
       if (pendingRetireTitleKey === office.titleKey) {
         var confirm = document.createElement('div');
         confirm.className = 'delete-confirm';
         var confirmText = document.createElement('p');
-        confirmText.textContent = 'Retire the ' + office.title + ' office? Its current leader will no longer be shown as a leader, and no new election can use this title. The past elections stay in history. This can be undone.';
+        confirmText.textContent = 'Retire ' + holderName + ' as ' + office.title + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.title + ' election. The title can still be used for future elections. This can be undone.';
         confirm.appendChild(confirmText);
         var actions = document.createElement('div');
         actions.className = 'form-actions';
@@ -1203,8 +1257,8 @@
         var retireBtn = document.createElement('button');
         retireBtn.type = 'button';
         retireBtn.className = 'btn btn-danger';
-        retireBtn.textContent = 'Retire office';
-        retireBtn.addEventListener('click', function () { retireOffice(office.titleKey); });
+        retireBtn.textContent = 'Retire ' + holderName;
+        retireBtn.addEventListener('click', function () { retireOccupier(office.titleKey); });
         actions.appendChild(cancelBtn);
         actions.appendChild(retireBtn);
         confirm.appendChild(actions);
@@ -1212,7 +1266,7 @@
       } else {
         var rowActions = document.createElement('div');
         rowActions.className = 'leadership-office-actions';
-        if (!retired && holder) {
+        if (holder) {
           var transferBtn = document.createElement('button');
           transferBtn.type = 'button';
           transferBtn.className = 'btn btn-secondary';
@@ -1225,25 +1279,30 @@
             renderOfficialsList();
           });
           rowActions.appendChild(transferBtn);
-        }
-        var actionBtn = document.createElement('button');
-        actionBtn.type = 'button';
-        actionBtn.className = 'btn btn-secondary';
-        if (retired) {
-          actionBtn.textContent = 'Restore';
-          actionBtn.addEventListener('click', function () { restoreOffice(office.titleKey); });
-        } else {
-          actionBtn.textContent = 'Retire';
-          actionBtn.addEventListener('click', function () {
+          var retireActionBtn = document.createElement('button');
+          retireActionBtn.type = 'button';
+          retireActionBtn.className = 'btn btn-secondary';
+          retireActionBtn.textContent = 'Retire';
+          retireActionBtn.addEventListener('click', function () {
             pendingTransferTitleKey = null;
             pendingTransferCandidateId = null;
             pendingRetireTitleKey = office.titleKey;
             renderOfficialsList();
           });
+          rowActions.appendChild(retireActionBtn);
+        } else if (retirement) {
+          /* Only the latest term can be restored. If a later election
+             or transfer superseded it, the retirement is historical
+             only and no Restore button is shown. */
+          var restoreBtn = document.createElement('button');
+          restoreBtn.type = 'button';
+          restoreBtn.className = 'btn btn-secondary';
+          restoreBtn.textContent = 'Restore';
+          restoreBtn.addEventListener('click', function () { restoreOccupier(office.titleKey); });
+          rowActions.appendChild(restoreBtn);
         }
-        rowActions.appendChild(actionBtn);
-        row.appendChild(rowActions);
-        if (!retired && holder && candidates.length === 0) {
+        if (holder || retirement) row.appendChild(rowActions);
+        if (holder && candidates.length === 0) {
           var noTransfer = document.createElement('p');
           noTransfer.className = 'field-hint transfer-hint';
           noTransfer.textContent = party ? 'No other members in this party to transfer to.' : 'This official has no party to transfer within.';
@@ -1654,12 +1713,13 @@
 
   /* One term per counted election, grouped by office title. A term ends
      when the next counted election for the same office is held
-     (replaced) or when the office is retired. A transfer splits the
-     term in office at that moment: the outgoing term ends as
-     transferred, and a new term begins for the incoming official.
-     A term with no end is still in office. Nothing here is stored;
-     it is all derived from the counted elections, the transfers and
-     the retired offices. */
+     (replaced), when the occupier is transferred (transferred), or
+     when the occupier is retired (retired). A retirement applies to
+     one term only; the title stays free for a future election, and a
+     later election for the same title starts a fresh term. A term
+     with no end is still in office. Nothing here is stored; it is
+     all derived from the counted elections, the transfers and the
+     retirements. */
   function buildHistoryTerms() {
     var byTitle = Object.create(null);
     var counted = state.elections.filter(function (e) { return e.countedAt && e.winnerName; });
@@ -1689,19 +1749,19 @@
     });
     /* Transfers are applied oldest first, so a chain of transfers
        splits the term in office at each step. A transfer after the
-       office was retired, or before any election for the office, is
-       ignored as it cannot have happened. */
+       occupier was retired, or before any election for the office,
+       is ignored as it cannot have happened. */
     var transfers = (state.transfers || []).slice().sort(function (a, b) { return a.transferredAt - b.transferredAt; });
     transfers.forEach(function (transfer) {
       var wing = byTitle[transfer.titleKey];
       if (!wing) return;
-      var retired = retiredOfficeFor(transfer.titleKey);
-      if (retired && transfer.transferredAt > retired.retiredAt) return;
       var active = null;
       wing.terms.forEach(function (term) {
         if (term.electedAt <= transfer.transferredAt && (!active || term.electedAt > active.electedAt)) active = term;
       });
       if (!active || active.endReason) return;
+      var activeRetirement = retirementFor(active.termId);
+      if (activeRetirement && activeRetirement.retiredAt <= transfer.transferredAt) return;
       active.endAt = transfer.transferredAt;
       active.endReason = 'transferred';
       active.transferredTo = transfer.toName;
@@ -1727,18 +1787,21 @@
     });
     var wings = Object.keys(byTitle).map(function (key) { return byTitle[key]; });
     wings.forEach(function (wing) {
-      var retired = retiredOfficeFor(wing.titleKey);
-      wing.retired = retired || null;
       wing.terms.forEach(function (term, i) {
         if (term.endReason) return;
         var next = wing.terms[i + 1];
-        if (next) {
+        var retirement = retirementFor(term.termId);
+        /* The term ends at the earliest of the next term starting
+           (replaced) and the occupier retiring. A retirement never
+           blocks a later term: if the next term started first, the
+           retirement is stale and the term was replaced. */
+        if (retirement && (!next || retirement.retiredAt <= next.electedAt)) {
+          term.endAt = retirement.retiredAt;
+          term.endReason = 'retired';
+        } else if (next) {
           term.endAt = next.electedAt;
           term.endReason = 'replaced';
           term.replacedBy = next.winnerName;
-        } else if (retired) {
-          term.endAt = retired.retiredAt;
-          term.endReason = 'retired';
         }
       });
       wing.latestAt = wing.terms.length ? wing.terms[wing.terms.length - 1].electedAt : 0;
@@ -1902,7 +1965,7 @@
   /* The museum gallery: an MNN archive masthead, a lede built from the
      real counts, then one wing per office with a framed exhibit for
      each term. Only dates, names and counts from the real elections
-     and retired offices are shown; nothing is invented. */
+     and retired occupiers are shown; nothing is invented. */
   function renderHistoryPage() {
     var content = $('historyContent');
     content.innerHTML = '';
@@ -3328,10 +3391,10 @@
     }
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var officeCount = listOffices().length;
-    var retiredCount = (state.retiredOffices || []).length;
+    var vacantCount = listOffices().filter(function (office) { return !currentLeaderForTitle(office.titleKey); }).length;
     $('manageOfficialsTitle').textContent = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('manageOfficialsSub').textContent = officeCount + (officeCount === 1 ? ' office' : ' offices') +
-      (retiredCount > 0 ? ', ' + retiredCount + ' retired' : '');
+      (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
     var canCreateElection = state.islanders.length > 0;
     $('addElectionBtn').disabled = !canCreateElection;
     $('electionCreateHint').hidden = canCreateElection;
@@ -4256,7 +4319,6 @@
     $('countArea').hidden = true;
     $('deleteElectionConfirm').hidden = true;
     $('deleteElectionBtn').hidden = false;
-    $('raceTypeError').hidden = true;
     $('electionNameInput').value = election.name;
     $('raceTypeInput').value = election.winnerTitle || 'Mayor';
     var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
@@ -5231,24 +5293,14 @@
     save();
   });
 
+  /* Any title can be used for a race: retiring an occupier never
+     blocks the title. */
   $('raceTypeInput').addEventListener('change', function () {
     var election = getEditingElection();
     if (!election) return;
     var title = $('raceTypeInput').value.trim();
-    /* A retired office cannot be used again until it is restored
-       under Leadership. The field is left on the current title. */
-    if (title && isOfficeRetired(title)) {
-      $('raceTypeError').textContent = title + ' is a retired office. Restore it under Leadership to use it again.';
-      $('raceTypeError').hidden = false;
-      $('raceTypeInput').value = election.winnerTitle || 'Mayor';
-      return;
-    }
-    $('raceTypeError').hidden = true;
     election.winnerTitle = title || 'Mayor';
     save();
-  });
-  $('raceTypeInput').addEventListener('input', function () {
-    $('raceTypeError').hidden = true;
   });
 
   Array.prototype.forEach.call(document.querySelectorAll('input[name="electionCandidateCount"]'), function (radio) {
