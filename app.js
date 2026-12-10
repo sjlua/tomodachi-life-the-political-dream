@@ -48,7 +48,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retirements: [], officialNotes: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retirements: [], endedOffices: [], officialNotes: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -903,6 +903,35 @@
       });
       delete state.officeNotes;
     }
+
+    /* Ended offices: a role ended permanently with End role. The
+       office card is deleted from the Manage officials page, past
+       history is not changed, and the title stays free. A title can
+       only be ended once. An entry is dropped when a later counted
+       election for that title rebuilds the office. */
+    ensureArray(state, 'endedOffices', 'Ended offices');
+    var endedOfficeKeys = Object.create(null);
+    state.endedOffices = state.endedOffices.filter(function (entry) {
+      if (!isRecord(entry)) return false;
+      if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
+      entry.title = entry.title.trim();
+      if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
+      entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+      if (endedOfficeKeys[entry.titleKey]) return false;
+      endedOfficeKeys[entry.titleKey] = true;
+      if (typeof entry.endedAt !== 'number' || !isFinite(entry.endedAt) || entry.endedAt <= 0) entry.endedAt = Date.now();
+      if (typeof entry.lastHolderId !== 'string') entry.lastHolderId = '';
+      if (typeof entry.lastHolderName !== 'string') entry.lastHolderName = '';
+      if (typeof entry.lastTermId !== 'string') entry.lastTermId = '';
+      /* A counted election after the ending rebuilds the office, so
+         the entry is stale and can go. */
+      var rebuilt = state.elections.some(function (election) {
+        return election.countedAt && election.winnerName &&
+          titleKeyOf(election.winnerTitle) === entry.titleKey &&
+          election.countedAt > entry.endedAt;
+      });
+      return !rebuilt;
+    });
   }
 
   function formatMonthYear(ts) {
@@ -931,6 +960,32 @@
     return null;
   }
 
+  /* An office ended permanently with End role: its card is deleted
+     from the Manage officials page and it has no leader. The title
+     stays free. An office counts as ended only while no counted
+     election for it happened after the ending; a later counted
+     election rebuilds it. */
+  function isOfficeEnded(titleKey) {
+    var ended = (state.endedOffices || []).filter(function (entry) { return entry.titleKey === titleKey; });
+    if (ended.length === 0) return false;
+    var endedAt = ended[0].endedAt;
+    var rebuilt = state.elections.some(function (election) {
+      return election.countedAt && election.winnerName &&
+        titleKeyOf(election.winnerTitle) === titleKey &&
+        election.countedAt > endedAt;
+    });
+    return !rebuilt;
+  }
+
+  /* Rebuild an ended office when an election for its title is
+     counted: drop the ended entry so the office reappears with the
+     new winner. Called from the count finalisation paths. */
+  function rebuildOfficeIfEnded(election) {
+    var key = titleKeyOf(election.winnerTitle);
+    if (!isOfficeEnded(key)) return;
+    state.endedOffices = (state.endedOffices || []).filter(function (entry) { return entry.titleKey !== key; });
+  }
+
   /* The latest result for each office, with the most recently counted
      election taking precedence when an office has been elected more than once. */
   function getCurrentLeaders() {
@@ -943,6 +998,9 @@
       var titleKey = title.toLocaleLowerCase();
       if (seenTitles[titleKey]) return;
       seenTitles[titleKey] = true;
+      /* An ended office has no leader, even if an old election
+         still names a winner for it. */
+      if (isOfficeEnded(titleKey)) return;
       var holder = currentHolderForTitle(titleKey);
       if (!holder) return;
       /* A retired occupier leaves the office vacant: no leader for
@@ -1047,7 +1105,10 @@
       var key = title.toLocaleLowerCase();
       if (!byKey[key]) byKey[key] = { title: title, titleKey: key };
     });
-    var offices = Object.keys(byKey).map(function (key) { return byKey[key]; });
+    var offices = Object.keys(byKey).map(function (key) { return byKey[key]; })
+      /* An ended office is deleted from the Manage officials page,
+         so it is not listed until a new counted election rebuilds it. */
+      .filter(function (office) { return !isOfficeEnded(office.titleKey); });
     offices.sort(function (a, b) {
       var at = a.title.toLocaleLowerCase();
       var bt = b.title.toLocaleLowerCase();
@@ -1070,6 +1131,10 @@
   /* Which office is waiting for a retire confirmation on the Manage
      officials page. Only one confirmation is shown at a time. */
   var pendingRetireTitleKey = null;
+
+  /* Which office is waiting for an End role confirmation on the
+     Manage officials page. Only one confirmation is shown at a time. */
+  var pendingEndRoleTitleKey = null;
 
   /* Which official (term) on the History page is having its note
      edited, and which office on the Manage officials page is having
@@ -1098,6 +1163,7 @@
       holderName: holder.winnerName || '',
       retiredAt: Date.now()
     });
+    pendingEndRoleTitleKey = null;
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
@@ -1106,13 +1172,28 @@
     renderMainPage();
   }
 
-  /* Restore a retired occupier, but only while their term is still
-     the latest one for the title. If a later election or transfer
-     superseded it, the retirement is historical only. */
-  function restoreOccupier(titleKey) {
-    var holder = currentHolderForTitle(titleKey);
-    if (!holder || !retirementFor(holder.termId)) return;
-    state.retirements = (state.retirements || []).filter(function (entry) { return entry.termId !== holder.termId; });
+  /* End a role permanently. The office card is deleted from the
+     Manage officials page, but past history is not changed. The
+     title stays free, and a new counted election for it rebuilds
+     the office. There is no undo. The occupier is already retired
+     (or never existed), so this does not touch retirements. */
+  function endRole(titleKey) {
+    var offices = listOffices();
+    var office = null;
+    for (var i = 0; i < offices.length; i++) {
+      if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
+    }
+    if (!office || isOfficeEnded(titleKey)) return;
+    var lastHolder = currentHolderForTitle(titleKey);
+    state.endedOffices.push({
+      title: office.title,
+      titleKey: titleKey,
+      endedAt: Date.now(),
+      lastHolderId: lastHolder ? (lastHolder.winnerId || '') : '',
+      lastHolderName: lastHolder ? (lastHolder.winnerName || '') : '',
+      lastTermId: lastHolder ? (lastHolder.termId || '') : ''
+    });
+    pendingEndRoleTitleKey = null;
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
@@ -1140,6 +1221,7 @@
       transferredAt: Date.now(),
       electionId: holder.election.id
     });
+    pendingEndRoleTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
     save();
@@ -1149,7 +1231,7 @@
 
   /* The offices list on the Manage officials page: every office
      title, its status, its current holder (or Vacant), and Retire,
-     Restore or Transfer buttons. A retired occupier leaves the
+     End role or Transfer buttons. A retired occupier leaves the
      office vacant; the title stays free for a future election. */
   function renderOfficialsPage() {
     var offices = listOffices();
@@ -1242,7 +1324,7 @@
         var confirm = document.createElement('div');
         confirm.className = 'delete-confirm';
         var confirmText = document.createElement('p');
-        confirmText.textContent = 'Retire ' + holderName + ' as ' + office.title + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.title + ' election. The title can still be used for future elections. This can be undone.';
+        confirmText.textContent = 'Retire ' + holderName + ' as ' + office.title + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.title + ' election. The title can still be used for future elections. This cannot be undone.';
         confirm.appendChild(confirmText);
         var actions = document.createElement('div');
         actions.className = 'form-actions';
@@ -1263,6 +1345,36 @@
         actions.appendChild(retireBtn);
         confirm.appendChild(actions);
         row.appendChild(confirm);
+      } else if (pendingEndRoleTitleKey === office.titleKey) {
+        var endConfirm = document.createElement('div');
+        endConfirm.className = 'delete-confirm';
+        var endConfirmText = document.createElement('p');
+        if (retirement) {
+          var endedHolderName = retirement.holderName || (lastHolder ? lastHolder.winnerName : '');
+          endConfirmText.textContent = 'End the ' + office.title + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.title + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election for the ' + office.title + ' office later, but it will start fresh and will not be linked to the past holders.';
+        } else {
+          endConfirmText.textContent = 'End the ' + office.title + ' role? This permanently deletes this office. Past history will not change. You can create a new election for the ' + office.title + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
+        }
+        endConfirm.appendChild(endConfirmText);
+        var endActions = document.createElement('div');
+        endActions.className = 'form-actions';
+        var endCancelBtn = document.createElement('button');
+        endCancelBtn.type = 'button';
+        endCancelBtn.className = 'btn btn-secondary';
+        endCancelBtn.textContent = 'Cancel';
+        endCancelBtn.addEventListener('click', function () {
+          pendingEndRoleTitleKey = null;
+          renderOfficialsList();
+        });
+        var endRoleBtn = document.createElement('button');
+        endRoleBtn.type = 'button';
+        endRoleBtn.className = 'btn btn-danger';
+        endRoleBtn.textContent = 'End role';
+        endRoleBtn.addEventListener('click', function () { endRole(office.titleKey); });
+        endActions.appendChild(endCancelBtn);
+        endActions.appendChild(endRoleBtn);
+        endConfirm.appendChild(endActions);
+        row.appendChild(endConfirm);
       } else {
         var rowActions = document.createElement('div');
         rowActions.className = 'leadership-office-actions';
@@ -1290,18 +1402,23 @@
             renderOfficialsList();
           });
           rowActions.appendChild(retireActionBtn);
-        } else if (retirement) {
-          /* Only the latest term can be restored. If a later election
-             or transfer superseded it, the retirement is historical
-             only and no Restore button is shown. */
-          var restoreBtn = document.createElement('button');
-          restoreBtn.type = 'button';
-          restoreBtn.className = 'btn btn-secondary';
-          restoreBtn.textContent = 'Restore';
-          restoreBtn.addEventListener('click', function () { restoreOccupier(office.titleKey); });
-          rowActions.appendChild(restoreBtn);
+        } else {
+          /* A vacant office has one option: End role. It permanently
+             deletes the office; there is no undo. */
+          var endRoleActionBtn = document.createElement('button');
+          endRoleActionBtn.type = 'button';
+          endRoleActionBtn.className = 'btn btn-danger';
+          endRoleActionBtn.textContent = 'End role';
+          endRoleActionBtn.addEventListener('click', function () {
+            pendingRetireTitleKey = null;
+            pendingTransferTitleKey = null;
+            pendingTransferCandidateId = null;
+            pendingEndRoleTitleKey = office.titleKey;
+            renderOfficialsList();
+          });
+          rowActions.appendChild(endRoleActionBtn);
         }
-        if (holder || retirement) row.appendChild(rowActions);
+        row.appendChild(rowActions);
         if (holder && candidates.length === 0) {
           var noTransfer = document.createElement('p');
           noTransfer.className = 'field-hint transfer-hint';
@@ -3324,6 +3441,7 @@
     election.winnerName = winner ? winner.name : '';
     election.activeElectionId = election.id;
     state.activeElectionId = election.id;
+    rebuildOfficeIfEnded(election);
     save();
     renderResultsPage();
     renderMainPage();
@@ -5220,6 +5338,7 @@
     election.winnerName = winner ? winner.name : '';
     election.activeElectionId = election.id;
     state.activeElectionId = election.id;
+    rebuildOfficeIfEnded(election);
     save();
     $('countArea').hidden = true;
     $('countBtn').disabled = false;

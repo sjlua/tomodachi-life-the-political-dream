@@ -2436,7 +2436,7 @@ textarea,
   .swing-row label { grid-column: 1 / -1; }
 }
 
-/* ---------- Leadership offices (retire / restore / transfer) ---------- */
+/* ---------- Leadership offices (retire / end role / transfer) ---------- */
 .officials-list { display: grid; gap: var(--s2); margin-top: var(--s2); }
 .leadership-offices-title { margin: 0 var(--s0); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 /* Each office is a profile card for the person in office: a party
