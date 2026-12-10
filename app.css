@@ -2477,24 +2477,56 @@ textarea,
 .history-headline { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.2; margin: 0 0 8px; }
 .history-lede { margin: 0; color: var(--muted); }
 .history-empty { margin: 24px 0; }
+/* Brass and the plaque tint are decorative only (frames and panel
+   backgrounds), never used for text, so contrast is unaffected. */
+:root { --brass: #a98a2e; --plaque-tint: #f7f3e8; }
+:root[data-theme="dark"] { --brass: #c9a227; --plaque-tint: #2a2620; }
+/* ---------- History stats: headline tiles and donut charts ---------- */
+.history-stats { margin-top: 24px; }
+.history-stats-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.15rem; margin: 0 0 12px; }
+.history-stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.history-stat-tile { padding: 14px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); text-align: center; }
+.history-stat-value { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.15; overflow-wrap: break-word; }
+.history-stat-tile-name .history-stat-value { font-size: 1.2rem; }
+.history-stat-label { margin-top: 2px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.history-stat-sub { margin-top: 2px; font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
+.history-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
+.history-chart { padding: 16px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
+.history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 4px; text-align: center; }
+.history-donut { width: 140px; height: 140px; margin: 12px auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
+.history-donut-centre { width: 84px; height: 84px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.history-donut-total { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.4rem; font-weight: 700; line-height: 1; color: var(--ink); }
+.history-donut-caption { margin-top: 2px; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.history-legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; font-size: 0.9rem; }
+.history-legend li { display: flex; align-items: baseline; gap: 8px; }
+.history-legend-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+.history-legend-label { flex: 1 1 auto; overflow-wrap: break-word; }
+.history-legend-value { flex: 0 0 auto; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .history-wing { margin-top: 28px; }
 .history-wing-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 2px solid var(--line-soft); }
 .history-wing-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.35rem; margin: 0; overflow-wrap: break-word; }
-.history-note-edit { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line-soft); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
-.history-note-edit .icon { width: 16px; height: 16px; }
 .history-note-editor { margin-top: 12px; display: grid; gap: 8px; }
 .history-note-input { width: 100%; min-height: 72px; resize: vertical; }
 .history-exhibits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
-.history-exhibit { position: relative; padding: 22px 20px 18px; border: 1px solid var(--line-soft); outline: 1px solid var(--line-soft); outline-offset: 4px; border-radius: 4px; background: var(--card); text-align: center; }
-.history-exhibit .template-avatar { width: 72px; height: 72px; margin: 0 auto; }
-.history-exhibit-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.history-exhibit-name { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.3rem; line-height: 1.2; margin: 0; text-align: left; flex: 1 1 auto; overflow-wrap: break-word; }
-.history-exhibit-note { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-style: italic; margin: 12px 0 0; padding-left: 12px; border-left: 3px solid var(--line-soft); color: var(--muted); overflow-wrap: break-word; text-align: left; }
+/* The exhibit is a centred hall-of-fame plaque: a double frame
+   (outer border plus an inner brass hairline), a large portrait with
+   a brass ring, and the details in a tinted plaque panel. */
+.history-exhibit { position: relative; padding: 18px 16px 16px; border: 1px solid var(--line-soft); outline: 1px solid var(--line-soft); outline-offset: 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--brass); background: var(--card); text-align: center; }
+.history-exhibit .template-avatar { width: 104px; height: 104px; margin: 0 auto; border: 3px solid var(--brass); outline: 1px solid var(--brass); outline-offset: 3px; }
+.history-exhibit-name { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.5rem; line-height: 1.2; margin: 12px 0 0; text-align: center; overflow-wrap: break-word; }
 .history-exhibit-office { margin: 4px 0 0; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
-.history-exhibit-party { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 8px 0 0; font-weight: 700; overflow-wrap: break-word; }
-.history-plaque { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--line-soft); display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; text-align: left; font-size: 0.9rem; }
+.history-exhibit-party { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0 0; font-weight: 700; overflow-wrap: break-word; }
+.history-plaque-panel { max-width: 420px; margin: 14px auto 0; padding: 12px 14px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--plaque-tint); }
+.history-plaque { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; text-align: left; font-size: 0.9rem; }
 .history-plaque dt { font-variant: small-caps; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
 .history-plaque dd { margin: 0; overflow-wrap: break-word; }
+.history-plaque-note { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.history-plaque-note-text { flex: 1 1 auto; }
+/* The row button is small: its text matches the plaque text size,
+   with compact padding. The Add a note variant is a subtle text
+   button rather than a bordered one. */
+.history-note-row-btn { flex: 0 0 auto; padding: 2px 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.history-note-row-btn.is-text { border-color: transparent; background: transparent; color: var(--muted); padding: 2px 0; text-decoration: underline; }
 /* Status badges use white text on colours that pass WCAG AA:
    #0b6e00 is 6.47:1, #1565c0 is 5.75:1, #424242 is 9.5:1,
    #6a1b9a is about 9.4:1. */
@@ -2505,5 +2537,7 @@ textarea,
 .history-status-transferred { background: #6a1b9a; }
 @media (max-width: 768px) {
   .history-exhibits { grid-template-columns: 1fr; }
+  .history-stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-charts { grid-template-columns: 1fr; }
   .leadership-office-actions .btn { flex: 1 1 auto; }
 }

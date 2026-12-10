@@ -1768,6 +1768,118 @@
     renderHistoryPage();
   }
 
+  /* History stats, all computed from the real terms: headline tiles
+     and donut charts for terms by party, by office and by how they
+     ended. No data is invented; a chart with one slice is 100%. */
+  var HISTORY_OFFICE_PALETTE = ['#386ec4', '#dc3718', '#de8201', '#00925b', '#7c5cbf', '#8d6e63', '#546e7a', '#ad1457'];
+  var HISTORY_ENDING_COLOURS = { current: '#0b6e00', replaced: '#1565c0', retired: '#424242', transferred: '#6a1b9a' };
+  var HISTORY_ENDING_LABELS = { current: 'Currently in office', replaced: 'Replaced', retired: 'Retired', transferred: 'Transferred' };
+
+  function buildHistoryStats(wings) {
+    var terms = [];
+    wings.forEach(function (wing) { wing.terms.forEach(function (term) { terms.push(term); }); });
+    var totalTerms = terms.length;
+    var officials = Object.create(null);
+    terms.forEach(function (term) { officials[term.winnerId || term.winnerName] = true; });
+    var now = Date.now();
+    var longest = null;
+    terms.forEach(function (term) {
+      var end = term.endAt || now;
+      var days = Math.floor((end - term.electedAt) / 86400000);
+      if (days < 0) days = 0;
+      if (!longest || days > longest.days) longest = { name: term.winnerName, title: term.title, days: days };
+    });
+    function slicesFrom(map) {
+      return Object.keys(map).map(function (key) { return map[key]; }).sort(function (a, b) { return b.count - a.count; }).map(function (slice) {
+        slice.pct = totalTerms ? Math.round(slice.count / totalTerms * 100) : 0;
+        return slice;
+      });
+    }
+    var byPartyMap = Object.create(null);
+    terms.forEach(function (term) {
+      var name = term.party && term.party.name ? term.party.name : 'Independent';
+      if (!byPartyMap[name]) byPartyMap[name] = { label: name, colour: term.party && term.party.name ? partyColour(term.party) : '#757575', count: 0 };
+      byPartyMap[name].count++;
+    });
+    var byOfficeMap = Object.create(null);
+    wings.forEach(function (wing, i) {
+      byOfficeMap[wing.titleKey] = { label: wing.title, colour: HISTORY_OFFICE_PALETTE[i % HISTORY_OFFICE_PALETTE.length], count: wing.terms.length };
+    });
+    var byEndingMap = Object.create(null);
+    terms.forEach(function (term) {
+      var key = term.endReason || 'current';
+      if (!byEndingMap[key]) byEndingMap[key] = { label: HISTORY_ENDING_LABELS[key], colour: HISTORY_ENDING_COLOURS[key], count: 0 };
+      byEndingMap[key].count++;
+    });
+    return {
+      totalOfficials: Object.keys(officials).length,
+      totalOffices: wings.length,
+      totalTerms: totalTerms,
+      longest: longest,
+      byParty: slicesFrom(byPartyMap),
+      byOffice: slicesFrom(byOfficeMap),
+      byEnding: slicesFrom(byEndingMap)
+    };
+  }
+
+  /* A donut chart: a conic-gradient div with an inner card-coloured
+     disc showing the total, plus a text legend so the data is
+     readable and accessible without colour alone. */
+  function historyDonutChart(title, slices, total) {
+    var figure = document.createElement('div');
+    figure.className = 'history-chart';
+    var heading = document.createElement('h4');
+    heading.className = 'history-chart-title';
+    heading.textContent = title;
+    figure.appendChild(heading);
+    var donut = document.createElement('div');
+    donut.className = 'history-donut';
+    donut.setAttribute('role', 'img');
+    donut.setAttribute('aria-label', title + ': ' + slices.map(function (s) { return s.label + ' ' + s.count + ' of ' + total; }).join(', ') + '.');
+    var stops = [];
+    var acc = 0;
+    slices.forEach(function (s) {
+      var from = acc / total * 100;
+      acc += s.count;
+      var to = acc / total * 100;
+      stops.push(s.colour + ' ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%');
+    });
+    donut.style.background = 'conic-gradient(' + stops.join(', ') + ')';
+    var centre = document.createElement('div');
+    centre.className = 'history-donut-centre';
+    var totalEl = document.createElement('span');
+    totalEl.className = 'history-donut-total';
+    totalEl.textContent = String(total);
+    centre.appendChild(totalEl);
+    var caption = document.createElement('span');
+    caption.className = 'history-donut-caption';
+    caption.textContent = total === 1 ? 'term' : 'terms';
+    centre.appendChild(caption);
+    donut.appendChild(centre);
+    figure.appendChild(donut);
+    var legend = document.createElement('ul');
+    legend.className = 'history-legend';
+    slices.forEach(function (s) {
+      var item = document.createElement('li');
+      var swatch = document.createElement('span');
+      swatch.className = 'history-legend-swatch';
+      swatch.style.background = s.colour;
+      swatch.setAttribute('aria-hidden', 'true');
+      item.appendChild(swatch);
+      var label = document.createElement('span');
+      label.className = 'history-legend-label';
+      label.textContent = s.label;
+      item.appendChild(label);
+      var value = document.createElement('span');
+      value.className = 'history-legend-value';
+      value.textContent = s.count + ' · ' + s.pct + '%';
+      item.appendChild(value);
+      legend.appendChild(item);
+    });
+    figure.appendChild(legend);
+    return figure;
+  }
+
   /* The museum gallery: an MNN archive masthead, a lede built from the
      real counts, then one wing per office with a framed exhibit for
      each term. Only dates, names and counts from the real elections
@@ -1837,6 +1949,47 @@
       return;
     }
 
+    var stats = buildHistoryStats(wings);
+    var statsSection = document.createElement('section');
+    statsSection.className = 'history-stats';
+    var statsTitle = document.createElement('h3');
+    statsTitle.className = 'history-stats-title';
+    statsTitle.textContent = 'History at a glance';
+    statsSection.appendChild(statsTitle);
+    var tiles = document.createElement('div');
+    tiles.className = 'history-stat-tiles';
+    function statTile(value, label, sub, isName) {
+      var tile = document.createElement('div');
+      tile.className = 'history-stat-tile' + (isName ? ' history-stat-tile-name' : '');
+      var valueEl = document.createElement('div');
+      valueEl.className = 'history-stat-value';
+      valueEl.textContent = value;
+      tile.appendChild(valueEl);
+      var labelEl = document.createElement('div');
+      labelEl.className = 'history-stat-label';
+      labelEl.textContent = label;
+      tile.appendChild(labelEl);
+      if (sub) {
+        var subEl = document.createElement('div');
+        subEl.className = 'history-stat-sub';
+        subEl.textContent = sub;
+        tile.appendChild(subEl);
+      }
+      tiles.appendChild(tile);
+    }
+    statTile(String(stats.totalOfficials), stats.totalOfficials === 1 ? 'Official' : 'Officials');
+    statTile(String(stats.totalOffices), stats.totalOffices === 1 ? 'Office' : 'Offices');
+    statTile(String(stats.totalTerms), stats.totalTerms === 1 ? 'Term' : 'Terms');
+    if (stats.longest) statTile(stats.longest.name, 'Longest serving', stats.longest.title + ' · ' + stats.longest.days + (stats.longest.days === 1 ? ' day' : ' days'), true);
+    statsSection.appendChild(tiles);
+    var charts = document.createElement('div');
+    charts.className = 'history-charts';
+    charts.appendChild(historyDonutChart('Terms by party', stats.byParty, stats.totalTerms));
+    charts.appendChild(historyDonutChart('Terms by office', stats.byOffice, stats.totalTerms));
+    charts.appendChild(historyDonutChart('How terms ended', stats.byEnding, stats.totalTerms));
+    statsSection.appendChild(charts);
+    content.appendChild(statsSection);
+
     wings.forEach(function (wing) {
       var section = document.createElement('section');
       section.className = 'history-wing';
@@ -1861,24 +2014,10 @@
         var party = term.party;
         var colour = partyColour(party);
         if (islander) card.appendChild(createTemplateAvatar(islander, 'large', colour));
-        var exhibitHead = document.createElement('div');
-        exhibitHead.className = 'history-exhibit-head';
         var name = document.createElement('h4');
         name.className = 'history-exhibit-name';
         name.textContent = term.winnerName;
-        exhibitHead.appendChild(name);
-        var noteBtn = document.createElement('button');
-        noteBtn.type = 'button';
-        noteBtn.className = 'history-note-edit';
-        noteBtn.setAttribute('aria-label', 'Edit note for ' + term.winnerName);
-        noteBtn.appendChild(svgIcon('edit', 'icon-small'));
-        noteBtn.appendChild(document.createTextNode('Edit note'));
-        noteBtn.addEventListener('click', function () {
-          pendingNoteTermId = term.termId;
-          renderHistoryPage();
-        });
-        exhibitHead.appendChild(noteBtn);
-        card.appendChild(exhibitHead);
+        card.appendChild(name);
         var office = document.createElement('p');
         office.className = 'history-exhibit-office';
         office.textContent = term.title;
@@ -1892,13 +2031,62 @@
         partyLine.appendChild(swatch);
         partyLine.appendChild(document.createTextNode(' ' + (party && party.name ? party.name : 'Independent')));
         card.appendChild(partyLine);
-        var termNote = officialNoteFor(term.termId);
-        if (termNote) {
-          var noteEl = document.createElement('p');
-          noteEl.className = 'history-exhibit-note';
-          noteEl.textContent = termNote;
-          card.appendChild(noteEl);
+        var panel = document.createElement('div');
+        panel.className = 'history-plaque-panel';
+        var plaque = document.createElement('dl');
+        plaque.className = 'history-plaque';
+        function plaqueLine(label, value) {
+          var dt = document.createElement('dt');
+          dt.textContent = label;
+          var dd = document.createElement('dd');
+          dd.textContent = value;
+          plaque.appendChild(dt);
+          plaque.appendChild(dd);
         }
+        if (term.viaTransfer) plaqueLine('Took office', 'By transfer from ' + term.transferredFrom + ' · ' + formatShortDate(term.electedAt));
+        else plaqueLine('Elected', formatShortDate(term.electedAt) + ' · ' + term.electionName);
+        if (term.endReason === 'replaced') plaqueLine('Replaced', formatShortDate(term.endAt) + ' by ' + term.replacedBy);
+        if (term.endReason === 'retired') plaqueLine('Retired', formatShortDate(term.endAt));
+        if (term.endReason === 'transferred') plaqueLine('Transferred', formatShortDate(term.endAt) + ' to ' + term.transferredTo);
+        if (!term.endReason) plaqueLine('Status', 'Currently in office');
+        if (term.formalVotes !== null) plaqueLine('Formal votes', String(term.formalVotes));
+        /* The note is a plaque row like the others, after Formal
+           votes. It only shows text when the official has a note;
+           otherwise the row offers a small Add a note button. */
+        var termNote = officialNoteFor(term.termId);
+        var noteDt = document.createElement('dt');
+        noteDt.textContent = 'Note';
+        plaque.appendChild(noteDt);
+        var noteDd = document.createElement('dd');
+        noteDd.className = 'history-plaque-note';
+        function openNoteEditor() {
+          pendingNoteTermId = term.termId;
+          renderHistoryPage();
+        }
+        if (termNote) {
+          var noteText = document.createElement('span');
+          noteText.className = 'history-plaque-note-text';
+          noteText.textContent = termNote;
+          noteDd.appendChild(noteText);
+          var noteEditBtn = document.createElement('button');
+          noteEditBtn.type = 'button';
+          noteEditBtn.className = 'history-note-row-btn';
+          noteEditBtn.setAttribute('aria-label', 'Edit note for ' + term.winnerName);
+          noteEditBtn.textContent = 'Edit';
+          noteEditBtn.addEventListener('click', openNoteEditor);
+          noteDd.appendChild(noteEditBtn);
+        } else {
+          var noteAddBtn = document.createElement('button');
+          noteAddBtn.type = 'button';
+          noteAddBtn.className = 'history-note-row-btn is-text';
+          noteAddBtn.setAttribute('aria-label', 'Add a note for ' + term.winnerName);
+          noteAddBtn.textContent = 'Add a note';
+          noteAddBtn.addEventListener('click', openNoteEditor);
+          noteDd.appendChild(noteAddBtn);
+        }
+        plaque.appendChild(noteDd);
+        panel.appendChild(plaque);
+        card.appendChild(panel);
         if (pendingNoteTermId === term.termId) {
           var editor = document.createElement('div');
           editor.className = 'history-note-editor';
@@ -1932,24 +2120,6 @@
           editor.appendChild(editorActions);
           card.appendChild(editor);
         }
-        var plaque = document.createElement('dl');
-        plaque.className = 'history-plaque';
-        function plaqueLine(label, value) {
-          var dt = document.createElement('dt');
-          dt.textContent = label;
-          var dd = document.createElement('dd');
-          dd.textContent = value;
-          plaque.appendChild(dt);
-          plaque.appendChild(dd);
-        }
-        if (term.viaTransfer) plaqueLine('Took office', 'By transfer from ' + term.transferredFrom + ' · ' + formatShortDate(term.electedAt));
-        else plaqueLine('Elected', formatShortDate(term.electedAt) + ' · ' + term.electionName);
-        if (term.endReason === 'replaced') plaqueLine('Replaced', formatShortDate(term.endAt) + ' by ' + term.replacedBy);
-        if (term.endReason === 'retired') plaqueLine('Retired', formatShortDate(term.endAt));
-        if (term.endReason === 'transferred') plaqueLine('Transferred', formatShortDate(term.endAt) + ' to ' + term.transferredTo);
-        if (!term.endReason) plaqueLine('Status', 'Currently in office');
-        if (term.formalVotes !== null) plaqueLine('Formal votes', String(term.formalVotes));
-        card.appendChild(plaque);
         grid.appendChild(card);
       });
       section.appendChild(grid);
