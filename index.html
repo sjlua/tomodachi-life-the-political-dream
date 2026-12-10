@@ -22,7 +22,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200">
   <link rel="stylesheet" href="styles.css?v=45">
-  <link rel="stylesheet" href="app.css?v=98">
+  <link rel="stylesheet" href="app.css?v=99">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -267,7 +267,7 @@
       <button type="button" id="officialsCard" class="nav-card">
         <svg class="icon" aria-hidden="true"><use href="#icon-crown"/></svg>
         <span class="nav-card-text">
-          <span class="nav-card-title">Manage officials</span>
+          <span class="nav-card-title" id="manageOfficialsTitle">Manage officials</span>
           <span class="nav-card-sub" id="manageOfficialsSub"></span>
         </span>
         <svg class="icon icon-flip" aria-hidden="true"><use href="#icon-back"/></svg>
@@ -562,7 +562,7 @@
         <button type="button" id="officialsBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
-        <h2 class="page-title">Manage officials</h2>
+        <h2 class="page-title" id="officialsPageTitle">Manage officials</h2>
       </div>
       <p class="page-sub" id="officialsCountSub"></p>
       <div id="officialsList" class="officials-list" aria-label="Offices"></div>
@@ -603,6 +603,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=74"></script>
+<script src="app.js?v=75"></script>
 </body>
 </html>

@@ -48,7 +48,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retiredOffices: [], officeNotes: {}, activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retiredOffices: [], officialNotes: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -655,19 +655,44 @@
       return true;
     });
 
-    /* Office notes: a free-text note per office title, keyed by the
-       lowercase title. Anything that is not a string is dropped, so an
-       old or hand-edited save cannot break the history page. */
-    if (!isRecord(state.officeNotes) || Array.isArray(state.officeNotes)) state.officeNotes = {};
-    Object.keys(state.officeNotes).forEach(function (key) {
-      var note = state.officeNotes[key];
-      if (typeof note !== 'string') { delete state.officeNotes[key]; return; }
-      var cleanKey = key.trim().toLocaleLowerCase();
-      if (!cleanKey) { delete state.officeNotes[key]; return; }
+    /* Official notes: a free-text note per official (per term), keyed
+       by the term id ('election:<id>' or 'transfer:<id>'). Anything
+       that is not a string is dropped, so an old or hand-edited save
+       cannot break the history page. */
+    if (!isRecord(state.officialNotes) || Array.isArray(state.officialNotes)) state.officialNotes = {};
+    Object.keys(state.officialNotes).forEach(function (key) {
+      var note = state.officialNotes[key];
+      if (typeof note !== 'string') { delete state.officialNotes[key]; return; }
+      var cleanKey = key.trim();
+      if (!cleanKey) { delete state.officialNotes[key]; return; }
       if (cleanKey !== key) {
-        if (typeof state.officeNotes[cleanKey] !== 'string') state.officeNotes[cleanKey] = note;
-        delete state.officeNotes[key];
+        if (typeof state.officialNotes[cleanKey] !== 'string') state.officialNotes[cleanKey] = note;
+        delete state.officialNotes[key];
       }
+    });
+
+    /* Transfers: a position handed from one party member to another.
+       Each entry keeps the office title, both people, the time of the
+       transfer and the election that put the first person in office.
+       Entries without a title or a valid time are dropped, and each
+       transfer id can only appear once. */
+    ensureArray(state, 'transfers', 'Transfers');
+    var transferIds = Object.create(null);
+    state.transfers = state.transfers.filter(function (entry) {
+      if (!isRecord(entry)) return false;
+      if (typeof entry.id !== 'string' || !entry.id || transferIds[entry.id]) return false;
+      transferIds[entry.id] = true;
+      if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
+      entry.title = entry.title.trim();
+      if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
+      entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+      if (typeof entry.fromId !== 'string') entry.fromId = '';
+      if (typeof entry.fromName !== 'string') entry.fromName = '';
+      if (typeof entry.toId !== 'string') entry.toId = '';
+      if (typeof entry.toName !== 'string') entry.toName = '';
+      if (typeof entry.transferredAt !== 'number' || !isFinite(entry.transferredAt) || entry.transferredAt <= 0) return false;
+      if (typeof entry.electionId !== 'string') entry.electionId = '';
+      return true;
     });
 
     var islanderIds = Object.create(null);
@@ -831,6 +856,26 @@
     if (!electionById(state.activeElectionId)) {
       state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
     }
+
+    /* Migrate the short-lived per-office notes onto the latest term of
+       each office, then drop the old field. A note is only kept when
+       the office has a term to attach it to. */
+    if (isRecord(state.officeNotes)) {
+      var oldOfficeNotes = state.officeNotes;
+      var migrationWings = buildHistoryTerms();
+      Object.keys(oldOfficeNotes).forEach(function (oldKey) {
+        var oldNote = oldOfficeNotes[oldKey];
+        if (typeof oldNote !== 'string' || !oldNote.trim()) return;
+        for (var i = 0; i < migrationWings.length; i++) {
+          if (migrationWings[i].titleKey === oldKey.trim().toLocaleLowerCase()) {
+            var latestTerm = migrationWings[i].terms[0];
+            if (latestTerm) state.officialNotes[latestTerm.termId] = oldNote;
+            break;
+          }
+        }
+      });
+      delete state.officeNotes;
+    }
   }
 
   function formatMonthYear(ts) {
@@ -875,13 +920,80 @@
       if (seenTitles[titleKey]) return;
       seenTitles[titleKey] = true;
       if (retiredOfficeFor(titleKey)) return;
+      var holder = currentHolderForTitle(titleKey);
+      if (!holder) return;
       leaders.push({
-        election: election,
-        islander: islanderById(election.winnerId) || null,
-        title: title
+        election: holder.election,
+        islander: holder.islander,
+        title: title,
+        winnerId: holder.winnerId,
+        winnerName: holder.winnerName,
+        transfer: holder.transfer
       });
     });
     return leaders.slice(0, 3);
+  }
+
+  /* Transfers: the latest transfer for an office after a given time.
+     Transfers are stored in the order they were made; when two share
+     a timestamp the later entry wins. */
+  function latestTransferForTitle(titleKey, afterAt) {
+    var best = null;
+    var bestIndex = -1;
+    (state.transfers || []).forEach(function (transfer, index) {
+      if (transfer.titleKey !== titleKey) return;
+      if (transfer.transferredAt < (afterAt || 0)) return;
+      if (!best || transfer.transferredAt > best.transferredAt || (transfer.transferredAt === best.transferredAt && index > bestIndex)) {
+        best = transfer;
+        bestIndex = index;
+      }
+    });
+    return best;
+  }
+
+  /* The person currently holding an office: the winner of the latest
+     counted election, or the target of the latest transfer after that
+     election. A later counted election supersedes any transfer. */
+  function currentHolderForTitle(titleKey) {
+    var election = latestCountedElectionForTitle(titleKey);
+    if (!election) return null;
+    var transfer = latestTransferForTitle(titleKey, election.countedAt);
+    if (transfer) {
+      return {
+        election: election,
+        transfer: transfer,
+        islander: islanderById(transfer.toId) || null,
+        winnerId: transfer.toId,
+        winnerName: transfer.toName
+      };
+    }
+    return {
+      election: election,
+      transfer: null,
+      islander: islanderById(election.winnerId) || null,
+      winnerId: election.winnerId || '',
+      winnerName: election.winnerName
+    };
+  }
+
+  /* The other members of the current holder's party, who a position
+     can be transferred to. The standalone party record is preferred;
+     the election slot's copied members are the fallback when the
+     party record is gone. */
+  function transferCandidatesForTitle(titleKey) {
+    var holder = currentHolderForTitle(titleKey);
+    if (!holder || !holder.election) return [];
+    var party = winningPartyOf(holder.election);
+    if (!party) return [];
+    var memberIds = [];
+    if (party.partyId) {
+      var record = partyById(party.partyId);
+      if (record && Array.isArray(record.memberIds)) memberIds = record.memberIds.slice();
+    }
+    if (!memberIds.length && Array.isArray(party.memberIds)) memberIds = party.memberIds.slice();
+    return memberIds.filter(function (id) { return id && id !== holder.winnerId; })
+      .map(function (id) { return islanderById(id); })
+      .filter(function (person) { return !!person; });
   }
 
   /* All office titles ever used, from every election's winner title
@@ -918,9 +1030,12 @@
      officials page. Only one confirmation is shown at a time. */
   var pendingRetireTitleKey = null;
 
-  /* Which office wing on the History page is having its note edited.
-     Only one note editor is open at a time. */
-  var pendingNoteTitleKey = null;
+  /* Which official (term) on the History page is having its note
+     edited, and which office on the Manage officials page is having
+     its position transferred. Only one editor is open at a time. */
+  var pendingNoteTermId = null;
+  var pendingTransferTitleKey = null;
+  var pendingTransferCandidateId = null;
 
   function retireOffice(titleKey) {
     var offices = listOffices();
@@ -929,17 +1044,19 @@
       if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
     }
     if (!office || retiredOfficeFor(titleKey)) return;
-    var holder = latestCountedElectionForTitle(titleKey);
+    var holder = currentHolderForTitle(titleKey);
     state.retiredOffices.push({
       title: office.title,
       titleKey: titleKey,
       retiredAt: Date.now(),
       lastWinnerId: holder ? (holder.winnerId || '') : '',
       lastWinnerName: holder ? (holder.winnerName || '') : '',
-      lastElectionId: holder ? holder.id : '',
-      lastElectionName: holder ? holder.name : ''
+      lastElectionId: holder ? holder.election.id : '',
+      lastElectionName: holder ? holder.election.name : ''
     });
     pendingRetireTitleKey = null;
+    pendingTransferTitleKey = null;
+    pendingTransferCandidateId = null;
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -948,6 +1065,34 @@
   function restoreOffice(titleKey) {
     state.retiredOffices = (state.retiredOffices || []).filter(function (entry) { return entry.titleKey !== titleKey; });
     pendingRetireTitleKey = null;
+    pendingTransferTitleKey = null;
+    pendingTransferCandidateId = null;
+    save();
+    renderOfficialsPage();
+    renderMainPage();
+  }
+
+  /* Hand a position from its current holder to another member of the
+     holder's party. The election record itself is not changed: the
+     original winner stays the election winner. */
+  function transferOffice(titleKey, toId) {
+    var holder = currentHolderForTitle(titleKey);
+    var candidate = islanderById(toId);
+    if (!holder || !candidate || retiredOfficeFor(titleKey)) return;
+    if (holder.winnerId === toId) return;
+    state.transfers.push({
+      id: uid('t'),
+      title: holder.election.winnerTitle,
+      titleKey: titleKey,
+      fromId: holder.winnerId,
+      fromName: holder.winnerName,
+      toId: candidate.id,
+      toName: candidate.name,
+      transferredAt: Date.now(),
+      electionId: holder.election.id
+    });
+    pendingTransferTitleKey = null;
+    pendingTransferCandidateId = null;
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -960,6 +1105,9 @@
   function renderOfficialsPage() {
     var offices = listOffices();
     var retiredCount = (state.retiredOffices || []).length;
+    var officialsTitle = multiLeadershipMode ? 'Manage officials' : 'Manage official';
+    $('officialsPageTitle').textContent = officialsTitle;
+    officialsPageEl.setAttribute('aria-label', officialsTitle);
     $('officialsCountSub').textContent = offices.length + (offices.length === 1 ? ' office' : ' offices') +
       (retiredCount > 0 ? ', ' + retiredCount + ' retired' : '');
     renderOfficialsList();
@@ -983,9 +1131,18 @@
     container.appendChild(heading);
     offices.forEach(function (office) {
       var retired = retiredOfficeFor(office.titleKey);
-      var holder = latestCountedElectionForTitle(office.titleKey);
+      var holder = currentHolderForTitle(office.titleKey);
+      var holderName = holder ? holder.winnerName : '';
+      var party = holder ? winningPartyOf(holder.election) : null;
+      var colour = party ? partyColour(party) : '';
+      var candidates = (!retired && holder) ? transferCandidatesForTitle(office.titleKey) : [];
       var row = document.createElement('div');
       row.className = 'leadership-office' + (retired ? ' is-retired' : '');
+      if (!retired && colour) row.style.setProperty('--office-colour', colour);
+      var band = document.createElement('div');
+      band.className = 'leadership-office-band';
+      band.setAttribute('aria-hidden', 'true');
+      row.appendChild(band);
       var head = document.createElement('div');
       head.className = 'leadership-office-head';
       var name = document.createElement('span');
@@ -997,12 +1154,34 @@
       status.textContent = retired ? 'Retired' : 'Active';
       head.appendChild(status);
       row.appendChild(head);
+      var profile = document.createElement('div');
+      profile.className = 'leadership-office-profile';
+      if (holder && holder.islander) profile.appendChild(createTemplateAvatar(holder.islander, 'large', colour));
+      var profileCopy = document.createElement('div');
+      profileCopy.className = 'leadership-office-profile-copy';
+      var holderEl = document.createElement('h3');
+      holderEl.className = 'leadership-office-holder';
+      holderEl.textContent = holderName || 'No holder yet';
+      profileCopy.appendChild(holderEl);
+      if (party && party.name) {
+        var partyLine = document.createElement('p');
+        partyLine.className = 'leadership-office-party';
+        partyLine.appendChild(createPartyLogo(colour, party.logoId, 'small'));
+        partyLine.appendChild(document.createTextNode(' ' + party.name));
+        profileCopy.appendChild(partyLine);
+      }
+      profile.appendChild(profileCopy);
+      row.appendChild(profile);
       var detail = document.createElement('p');
       detail.className = 'leadership-office-detail';
       if (retired) {
-        detail.textContent = (holder ? 'Last held by ' + holder.winnerName : 'No holder') + ' · Retired ' + formatShortDate(retired.retiredAt);
+        detail.textContent = (holderName ? 'Last held by ' + holderName : 'No holder') + ' · Retired ' + formatShortDate(retired.retiredAt);
+      } else if (holder && holder.transfer) {
+        detail.textContent = 'Held by ' + holderName + ' · Transferred from ' + holder.transfer.fromName + ' on ' + formatShortDate(holder.transfer.transferredAt);
+      } else if (holder) {
+        detail.textContent = 'Held by ' + holderName + ' · Elected ' + formatShortDate(holder.election.countedAt);
       } else {
-        detail.textContent = holder ? 'Held by ' + holder.winnerName : 'No holder yet';
+        detail.textContent = 'No holder yet';
       }
       row.appendChild(detail);
       if (pendingRetireTitleKey === office.titleKey) {
@@ -1033,6 +1212,20 @@
       } else {
         var rowActions = document.createElement('div');
         rowActions.className = 'leadership-office-actions';
+        if (!retired && holder) {
+          var transferBtn = document.createElement('button');
+          transferBtn.type = 'button';
+          transferBtn.className = 'btn btn-secondary';
+          transferBtn.textContent = 'Transfer';
+          transferBtn.disabled = candidates.length === 0;
+          transferBtn.addEventListener('click', function () {
+            pendingRetireTitleKey = null;
+            pendingTransferTitleKey = office.titleKey;
+            pendingTransferCandidateId = null;
+            renderOfficialsList();
+          });
+          rowActions.appendChild(transferBtn);
+        }
         var actionBtn = document.createElement('button');
         actionBtn.type = 'button';
         actionBtn.className = 'btn btn-secondary';
@@ -1042,12 +1235,77 @@
         } else {
           actionBtn.textContent = 'Retire';
           actionBtn.addEventListener('click', function () {
+            pendingTransferTitleKey = null;
+            pendingTransferCandidateId = null;
             pendingRetireTitleKey = office.titleKey;
             renderOfficialsList();
           });
         }
         rowActions.appendChild(actionBtn);
         row.appendChild(rowActions);
+        if (!retired && holder && candidates.length === 0) {
+          var noTransfer = document.createElement('p');
+          noTransfer.className = 'field-hint transfer-hint';
+          noTransfer.textContent = party ? 'No other members in this party to transfer to.' : 'This official has no party to transfer within.';
+          row.appendChild(noTransfer);
+        }
+        if (pendingTransferTitleKey === office.titleKey) {
+          var picker = document.createElement('div');
+          picker.className = 'transfer-picker';
+          var pickerTitle = document.createElement('p');
+          pickerTitle.className = 'transfer-picker-title';
+          pickerTitle.textContent = 'Transfer the ' + office.title + ' office to:';
+          picker.appendChild(pickerTitle);
+          candidates.forEach(function (candidate) {
+            var candidateBtn = document.createElement('button');
+            candidateBtn.type = 'button';
+            candidateBtn.className = 'transfer-candidate' + (pendingTransferCandidateId === candidate.id ? ' is-selected' : '');
+            candidateBtn.setAttribute('aria-pressed', String(pendingTransferCandidateId === candidate.id));
+            candidateBtn.appendChild(createTemplateAvatar(candidate, 'small', colour));
+            var candidateName = document.createElement('span');
+            candidateName.textContent = candidate.name;
+            candidateBtn.appendChild(candidateName);
+            candidateBtn.addEventListener('click', function () {
+              pendingTransferCandidateId = candidate.id;
+              renderOfficialsList();
+            });
+            picker.appendChild(candidateBtn);
+          });
+          var selected = pendingTransferCandidateId ? islanderById(pendingTransferCandidateId) : null;
+          if (selected) {
+            var confirmRow = document.createElement('div');
+            confirmRow.className = 'transfer-confirm';
+            var confirmBtn = document.createElement('button');
+            confirmBtn.type = 'button';
+            confirmBtn.className = 'btn btn-primary';
+            confirmBtn.textContent = 'Transfer to ' + selected.name;
+            confirmBtn.addEventListener('click', function () { transferOffice(office.titleKey, selected.id); });
+            var pickerCancel = document.createElement('button');
+            pickerCancel.type = 'button';
+            pickerCancel.className = 'btn btn-secondary';
+            pickerCancel.textContent = 'Cancel';
+            pickerCancel.addEventListener('click', function () {
+              pendingTransferTitleKey = null;
+              pendingTransferCandidateId = null;
+              renderOfficialsList();
+            });
+            confirmRow.appendChild(confirmBtn);
+            confirmRow.appendChild(pickerCancel);
+            picker.appendChild(confirmRow);
+          } else {
+            var closeBtn = document.createElement('button');
+            closeBtn.type = 'button';
+            closeBtn.className = 'btn btn-secondary';
+            closeBtn.textContent = 'Cancel';
+            closeBtn.addEventListener('click', function () {
+              pendingTransferTitleKey = null;
+              pendingTransferCandidateId = null;
+              renderOfficialsList();
+            });
+            picker.appendChild(closeBtn);
+          }
+          row.appendChild(picker);
+        }
       }
       container.appendChild(row);
     });
@@ -1396,9 +1654,12 @@
 
   /* One term per counted election, grouped by office title. A term ends
      when the next counted election for the same office is held
-     (replaced) or when the office is retired. A term with no end is
-     still in office. Nothing here is stored; it is all derived from
-     the counted elections and the retired offices. */
+     (replaced) or when the office is retired. A transfer splits the
+     term in office at that moment: the outgoing term ends as
+     transferred, and a new term begins for the incoming official.
+     A term with no end is still in office. Nothing here is stored;
+     it is all derived from the counted elections, the transfers and
+     the retired offices. */
   function buildHistoryTerms() {
     var byTitle = Object.create(null);
     var counted = state.elections.filter(function (e) { return e.countedAt && e.winnerName; });
@@ -1408,6 +1669,7 @@
       var key = title.toLocaleLowerCase();
       if (!byTitle[key]) byTitle[key] = { title: title, titleKey: key, terms: [] };
       byTitle[key].terms.push({
+        termId: 'election:' + election.id,
         title: title,
         titleKey: key,
         winnerId: election.winnerId || '',
@@ -1418,8 +1680,49 @@
         endAt: null,
         endReason: null,
         replacedBy: '',
+        transferredTo: '',
+        transferredFrom: '',
+        viaTransfer: false,
         party: winningPartyOf(election),
         formalVotes: election.countResult && typeof election.countResult.formal === 'number' ? election.countResult.formal : null
+      });
+    });
+    /* Transfers are applied oldest first, so a chain of transfers
+       splits the term in office at each step. A transfer after the
+       office was retired, or before any election for the office, is
+       ignored as it cannot have happened. */
+    var transfers = (state.transfers || []).slice().sort(function (a, b) { return a.transferredAt - b.transferredAt; });
+    transfers.forEach(function (transfer) {
+      var wing = byTitle[transfer.titleKey];
+      if (!wing) return;
+      var retired = retiredOfficeFor(transfer.titleKey);
+      if (retired && transfer.transferredAt > retired.retiredAt) return;
+      var active = null;
+      wing.terms.forEach(function (term) {
+        if (term.electedAt <= transfer.transferredAt && (!active || term.electedAt > active.electedAt)) active = term;
+      });
+      if (!active || active.endReason) return;
+      active.endAt = transfer.transferredAt;
+      active.endReason = 'transferred';
+      active.transferredTo = transfer.toName;
+      var index = wing.terms.indexOf(active);
+      wing.terms.splice(index + 1, 0, {
+        termId: 'transfer:' + transfer.id,
+        title: active.title,
+        titleKey: active.titleKey,
+        winnerId: transfer.toId,
+        winnerName: transfer.toName,
+        electionId: transfer.electionId,
+        electionName: active.electionName,
+        electedAt: transfer.transferredAt,
+        endAt: null,
+        endReason: null,
+        replacedBy: '',
+        transferredTo: '',
+        transferredFrom: transfer.fromName,
+        viaTransfer: true,
+        party: active.party,
+        formalVotes: null
       });
     });
     var wings = Object.keys(byTitle).map(function (key) { return byTitle[key]; });
@@ -1427,6 +1730,7 @@
       var retired = retiredOfficeFor(wing.titleKey);
       wing.retired = retired || null;
       wing.terms.forEach(function (term, i) {
+        if (term.endReason) return;
         var next = wing.terms[i + 1];
         if (next) {
           term.endAt = next.electedAt;
@@ -1446,20 +1750,20 @@
     return wings;
   }
 
-  /* A free-text note per office, keyed by the lowercase office title.
+  /* A free-text note per official (per term), keyed by the term id.
      The note explains why an official left office or any other
-     context about the office. It is stored on state, so save() keeps it. */
-  function officeNoteFor(titleKey) {
-    var notes = state.officeNotes || {};
-    return typeof notes[titleKey] === 'string' ? notes[titleKey] : '';
+     context. It is stored on state, so save() keeps it. */
+  function officialNoteFor(termId) {
+    var notes = state.officialNotes || {};
+    return typeof notes[termId] === 'string' ? notes[termId] : '';
   }
 
-  function saveOfficeNote(titleKey, value) {
-    if (!state.officeNotes || typeof state.officeNotes !== 'object' || Array.isArray(state.officeNotes)) state.officeNotes = {};
+  function saveOfficialNote(termId, value) {
+    if (!state.officialNotes || typeof state.officialNotes !== 'object' || Array.isArray(state.officialNotes)) state.officialNotes = {};
     var note = String(value == null ? '' : value).trim();
-    if (note) state.officeNotes[titleKey] = note;
-    else delete state.officeNotes[titleKey];
-    pendingNoteTitleKey = null;
+    if (note) state.officialNotes[termId] = note;
+    else delete state.officialNotes[termId];
+    pendingNoteTermId = null;
     save();
     renderHistoryPage();
   }
@@ -1542,62 +1846,11 @@
       wingTitle.className = 'history-wing-title';
       wingTitle.textContent = wing.title;
       wingHead.appendChild(wingTitle);
-      var noteBtn = document.createElement('button');
-      noteBtn.type = 'button';
-      noteBtn.className = 'history-note-edit';
-      noteBtn.setAttribute('aria-label', 'Edit note for ' + wing.title);
-      noteBtn.appendChild(svgIcon('edit', 'icon-small'));
-      noteBtn.appendChild(document.createTextNode('Edit note'));
-      noteBtn.addEventListener('click', function () {
-        pendingNoteTitleKey = wing.titleKey;
-        renderHistoryPage();
-      });
-      wingHead.appendChild(noteBtn);
       section.appendChild(wingHead);
-      var note = officeNoteFor(wing.titleKey);
-      if (note) {
-        var noteEl = document.createElement('p');
-        noteEl.className = 'history-office-note';
-        noteEl.textContent = note;
-        section.appendChild(noteEl);
-      }
-      if (pendingNoteTitleKey === wing.titleKey) {
-        var editor = document.createElement('div');
-        editor.className = 'history-note-editor';
-        var noteInput = document.createElement('textarea');
-        noteInput.className = 'history-note-input';
-        noteInput.rows = 3;
-        noteInput.maxLength = 500;
-        noteInput.placeholder = 'Why did an official leave office? Any other context about this office.';
-        noteInput.setAttribute('aria-label', 'Note for ' + wing.title);
-        noteInput.value = note;
-        editor.appendChild(noteInput);
-        var editorActions = document.createElement('div');
-        editorActions.className = 'form-actions';
-        var noteCancel = document.createElement('button');
-        noteCancel.type = 'button';
-        noteCancel.className = 'btn btn-secondary';
-        noteCancel.textContent = 'Cancel';
-        noteCancel.addEventListener('click', function () {
-          pendingNoteTitleKey = null;
-          renderHistoryPage();
-        });
-        var noteSave = document.createElement('button');
-        noteSave.type = 'button';
-        noteSave.className = 'btn btn-primary';
-        noteSave.textContent = 'Save note';
-        noteSave.addEventListener('click', function () {
-          saveOfficeNote(wing.titleKey, noteInput.value);
-        });
-        editorActions.appendChild(noteCancel);
-        editorActions.appendChild(noteSave);
-        editor.appendChild(editorActions);
-        section.appendChild(editor);
-      }
       var grid = document.createElement('div');
       grid.className = 'history-exhibits';
       wing.terms.forEach(function (term) {
-        var status = term.endReason === 'replaced' ? 'Replaced' : (term.endReason === 'retired' ? 'Retired' : 'Current');
+        var status = term.endReason === 'replaced' ? 'Replaced' : (term.endReason === 'retired' ? 'Retired' : (term.endReason === 'transferred' ? 'Transferred' : 'Current'));
         var card = document.createElement('article');
         card.className = 'history-exhibit';
         var badge = document.createElement('span');
@@ -1608,10 +1861,24 @@
         var party = term.party;
         var colour = partyColour(party);
         if (islander) card.appendChild(createTemplateAvatar(islander, 'large', colour));
+        var exhibitHead = document.createElement('div');
+        exhibitHead.className = 'history-exhibit-head';
         var name = document.createElement('h4');
         name.className = 'history-exhibit-name';
         name.textContent = term.winnerName;
-        card.appendChild(name);
+        exhibitHead.appendChild(name);
+        var noteBtn = document.createElement('button');
+        noteBtn.type = 'button';
+        noteBtn.className = 'history-note-edit';
+        noteBtn.setAttribute('aria-label', 'Edit note for ' + term.winnerName);
+        noteBtn.appendChild(svgIcon('edit', 'icon-small'));
+        noteBtn.appendChild(document.createTextNode('Edit note'));
+        noteBtn.addEventListener('click', function () {
+          pendingNoteTermId = term.termId;
+          renderHistoryPage();
+        });
+        exhibitHead.appendChild(noteBtn);
+        card.appendChild(exhibitHead);
         var office = document.createElement('p');
         office.className = 'history-exhibit-office';
         office.textContent = term.title;
@@ -1625,6 +1892,46 @@
         partyLine.appendChild(swatch);
         partyLine.appendChild(document.createTextNode(' ' + (party && party.name ? party.name : 'Independent')));
         card.appendChild(partyLine);
+        var termNote = officialNoteFor(term.termId);
+        if (termNote) {
+          var noteEl = document.createElement('p');
+          noteEl.className = 'history-exhibit-note';
+          noteEl.textContent = termNote;
+          card.appendChild(noteEl);
+        }
+        if (pendingNoteTermId === term.termId) {
+          var editor = document.createElement('div');
+          editor.className = 'history-note-editor';
+          var noteInput = document.createElement('textarea');
+          noteInput.className = 'history-note-input';
+          noteInput.rows = 3;
+          noteInput.maxLength = 500;
+          noteInput.placeholder = 'Why did this official leave office? Any other context.';
+          noteInput.setAttribute('aria-label', 'Note for ' + term.winnerName);
+          noteInput.value = termNote;
+          editor.appendChild(noteInput);
+          var editorActions = document.createElement('div');
+          editorActions.className = 'form-actions';
+          var noteCancel = document.createElement('button');
+          noteCancel.type = 'button';
+          noteCancel.className = 'btn btn-secondary';
+          noteCancel.textContent = 'Cancel';
+          noteCancel.addEventListener('click', function () {
+            pendingNoteTermId = null;
+            renderHistoryPage();
+          });
+          var noteSave = document.createElement('button');
+          noteSave.type = 'button';
+          noteSave.className = 'btn btn-primary';
+          noteSave.textContent = 'Save note';
+          noteSave.addEventListener('click', function () {
+            saveOfficialNote(term.termId, noteInput.value);
+          });
+          editorActions.appendChild(noteCancel);
+          editorActions.appendChild(noteSave);
+          editor.appendChild(editorActions);
+          card.appendChild(editor);
+        }
         var plaque = document.createElement('dl');
         plaque.className = 'history-plaque';
         function plaqueLine(label, value) {
@@ -1635,9 +1942,11 @@
           plaque.appendChild(dt);
           plaque.appendChild(dd);
         }
-        plaqueLine('Elected', formatShortDate(term.electedAt) + ' · ' + term.electionName);
+        if (term.viaTransfer) plaqueLine('Took office', 'By transfer from ' + term.transferredFrom + ' · ' + formatShortDate(term.electedAt));
+        else plaqueLine('Elected', formatShortDate(term.electedAt) + ' · ' + term.electionName);
         if (term.endReason === 'replaced') plaqueLine('Replaced', formatShortDate(term.endAt) + ' by ' + term.replacedBy);
         if (term.endReason === 'retired') plaqueLine('Retired', formatShortDate(term.endAt));
+        if (term.endReason === 'transferred') plaqueLine('Transferred', formatShortDate(term.endAt) + ' to ' + term.transferredTo);
         if (!term.endReason) plaqueLine('Status', 'Currently in office');
         if (term.formalVotes !== null) plaqueLine('Formal votes', String(term.formalVotes));
         card.appendChild(plaque);
@@ -2831,6 +3140,7 @@
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var officeCount = listOffices().length;
     var retiredCount = (state.retiredOffices || []).length;
+    $('manageOfficialsTitle').textContent = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('manageOfficialsSub').textContent = officeCount + (officeCount === 1 ? ' office' : ' offices') +
       (retiredCount > 0 ? ', ' + retiredCount + ' retired' : '');
     var canCreateElection = state.islanders.length > 0;
@@ -2849,7 +3159,7 @@
         leadersMulti.style.setProperty('--office-count', String(currentLeaders.length));
         currentLeaders.forEach(function (leader) {
           var winner = leader.islander;
-          var winnerName = winner ? winner.name : leader.election.winnerName;
+          var winnerName = leader.winnerName || (winner ? winner.name : leader.election.winnerName);
           var winParty = winningPartyOf(leader.election);
           var leaderColour = partyColour(winParty);
           var partyName = winParty && winParty.name ? winParty.name : 'Independent';
@@ -2890,7 +3200,7 @@
       if (leader) {
         leaderCard.hidden = false;
         var winner = leader.islander;
-        var winnerName = winner ? winner.name : leader.election.winnerName;
+        var winnerName = leader.winnerName || (winner ? winner.name : leader.election.winnerName);
         $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
         var winParty = winningPartyOf(leader.election);
         var partyName = winParty ? (winParty.name || '') : '';
