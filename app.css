@@ -2547,7 +2547,7 @@ textarea,
 /* The row button is small: its text matches the plaque text size,
    with compact padding. The Add a note variant is a subtle text
    button rather than a bordered one. */
-.history-note-row-btn { flex: 0 0 auto; padding: 2px 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.history-note-row-btn { flex: 0 0 auto; padding: 2px 8px; border: 1px solid var(--line-soft); border-radius: 6px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; margin-bottom: 0; }
 .history-note-row-btn.is-text { border-color: transparent; background: transparent; color: var(--muted); padding: 2px 0; text-decoration: underline; }
 /* Status badges use white text on colours that pass WCAG AA:
    #0b6e00 is 6.47:1, #1565c0 is 5.75:1, #424242 is 9.5:1,
