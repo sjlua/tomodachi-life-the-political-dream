@@ -2437,7 +2437,7 @@ textarea,
 }
 
 /* ---------- Leadership offices (retire / restore) ---------- */
-.leadership-offices { margin-top: 12px; display: grid; gap: 8px; }
+.officials-list { display: grid; gap: 8px; margin-top: 16px; }
 .leadership-offices-title { margin: 0 4px; font-size: 0.8rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .leadership-office { padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
 .leadership-office-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -2449,9 +2449,8 @@ textarea,
 .leadership-office-actions { margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap; }
 .leadership-office-actions .btn { min-height: 32px; padding: 4px 12px; font-size: 0.85rem; }
 .leadership-office .delete-confirm { margin-top: 10px; }
-.leadership-history-link { margin-top: 12px; padding: 0 4px; border: 0; background: none; color: var(--green-ink); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; cursor: pointer; }
 
-/* ---------- Elected Officials History: MNN museum gallery ---------- */
+/* ---------- History of officials: MNN museum gallery ---------- */
 /* The gallery is deliberately distinct from the main app: a framed
    museum-plaque look with serif Fraunces names, small-caps plaque
    labels and a double-rule frame around each exhibit. */
@@ -2460,7 +2459,13 @@ textarea,
 .history-lede { margin: 0; color: var(--muted); }
 .history-empty { margin: 24px 0; }
 .history-wing { margin-top: 28px; }
-.history-wing-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.35rem; margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--line-soft); overflow-wrap: break-word; }
+.history-wing-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 2px solid var(--line-soft); }
+.history-wing-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.35rem; margin: 0; overflow-wrap: break-word; }
+.history-note-edit { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line-soft); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
+.history-note-edit .icon { width: 16px; height: 16px; }
+.history-office-note { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-style: italic; margin: 12px 0 0; padding-left: 12px; border-left: 3px solid var(--line-soft); color: var(--muted); overflow-wrap: break-word; }
+.history-note-editor { margin-top: 12px; display: grid; gap: 8px; }
+.history-note-input { width: 100%; min-height: 72px; resize: vertical; }
 .history-exhibits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
 .history-exhibit { position: relative; padding: 22px 20px 18px; border: 1px solid var(--line-soft); outline: 1px solid var(--line-soft); outline-offset: 4px; border-radius: 4px; background: var(--card); text-align: center; }
 .history-exhibit .template-avatar { width: 72px; height: 72px; margin: 0 auto; }

@@ -48,7 +48,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retiredOffices: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retiredOffices: [], officeNotes: {}, activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -73,6 +73,7 @@
   var electionPageEl = document.getElementById('electionPage');
   var resultsPageEl = document.getElementById('resultsPage');
   var historyPageEl = document.getElementById('historyPage');
+  var officialsPageEl = document.getElementById('officialsPage');
   var resultsElectionId = null;
   var pageIslandEl = document.getElementById('pageIsland');
   var pageIslandersEl = document.getElementById('pageIslanders');
@@ -654,6 +655,21 @@
       return true;
     });
 
+    /* Office notes: a free-text note per office title, keyed by the
+       lowercase title. Anything that is not a string is dropped, so an
+       old or hand-edited save cannot break the history page. */
+    if (!isRecord(state.officeNotes) || Array.isArray(state.officeNotes)) state.officeNotes = {};
+    Object.keys(state.officeNotes).forEach(function (key) {
+      var note = state.officeNotes[key];
+      if (typeof note !== 'string') { delete state.officeNotes[key]; return; }
+      var cleanKey = key.trim().toLocaleLowerCase();
+      if (!cleanKey) { delete state.officeNotes[key]; return; }
+      if (cleanKey !== key) {
+        if (typeof state.officeNotes[cleanKey] !== 'string') state.officeNotes[cleanKey] = note;
+        delete state.officeNotes[key];
+      }
+    });
+
     var islanderIds = Object.create(null);
     state.islanders.forEach(function (islander, index) {
       if (!isRecord(islander)) throw new Error('Resident ' + (index + 1) + ' must be an object.');
@@ -898,9 +914,13 @@
     return counted[0] || null;
   }
 
-  /* Which office is waiting for a retire confirmation in the sidebar
-     list. Only one confirmation is shown at a time. */
+  /* Which office is waiting for a retire confirmation on the Manage
+     officials page. Only one confirmation is shown at a time. */
   var pendingRetireTitleKey = null;
+
+  /* Which office wing on the History page is having its note edited.
+     Only one note editor is open at a time. */
+  var pendingNoteTitleKey = null;
 
   function retireOffice(titleKey) {
     var offices = listOffices();
@@ -921,6 +941,7 @@
     });
     pendingRetireTitleKey = null;
     save();
+    renderOfficialsPage();
     renderMainPage();
   }
 
@@ -928,15 +949,24 @@
     state.retiredOffices = (state.retiredOffices || []).filter(function (entry) { return entry.titleKey !== titleKey; });
     pendingRetireTitleKey = null;
     save();
+    renderOfficialsPage();
     renderMainPage();
   }
 
-  /* The offices list in the sidebar Leadership section: every office
+  /* The offices list on the Manage officials page: every office
      title, its status, its current or last holder, and a Retire or
      Restore button. Retired offices stay in the list so the retirement
      is visible and can be undone. */
-  function renderLeadershipOffices() {
-    var container = $('leadershipOffices');
+  function renderOfficialsPage() {
+    var offices = listOffices();
+    var retiredCount = (state.retiredOffices || []).length;
+    $('officialsCountSub').textContent = offices.length + (offices.length === 1 ? ' office' : ' offices') +
+      (retiredCount > 0 ? ', ' + retiredCount + ' retired' : '');
+    renderOfficialsList();
+  }
+
+  function renderOfficialsList() {
+    var container = $('officialsList');
     if (!container) return;
     container.innerHTML = '';
     var offices = listOffices();
@@ -989,7 +1019,7 @@
         cancelBtn.textContent = 'Cancel';
         cancelBtn.addEventListener('click', function () {
           pendingRetireTitleKey = null;
-          renderLeadershipOffices();
+          renderOfficialsList();
         });
         var retireBtn = document.createElement('button');
         retireBtn.type = 'button';
@@ -1013,7 +1043,7 @@
           actionBtn.textContent = 'Retire';
           actionBtn.addEventListener('click', function () {
             pendingRetireTitleKey = office.titleKey;
-            renderLeadershipOffices();
+            renderOfficialsList();
           });
         }
         rowActions.appendChild(actionBtn);
@@ -1276,6 +1306,7 @@
     electionPageEl.hidden = true;
     resultsPageEl.hidden = true;
     historyPageEl.hidden = true;
+    officialsPageEl.hidden = true;
   }
 
   function showMainPage() {
@@ -1354,7 +1385,14 @@
     window.scrollTo(0, 0);
   }
 
-  /* ---------- Elected Officials History ---------- */
+  function showOfficialsPage() {
+    hideAllPages();
+    officialsPageEl.hidden = false;
+    renderOfficialsPage();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- History of officials ---------- */
 
   /* One term per counted election, grouped by office title. A term ends
      when the next counted election for the same office is held
@@ -1406,6 +1444,24 @@
     wings.sort(function (a, b) { return b.latestAt - a.latestAt; });
     wings.forEach(function (wing) { wing.terms.reverse(); });
     return wings;
+  }
+
+  /* A free-text note per office, keyed by the lowercase office title.
+     The note explains why an official left office or any other
+     context about the office. It is stored on state, so save() keeps it. */
+  function officeNoteFor(titleKey) {
+    var notes = state.officeNotes || {};
+    return typeof notes[titleKey] === 'string' ? notes[titleKey] : '';
+  }
+
+  function saveOfficeNote(titleKey, value) {
+    if (!state.officeNotes || typeof state.officeNotes !== 'object' || Array.isArray(state.officeNotes)) state.officeNotes = {};
+    var note = String(value == null ? '' : value).trim();
+    if (note) state.officeNotes[titleKey] = note;
+    else delete state.officeNotes[titleKey];
+    pendingNoteTitleKey = null;
+    save();
+    renderHistoryPage();
   }
 
   /* The museum gallery: an MNN archive masthead, a lede built from the
@@ -1480,10 +1536,64 @@
     wings.forEach(function (wing) {
       var section = document.createElement('section');
       section.className = 'history-wing';
+      var wingHead = document.createElement('div');
+      wingHead.className = 'history-wing-head';
       var wingTitle = document.createElement('h3');
       wingTitle.className = 'history-wing-title';
       wingTitle.textContent = wing.title;
-      section.appendChild(wingTitle);
+      wingHead.appendChild(wingTitle);
+      var noteBtn = document.createElement('button');
+      noteBtn.type = 'button';
+      noteBtn.className = 'history-note-edit';
+      noteBtn.setAttribute('aria-label', 'Edit note for ' + wing.title);
+      noteBtn.appendChild(svgIcon('edit', 'icon-small'));
+      noteBtn.appendChild(document.createTextNode('Edit note'));
+      noteBtn.addEventListener('click', function () {
+        pendingNoteTitleKey = wing.titleKey;
+        renderHistoryPage();
+      });
+      wingHead.appendChild(noteBtn);
+      section.appendChild(wingHead);
+      var note = officeNoteFor(wing.titleKey);
+      if (note) {
+        var noteEl = document.createElement('p');
+        noteEl.className = 'history-office-note';
+        noteEl.textContent = note;
+        section.appendChild(noteEl);
+      }
+      if (pendingNoteTitleKey === wing.titleKey) {
+        var editor = document.createElement('div');
+        editor.className = 'history-note-editor';
+        var noteInput = document.createElement('textarea');
+        noteInput.className = 'history-note-input';
+        noteInput.rows = 3;
+        noteInput.maxLength = 500;
+        noteInput.placeholder = 'Why did an official leave office? Any other context about this office.';
+        noteInput.setAttribute('aria-label', 'Note for ' + wing.title);
+        noteInput.value = note;
+        editor.appendChild(noteInput);
+        var editorActions = document.createElement('div');
+        editorActions.className = 'form-actions';
+        var noteCancel = document.createElement('button');
+        noteCancel.type = 'button';
+        noteCancel.className = 'btn btn-secondary';
+        noteCancel.textContent = 'Cancel';
+        noteCancel.addEventListener('click', function () {
+          pendingNoteTitleKey = null;
+          renderHistoryPage();
+        });
+        var noteSave = document.createElement('button');
+        noteSave.type = 'button';
+        noteSave.className = 'btn btn-primary';
+        noteSave.textContent = 'Save note';
+        noteSave.addEventListener('click', function () {
+          saveOfficeNote(wing.titleKey, noteInput.value);
+        });
+        editorActions.appendChild(noteCancel);
+        editorActions.appendChild(noteSave);
+        editor.appendChild(editorActions);
+        section.appendChild(editor);
+      }
       var grid = document.createElement('div');
       grid.className = 'history-exhibits';
       wing.terms.forEach(function (term) {
@@ -2662,6 +2772,8 @@
 
   $('historyBack').addEventListener('click', function () { showMainPage(); });
 
+  $('officialsBack').addEventListener('click', function () { showMainPage(); });
+
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -2717,6 +2829,10 @@
       partyLogoStack.appendChild(partyOverflow);
     }
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
+    var officeCount = listOffices().length;
+    var retiredCount = (state.retiredOffices || []).length;
+    $('manageOfficialsSub').textContent = officeCount + (officeCount === 1 ? ' office' : ' offices') +
+      (retiredCount > 0 ? ', ' + retiredCount + ' retired' : '');
     var canCreateElection = state.islanders.length > 0;
     $('addElectionBtn').disabled = !canCreateElection;
     $('electionCreateHint').hidden = canCreateElection;
@@ -2796,7 +2912,6 @@
       }
     }
 
-    renderLeadershipOffices();
     renderElections();
   }
 
@@ -4924,16 +5039,16 @@
         renderMainPage();
       });
     });
-    $('historyLink').addEventListener('click', function () {
-      setNav(false);
-      showHistoryPage();
-    });
   }
 
   /* ---------- Main page actions ---------- */
 
   $('manageIslandersCard').addEventListener('click', function () {
     showResidentPage();
+  });
+
+  $('officialsCard').addEventListener('click', function () {
+    showOfficialsPage();
   });
 
   $('historyCard').addEventListener('click', function () {
