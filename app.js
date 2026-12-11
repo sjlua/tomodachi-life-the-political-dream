@@ -319,6 +319,17 @@
     return svg;
   }
 
+  /* Party emblems: 12 icons x 8 background patterns = 96 emblems.
+     The index splits as pattern = index % 8, emblem = index / 8.
+     Older saves used 6 icons x 5 patterns (30 emblems); those ids are
+     migrated to the new scheme in normaliseState so a saved logo keeps
+     the same icon and pattern. */
+  var PARTY_LOGO_PATTERNS = 8;
+  var PARTY_LOGO_EMBLEMS = 12;
+  var PARTY_LOGO_COUNT = PARTY_LOGO_PATTERNS * PARTY_LOGO_EMBLEMS;
+  var PARTY_LOGO_EMBLEM_NAMES = ['Star', 'Shield', 'Sun', 'Leaf', 'Skull', 'Cross', 'Heart', 'Bolt', 'Moon', 'Crown', 'Diamond', 'Flower'];
+  var PARTY_LOGO_PATTERN_NAMES = ['Plain', 'Bottom band', 'Right band', 'Diagonal top left', 'Vertical stripe', 'Top band', 'Horizontal stripe', 'Diagonal bottom right'];
+
   function defaultPartyLogoId(partyId) {
     var value = String(partyId || 'party');
     var hash = 2166136261;
@@ -326,16 +337,16 @@
       hash ^= value.charCodeAt(i);
       hash = Math.imul(hash, 16777619);
     }
-    return (hash >>> 0) % 30;
+    return (hash >>> 0) % PARTY_LOGO_COUNT;
   }
 
   function createPartyLogo(colour, logoIndex, size) {
     var ns = 'http://www.w3.org/2000/svg';
     var base = /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
     var ink = inkOn(base);
-    var index = Number.isInteger(logoIndex) && logoIndex >= 0 && logoIndex < 30 ? logoIndex : 0;
-    var pattern = index % 5;
-    var emblem = Math.floor(index / 5);
+    var index = Number.isInteger(logoIndex) && logoIndex >= 0 && logoIndex < PARTY_LOGO_COUNT ? logoIndex : 0;
+    var pattern = index % PARTY_LOGO_PATTERNS;
+    var emblem = Math.floor(index / PARTY_LOGO_PATTERNS);
     function makeElement(tag, attributes, parent) {
       var element = document.createElementNS(ns, tag);
       Object.keys(attributes).forEach(function (key) { element.setAttribute(key, attributes[key]); });
@@ -363,6 +374,12 @@
       makeElement('path', { d: 'M2 2H62L2 62Z', fill: ink, 'fill-opacity': 0.18 }, field);
     } else if (pattern === 4) {
       makeElement('rect', { x: 25, y: 2, width: 14, height: 60, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 5) {
+      makeElement('rect', { x: 2, y: 2, width: 60, height: 29, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 6) {
+      makeElement('rect', { x: 2, y: 25, width: 60, height: 14, fill: ink, 'fill-opacity': 0.18 }, field);
+    } else if (pattern === 7) {
+      makeElement('path', { d: 'M62 62 H2 L62 2 Z', fill: ink, 'fill-opacity': 0.18 }, field);
     }
 
     if (emblem === 0) {
@@ -380,6 +397,26 @@
       makeElement('circle', { cx: 26, cy: 30, r: 4, fill: base }, field);
       makeElement('circle', { cx: 38, cy: 30, r: 4, fill: base }, field);
       makeElement('path', { d: 'M32 34 28 39H36Z', fill: base }, field);
+    } else if (emblem === 6) {
+      makeElement('circle', { cx: 23, cy: 24, r: 10, fill: ink }, field);
+      makeElement('circle', { cx: 41, cy: 24, r: 10, fill: ink }, field);
+      makeElement('path', { d: 'M14 30 L50 30 L32 50 Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 7) {
+      makeElement('path', { d: 'M37 12 L18 36 H29 L26 52 L46 28 H35 Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 8) {
+      makeElement('circle', { cx: 30, cy: 32, r: 17, fill: ink }, field);
+      makeElement('circle', { cx: 39, cy: 27, r: 14, fill: base }, field);
+    } else if (emblem === 9) {
+      makeElement('path', { d: 'M15 46 V24 L23 32 L32 16 L41 32 L49 24 V46 Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+    } else if (emblem === 10) {
+      makeElement('path', { d: 'M32 12 L50 30 L32 52 L14 30 Z', fill: ink, 'stroke-linejoin': 'round' }, field);
+      makeElement('path', { d: 'M14 30 H50', fill: 'none', stroke: base, 'stroke-width': 2, 'stroke-linecap': 'round' }, field);
+    } else if (emblem === 11) {
+      makeElement('circle', { cx: 32, cy: 20, r: 8, fill: ink }, field);
+      makeElement('circle', { cx: 44, cy: 32, r: 8, fill: ink }, field);
+      makeElement('circle', { cx: 32, cy: 44, r: 8, fill: ink }, field);
+      makeElement('circle', { cx: 20, cy: 32, r: 8, fill: ink }, field);
+      makeElement('circle', { cx: 32, cy: 32, r: 6, fill: base }, field);
     } else {
       makeElement('path', { d: 'M27 14H37V27H50V37H37V50H27V37H14V27H27Z', fill: ink, 'stroke-linejoin': 'round' }, field);
     }
@@ -398,12 +435,11 @@
     while (options.firstChild) options.removeChild(options.firstChild);
     var selectedIndex = editingPartyLogoId;
     var colour = $('partyColour').value;
-    var emblemNames = ['Star', 'Shield', 'Sun', 'Leaf', 'Skull', 'Cross'];
-    Array.from({ length: 30 }, function (_, index) { return index; }).forEach(function (logoIndex) {
+    Array.from({ length: PARTY_LOGO_COUNT }, function (_, index) { return index; }).forEach(function (logoIndex) {
       var option = document.createElement('button');
       option.type = 'button';
       option.className = 'party-logo-option';
-      option.setAttribute('aria-label', 'Party emblem ' + (logoIndex + 1) + ', ' + emblemNames[Math.floor(logoIndex / 5)]);
+      option.setAttribute('aria-label', 'Party emblem ' + (logoIndex + 1) + ', ' + PARTY_LOGO_EMBLEM_NAMES[Math.floor(logoIndex / PARTY_LOGO_PATTERNS)] + ', ' + PARTY_LOGO_PATTERN_NAMES[logoIndex % PARTY_LOGO_PATTERNS]);
       option.setAttribute('aria-pressed', String(logoIndex === selectedIndex));
       option.appendChild(createPartyLogo(colour, logoIndex, 'option'));
       var label = document.createElement('span');
@@ -700,7 +736,7 @@
   function createElection(candidateCount, name) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
-      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: i % 30 });
+      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: i % PARTY_LOGO_COUNT });
     }
     return {
       id: uid('e'),
@@ -793,6 +829,35 @@
     function validColour(colour) {
       return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour);
     }
+    /* Party logos: older saves used 6 icons x 5 patterns (30 emblems).
+       The picker now has 12 icons x 8 patterns (96 emblems), so an old
+       id means a different emblem under the new scheme. Convert each
+       old id to the new index with the same icon and pattern, once,
+       and remember that the save is on the new scheme. */
+    function migratePartyLogoIds() {
+      if (state.partyLogoScheme === 2) return;
+      function convertLogoId(oldId) {
+        if (!Number.isInteger(oldId) || oldId < 0 || oldId >= 30) return oldId;
+        return Math.floor(oldId / 5) * PARTY_LOGO_PATTERNS + (oldId % 5);
+      }
+      state.parties.forEach(function (party) {
+        if (isRecord(party)) party.logoId = convertLogoId(party.logoId);
+      });
+      state.elections.forEach(function (election) {
+        if (!isRecord(election)) return;
+        if (Array.isArray(election.parties)) {
+          election.parties.forEach(function (slot) {
+            if (isRecord(slot)) slot.logoId = convertLogoId(slot.logoId);
+          });
+        } else if (isRecord(election.parties)) {
+          Object.keys(election.parties).forEach(function (key) {
+            var slot = election.parties[key];
+            if (isRecord(slot)) slot.logoId = convertLogoId(slot.logoId);
+          });
+        }
+      });
+      state.partyLogoScheme = 2;
+    }
 
     if (!isRecord(state)) throw new Error('The data file must contain a JSON object.');
     if (Number(state.formatVersion) > 1) throw new Error('This data file was made by a newer version of the app.');
@@ -804,6 +869,9 @@
     ensureArray(state, 'islanders', 'Islanders');
     ensureArray(state, 'parties', 'Parties');
     ensureArray(state, 'elections', 'Elections');
+    /* Migrate old party logo ids before any logo validation runs, so a
+       saved logo keeps the same icon and pattern under the new scheme. */
+    migratePartyLogoIds();
     ensureArray(state, 'retirements', 'Retirements');
     /* A retirement applies to one occupier (one term), not to the
        office title. It keeps the term id, the office title, the
@@ -916,7 +984,7 @@
         if (validColour(party.colour)) normaliseWarnings.push((party.name || 'A party') + ' had a colour without enough contrast for its text, so it was replaced.');
         party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
       }
-      if (!Number.isInteger(party.logoId) || party.logoId < 0 || party.logoId >= 30) party.logoId = defaultPartyLogoId(party.id);
+      if (!Number.isInteger(party.logoId) || party.logoId < 0 || party.logoId >= PARTY_LOGO_COUNT) party.logoId = defaultPartyLogoId(party.id);
     });
 
     state.parties.forEach(function (party) {
@@ -958,7 +1026,7 @@
       }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30, swing: {} });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {} });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -968,7 +1036,7 @@
       election.parties.forEach(function (slot, index) {
         if (!isRecord(slot)) {
           normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
-          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % 30, swing: {} };
+          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {} };
           slot = election.parties[index];
         }
         if (typeof slot.partyId !== 'string' || !partyIds[slot.partyId] || usedPartyIds[slot.partyId]) slot.partyId = '';
@@ -1008,7 +1076,7 @@
         slot.swing = slotSwing;
         var linked = slot.partyId ? partyById(slot.partyId) : null;
         if (!validColour(slot.colour) || !partyColourPasses(slot.colour)) slot.colour = linked ? partyColour(linked) : DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
-        if (!Number.isInteger(slot.logoId) || slot.logoId < 0 || slot.logoId >= 30) {
+        if (!Number.isInteger(slot.logoId) || slot.logoId < 0 || slot.logoId >= PARTY_LOGO_COUNT) {
           slot.logoId = linked ? linked.logoId : defaultPartyLogoId(election.id + '-' + index);
         }
         if (typeof slot.isDraft !== 'boolean') {
@@ -4827,7 +4895,7 @@
     var colour = party ? partyColour(party) : DEFAULT_PARTY_COLOURS[state.parties.length % DEFAULT_PARTY_COLOURS.length];
     $('partyColour').value = colour;
     $('partyColourValue').textContent = colour;
-    editingPartyLogoId = party ? party.logoId : (state.parties.length * 7) % 30;
+    editingPartyLogoId = party ? party.logoId : (state.parties.length * 7) % PARTY_LOGO_COUNT;
     renderPartyLogoPreview();
     var leaderSelect = $('partyLeader');
     leaderSelect.innerHTML = '';
@@ -6206,7 +6274,7 @@
       if (!election) return;
       election.candidateCount = parseInt(radio.value, 10);
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % 30 });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT });
       }
       if (election.parties.length > election.candidateCount) {
         election.parties.length = election.candidateCount;

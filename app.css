@@ -2264,9 +2264,13 @@ body {
   .leaders-multi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 }
 .art-picker-dialog {
-  width: min(580px, calc(100vw - 32px));
-  max-width: 580px;
+  width: min(640px, calc(100vw - 24px));
+  width: min(640px, calc(100dvw - 24px));
+  max-width: calc(100vw - 24px);
+  max-width: calc(100dvw - 24px);
   max-height: min(80vh, 720px);
+  max-height: min(80dvh, 720px);
+  box-sizing: border-box;
   padding: 0;
   overflow: auto;
   border: 1px solid var(--line-soft);
@@ -2316,12 +2320,12 @@ body {
 }
 .island-flag-options {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 10px;
 }
 .party-logo-options {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
   gap: 10px;
 }
 .island-flag-option,
@@ -2361,7 +2365,12 @@ body {
   border-radius: 6px;
 }
 .island-flag-option-label,
-.party-logo-option-label { font-size: 0.75rem; font-weight: 700; }
+.party-logo-option-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
 .party-logo {
   display: block;
   flex: 0 0 auto;
@@ -2395,10 +2404,15 @@ body {
   aspect-ratio: 1;
 }
 @media (max-width: 600px) {
-  .island-flag-options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-  .party-logo-options { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .island-flag-options { gap: 8px; }
+  .party-logo-options { gap: 8px; }
   .island-flag-option { padding: 6px; }
   .party-logo-option { padding: 6px; }
+}
+@media (max-width: 380px) {
+  .art-picker-dialog-content { padding: 14px; }
+  .island-flag-option-label,
+  .party-logo-option-label { font-size: 0.7rem; }
 }
 /* Form fields: the green border is replaced by the same solid ring.
    The shared rule uses a long :not() chain, so this matches it to
