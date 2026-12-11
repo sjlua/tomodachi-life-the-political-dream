@@ -430,8 +430,13 @@ body {
 }
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+/* Four stats across is too cramped on a phone: "Dec 2026" would not
+   fit a quarter column at 390px, so the grid becomes two by two. */
+@media (max-width: 560px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat-value {
@@ -741,6 +746,17 @@ body {
 .ref-stance-count { color: var(--muted); font-size: 0.9rem; }
 .ref-stance-segmented { max-width: 360px; }
 .ref-vote-segmented { max-width: 240px; }
+/* On wider screens the rows go horizontal: the party or voter on the
+   left, the picker on the right, so the space is used instead of
+   leaving a large empty area. Stacked on mobile, where it fits. */
+@media (min-width: 769px) {
+  .ref-stance-row,
+  .ref-manual-row { flex-direction: row; justify-content: space-between; align-items: center; gap: 16px; }
+  .ref-stance-party,
+  .ref-manual-voter { flex: 1 1 auto; }
+  .ref-stance-segmented { flex: 0 1 360px; }
+  .ref-vote-segmented { flex: 0 1 240px; }
+}
 /* The Yes/No result bar: green for Yes, slate for No. */
 .ref-bar { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--cream-dark); }
 .ref-bar-yes { background: #0b6e00; }

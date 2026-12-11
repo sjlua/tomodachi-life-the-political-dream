@@ -4307,6 +4307,8 @@
     $('statsResidentsLabel').textContent = state.islanders.length === 1 ? 'Resident' : 'Residents';
     $('statsElections').textContent = String(state.elections.length);
     $('statsElectionsLabel').textContent = state.elections.length === 1 ? 'Election' : 'Elections';
+    $('statsReferendums').textContent = String(state.referendums.length);
+    $('statsReferendumsLabel').textContent = state.referendums.length === 1 ? 'Referendum' : 'Referendums';
     $('statsFirstUsed').textContent = state.createdAt ? formatMonthYear(state.createdAt) : '-';
     $('manageIslandersSub').textContent = state.islanders.length + ' resident' + (state.islanders.length === 1 ? '' : 's') + (state.islandName ? ' on ' + state.islandName : '');
     var residentAvatarStack = $('manageIslandersAvatars');
