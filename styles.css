@@ -9,7 +9,6 @@
    (loaded from Google Fonts), falling back through Georgia to serif.
    Body text is Arial Rounded where the device has it, then the system
    sans. No external images or assets. Australian English throughout. */
-
 :root {
   color-scheme: light;
   /* Spacing scale: 4, 8, 12, 16, 24, 32px. Card padding, gaps and
@@ -48,10 +47,16 @@
   --page-top: #c2e3b4;
   --green: #129d00;
   --red: #b3261e;
-  --focus-ring: rgba(18, 157, 0, 0.18);
+  --focus-ring: #0b6e00;
   --focus-tint: #eaf6e3;
+  /* Pico scales :root from 100% to 118.75% by viewport width, so the
+     root size is pinned here instead of letting it drift. */
+  --pico-font-size: 100%;
 }
-
+/* The root size is 16px at every width. Pico's own :root rule would
+   otherwise scale it up to 19px below 1200px and drop it at 1200px. */
+html { font-size: 16px; -webkit-tap-highlight-color: transparent; }
+button, a { touch-action: manipulation; }
 /* ---------- Dark mode: Light / Dark / System ----------
    The Appearance setting in step 1 stores Light, Dark or System.
    The bootstrap script in index.html resolves System to dark or
@@ -85,24 +90,14 @@
   --focus-ring: #7bc47f;
   --focus-tint: #293329;
 }
-/* White text on the lighter dark-mode green is unreadable, so the
-   Elected tag and done step numbers get dark text in dark mode. */
-:root[data-theme="dark"] .elected-tag,
-:root[data-theme="dark"] .step-list li.is-done .step-num { color: #1c1c1c; }
-/* The slider rows are a pale green chip in light mode; in dark mode
-   they take the dark green-grey so the light text on them stays readable. */
-:root[data-theme="dark"] .slider-row { background: var(--orange-soft); }
-/* The logo's black "TOMODACHI LIFE" line is unreadable on the dark
-   grey header, so in dark mode the logo sits on a pale badge. */
-:root[data-theme="dark"] .site-logo { background: #f0f8ec; border-radius: 12px; padding: 6px 10px; }
 /* Light pink danger backgrounds are unreadable in dark mode. */
-:root[data-theme="dark"] .notice-danger { background: #3d2320; }
-:root[data-theme="dark"] .btn-danger:hover { background: #3d2320; }
-:root[data-theme="dark"] .btn-secondary:hover { background: #3a3a3a; }
-:root[data-theme="dark"] .card { box-shadow: none; }
-
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"] .btn-danger:hover { background: #3d2320; }
+}
+@media (hover: hover) and (pointer: fine) {
+  :root[data-theme="dark"] .btn-secondary:hover { background: #3a3a3a; }
+}
 * { box-sizing: border-box; }
-
 /* Media can never force the page wider than the screen, and long
    words break instead of pushing their container out. The html/body
    rule below is the last line of defence: the page itself can never
@@ -113,7 +108,6 @@
    than its CSS box. Icons carry their own viewBox and explicit sizes. */
 img, svg:not(.icon) { max-width: 100%; height: auto; }
 html, body { overflow-x: hidden; overflow-x: clip; }
-
 body {
   margin: 0;
   overflow-wrap: break-word;
@@ -122,59 +116,20 @@ body {
   color: var(--ink);
   background: linear-gradient(180deg, var(--page-top) 0, var(--cream) 260px);
 }
-
 /* Headings are Fraunces, body text is Arial Rounded, and the two
    are not fallbacks for each other: headings fall back through
    Georgia to serif, body through the system sans. Pico sets its own
    sans font on every heading, which beats inheritance from body, so
    headings need their own rule. */
 h1, h2, h3, h4, h5, h6 { font-family: "Fraunces", Georgia, "Times New Roman", serif; }
-
-.wrap { max-width: 1020px; margin: 0 auto; padding: 0 var(--s2); }
 main { padding: var(--s3) 0 var(--s4); }
-
 /* ---------- App shell: sidebar + single-column main content ----------
-   The page is a WhatGift-style layout. On wide screens a narrow
-   sidebar on the left holds the election hub and the numbered step
-   list, and the main content on the right holds steps 1 to 8 stacked
-   in order in one column, so step 5 can never sit next to step 1.
-   Below 1200px the sidebar becomes a slide-in drawer opened from
-   the sticky top bar, and the step list stays a vertical column. */
+   On wide screens a narrow sidebar sits on the left and the main
+   content on the right. Below 1200px the sidebar becomes a slide-in
+   drawer opened from the sticky top bar. */
 .app-shell { max-width: 1020px; margin: 0 auto; padding: var(--s3) var(--s2) var(--s4); }
 .sidebar { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; margin-bottom: var(--s3); }
-.step-content { min-width: 0; display: flex; flex-direction: column; }
-/* ---------- Progress: bar plus Step X of 7, and the seven step names
-   on desktop. The fill is the share of steps done; the label is the
-   first step that is neither locked nor done. ---------- */
-.progress-wrap { display: flex; flex-direction: column; gap: 8px; margin-bottom: var(--s3); }
-.progress-label { margin: 0; font-size: 0.95rem; }
-.progress-label strong { font-weight: 800; }
-.progress-step-name { color: var(--muted); }
-.progress-bar { height: 6px; border-radius: 999px; background: var(--cream-dark); border: 1px solid var(--line-soft); overflow: hidden; }
-.progress-fill { height: 100%; width: 0%; background: var(--green); border-radius: 999px; transition: width 0.4s ease; }
-.progress-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
-.progress-steps li { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 700; }
-.progress-dot {
-  flex: 0 0 auto;
-  width: 28px; height: 28px; border-radius: 50%;
-  border: 2px solid var(--line-soft); background: transparent;
-  display: inline-flex; align-items: center; justify-content: center;
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-size: 0.9rem; color: var(--muted);
-}
-.progress-steps li.is-done .progress-dot,
-.progress-steps li.is-current .progress-dot { background: var(--green); border-color: var(--green); color: #fff; }
-.progress-steps li.is-upcoming .progress-name { color: var(--muted); }
-/* White on the lighter dark-mode green is unreadable, so done and
-   current dots get dark text in dark mode. */
-:root[data-theme="dark"] .progress-steps li.is-done .progress-dot,
-:root[data-theme="dark"] .progress-steps li.is-current .progress-dot { color: #1c1c1c; }
-@media (max-width: 1199px) { .progress-steps { display: none; } }
-.step-content .card { margin: 0 0 var(--s3); }
-.step-content .card:last-child { margin-bottom: 0; }
-section.card { scroll-margin-top: 16px; }
 html { scroll-behavior: smooth; }
-
 /* Sidebar headings are plain bold text, not the sky-blue pill h2s
    used on the step cards. */
 .sidebar-title {
@@ -185,189 +140,18 @@ html { scroll-behavior: smooth; }
   border-radius: 0;
   margin: 0;
 }
-
-/* ---------- Sidebar intro: island line and voting explainer ----------
-   These used to live in the header, where the page's side padding
-   left them almost flush with the screen edges. At the top of the
-   sidebar they sit inside the sidebar's own padding, grouped with
-   an 8px gap between them and the sidebar's usual 16px gap below. */
-.sidebar-intro { display: flex; flex-direction: column; gap: 8px; }
-/* In the narrow sidebar the island line wraps to two lines instead
-   of cutting off with an ellipsis. */
-.sidebar-intro .island-line { white-space: normal; }
-
 /* ---------- Sidebar save / load ----------
    Save and Load sit at the very top of the sidebar so they are
-   always in reach, instead of only living in step 8 at the bottom,
-   which is greyed out until a count exists. */
+   always in reach. */
 .sidebar-save { display: flex; gap: 8px; }
 .sidebar-save .btn { flex: 1 1 0; min-width: 0; }
-
 /* ---------- Sidebar: island management and appearance ----------
-   Load demo island and Reset everything live in the Elections hub,
-   under New election, so step 1 stays about the island itself.
    Appearance sits at the bottom of the sidebar. */
-.hub .btn { width: 100%; }
 .sidebar-appearance { margin-top: var(--s3); }
 .sidebar-appearance .field-hint { margin-top: 8px; }
-.sidebar-appearance .theme-radios { display: flex; flex-wrap: wrap; gap: 8px; }
-
-/* ---------- Election hub ----------
-   Lists every election in the hub. The active election is highlighted;
-   each row shows its name, how far along it is, and its actions. */
-.hub, .step-nav {
-  background: var(--card);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-card);
-  padding: var(--s2);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
+/* ---------- Elections list on the main page ---------- */
 .election-list { display: flex; flex-direction: column; gap: 8px; }
-/* Each row stacks: the election name and status get the full inner
-   width on their own line, and the three action buttons share a row
-   underneath. Side by side, the buttons squeezed the name into a
-   ~60px strip and overflow-wrap: anywhere broke it mid-word. */
-.election-row {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-item);
-  background: var(--card);
-}
-.election-row.is-active { border-color: var(--sky-dark); background: var(--sky-pale); }
-.election-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; overflow-wrap: normal; word-break: normal; }
-.election-info strong { overflow-wrap: break-word; }
-.election-info span { font-size: 0.85rem; color: var(--muted); }
-.election-actions { display: flex; gap: 4px; }
-.election-actions .btn-small { flex: 1 1 0; min-width: 0; }
-
-/* ---------- Step list ----------
-   The eight steps in order. The item for the step the user should do
-   next is highlighted; finished steps get a green number; steps whose
-   prerequisites are not met yet are faded. */
-.step-nav-status { margin: 0; font-size: 0.85rem; color: var(--muted); }
-.step-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
-.step-list li { margin: 0; padding: 0; }
-.step-list a {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px;
-  border-radius: var(--radius-item);
-  text-decoration: none;
-  color: var(--ink);
-  font-weight: 700;
-  border: 2px solid transparent;
-}
-.step-list a:hover { background: var(--cream-dark); }
-.step-num {
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--sky-light);
-  border: 2px solid var(--line-soft);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.9rem;
-}
-/* The name wraps only at word boundaries: the number pill and the
-   state label are flex: 0 0 auto, so they can never squeeze the name
-   into a mid-word break. */
-.step-name { flex: 1 1 auto; min-width: 0; overflow-wrap: normal; word-break: normal; white-space: nowrap; }
-.step-count {
-  flex: 0 0 auto;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--muted);
-  background: var(--cream-dark);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-.step-state { flex: 0 0 auto; font-size: 0.7rem; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0; }
-.step-list li.is-current a { background: var(--sky-pale); border-color: var(--sky-dark); }
-.step-list li.is-done .step-num { background: var(--green); color: #fff; border-color: var(--green); }
-.step-list li.is-done .step-state { color: var(--green); }
-.step-list li.is-locked { opacity: 0.55; }
-.step-nav-hint { margin: 0; font-size: 0.85rem; color: var(--muted); }
-
-/* ---------- Locked steps ----------
-   A locked card is greyed out and carries a short note saying what
-   to do first. This is guidance only: the controls inside still work,
-   because the app already handles half-finished states gracefully. */
-.card.step-locked { opacity: 0.55; --card-opacity: 0.55; }
-#step-1, #step-2, #step-3, #step-4, #step-5, #step-6, #step-7 {
-  animation: card-in 500ms ease-out backwards;
-}
-#step-2 { animation-delay: 100ms; }
-#step-3 { animation-delay: 200ms; }
-#step-4 { animation-delay: 300ms; }
-#step-5 { animation-delay: 400ms; }
-#step-6 { animation-delay: 500ms; }
-#step-7 { animation-delay: 600ms; }
-@keyframes card-in {
-  from { opacity: 0; transform: translateY(24px); }
-  to { opacity: var(--card-opacity, 1); transform: translateY(0); }
-}
-.card.step-locked h2 { filter: grayscale(0.6); }
-.lock-note {
-  margin: 0;
-  padding: 10px 14px;
-  background: var(--cream-dark);
-  border: 1px dashed var(--line-input);
-  border-radius: 14px;
-  font-weight: 700;
-}
-
-/* ---------- Results page ----------
-   A dedicated results view, styled like a real results page: election
-   name and Results banner, an Elected winner banner, a first
-   preference table with party colour bars and swing, a proportional
-   two-candidate-preferred bar, and the round-by-round distribution. */
-.results-page .results-kicker {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 800;
-  color: var(--muted);
-  font-size: 0.8rem;
-  margin: 0;
-}
-.results-page .results-title {
-  background: none;
-  border: none;
-  padding: 0;
-  font-size: 1.6rem;
-  border-radius: 0;
-  margin: 0;
-}
-.elected-tag {
-  display: inline-block;
-  background: var(--green);
-  color: #fff;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-size: 0.8rem;
-  padding: 4px 12px;
-  border-radius: 999px;
-  margin: 0;
-}
-.party-bar {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 3px;
-  margin-right: 6px;
-  vertical-align: baseline;
-}
-.swing-up { color: var(--green); font-weight: 800; }
-.swing-down { color: var(--red); font-weight: 800; }
+/* ---------- Two-candidate-preferred bar on the results page ---------- */
 .tcp-bar {
   display: flex;
   height: 28px;
@@ -377,12 +161,7 @@ html { scroll-behavior: smooth; }
   margin: var(--s1) 0;
 }
 .tcp-seg { height: 100%; }
-.results-page h3 { font-size: 1.1rem; margin: var(--s2) 0 0; }
-.results-page .winner-banner { margin-top: var(--s1); }
-
 @media (min-width: 1200px) {
-  html { font-size: 15px; }
-  .wrap { max-width: 1320px; }
   .app-shell {
     max-width: 1320px;
     display: grid;
@@ -394,27 +173,20 @@ html { scroll-behavior: smooth; }
     position: sticky;
     top: 16px;
     margin-bottom: 0;
-    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  /* The main column is about 940px wide, so the four preference
-     selects in one row are about 210px each, room for "Choose" and
-     full names, and islander cards get three across with room for
-     the personality pill. */
-  .step-content .share-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
-
 /* ---------- Mobile top bar and navigation drawer ----------
    Below 1200px the sidebar stops being a strip above the steps and
    becomes a slide-in drawer, opened from a slim sticky top bar with
    a hamburger button. On wide screens the top bar and backdrop are
    hidden and the sidebar is the normal sticky column on the left. */
 .mobile-topbar, .nav-backdrop, .drawer-header { display: none; }
-
 @media (max-width: 1199px) {
   /* The menu stays on the left while the title remains centred in the viewport. */
-  body { padding-top: 64px; }
+  body { padding-top: calc(64px + env(safe-area-inset-top)); }
   .mobile-topbar {
     display: grid;
     grid-template-columns: 44px minmax(0, 1fr) 44px;
@@ -425,8 +197,8 @@ html { scroll-behavior: smooth; }
     left: 0;
     right: 0;
     z-index: 70;
-    height: 64px;
-    padding: 0 16px;
+    height: calc(64px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 16px 0;
     background: color-mix(in srgb, var(--card) 88%, transparent);
     border-bottom: 1px solid var(--line-soft);
     box-shadow: 0 4px 18px rgba(0, 0, 0, 0.1);
@@ -449,14 +221,16 @@ html { scroll-behavior: smooth; }
     flex: 0 0 auto;
     transition: background-color 150ms ease, transform 150ms ease;
   }
-  .menu-toggle:hover { background: var(--cream-deep); }
+  @media (hover: hover) and (pointer: fine) {
+    .menu-toggle:hover { background: var(--cream-deep); }
+  }
   .menu-toggle:active { transform: scale(0.96); }
   .mobile-topbar-title {
     font-family: "Fraunces", Georgia, "Times New Roman", serif;
     font-weight: 800;
     font-size: clamp(0.95rem, 4vw, 1.2rem);
     letter-spacing: -0.02em;
-    color: var(--green);
+    color: var(--green-ink);
     text-align: center;
     white-space: nowrap;
     overflow: hidden;
@@ -472,9 +246,7 @@ html { scroll-behavior: smooth; }
   }
   .nav-backdrop[hidden] { display: none; }
   /* The sidebar becomes an off-canvas drawer: full height, scrolls
-     on its own, slides in from the left when body has .nav-open.
-     The step list stays in its normal vertical column, so no step
-     is ever cut off mid-label in a sideways-scrolling row. */
+     on its own, slides in from the left when body has .nav-open. */
   .sidebar {
     position: fixed;
     top: 0;
@@ -483,8 +255,9 @@ html { scroll-behavior: smooth; }
     z-index: 90;
     width: min(336px, 88vw);
     margin-bottom: 0;
-    padding: var(--s2);
+    padding: var(--s2) var(--s2) calc(var(--s2) + env(safe-area-inset-bottom));
     overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--cream);
     box-shadow: 4px 0 24px rgba(90, 70, 20, 0.25);
     transform: translateX(-105%);
@@ -518,15 +291,16 @@ html { scroll-behavior: smooth; }
      28px it reads 19px across in the 44px button, matching the
      hamburger's presence in the top bar. */
   .drawer-close .icon { width: 28px; height: 28px; }
-  /* Anchor jumps clear the sticky top bar instead of hiding the
-     card heading underneath it. */
-  section.card { scroll-margin-top: 72px; }
 }
-
-/* ---------- Skip link + visually-hidden text ----------
+/* ---------- Reduced transparency ----------
+   The top bar blurs what scrolls under it; with reduced transparency
+   it goes solid so the text stays readable. */
+@media (prefers-reduced-transparency: reduce) {
+  .mobile-topbar { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+/* ---------- Skip link ----------
    The skip link is the first thing in the body and only appears
-   when focused; visually-hidden text stays available to screen
-   readers (unlike hidden, which also removes keyboard focus). */
+   when focused. */
 .skip-link {
   position: absolute;
   left: 12px;
@@ -542,88 +316,7 @@ html { scroll-behavior: smooth; }
   transition: top 0.15s ease;
 }
 .skip-link:focus { top: 12px; }
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-/* ---------- In-page dialog ----------
-   Centred modal over a dark backdrop. Sits above the drawer (90)
-   and the top bar (70). */
-.dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 120;
-  background: rgba(28, 28, 28, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-}
-.dialog-backdrop[hidden] { display: none; }
-.dialog {
-  background: var(--card);
-  color: var(--ink);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-item);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
-  padding: var(--s3);
-  width: min(440px, 100%);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
-.dialog h2 { margin: 0; font-size: 1.25rem; }
-.dialog p { margin: 0; }
-.dialog-input-wrap { display: flex; flex-direction: column; gap: 4px; }
-.dialog-input-wrap[hidden] { display: none; }
-.dialog-actions { display: flex; gap: var(--s1); justify-content: flex-end; flex-wrap: wrap; }
-body.dialog-open { overflow: hidden; }
-
-/* ---------- Header: compact, text left, small Mii right ---------- */
-.site-header {
-  background: linear-gradient(180deg, var(--cream-dark), var(--cream-deep));
-  padding: 20px 0 16px;
-  border-bottom: 2px solid var(--line-soft);
-}
-.app-shell > *, .header-grid > * { min-width: 0; }
-.header-grid {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--s2);
-  align-items: center;
-}
-.header-text { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-.site-header h1 {
-  margin: 0;
-  font-size: clamp(1.5rem, 3.2vw, 2rem);
-  line-height: 1.1;
-  letter-spacing: -0.01em;
-}
-.lede { margin: 0; font-size: 1rem; max-width: 640px; }
-.site-logo { width: min(360px, 100%); height: auto; display: block; }
-.island-line {
-  margin: 0;
-  min-width: 0;
-  background: var(--card);
-  border: 2px solid var(--line-soft);
-  border-radius: var(--radius-pill);
-  padding: 6px 12px;
-  font-size: 0.9rem;
-  white-space: nowrap;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  box-shadow: 0 2px 10px rgba(90, 70, 20, 0.10);
-}
-
+.app-shell > * { min-width: 0; }
 /* ---------- Reduced motion ----------
    Smooth scrolling, the drawer slide and button hover lifts all
    stop for people who ask for reduced motion. */
@@ -634,23 +327,6 @@ body.dialog-open { overflow: hidden; }
   .btn:active { transform: none; }
   .credit-link:hover { transform: none; }
 }
-
-/* ---------- Cards: one padding, one uniform gap, no nested boxes ---------- */
-.card {
-  --card-opacity: 1;
-  background: var(--card);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-card);
-  padding: var(--pad-card);
-  margin: 0 0 var(--s3);
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
-.card > * { margin: 0; }
-.card p { max-width: 72ch; }
-
 /* Section headings: sky-blue pills, aligned to the card's left edge */
 h2 {
   align-self: flex-start;
@@ -665,27 +341,14 @@ h2 {
 }
 h3 { margin: 0; font-size: 1.15rem; }
 h4 { margin: 0; }
-
-/* Sub-section: a plain block with a subheading, not a box inside a box.
-   No background panel, so a taller right column cannot leave a blank
-   band under the left one. */
-.subsection {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-  border-top: 1px solid var(--line-soft);
-  padding-top: var(--s2);
-}
-.subsection h3 { font-size: 1.05rem; }
-
 /* ---------- Fields: one label style, one 48px control height ---------- */
 .field { display: flex; flex-direction: column; gap: var(--s1); }
-.field-label, label {
+label {
   display: block;
   font-weight: 700;
   margin: 0;
 }
-.field-hint, .hint {
+.field-hint {
   margin: 0;
   color: var(--muted);
   font-size: 0.95rem;
@@ -708,9 +371,7 @@ textarea { height: auto; min-height: 180px; padding: 12px 14px; resize: vertical
    The outline is removed only because the ring replaces it, and only
    on :focus-visible, so a mouse click does not show the ring as noise.
    Links and summaries keep the plain outline. */
-input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus-visible,
-select:focus-visible,
-textarea:focus-visible {
+input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]):focus-visible, select:focus-visible, textarea:focus-visible {
   outline: none;
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--focus-ring);
@@ -720,18 +381,14 @@ a:focus-visible, summary:focus-visible {
   outline: 4px solid var(--focus);
   outline-offset: 2px;
 }
-.radio-pill:focus-within, .colour-field:focus-within {
+.colour-field:focus-within {
   outline: none;
   border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 /* The label of the field being edited turns green, so the whole
    field group reads as focused, not just the control. */
-.field:focus-within > label,
-.setting:focus-within > label,
-.setting:focus-within > .field-label,
-.form-grid > div:focus-within > label,
-.dialog-input-wrap:focus-within > label { color: var(--focus); }
+.field:focus-within > label { color: var(--focus); }
 /* Party colour is a normal-looking field with a small colour chip
    and the hex value inside it. The native colour input's swatch
    fills the whole field edge to edge and reads as a big flat slab,
@@ -765,47 +422,7 @@ a:focus-visible, summary:focus-visible {
 .colour-field .colour-swatch::-moz-color-swatch { border: none; border-radius: 8px; }
 .colour-value { font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
 input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark); }
-.required { color: var(--red); font-weight: 800; }
-
-/* ---------- Pico CSS grid system, with a local fallback ----------
-   Layout uses Pico's .grid class (equal columns, one gap). The same
-   .grid and .cols-2/.cols-3/.cols-4 utilities are declared here too,
-   so if the Pico CDN is unavailable the layout is identical offline.
-   Grid items stretch to equal height in each row by default. */
-.grid { display: grid; gap: var(--s2); }
-.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-
-/* Two equal-height setting columns: label, 48px control, hint, all top aligned */
-.settings-grid {
-  gap: var(--s2);
-  align-items: start;
-}
-.setting { display: flex; flex-direction: column; gap: var(--s1); }
-.setting .field-hint { min-height: 2.9em; }
-
-/* Radio pills: 48px, vertically centred */
-.candidate-count-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-height: var(--input-h); }
-.radio-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s1);
-  height: var(--input-h);
-  background: var(--card);
-  border: 2px solid var(--line-soft);
-  border-radius: var(--radius-pill);
-  padding: 0 16px;
-  margin: 0;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15);
-}
-.radio-pill input[type="radio"] { width: 18px; height: 18px; margin: 0; flex: 0 0 auto; }
-
-/* Button rows: one gap, one alignment */
-.button-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.actions-end { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; align-items: center; }
+/* ---------- Buttons ---------- */
 .btn {
   appearance: none;
   margin: 0;
@@ -827,7 +444,9 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   box-shadow: 0 3px 12px rgba(90, 70, 20, 0.12);
   transition: transform 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, opacity 150ms ease-out;
 }
-.btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(90, 70, 20, 0.16); }
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(90, 70, 20, 0.16); }
+}
 .btn:active { transform: translateY(1px) scale(0.98); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 .btn:disabled { opacity: 0.55; pointer-events: none; }
 .btn:focus-visible {
@@ -836,98 +455,19 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   box-shadow: 0 0 0 3px var(--focus-ring), 0 3px 12px rgba(90, 70, 20, 0.12);
 }
 .btn-secondary { background: transparent; border-color: var(--line-input); }
-.btn-secondary:hover { background: var(--sky-light); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-secondary:hover { background: var(--sky-light); }
+}
 .btn-primary { background: #129d00; color: #1c1c1c; border-color: #0b6e00; }
-.btn-primary:hover { background: #1ab500; }
-.btn-big { font-size: 1.25rem; padding: 0 32px; height: 60px; border-radius: var(--radius-pill); }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover { background: #1ab500; }
+}
 .btn-danger { background: var(--card); color: var(--red); }
-.btn-danger:hover { background: #fdecea; }
-.btn-small { height: 44px; padding: 0 14px; font-size: 0.95rem; }
-.file-label { cursor: pointer; }
-
-/* Share actions: each action is a cell with its button and its hint below it */
-.share-grid { gap: var(--s2); }
-.share-cell { display: flex; flex-direction: column; gap: var(--s1); }
-.share-cell { align-items: stretch; }
-.share-cell .btn { width: 100%; height: 100%; min-height: 48px; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
-
-.notice {
-  border: 1px solid var(--line-soft);
-  background: var(--cream-dark);
-  border-radius: 14px;
-  padding: 12px 14px;
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover { background: #fdecea; }
 }
-.notice p { margin: 0 0 var(--s1); }
-.notice p:last-child { margin-bottom: 0; }
-.notice-info { border-color: var(--sky-dark); background: var(--sky-pale); }
-.notice-danger { border-color: var(--red); background: #fdecea; }
-
-/* ---------- Info tooltips: grouped, one consistent place per section ---------- */
-.info-stack { display: flex; flex-direction: column; gap: var(--s1); }
-.info { margin: 0; display: flex; flex-direction: column; }
-.info summary {
-  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
-  list-style: none; cursor: pointer;
-  background: var(--cream-dark); border: 2px solid var(--line-soft); border-radius: var(--radius-pill);
-  padding: 0 14px; height: var(--input-h); font-weight: 700; font-size: 0.95rem;
-}
-.info summary::-webkit-details-marker { display: none; }
-.info summary::marker { display: none; }
-/* Pico adds a chevron to every summary; it floats to the far right of
-   the pill and makes the row look unbalanced, so it is off here. */
-.info summary::after { display: none; }
-.info summary:hover { background: var(--cream-dark); }
-.info[open] summary { background: var(--cream-dark); }
-.info p { margin: var(--s1) 4px 2px; color: var(--muted); }
-.info h3, .info h4 { margin: var(--s2) 4px var(--s1); }
-
-/* ---------- Lists and grids: one gap, aligned cards ---------- */
-.form-grid {
-  gap: var(--s2);
-  align-items: start;
-}
-.form-grid .form-actions { grid-column: 1 / -1; display: flex; }
-.form-grid .form-actions .btn { width: 100%; }
-
-.islander-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--s2);
-  align-items: start;
-}
-.islander-item {
-  border: 1px solid var(--line-soft);
-  border-radius: 18px;
-  padding: var(--s2);
-  background: var(--card);
-  box-shadow: 0 4px 14px rgba(90, 70, 20, 0.10);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-}
-.islander-head { display: flex; gap: var(--s2); align-items: center; min-width: 0; }
-.islander-item .meta { min-width: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
-.islander-item .meta > * { margin: 0; }
-.islander-personality { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.islander-item .hint { margin: 0; }
-.islander-item .actions { display: flex; gap: var(--s1); flex-wrap: wrap; }
-
-.candidate-picker { gap: var(--s2); }
-.candidate-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s1);
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-item);
-  padding: var(--s2);
-  background: var(--card);
-}
-.candidate-row label { margin: 0; }
-.candidate-row select { width: 100%; }
-
-.preset-grid { gap: 12px; }
-.party-grid { gap: var(--s2); }
-.preset, .party-card {
+/* ---------- Party cards ---------- */
+.party-card {
   border: 1px solid var(--line-soft);
   border-radius: 18px;
   padding: var(--s2);
@@ -938,120 +478,16 @@ input[type="radio"] { width: auto; height: auto; accent-color: var(--orange-dark
   gap: var(--s1);
   position: relative;
 }
-/* ---------- New candidate presets: the game's own colours ----------
-   Sampled from Sean's photo of the Switch "Resident personalities"
-   screen. Each preset card takes its type's colour on the top border
-   and on its slider squares, and its family tag takes the family
-   panel colour with white text, the way the game shows them. */
-.preset-leader { border-top: 10px solid #007de2; }
-.preset-charmer { border-top: 10px solid #f09cb2; }
-.preset-carer { border-top: 10px solid #f6c600; }
-.preset-thinker { border-top: 10px solid #01a43f; }
-.preset .tag-confident { background: #386ec4; color: #fff; border-color: #2a55a0; }
-.preset .tag-energetic { background: #dc3718; color: #fff; border-color: #a92a12; }
-.preset .tag-easygoing { background: #de8201; color: #1c1c1c; border-color: #b06a00; }
-.preset .tag-reserved { background: #00925b; color: #1c1c1c; border-color: #007244; }
-.preset-leader .sq.on, .preset-leader .sq.on:nth-child(n+5) { background: #007de2; }
-.preset-charmer .sq.on, .preset-charmer .sq.on:nth-child(n+5) { background: #f09cb2; }
-.preset-carer .sq.on, .preset-carer .sq.on:nth-child(n+5) { background: #f6c600; }
-.preset-thinker .sq.on, .preset-thinker .sq.on:nth-child(n+5) { background: #01a43f; }
-
-.preset > *, .party-card > * { margin: 0; }
+.party-card > * { margin: 0; }
 .party-card { border-top: 10px solid var(--sky); }
 .party-card label { margin-top: var(--s1); }
 .party-swatch { width: 22px; height: 22px; border-radius: 50%; display: inline-block; vertical-align: middle; border: 2px solid var(--ink); }
-
-.voter-list { gap: var(--s2); grid-template-columns: 1fr; }
-.voter-item {
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-item);
-  padding: var(--s2);
-  background: var(--card);
-  box-shadow: 0 3px 12px rgba(90, 70, 20, 0.08);
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
-.voter-head { display: flex; gap: var(--s2); align-items: center; }
-.voter-head .meta { min-width: 0; display: flex; flex-direction: column; gap: var(--s1); align-items: flex-start; }
-.voter-head .meta > * { margin: 0; }
-.pref-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--s1);
-}
-.pref-grid .pref-field { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.pref-grid label { font-size: 0.85rem; white-space: nowrap; }
-.pref-grid select { width: 100%; padding: 0 34px 0 12px; }
-
-/* Personality tag pills: sized to their text, never clipped.
-   No white-space: nowrap here: a nowrap pill wider than its column
-   overflows and gets cut off at the card edge. Pills wrap only as a
-   last resort on very narrow screens. */
-.tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 0.8rem;
-  color: #1c1c1c;
-  background: #bfe6f7;
-  border: 2px solid var(--line-soft);
-  border-radius: var(--radius-pill);
-  padding: 2px 9px;
-  font-weight: 800;
-}
-.tag-demo { background: #ffe9a8; }
-.tag-easygoing { background: #fff3c4; }
-.tag-energetic { background: #ffe0b3; }
-.tag-confident { background: #e6f5fc; }
-.tag-reserved { background: #ede9fe; }
-
-/* ---------- Count results ---------- */
-#countResults { display: flex; flex-direction: column; gap: var(--s2); }
-#countResults > * { margin: 0; }
-#countResults h3 { font-size: 1.1rem; }
-.table-scroll { overflow-x: auto; }
+/* ---------- Tables ---------- */
 table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
 th, td { text-align: left; padding: var(--s1); border-bottom: 2px solid var(--line-soft); }
 th { background: var(--sky-light); border: 2px solid var(--line-soft); }
 td.num, th.num { text-align: right; }
-tr.winner td { font-weight: 800; background: var(--cream-dark); }
-
-.bar-row { display: grid; grid-template-columns: 150px 1fr 84px; gap: 10px; align-items: center; }
-.bar-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar-track { background: #f0e8d0; border: 2px solid var(--line-soft); border-radius: var(--radius-pill); overflow: hidden; height: 22px; }
-.bar-fill { height: 100%; border-radius: var(--radius-pill); background: var(--sky); min-width: 2%; }
-
-.tie-actions { display: flex; flex-wrap: wrap; gap: var(--s1); margin-top: var(--s1); }
-#tieBreaker p { margin: 0 0 var(--s1); }
-#tieBreaker p:last-child { margin-bottom: 0; }
-
-.winner-banner {
-  display: grid;
-  grid-template-columns: auto auto 1fr;
-  gap: var(--s2);
-  align-items: center;
-  background: var(--winner-bg, var(--cream-dark));
-  color: var(--winner-ink, var(--ink));
-  border: 1px solid var(--winner-bg, var(--line-soft));
-  border-radius: 18px;
-  padding: var(--s2);
-}
-.winner-banner .elected-tag { background: var(--winner-tag-bg, rgba(0,0,0,0.22)); color: var(--winner-ink, #fff); }
-:root[data-theme="dark"] .winner-banner .elected-tag { color: var(--winner-ink, #fff); }
-.winner-banner .share-link { color: inherit; }
-.winner-banner h3, .winner-banner p { color: var(--winner-ink, var(--ink)); }
-.winner-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; align-items: flex-start; }
-.winner-text h3 { font-size: 1.4rem; }
-.winner-title-line { font-size: 1.2rem; font-weight: 800; }
-
-/* ---------- Footer: compact, one small stack, no big pills ---------- */
-.site-footer { border-top: 2px solid var(--line-soft); padding: 16px 0 20px; color: var(--muted); background: var(--cream-dark); font-size: 0.85rem; }
-.footer-stack { display: flex; flex-direction: column; gap: 8px; align-items: center; text-align: center; }
-.footer-stack p { margin: 0; max-width: 72ch; }
-.credits { display: flex; flex-direction: column; gap: 6px; align-items: center; }
-.credits-title { margin: 0; font-size: 1rem; font-weight: 800; color: var(--ink); }
-.credits-links { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; width: 100%; }
+/* ---------- Credit links ---------- */
 .credit-link { min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -1068,87 +504,23 @@ tr.winner td { font-weight: 800; background: var(--cream-dark); }
   box-shadow: 0 2px 8px rgba(90, 70, 20, 0.10);
 }
 .credit-link .icon { width: 18px; height: 18px; }
-.credit-link:hover { transform: translateY(-1px); background: var(--sky-light); }
-.credit-link:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
-.muse-note { font-weight: 700; color: var(--ink); }
-
-/* ---------- Game-style slider rows (like the personality screen) ---------- */
-.sliders { display: grid; gap: var(--s1); }
-.slider-row { display: flex; align-items: center; gap: var(--s1); background: #fffbe8; border-radius: var(--radius-pill); padding: 6px 10px; }
-.slider-label { flex: 0 0 74px; font-size: 0.85rem; font-weight: 800; }
-.slider-squares { display: flex; gap: 4px; flex: 1; }
-.sq { width: 18px; height: 18px; border-radius: 5px; background: #f6e8c8; border: 1px solid #e0d0a0; }
-.sq.on { background: #7ec850; }
-.sq.on:nth-child(n+5) { background: #f5a623; }
-.sq.tick { outline: 3px solid #ff5a1f; outline-offset: 1px; }
-.slider-num { font-weight: 800; font-size: 0.9rem; min-width: 14px; text-align: right; }
-
-/* ---------- Small friendly Mii character in the header ---------- */
-.mii-hero { display: flex; align-items: center; gap: 10px; }
-.mii-hero svg { width: 72px; height: auto; flex: 0 0 auto; }
-.mii-bubble {
-  background: var(--card); border: 2px solid var(--line-soft); border-radius: 14px;
-  padding: 6px 10px; font-weight: 800; font-size: 0.9rem; margin: 0;
-  box-shadow: 0 3px 10px rgba(90, 70, 20, 0.12); white-space: nowrap;
+@media (hover: hover) and (pointer: fine) {
+  .credit-link:hover { transform: translateY(-1px); background: var(--sky-light); }
 }
-
+.credit-link:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25); }
 /* ---------- Icons: one matching set, 24px, stroke-width 2 ---------- */
 .icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; }
 .icon-small { width: 18px; height: 18px; vertical-align: -3px; }
 h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
-.tag .icon { margin-right: 2px; }
-
-/* ---------- Big hand-coded SVG graphics (no photos, no AI images) ---------- */
-.mii-svg { flex: 0 0 auto; display: block; }
-.mii-svg-large { width: 88px; height: 88px; }
-.mii-svg-small { width: 56px; height: 56px; }
-.winner-banner .mii-svg-large { width: 110px; height: 110px; }
-.trophy-svg { width: 180px; height: 144px; flex: 0 0 auto; }
-
-/* ---------- TomodachiShare links and photos ---------- */
-.share-link { display: inline-flex; align-items: center; gap: 4px; font-size: 0.9rem; font-weight: 700; color: var(--sky-dark); }
-.mii-photo { display: inline-block; flex: 0 0 auto; }
-.mii-img { object-fit: cover; border-radius: 16px; border: 2px solid var(--line-soft); background: var(--card); }
-.mii-img-large { width: 88px; height: 88px; }
-.mii-img-small { width: 56px; height: 56px; }
-
-/* Candidate intro line with the presets tooltip beside it */
-.candidate-intro-line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.candidate-intro-line > span { flex: 1 1 320px; }
-.info-inline { margin: 0; }
-.info-inline[open] { flex: 1 1 100%; }
-.info-inline h3 { margin: var(--s2) 0 4px; }
-.info-inline h4 { margin: var(--s2) 0 4px; }
-
 /* ---------- Responsive: single column, compact controls ---------- */
-@media (max-width: 900px) {
-  .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .voter-list { grid-template-columns: 1fr; }
-  .share-grid { grid-template-columns: 1fr; }
-}
 @media (max-width: 768px) {
   body { font-size: 1.02rem; }
-  .wrap { padding: 0 12px; }
   /* The shell's 16px side padding stacks with the pages' 8px, so on
      phones the cards sat 24px from the screen edge. Dropping the
      shell's side padding at phone widths leaves the 8px page inset,
      which is the clearance the display's rounded corners need. */
   .app-shell { padding-left: 0; padding-right: 0; }
-  .site-header { padding: 12px 0 12px; }
-  .site-header h1 { font-size: 1.5rem; }
-  .site-logo { width: min(280px, 100%); }
-  .header-grid { grid-template-columns: 1fr; gap: var(--s2); }
-  .mii-hero { justify-content: center; }
-  .mii-hero svg { width: 56px; }
-  .lede { font-size: 1rem; }
-  .card { padding: var(--s2); margin-bottom: var(--s2); }
   h2 { font-size: 1.2rem; }
-  .form-grid { grid-template-columns: 1fr; }
-  .settings-grid { grid-template-columns: 1fr; }
-  .button-row { flex-direction: column; align-items: stretch; }
-  .button-row .btn, .button-row .file-label { width: 100%; }
-  .actions-end { justify-content: stretch; }
-  .actions-end .btn { width: 100%; }
   .btn { height: 52px; font-size: 1.05rem; }
   /* Icons are 24px boxes everywhere, but the glyphs inside only fill
      about two-thirds of the box, and mobile text is bigger than
@@ -1160,67 +532,16 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
   .icon { width: 28px; height: 28px; }
   .icon-small { width: 20px; height: 20px; }
   .menu-toggle .icon { width: 30px; height: 30px; }
-  .sort-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.sort-row label { margin-bottom: 0; }
-.sort-row select { width: auto; min-width: 180px; margin-bottom: 0; }
-
-.islander-list, .preset-grid, .party-grid, .voter-list, .candidate-picker { grid-template-columns: 1fr; }
-  .pref-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .bar-row { grid-template-columns: 96px 1fr 52px; font-size: 0.9rem; }
-  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .trophy-svg { width: 150px; height: 120px; }
-  .winner-banner { grid-template-columns: 1fr; justify-items: center; text-align: center; }
-  .winner-banner h3 { font-size: 1.25rem; }
-  .radio-pill { height: 44px; }
-  .credits-links { flex-direction: column; align-items: stretch; }
   .credit-link { width: 100%; height: 44px; justify-content: center; font-size: 1rem; }
-  .credits-title { font-size: 1rem; }
   textarea { font-size: 1rem; }
 }
 @media (max-width: 480px) {
-  .island-name-input { height: 44px; padding: 0 12px; font-size: 1rem; }
-  .candidate-row select { height: 44px; padding: 0 10px; font-size: 16px; }
   body { font-size: 1rem; line-height: 1.5; }
-  .wrap { padding: 0 10px; }
-  .site-header h1 { font-size: 1.35rem; }
-  .card { padding: 16px; border-radius: 16px; }
   h2 { font-size: 1.1rem; padding: 8px 12px; }
-  .island-line { display: block; border-radius: 16px; }
-  .pref-grid { grid-template-columns: 1fr; }
-  .bar-row { grid-template-columns: 1fr; gap: 4px; }
-  .bar-row span:last-child { text-align: left; }
-  .mii-svg-large { width: 76px; height: 76px; }
-  .mii-svg-small { width: 48px; height: 48px; }
   input, select, textarea { font-size: 16px; }
   .btn { font-size: 1rem; }
 }
-
-/* ---------- Slogan and pledge tooltips (party editor) ---------- */
-.field-label-row { display: flex; align-items: center; gap: 8px; position: relative; }
-.field-label-row label { margin: 0; }
-.tip-btn {
-  flex: 0 0 auto; margin: 0; width: 24px; height: 24px; border-radius: 50%;
-  border: 2px solid var(--line-soft); background: var(--cream-dark);
-  color: var(--ink); font-weight: 800; font-size: 0.85rem; line-height: 1;
-  cursor: pointer; padding: 0;
-}
-.tip-btn[aria-expanded="true"] { background: var(--sky-light); border-color: var(--sky-dark); }
-.tip-bubble {
-  position: absolute; top: calc(100% + 6px); left: 0; z-index: 5;
-  width: min(340px, 100%);
-  background: var(--card); border: 2px solid var(--line-soft); border-radius: 14px;
-  padding: var(--s1) var(--s2); box-shadow: 0 8px 24px rgba(90, 70, 20, 0.20);
-}
-.tip-bubble p { margin: 0 0 6px; font-size: 0.9rem; }
-.tip-bubble p:last-child { margin-bottom: 0; }
-.tip-preview { color: var(--muted); }
-
 /* ---------- Count progress (round-by-round reveal) ---------- */
 .count-progress { border: 1px solid var(--line-soft); border-radius: 14px; padding: var(--s1) var(--s2); background: var(--card); margin: 0 0 var(--s2); }
 .count-progress p { margin: 0 0 6px; }
 .count-progress p:last-child { margin-bottom: 0; }
-.count-bar { height: 14px; border-radius: 7px; background: var(--cream-dark); border: 2px solid var(--line-soft); overflow: hidden; margin: 0 0 6px; }
-.count-bar-fill { height: 100%; background: var(--sky-dark); width: 0%; }
-
-/* ---------- Sidebar View Results button ---------- */
-#sidebarViewResults { width: 100%; margin-top: var(--s2); }

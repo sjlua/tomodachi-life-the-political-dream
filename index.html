@@ -2,7 +2,9 @@
 <html lang="en-AU">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24292e">
 <title>The Political Dream</title>
 <meta name="description" content="Create parties, shape votes and run preferential elections for your Tomodachi Life: Living the Dream islanders.">
 <script>
@@ -20,8 +22,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
-  <link rel="stylesheet" href="styles.css?v=49">
-  <link rel="stylesheet" href="app.css?v=111">
+  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="app.css?v=112">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -623,7 +625,7 @@
         <div id="countArea" hidden>
           <p class="count-status" id="countStatus">Revealing the count</p>
           <div class="count-live-round" id="countLiveRound" aria-live="polite"></div>
-          <div class="count-progress"><div class="count-progress-fill" id="countProgressFill"></div></div>
+          <div class="count-progress" id="countProgress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="count-progress-fill" id="countProgressFill"></div></div>
           <p class="count-timer" id="countTimer"></p>
           <button type="button" class="btn btn-secondary" id="skipCountBtn">Skip to the result</button>
         </div>
@@ -767,6 +769,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=87"></script>
+<script src="app.js?v=88"></script>
 </body>
 </html>

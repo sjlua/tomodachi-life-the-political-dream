@@ -291,7 +291,9 @@ h2[tabindex="-1"]:focus { outline: none; }
   color: var(--muted);
   cursor: pointer;
 }
-.resident-remove:hover { color: var(--red); border-color: var(--red); }
+@media (hover: hover) and (pointer: fine) {
+  .resident-remove:hover { color: var(--red); border-color: var(--red); }
+}
 .resident-remove .icon { width: 20px; height: 20px; }
 .resident-edit {
   flex: 0 0 auto;
@@ -307,7 +309,9 @@ h2[tabindex="-1"]:focus { outline: none; }
   color: var(--muted);
   cursor: pointer;
 }
-.resident-edit:hover { color: var(--accent); border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .resident-edit:hover { color: var(--accent); border-color: var(--accent); }
+}
 .resident-edit .icon { width: 20px; height: 20px; }
 
 /* Delete buttons: a danger zone at the bottom of a page or form,
@@ -653,6 +657,7 @@ body {
 .add-election-btn .icon { width: 24px; height: 24px; }
 .add-election-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .election-create-hint { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
+.election-empty { list-style: none; margin: 0; padding: 12px 4px; color: var(--muted); font-size: 0.95rem; }
 .election-list {
   list-style: none;
   padding: 0;
@@ -683,7 +688,9 @@ body {
   border-radius: 12px;
   cursor: pointer;
 }
-.election-item:hover { background: var(--cream-dark); }
+@media (hover: hover) and (pointer: fine) {
+  .election-item:hover { background: var(--cream-dark); }
+}
 .election-item.is-managing { cursor: default; }
 .election-home-name-input {
   display: block;
@@ -718,11 +725,13 @@ body {
     radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--winner-colour, var(--green)) 9%, transparent), transparent 48%),
     var(--card);
 }
-.election-item.has-winner:hover {
-  background:
-    radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--winner-colour, var(--green)) 22%, transparent), transparent 56%),
-    radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--winner-colour, var(--green)) 12%, transparent), transparent 48%),
-    var(--cream-dark);
+@media (hover: hover) and (pointer: fine) {
+  .election-item.has-winner:hover {
+    background:
+      radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--winner-colour, var(--green)) 22%, transparent), transparent 56%),
+      radial-gradient(ellipse at 4% 100%, color-mix(in srgb, var(--winner-colour, var(--green)) 12%, transparent), transparent 48%),
+      var(--cream-dark);
+  }
 }
 
 /* ---------- Referendums ---------- */
@@ -1087,9 +1096,6 @@ body {
   .party-details > .party-policy-field { grid-column: auto; }
 }
 
-/* Vote mode: a short summary when generated, full rankings when manual. */
-.vote-summary { color: var(--muted); font-size: 0.95rem; margin: 12px 0 0; }
-.manual-votes[hidden] { display: none; }
 #manualVotes:not([hidden]) { display: grid; gap: 12px; }
 .voter-card {
   border: 1px solid var(--line-soft);
@@ -1162,7 +1168,9 @@ body {
   background: var(--card);
   cursor: grab;
 }
-.voter-rank-item:hover { background: var(--cream-dark); }
+@media (hover: hover) and (pointer: fine) {
+  .voter-rank-item:hover { background: var(--cream-dark); }
+}
 .voter-rank-item.is-dragging { opacity: 0.45; }
 .voter-rank-number {
   display: inline-flex;
@@ -2035,7 +2043,7 @@ body {
     align-items: stretch;
     width: calc(100% - 48px);
     max-width: 1800px;
-    min-height: calc(100vh - 48px);
+    min-height: calc(100dvh - 48px);
     margin: 24px auto;
     padding: 0;
     gap: 0;
@@ -2105,8 +2113,8 @@ body {
     position: sticky;
     top: 24px;
     align-self: start;
-    height: calc(100vh - 48px);
-    max-height: calc(100vh - 48px);
+    height: calc(100dvh - 48px);
+    max-height: calc(100dvh - 48px);
     margin: 0;
     padding: 20px;
     overflow-y: auto;
@@ -2196,7 +2204,9 @@ body {
   text-align: center;
   transform: translateY(clamp(2px, 0.25vw, 4px));
 }
-.island-flag:hover { filter: brightness(0.94); }
+@media (hover: hover) and (pointer: fine) {
+  .island-flag:hover { filter: brightness(0.94); }
+}
 .island-flag:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
@@ -2281,7 +2291,9 @@ body {
   cursor: pointer;
   font: inherit;
 }
-.leader-mini-card:hover { filter: brightness(1.08); }
+@media (hover: hover) and (pointer: fine) {
+  .leader-mini-card:hover { filter: brightness(1.08); }
+}
 .leader-mini-visuals { position: relative; flex: 0 0 36px; width: 36px; height: 36px; }
 .leader-mini-visuals .template-avatar { width: 34px; height: 34px; }
 .leader-mini-visuals .party-logo { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border: 1px solid var(--card); border-radius: 5px; }
@@ -2421,8 +2433,10 @@ body {
   font: inherit;
   cursor: pointer;
 }
-.island-flag-option:hover,
-.party-logo-option:hover { border-color: var(--green-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .island-flag-option:hover,
+  .party-logo-option:hover { border-color: var(--green-ink); }
+}
 .island-flag-option:focus-visible,
 .party-logo-option:focus-visible {
   outline: 3px solid var(--focus-ring);
@@ -2468,7 +2482,9 @@ body {
   background: var(--card);
   cursor: pointer;
 }
-.party-logo-preview:hover { border-color: var(--green-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .party-logo-preview:hover { border-color: var(--green-ink); }
+}
 .party-logo-preview:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 3px;
@@ -2770,7 +2786,9 @@ textarea,
   color: var(--muted);
   cursor: pointer;
 }
-.rename-island-btn:hover { color: var(--accent); border-color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .rename-island-btn:hover { color: var(--accent); border-color: var(--accent); }
+}
 .rename-island-btn .icon { width: 20px; height: 20px; }
 .rename-island-input {
   font: inherit;
