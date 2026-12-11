@@ -1938,6 +1938,10 @@ body {
   line-height: 1.2;
 }
 .member-check-personality { overflow: hidden; color: var(--muted); font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
+/* The party an islander already belongs to, shown in the party form
+   so it is clear before saving. Same muted small style as the
+   personality line; only present for islanders in another party. */
+.member-check-party { overflow: hidden; color: var(--muted); font-size: 0.8rem; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 600px) {
   .member-family-options { grid-template-columns: 1fr; }
 }
@@ -2264,6 +2268,14 @@ body {
   .leaders-multi { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
 }
 .art-picker-dialog {
+  /* Pico styles every <dialog> as a full-viewport flex overlay
+     (display: flex, min-width/min-height: 100%). Neutralise that
+     here, or the picker renders full-width with its content
+     shrink-to-fit (about 4 columns) instead of 640px / 6 columns. */
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
   width: min(640px, calc(100vw - 24px));
   width: min(640px, calc(100dvw - 24px));
   max-width: calc(100vw - 24px);
@@ -2282,11 +2294,20 @@ body {
 .art-picker-dialog::backdrop { background: rgba(0, 0, 0, 0.48); }
 .art-picker-dialog-content { padding: clamp(18px, 4vw, 28px); }
 .art-picker-dialog-header {
+  /* Sticky, so the title and close button stay visible while the
+     long emblem/flag list scrolls. The solid background keeps the
+     scrolling options from showing through behind it. */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--card);
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
 }
 .art-picker-dialog-header h2 {
   margin: 0;

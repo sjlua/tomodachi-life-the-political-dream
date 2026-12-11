@@ -3876,13 +3876,6 @@
        The confirm is inline, as on the election page. */
     var danger = document.createElement('div');
     danger.className = 'danger-zone';
-    var editResultsBtn = document.createElement('button');
-    editResultsBtn.type = 'button';
-    editResultsBtn.className = 'btn btn-secondary';
-    editResultsBtn.appendChild(svgIcon('edit', 'icon-small'));
-    editResultsBtn.appendChild(document.createTextNode(' Edit election'));
-    editResultsBtn.addEventListener('click', function () { showElectionPage(election.id); });
-    danger.appendChild(editResultsBtn);
     var delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn-danger';
@@ -4245,13 +4238,6 @@
         results.textContent = 'See results';
         results.addEventListener('click', function () { showResultsPage(election.id); });
         actions.appendChild(results);
-        var editCounted = document.createElement('button');
-        editCounted.type = 'button';
-        editCounted.className = 'election-edit-btn';
-        editCounted.appendChild(svgIcon('edit'));
-        editCounted.appendChild(document.createTextNode('Edit'));
-        editCounted.addEventListener('click', function () { showElectionPage(election.id); });
-        actions.appendChild(editCounted);
       } else {
         var status2 = document.createElement('span');
         status2.className = 'election-item-status';
@@ -4906,7 +4892,11 @@
     state.islanders.forEach(function (isl) {
       var opt = document.createElement('option');
       opt.value = isl.id;
-      opt.textContent = displayName(isl);
+      /* Show the party an islander already belongs to, so it is
+         clear before saving. Islanders are not hidden: the save
+         check still blocks picking someone from another party. */
+      var otherParty = partyForIslander(isl.id, party ? party.id : null);
+      opt.textContent = displayName(isl) + (otherParty ? ' \u00b7 ' + otherParty.name : '');
       if (party && isl.id === party.leaderId) opt.selected = true;
       leaderSelect.appendChild(opt);
     });
@@ -4952,6 +4942,15 @@
         personality.textContent = islander.type;
         text.appendChild(residentName);
         text.appendChild(personality);
+        /* Show the party an islander already belongs to, so it is
+           clear before saving. Islanders are not hidden. */
+        var memberParty = partyForIslander(islander.id, party ? party.id : null);
+        if (memberParty) {
+          var partyName = document.createElement('span');
+          partyName.className = 'member-check-party';
+          partyName.textContent = memberParty.name;
+          text.appendChild(partyName);
+        }
         label.appendChild(box);
         label.appendChild(createTemplateAvatar(islander, 'small'));
         label.appendChild(text);
@@ -5067,6 +5066,11 @@
   $('closePartyLogoDialog').addEventListener('click', function () {
     $('partyLogoDialog').close();
   });
+  /* Clicking the backdrop (the dialog element itself, not its
+     content) closes the picker. */
+  $('partyLogoDialog').addEventListener('click', function (e) {
+    if (e.target === $('partyLogoDialog')) $('partyLogoDialog').close();
+  });
   /* One person, one party. Returns the first person in this party
      (leader or member) who already belongs to a different party, or
      null when everyone is free. The party being edited is excluded,
@@ -5086,6 +5090,21 @@
           return { personId: other.memberIds[j], otherPartyName: other.name };
         }
       }
+    }
+    return null;
+  }
+
+  /* The party an islander already belongs to (as leader or member),
+     or null when they are in no party. The party being edited is
+     skipped, so its own leader and members never show as belonging
+     elsewhere. Same membership check as findPartyConflict. */
+  function partyForIslander(islanderId, excludePartyId) {
+    if (!islanderId) return null;
+    for (var i = 0; i < state.parties.length; i++) {
+      var other = state.parties[i];
+      if (other.id === excludePartyId) continue;
+      if (other.leaderId === islanderId) return other;
+      if ((other.memberIds || []).indexOf(islanderId) !== -1) return other;
     }
     return null;
   }
@@ -5419,7 +5438,11 @@
       state.islanders.forEach(function (isl) {
         var opt = document.createElement('option');
         opt.value = isl.id;
-        opt.textContent = displayName(isl);
+        /* Show the party an islander already belongs to. The slot's
+           own linked party is skipped: its members are the right
+           leaders for this slot. */
+        var slotParty = partyForIslander(isl.id, party.partyId || null);
+        opt.textContent = displayName(isl) + (slotParty ? ' \u00b7 ' + slotParty.name : '');
         if (isl.id === party.leaderId) opt.selected = true;
         leaderSelect.appendChild(opt);
       });
@@ -6716,6 +6739,11 @@
   });
   $('closeIslandFlagDialog').addEventListener('click', function () {
     $('islandFlagDialog').close();
+  });
+  /* Clicking the backdrop (the dialog element itself, not its
+     content) closes the picker. */
+  $('islandFlagDialog').addEventListener('click', function (e) {
+    if (e.target === $('islandFlagDialog')) $('islandFlagDialog').close();
   });
 
   $('editElectionsBtn').addEventListener('click', function () {
