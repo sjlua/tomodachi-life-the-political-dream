@@ -73,7 +73,16 @@
   /* Names shared by two or more residents need their personality
      type shown beside them so the two people can be told apart.
      Unique names are shown on their own. */
+  /* The duplicate-name set is rebuilt only when the islanders change:
+     displayName runs inside render loops, so rebuilding it on every
+     call made those renders quadratic. The set is keyed on the
+     islanders array itself: every add, remove or load replaces the
+     array (or its length), and an in-place rename clears the cache. */
+  var dupesCache = null;
+  var dupesCacheIslanders = null;
+  var dupesCacheLength = -1;
   function duplicateNameSet() {
+    if (dupesCache && dupesCacheIslanders === state.islanders && dupesCacheLength === state.islanders.length) return dupesCache;
     var counts = Object.create(null);
     state.islanders.forEach(function (islander) {
       counts[islander.name] = (counts[islander.name] || 0) + 1;
@@ -82,6 +91,9 @@
     Object.keys(counts).forEach(function (name) {
       if (counts[name] > 1) dupes[name] = true;
     });
+    dupesCache = dupes;
+    dupesCacheIslanders = state.islanders;
+    dupesCacheLength = state.islanders.length;
     return dupes;
   }
   function displayName(person) {
@@ -94,31 +106,58 @@
     return person ? displayName(person) : '';
   }
 
-  var onboardingEl = document.getElementById('onboarding');
-  var mainPageEl = document.getElementById('mainPage');
-  var residentPageEl = document.getElementById('residentPage');
-  var partyPageEl = document.getElementById('partyPage');
-  var electionPageEl = document.getElementById('electionPage');
-  var referendumPageEl = document.getElementById('referendumPage');
-  var resultsPageEl = document.getElementById('resultsPage');
-  var historyPageEl = document.getElementById('historyPage');
-  var officialsPageEl = document.getElementById('officialsPage');
+  var onboardingEl = $('onboarding');
+  var mainPageEl = $('mainPage');
+  var residentPageEl = $('residentPage');
+  var partyPageEl = $('partyPage');
+  var electionPageEl = $('electionPage');
+  var referendumPageEl = $('referendumPage');
+  var resultsPageEl = $('resultsPage');
+  var historyPageEl = $('historyPage');
+  var officialsPageEl = $('officialsPage');
   var resultsElectionId = null;
-  var pageIslandEl = document.getElementById('pageIsland');
-  var pageIslandersEl = document.getElementById('pageIslanders');
-  var progressFill = document.getElementById('progressFill');
-  var progressText = document.getElementById('progressText');
-  var islandNameInput = document.getElementById('islandName');
-  var islandNameError = document.getElementById('islandNameError');
-  var islanderNameInput = document.getElementById('islanderName');
-  var islanderPersonalitySelect = document.getElementById('islanderPersonality');
-  var islanderForm = document.getElementById('islanderForm');
-  var islanderFormError = document.getElementById('islanderFormError');
-  var islanderListEl = document.getElementById('islanderList');
-  var islanderHintEl = document.getElementById('islanderHint');
-  var finishBtn = document.getElementById('finishSetup');
+  var pageIslandEl = $('pageIsland');
+  var pageIslandersEl = $('pageIslanders');
+  var progressFill = $('progressFill');
+  var progressText = $('progressText');
+  var islandNameInput = $('islandName');
+  var islandNameError = $('islandNameError');
+  var islanderNameInput = $('islanderName');
+  var islanderPersonalitySelect = $('islanderPersonality');
+  var islanderForm = $('islanderForm');
+  var islanderFormError = $('islanderFormError');
+  var islanderListEl = $('islanderList');
+  var islanderHintEl = $('islanderHint');
+  var finishBtn = $('finishSetup');
 
   function $(id) { return document.getElementById(id); }
+
+  /* One inline delete-style confirm: text, a Cancel button and a
+     danger button. The caller wires what Cancel and the danger
+     button do; the block itself only builds the markup. */
+  function confirmBlock(text, dangerLabel, onConfirm, onCancel) {
+    var confirm = document.createElement('div');
+    confirm.className = 'delete-confirm';
+    var confirmText = document.createElement('p');
+    confirmText.textContent = text;
+    confirm.appendChild(confirmText);
+    var actions = document.createElement('div');
+    actions.className = 'form-actions';
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn-secondary';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', onCancel);
+    var dangerBtn = document.createElement('button');
+    dangerBtn.type = 'button';
+    dangerBtn.className = 'btn btn-danger';
+    dangerBtn.textContent = dangerLabel;
+    dangerBtn.addEventListener('click', onConfirm);
+    actions.appendChild(cancelBtn);
+    actions.appendChild(dangerBtn);
+    confirm.appendChild(actions);
+    return confirm;
+  }
 
   /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
      icon-back is a left
@@ -147,26 +186,18 @@
     return (prefix || 'x') + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   }
 
-  function islanderById(id) {
-    for (var i = 0; i < state.islanders.length; i++) {
-      if (state.islanders[i].id === id) return state.islanders[i];
+  function findById(list, id) {
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
     }
     return null;
   }
 
-  function electionById(id) {
-    for (var i = 0; i < state.elections.length; i++) {
-      if (state.elections[i].id === id) return state.elections[i];
-    }
-    return null;
-  }
+  function islanderById(id) { return findById(state.islanders, id); }
 
-  function partyById(id) {
-    for (var i = 0; i < state.parties.length; i++) {
-      if (state.parties[i].id === id) return state.parties[i];
-    }
-    return null;
-  }
+  function electionById(id) { return findById(state.elections, id); }
+
+  function partyById(id) { return findById(state.parties, id); }
 
   /* Party colours, matching the main site's defaults. A party's colour
      is stored on the party and copied into an election slot when the
@@ -695,9 +726,6 @@
     }
   }
 
-  /* A file only counts as Political Dream data when it names an
-     island or lists islanders. Anything else is rejected rather
-     than loaded as a blank island. */
   function looksLikeIslandData(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
     if (typeof data.islandName === 'string' && data.islandName.trim()) return true;
@@ -737,13 +765,6 @@
 
   /* ---------- Elections ---------- */
 
-  /* The default winner title for a new election. Titles are never
-     blocked: retiring an occupier leaves the title free for a
-     future election. */
-  function defaultWinnerTitle() {
-    return 'Mayor';
-  }
-
   function createElection(candidateCount, name) {
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
@@ -756,7 +777,7 @@
       createdAt: Date.now(),
       countedAt: null,
       winnerName: null,
-      winnerTitle: defaultWinnerTitle(),
+      winnerTitle: 'Mayor',
       parties: parties,
       voteMode: 'auto',
       votes: {},
@@ -785,12 +806,7 @@
     };
   }
 
-  function referendumById(id) {
-    for (var i = 0; i < state.referendums.length; i++) {
-      if (state.referendums[i].id === id) return state.referendums[i];
-    }
-    return null;
-  }
+  function referendumById(id) { return findById(state.referendums, id); }
 
   function getEditingReferendum() { return referendumById(editingReferendumId); }
 
@@ -889,6 +905,37 @@
      can report what was dropped or reset instead of failing. */
   var normaliseWarnings = [];
 
+  /* Derive an entry's title key from its title, keeping the key
+     lowercased. The title is already checked to be a non-empty
+     string at each call site. */
+  function normaliseTitleKey(entry) {
+    if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
+    entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+  }
+
+  /* One dropped-items warning, shared by the residents, parties,
+     elections and referendums clean-ups. */
+  function droppedWarning(count, singular, plural) {
+    return count + (count === 1 ? ' ' + singular : ' ' + plural) + ' could not be read, so ' + (count === 1 ? 'it was' : 'they were') + ' left out.';
+  }
+
+  /* Drop bad values from a string map keyed by a cleaned key,
+     keeping the first value when two keys clean to the same one. */
+  function cleanStringMap(map, lowercaseKeys, trimValues) {
+    Object.keys(map).forEach(function (key) {
+      var value = map[key];
+      if (typeof value !== 'string' || (trimValues && !value.trim())) { delete map[key]; return; }
+      var cleanKey = lowercaseKeys ? key.trim().toLocaleLowerCase() : key.trim();
+      if (!cleanKey) { delete map[key]; return; }
+      if (cleanKey !== key) {
+        if (typeof map[cleanKey] !== 'string') map[cleanKey] = trimValues ? value.trim() : value;
+        delete map[key];
+      } else if (trimValues) {
+        map[key] = value.trim();
+      }
+    });
+  }
+
   /* Make sure the state has a first-used date and a valid active
      election. Used after loading a save and on Finish. */
   function normaliseState() {
@@ -970,8 +1017,7 @@
       retirementKeys[entry.termId] = true;
       if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
       entry.title = entry.title.trim();
-      if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
-      entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+      normaliseTitleKey(entry);
       if (typeof entry.holderId !== 'string') entry.holderId = '';
       if (typeof entry.holderName !== 'string') entry.holderName = '';
       if (typeof entry.retiredAt !== 'number' || !isFinite(entry.retiredAt) || entry.retiredAt <= 0) entry.retiredAt = Date.now();
@@ -983,16 +1029,7 @@
        that is not a string is dropped, so an old or hand-edited save
        cannot break the history page. */
     if (!isRecord(state.officialNotes) || Array.isArray(state.officialNotes)) state.officialNotes = {};
-    Object.keys(state.officialNotes).forEach(function (key) {
-      var note = state.officialNotes[key];
-      if (typeof note !== 'string') { delete state.officialNotes[key]; return; }
-      var cleanKey = key.trim();
-      if (!cleanKey) { delete state.officialNotes[key]; return; }
-      if (cleanKey !== key) {
-        if (typeof state.officialNotes[cleanKey] !== 'string') state.officialNotes[cleanKey] = note;
-        delete state.officialNotes[key];
-      }
-    });
+    cleanStringMap(state.officialNotes, false, false);
 
     /* Office renames: a display name per office, keyed by the
        lowercased original title. The original title stays the
@@ -1000,18 +1037,7 @@
        called going forward; history and stored records keep the
        original. Bad values are dropped. */
     if (!isRecord(state.officeRenames) || Array.isArray(state.officeRenames)) state.officeRenames = {};
-    Object.keys(state.officeRenames).forEach(function (key) {
-      var renamed = state.officeRenames[key];
-      if (typeof renamed !== 'string' || !renamed.trim()) { delete state.officeRenames[key]; return; }
-      var cleanRenameKey = key.trim().toLocaleLowerCase();
-      if (!cleanRenameKey) { delete state.officeRenames[key]; return; }
-      if (cleanRenameKey !== key) {
-        if (typeof state.officeRenames[cleanRenameKey] !== 'string') state.officeRenames[cleanRenameKey] = renamed.trim();
-        delete state.officeRenames[key];
-      } else {
-        state.officeRenames[key] = renamed.trim();
-      }
-    });
+    cleanStringMap(state.officeRenames, true, true);
 
     /* Transfers: a position handed from one party member to another.
        Each entry keeps the office title, both people, the time of the
@@ -1026,8 +1052,7 @@
       transferIds[entry.id] = true;
       if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
       entry.title = entry.title.trim();
-      if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
-      entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+      normaliseTitleKey(entry);
       if (typeof entry.fromId !== 'string') entry.fromId = '';
       if (typeof entry.fromName !== 'string') entry.fromName = '';
       if (typeof entry.toId !== 'string') entry.toId = '';
@@ -1045,7 +1070,7 @@
       if (typeof islander.type !== 'string' || !TYPE_TO_FAMILY[islander.type]) { droppedResidents++; return false; }
       return true;
     });
-    if (droppedResidents > 0) normaliseWarnings.push(droppedResidents + (droppedResidents === 1 ? ' resident' : ' residents') + ' could not be read, so ' + (droppedResidents === 1 ? 'it was' : 'they were') + ' left out.');
+    if (droppedResidents > 0) normaliseWarnings.push(droppedWarning(droppedResidents, 'resident', 'residents'));
     state.islanders.forEach(function (islander, index) {
       islander.name = islander.name.trim();
       islander.family = TYPE_TO_FAMILY[islander.type];
@@ -1069,7 +1094,7 @@
       if (!isRecord(party)) { droppedParties++; return false; }
       return true;
     });
-    if (droppedParties > 0) normaliseWarnings.push(droppedParties + (droppedParties === 1 ? ' party' : ' parties') + ' could not be read, so ' + (droppedParties === 1 ? 'it was' : 'they were') + ' left out.');
+    if (droppedParties > 0) normaliseWarnings.push(droppedWarning(droppedParties, 'party', 'parties'));
     state.parties.forEach(function (party, index) {
       setUniqueId(party, 'p', partyIds);
       if (typeof party.name !== 'string') party.name = '';
@@ -1106,7 +1131,7 @@
       if (!isRecord(election)) { droppedElections++; return false; }
       return true;
     });
-    if (droppedElections > 0) normaliseWarnings.push(droppedElections + (droppedElections === 1 ? ' election' : ' elections') + ' could not be read, so ' + (droppedElections === 1 ? 'it was' : 'they were') + ' left out.');
+    if (droppedElections > 0) normaliseWarnings.push(droppedWarning(droppedElections, 'election', 'elections'));
     state.elections.forEach(function (election, electionIndex) {
       setUniqueId(election, 'e', electionIds);
       if (typeof election.name !== 'string' || !election.name.trim()) election.name = 'Election ' + (electionIndex + 1);
@@ -1260,7 +1285,7 @@
       if (!isRecord(ref)) { droppedReferendums++; return false; }
       return true;
     });
-    if (droppedReferendums > 0) normaliseWarnings.push(droppedReferendums + (droppedReferendums === 1 ? ' referendum' : ' referendums') + ' could not be read, so ' + (droppedReferendums === 1 ? 'it was' : 'they were') + ' left out.');
+    if (droppedReferendums > 0) normaliseWarnings.push(droppedWarning(droppedReferendums, 'referendum', 'referendums'));
     state.referendums.forEach(function (ref, refIndex) {
       setUniqueId(ref, 'r', referendumIds);
       if (typeof ref.question !== 'string' || !ref.question.trim()) ref.question = 'Referendum ' + (refIndex + 1);
@@ -1353,8 +1378,7 @@
       if (!isRecord(entry)) return false;
       if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
       entry.title = entry.title.trim();
-      if (typeof entry.titleKey !== 'string' || !entry.titleKey.trim()) entry.titleKey = entry.title.toLocaleLowerCase();
-      entry.titleKey = entry.titleKey.trim().toLocaleLowerCase();
+      normaliseTitleKey(entry);
       if (endedOfficeKeys[entry.titleKey]) return false;
       endedOfficeKeys[entry.titleKey] = true;
       if (typeof entry.endedAt !== 'number' || !isFinite(entry.endedAt) || entry.endedAt <= 0) entry.endedAt = Date.now();
@@ -1895,60 +1919,22 @@
       }
       row.appendChild(detail);
       if (pendingRetireTitleKey === office.titleKey) {
-        var confirm = document.createElement('div');
-        confirm.className = 'delete-confirm';
-        var confirmText = document.createElement('p');
-        confirmText.textContent = 'Retire ' + holderName + ' as ' + office.displayTitle + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.displayTitle + ' election. The title can still be used for future elections. This cannot be undone.';
-        confirm.appendChild(confirmText);
-        var actions = document.createElement('div');
-        actions.className = 'form-actions';
-        var cancelBtn = document.createElement('button');
-        cancelBtn.type = 'button';
-        cancelBtn.className = 'btn btn-secondary';
-        cancelBtn.textContent = 'Cancel';
-        cancelBtn.addEventListener('click', function () {
+        row.appendChild(confirmBlock('Retire ' + holderName + ' as ' + office.displayTitle + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.displayTitle + ' election. The title can still be used for future elections. This cannot be undone.', 'Retire ' + holderName, function () { retireOccupier(office.titleKey); }, function () {
           pendingRetireTitleKey = null;
           renderOfficialsList();
-        });
-        var retireBtn = document.createElement('button');
-        retireBtn.type = 'button';
-        retireBtn.className = 'btn btn-danger';
-        retireBtn.textContent = 'Retire ' + holderName;
-        retireBtn.addEventListener('click', function () { retireOccupier(office.titleKey); });
-        actions.appendChild(cancelBtn);
-        actions.appendChild(retireBtn);
-        confirm.appendChild(actions);
-        row.appendChild(confirm);
+        }));
       } else if (pendingEndRoleTitleKey === office.titleKey) {
-        var endConfirm = document.createElement('div');
-        endConfirm.className = 'delete-confirm';
-        var endConfirmText = document.createElement('p');
+        var endRoleText;
         if (retirement) {
           var endedHolderName = retirement.holderName || (lastHolder ? lastHolder.winnerName : '');
-          endConfirmText.textContent = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.displayTitle + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to the past holders.';
+          endRoleText = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.displayTitle + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to the past holders.';
         } else {
-          endConfirmText.textContent = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. Past history will not change. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
+          endRoleText = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. Past history will not change. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
         }
-        endConfirm.appendChild(endConfirmText);
-        var endActions = document.createElement('div');
-        endActions.className = 'form-actions';
-        var endCancelBtn = document.createElement('button');
-        endCancelBtn.type = 'button';
-        endCancelBtn.className = 'btn btn-secondary';
-        endCancelBtn.textContent = 'Cancel';
-        endCancelBtn.addEventListener('click', function () {
+        row.appendChild(confirmBlock(endRoleText, 'End role', function () { endRole(office.titleKey); }, function () {
           pendingEndRoleTitleKey = null;
           renderOfficialsList();
-        });
-        var endRoleBtn = document.createElement('button');
-        endRoleBtn.type = 'button';
-        endRoleBtn.className = 'btn btn-danger';
-        endRoleBtn.textContent = 'End role';
-        endRoleBtn.addEventListener('click', function () { endRole(office.titleKey); });
-        endActions.appendChild(endCancelBtn);
-        endActions.appendChild(endRoleBtn);
-        endConfirm.appendChild(endActions);
-        row.appendChild(endConfirm);
+        }));
       } else if (pendingRenameTitleKey === office.titleKey) {
         /* Rename this office's display name. The original title stays
            the identity, so history and stored records keep it. */
@@ -2413,6 +2399,7 @@
   }
 
   function showMainPage() {
+    document.title = 'The Political Dream';
     hideAllPages();
     mainPageEl.hidden = false;
     renderMainPage();
@@ -2421,12 +2408,14 @@
   }
 
   function showOnboarding(page) {
+    document.title = 'Set up your island - The Political Dream';
     hideAllPages();
     onboardingEl.hidden = false;
     goToPage(page || 1);
   }
 
   function showResidentPage() {
+    document.title = 'Manage islanders - The Political Dream';
     hideAllPages();
     residentPageEl.hidden = false;
     renderResidentPage();
@@ -2435,6 +2424,7 @@
   }
 
   function showPartyPage() {
+    document.title = 'Manage parties - The Political Dream';
     hideAllPages();
     partyPageEl.hidden = false;
     renderPartyPage();
@@ -2490,6 +2480,8 @@
 
   function showElectionPage(electionId) {
     editingElectionId = electionId;
+    var electionTitle = electionById(electionId);
+    document.title = (electionTitle ? electionTitle.name : 'Election') + ' - The Political Dream';
     hideAllPages();
     electionPageEl.hidden = false;
     renderElectionPage();
@@ -2499,6 +2491,7 @@
 
   function showReferendumPage(referendumId) {
     editingReferendumId = referendumId;
+    document.title = 'Referendum - The Political Dream';
     hideAllPages();
     referendumPageEl.hidden = false;
     renderReferendumPage();
@@ -2508,6 +2501,8 @@
 
   function showResultsPage(electionId) {
     resultsElectionId = electionId;
+    var resultsTitle = electionById(electionId);
+    document.title = (resultsTitle ? resultsTitle.name : 'Election') + ' results - The Political Dream';
     hideAllPages();
     resultsPageEl.hidden = false;
     renderResultsPage();
@@ -2516,6 +2511,7 @@
   }
 
   function showHistoryPage() {
+    document.title = 'History of officials - The Political Dream';
     hideAllPages();
     historyPageEl.hidden = false;
     renderHistoryPage();
@@ -2524,6 +2520,7 @@
   }
 
   function showOfficialsPage() {
+    document.title = 'Manage officials - The Political Dream';
     hideAllPages();
     officialsPageEl.hidden = false;
     renderOfficialsPage();
@@ -2873,7 +2870,7 @@
     if (totalTerms === 0) {
       var empty = document.createElement('p');
       empty.className = 'history-empty';
-      empty.textContent = 'No officials have been elected yet. Run an election and its winner will appear here.';
+      empty.textContent = 'Run an election and its winner will appear here.';
       content.appendChild(empty);
       return;
     }
@@ -3358,12 +3355,10 @@
           var context = canvas.getContext('2d');
           if (!context) throw new Error('Canvas is unavailable.');
           context.drawImage(image, 0, 0, canvas.width, canvas.height);
-          var dataUrl = canvas.toDataURL('image/png');
-          var encoded = dataUrl.slice(dataUrl.indexOf(',') + 1);
-          var binary = window.atob(encoded);
-          var bytes = new Uint8Array(binary.length);
-          for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-          resolve(new Blob([bytes], { type: 'image/png' }));
+          canvas.toBlob(function (blob) {
+            if (blob) resolve(blob);
+            else reject(new Error('Share image could not be rendered.'));
+          }, 'image/png');
         } catch (error) {
           reject(error);
         }
@@ -3431,7 +3426,7 @@
     }).catch(function (error) {
       if (error && error.name === 'AbortError') return;
       console.error(error);
-      setDataStatus('Could not create or share the image. Please try again.', true);
+      setDataStatus('Could not create or share the image. Try again.', true);
     });
   }
 
@@ -3856,21 +3851,27 @@
     roundsCard.appendChild(roundsTitle);
     var roundsTable = document.createElement('table');
     roundsTable.className = 'results-table';
+    var roundsHead = document.createElement('thead');
     var rhead = document.createElement('tr');
     var rh0 = document.createElement('th');
+    rh0.setAttribute('scope', 'col');
     rh0.textContent = 'Round';
     rhead.appendChild(rh0);
     ordered.forEach(function (id) {
       var cand = islanderById(id);
       var th = document.createElement('th');
+      th.setAttribute('scope', 'col');
       th.className = 'num';
       th.textContent = cand ? cand.name : id;
       rhead.appendChild(th);
     });
     var rhE = document.createElement('th');
+    rhE.setAttribute('scope', 'col');
     rhE.textContent = 'Eliminated';
     rhead.appendChild(rhE);
-    roundsTable.appendChild(rhead);
+    roundsHead.appendChild(rhead);
+    roundsTable.appendChild(roundsHead);
+    var roundsBody = document.createElement('tbody');
     result.rounds.forEach(function (round) {
       var tr = document.createElement('tr');
       var rd = document.createElement('td');
@@ -3886,10 +3887,14 @@
       var elim = round.eliminated ? islanderById(round.eliminated) : null;
       ed.textContent = elim ? elim.name : (round.winner ? 'Winner' : '');
       tr.appendChild(ed);
-      roundsTable.appendChild(tr);
+      roundsBody.appendChild(tr);
     });
+    roundsTable.appendChild(roundsBody);
     var roundsWrap = document.createElement('div');
     roundsWrap.className = 'results-table-wrap';
+    roundsWrap.setAttribute('tabindex', '0');
+    roundsWrap.setAttribute('role', 'region');
+    roundsWrap.setAttribute('aria-label', 'Round by round results');
     roundsWrap.appendChild(roundsTable);
     roundsCard.appendChild(roundsWrap);
     var majorityRound = null;
@@ -4190,35 +4195,17 @@
     delBtn.className = 'btn btn-danger';
     delBtn.appendChild(svgIcon('trash', 'icon-small'));
     delBtn.appendChild(document.createTextNode(' Delete election'));
-    var delConfirm = document.createElement('div');
-    delConfirm.className = 'delete-confirm';
+    var delConfirm = confirmBlock('Delete this election? Its results and history entries will disappear too. This cannot be undone.', 'Delete', function () {
+      deleteElection(election.id);
+      showMainPage();
+    }, function () { delConfirm.hidden = true; delBtn.hidden = false; });
     delConfirm.hidden = true;
-    var delText = document.createElement('p');
-    delText.textContent = 'Delete this election? Its results and history entries will disappear too. This cannot be undone.';
-    delConfirm.appendChild(delText);
-    var delActions = document.createElement('div');
-    delActions.className = 'form-actions';
-    var delCancel = document.createElement('button');
-    delCancel.type = 'button';
-    delCancel.className = 'btn btn-secondary';
-    delCancel.textContent = 'Cancel';
-    var delConfirmBtn = document.createElement('button');
-    delConfirmBtn.type = 'button';
-    delConfirmBtn.className = 'btn btn-danger';
-    delConfirmBtn.appendChild(svgIcon('trash', 'icon-small'));
-    delConfirmBtn.appendChild(document.createTextNode(' Delete'));
-    delActions.appendChild(delCancel);
-    delActions.appendChild(delConfirmBtn);
-    delConfirm.appendChild(delActions);
+    var delConfirmBtn = delConfirm.querySelector('.btn-danger');
+    delConfirmBtn.insertBefore(svgIcon('trash', 'icon-small'), delConfirmBtn.firstChild);
     danger.appendChild(delBtn);
     danger.appendChild(delConfirm);
     content.appendChild(danger);
     delBtn.addEventListener('click', function () { delConfirm.hidden = false; delBtn.hidden = true; });
-    delCancel.addEventListener('click', function () { delConfirm.hidden = true; delBtn.hidden = false; });
-    delConfirmBtn.addEventListener('click', function () {
-      deleteElection(election.id);
-      showMainPage();
-    });
   }
 
   /* Rerun the count from the results page, without the timer: the
@@ -4258,7 +4245,6 @@
     election.winnerId = result.winner;
     election.winnerName = winner ? winner.name : (election.winnerName || '');
     election.resultStale = false;
-    election.activeElectionId = election.id;
     state.activeElectionId = election.id;
     rebuildOfficeIfEnded(election);
     save();
@@ -4435,6 +4421,12 @@
     editButton.title = editButtonLabel;
     list.innerHTML = '';
     var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    if (sorted.length === 0 && state.islanders.length > 0) {
+      var empty = document.createElement('li');
+      empty.className = 'election-empty';
+      empty.textContent = 'No elections yet. Add one to run your first vote.';
+      list.appendChild(empty);
+    }
     sorted.forEach(function (election) {
       var li = document.createElement('li');
       li.className = 'election-item' + (electionEditMode ? ' is-managing' : '') + (election.winnerName ? ' has-winner' : '');
@@ -4581,6 +4573,12 @@
     var list = $('referendumList');
     list.innerHTML = '';
     var sorted = state.referendums.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    if (sorted.length === 0 && state.islanders.length > 0) {
+      var empty = document.createElement('li');
+      empty.className = 'election-empty';
+      empty.textContent = 'No referendums yet. Add one to ask your island a question.';
+      list.appendChild(empty);
+    }
     sorted.forEach(function (ref) {
       var li = document.createElement('li');
       li.className = 'election-item';
@@ -5315,6 +5313,7 @@
     if (editingResidentId) {
       var existing = islanderById(editingResidentId);
       if (existing) {
+        dupesCache = null;
         existing.name = name;
         existing.type = type;
         existing.family = TYPE_TO_FAMILY[type];
@@ -6770,6 +6769,7 @@
     $('countStatus').textContent = 'Revealing the count';
     $('countLiveRound').innerHTML = '';
     $('countProgressFill').style.width = '0%';
+    $('countProgress').setAttribute('aria-valuenow', '0');
     $('countTimer').textContent = '';
     if (countTimerId) clearInterval(countTimerId);
     countTimerId = setInterval(tickCount, 100);
@@ -6876,6 +6876,7 @@
     var effectiveDuration = countState.endAt - countState.start;
     var progress = Math.min(elapsed / effectiveDuration, 1);
     $('countProgressFill').style.width = Math.round(progress * 100) + '%';
+    $('countProgress').setAttribute('aria-valuenow', String(Math.round(progress * 100)));
     var remainingSeconds = Math.max(0, Math.ceil((countState.endAt - now) / 1000));
     var minutes = Math.floor(remainingSeconds / 60);
     var seconds = remainingSeconds % 60;
@@ -6894,7 +6895,6 @@
     election.winnerId = result.winner;
     election.winnerName = winner ? winner.name : (election.winnerName || '');
     election.resultStale = false;
-    election.activeElectionId = election.id;
     state.activeElectionId = election.id;
     rebuildOfficeIfEnded(election);
     save();
