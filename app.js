@@ -121,10 +121,19 @@
   /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
      icon-back is a left
      chevron; pass 'icon-flip' for right, 'icon-up' for up and
-     'icon-down' for down. */
+     'icon-down' for down. Every icon carries its own viewBox and
+     24x24 size, so it has a definite 1:1 intrinsic ratio even if a
+     stylesheet fails to load: without them an SVG with no viewBox
+     falls back to a 300x150 ratio, and the glyph inside can render
+     far smaller than the CSS box (seen on iPhone, where the hamburger
+     rendered about a third of its intended size). The CSS sizes below
+     still win over these attributes wherever they apply. */
   function svgIcon(name, extraClass) {
     var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'icon' + (extraClass ? ' ' + extraClass : ''));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '24');
+    svg.setAttribute('height', '24');
     svg.setAttribute('aria-hidden', 'true');
     var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
     use.setAttribute('href', '#icon-' + name);

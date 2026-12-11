@@ -106,8 +106,12 @@
 /* Media can never force the page wider than the screen, and long
    words break instead of pushing their container out. The html/body
    rule below is the last line of defence: the page itself can never
-   scroll sideways, whatever a future card or image does. */
-img, svg { max-width: 100%; height: auto; }
+   scroll sideways, whatever a future card or image does. Icons are
+   left out of the height rule: an .icon SVG has no viewBox of its
+   own, so height auto would size it from the 300x150 fallback ratio
+   instead of square, and the glyph inside could render far smaller
+   than its CSS box. Icons carry their own viewBox and explicit sizes. */
+img, svg:not(.icon) { max-width: 100%; height: auto; }
 html, body { overflow-x: hidden; overflow-x: clip; }
 
 body {
@@ -510,6 +514,10 @@ html { scroll-behavior: smooth; }
     cursor: pointer;
     flex: 0 0 auto;
   }
+  /* The close glyph was redrawn to fill its box (x 5..19), so at
+     28px it reads 19px across in the 44px button, matching the
+     hamburger's presence in the top bar. */
+  .drawer-close .icon { width: 28px; height: 28px; }
   /* Anchor jumps clear the sticky top bar instead of hiding the
      card heading underneath it. */
   section.card { scroll-margin-top: 72px; }
@@ -1141,9 +1149,9 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
      about two-thirds of the box, and mobile text is bigger than
      desktop text, so on phones the icons read smaller than the words
      next to them. Grow the boxes on mobile so the visible mark
-     matches the text. The hamburger gets the biggest bump: its three
-     bars are only 10 of the 24 units tall, so in its 44px button it
-     looked lost. */
+     matches the text. The hamburger and close glyphs were also
+     redrawn to fill their boxes (hamburger bars now x 3..21,
+     y 6/12/18), so the bigger box is no longer mostly empty. */
   .icon { width: 28px; height: 28px; }
   .icon-small { width: 20px; height: 20px; }
   .menu-toggle .icon { width: 30px; height: 30px; }

@@ -65,7 +65,10 @@
 
 /* ---------- Top bar icon ---------- */
 /* The menu button uses the hand-coded SVG sprite; the icon is sized
-   to the 30px the old Material Symbols glyph had. */
+   to the 30px the old Material Symbols glyph had. The hamburger glyph
+   itself was redrawn to fill its 24x24 box (bars x 3..21, y 6/12/18),
+   so the visible mark is 25px wide in the 44px button instead of the
+   20px the old cramped glyph gave. */
 .menu-toggle .icon { width: 30px; height: 30px; }
 
 /* ---------- Visibility ---------- */
@@ -848,7 +851,7 @@ body {
   color: var(--ink);
   cursor: pointer;
 }
-.back-btn .icon { width: 28px; height: 28px; }
+.back-btn .icon { width: 30px; height: 30px; }
 .page-title {
   /* Undo the main site's global h2 pill. */
   align-self: center;
@@ -1495,7 +1498,7 @@ body {
 /* The hand-coded SVG sprite, so the app uses the same
    iconset instead of Material Symbols. icon-back is a left chevron;
    flip it for right, up and down. */
-.icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; }
+.icon { width: 24px; height: 24px; flex: 0 0 auto; vertical-align: -5px; aspect-ratio: 1 / 1; }
 .icon-small { width: 18px; height: 18px; vertical-align: -3px; }
 .icon-flip { transform: rotate(180deg); }
 .icon-up { transform: rotate(90deg); }
