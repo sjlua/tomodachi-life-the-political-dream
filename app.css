@@ -129,7 +129,12 @@
   font-size: 1.9rem;
   line-height: 1.15;
 }
-.onboarding-page h2:focus { outline: none; }
+/* Page titles are focused programmatically on navigation (every page
+   title is a tabindex="-1" h2), so they are never interactive and
+   never show a focus outline: without this, the browser draws its
+   default blue rectangle around the island name on load. Interactive
+   elements keep their :focus-visible rings. */
+h2[tabindex="-1"]:focus { outline: none; }
 .onboarding-sub { margin: 0 0 16px; color: var(--muted); }
 .onboarding-features { margin: 20px 0; }
 .onboarding-features h3 { margin: 0 0 8px; font-size: 1.05rem; }

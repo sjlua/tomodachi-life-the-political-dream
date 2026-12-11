@@ -1129,6 +1129,11 @@ h2 .icon { width: 28px; height: 28px; vertical-align: -6px; }
 @media (max-width: 768px) {
   body { font-size: 1.02rem; }
   .wrap { padding: 0 12px; }
+  /* The shell's 16px side padding stacks with the pages' 8px, so on
+     phones the cards sat 24px from the screen edge. Dropping the
+     shell's side padding at phone widths leaves the 8px page inset,
+     which is the clearance the display's rounded corners need. */
+  .app-shell { padding-left: 0; padding-right: 0; }
   .site-header { padding: 12px 0 12px; }
   .site-header h1 { font-size: 1.5rem; }
   .site-logo { width: min(280px, 100%); }
