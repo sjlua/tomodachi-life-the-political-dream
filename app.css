@@ -720,6 +720,38 @@ body {
     var(--cream-dark);
 }
 
+/* ---------- Referendums ---------- */
+/* A counted referendum's outcome in the main list. Yes uses the
+   theme green for text; No uses a red that passes WCAG AA on
+   both light and dark cards. */
+.referendum-status--yes { color: var(--green-ink); font-weight: 700; }
+.referendum-status--no { color: #b3261e; font-weight: 700; }
+:root[data-theme="dark"] .referendum-status--no { color: #ff8a80; }
+.referendum-status--tied { color: var(--muted); font-weight: 700; }
+/* One stance row per party: the party, then its Yes / Maybe / No
+   control. Manual votes are the same shape, one row per islander. */
+.ref-stance-row,
+.ref-manual-row { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.ref-stance-row:last-child,
+.ref-manual-row:last-child { border-bottom: 0; }
+.ref-stance-party,
+.ref-manual-voter { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ref-stance-name,
+.ref-manual-name { font-weight: 700; overflow-wrap: anywhere; }
+.ref-stance-count { color: var(--muted); font-size: 0.9rem; }
+.ref-stance-segmented { max-width: 360px; }
+.ref-vote-segmented { max-width: 240px; }
+/* The Yes/No result bar: green for Yes, slate for No. */
+.ref-bar { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--cream-dark); }
+.ref-bar-yes { background: #0b6e00; }
+.ref-bar-no { background: #5b6470; }
+.ref-bar-labels { margin: 0; color: var(--muted); font-size: 0.9rem; }
+/* How each party voted: one row per party with its Yes/No split. */
+.ref-breakdown { display: flex; flex-direction: column; gap: 8px; }
+.ref-breakdown-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ref-breakdown-party { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
+.ref-breakdown-votes { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+
 /* ---------- Appearance segmented control ---------- */
 /* The same iOS-style segmented control as the candidate picker, sized
    for words instead of numbers. The heading needs a gap above the
@@ -2698,14 +2730,6 @@ textarea,
 }
 /* A delete confirm inserted as a row after a list item. */
 .delete-confirm-row { list-style: none; margin: 8px 0; }
-/* Non-affiliation line at the bottom of the main page. */
-.main-footer-note {
-  text-align: center;
-  color: var(--muted);
-  font-size: 0.85rem;
-  margin: 24px 0 0;
-  padding: 0 16px;
-}
 /* Message shown when JavaScript is off. */
 .noscript-message {
   background: #fff7e0;

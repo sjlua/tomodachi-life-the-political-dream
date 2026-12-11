@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=49">
-  <link rel="stylesheet" href="app.css?v=109">
+  <link rel="stylesheet" href="app.css?v=110">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -365,7 +365,28 @@
           </div>
         </form>
       </section>
-      <p class="main-footer-note">The Political Dream is a fan-made project and is not affiliated with Nintendo.</p>
+      <section class="elections-section" aria-label="Referendums">
+        <div class="elections-header">
+          <h2 class="elections-title">Referendums</h2>
+          <div class="elections-header-actions">
+            <button type="button" id="addReferendumBtn" class="add-election-btn" aria-label="Add a new referendum">
+              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg>
+            </button>
+          </div>
+        </div>
+        <p class="election-create-hint" id="referendumCreateHint" hidden>Add at least one islander before creating a referendum.</p>
+        <ul id="referendumList" class="election-list"></ul>
+        <form id="newReferendumForm" class="new-election-form" hidden>
+          <div class="field">
+            <label for="newReferendumQuestion">Question</label>
+            <input type="text" id="newReferendumQuestion" maxlength="120" autocomplete="off">
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="newReferendumCancel">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create referendum</button>
+          </div>
+        </form>
+      </section>
     </section>
 
     <!-- Resident management: residents grouped by personality family. -->
@@ -617,6 +638,75 @@
       </div>
     </section>
 
+    <!-- Referendum: a Yes/No vote on a question, just for the record.
+         Party stances, votes and the result are stored here; a counted
+         referendum never creates or changes an office or leader. -->
+    <section id="referendumPage" class="page" aria-label="Manage referendum" hidden>
+      <div class="page-header">
+        <button type="button" id="referendumBack" class="back-btn" aria-label="Back to home">
+          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
+        </button>
+        <h2 class="page-title" id="referendumPageTitle" tabindex="-1">Referendum</h2>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Question</h3>
+        <div class="field">
+          <label for="referendumQuestionInput">What is being decided?</label>
+          <input type="text" id="referendumQuestionInput" maxlength="120" autocomplete="off">
+          <p class="field-hint">Keep it short and neutral, so the Yes and No sides are both clear.</p>
+        </div>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Party stances</h3>
+        <p class="field-hint">Where does each party stand? Yes parties mostly vote Yes, No parties mostly vote No, and a Maybe party splits about evenly.</p>
+        <div id="referendumStanceList"></div>
+      </div>
+
+      <div class="election-card">
+        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-ballot"/></svg> Votes</h3>
+        <div class="candidate-segmented">
+          <label class="candidate-segment">
+            <input type="radio" name="referendumVoteMode" value="auto">
+            <span>Generate</span>
+          </label>
+          <label class="candidate-segment">
+            <input type="radio" name="referendumVoteMode" value="manual">
+            <span>Manual</span>
+          </label>
+        </div>
+        <p class="field-hint" id="referendumVoteModeHint"></p>
+        <div id="referendumVoteSummary"></div>
+        <button type="button" class="btn btn-secondary" id="generateDraftReferendumVotesBtn" hidden><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-sparkle"/></svg> <span id="generateDraftReferendumVotesLabel">Generate draft votes</span></button>
+        <div id="generateDraftReferendumConfirm" class="delete-confirm" hidden>
+          <p id="generateDraftReferendumConfirmText">Replace your current votes with generated draft votes? Your hand-made votes will be lost.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="generateDraftReferendumCancelBtn">Cancel</button>
+            <button type="button" class="btn btn-primary" id="generateDraftReferendumConfirmBtn">Generate draft votes</button>
+          </div>
+        </div>
+        <div id="referendumManualVotes" hidden></div>
+      </div>
+
+      <div class="election-card">
+        <p class="count-summary" id="referendumCountSummary"></p>
+        <button type="button" class="btn btn-primary" id="countReferendumBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-play"/></svg> Count the votes</button>
+        <div id="referendumCountResult" class="count-result" hidden></div>
+      </div>
+
+      <div class="danger-zone">
+        <button type="button" class="btn btn-danger" id="deleteReferendumBtn">Delete referendum</button>
+        <div id="deleteReferendumConfirm" class="delete-confirm" hidden>
+          <p>Delete this referendum? This cannot be undone.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="deleteReferendumCancelBtn">Cancel</button>
+            <button type="button" class="btn btn-danger" id="deleteReferendumConfirmBtn">Delete</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="resultsPage" class="page" aria-label="Election results" hidden>
       <div class="page-header">
         <button type="button" id="resultsBack" class="back-btn" aria-label="Back to home">
@@ -673,6 +763,6 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="app.js?v=85"></script>
+<script src="app.js?v=86"></script>
 </body>
 </html>

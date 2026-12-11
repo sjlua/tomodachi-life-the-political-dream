@@ -48,11 +48,12 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
   var electionEditMode = false;
+  var editingReferendumId = null;
   var pendingDeleteElectionId = null;
   var editingPartyId = null;
   var addingFamily = null;
@@ -98,6 +99,7 @@
   var residentPageEl = document.getElementById('residentPage');
   var partyPageEl = document.getElementById('partyPage');
   var electionPageEl = document.getElementById('electionPage');
+  var referendumPageEl = document.getElementById('referendumPage');
   var resultsPageEl = document.getElementById('resultsPage');
   var historyPageEl = document.getElementById('historyPage');
   var officialsPageEl = document.getElementById('officialsPage');
@@ -763,6 +765,67 @@
     };
   }
 
+  /* ---------- Referendums ---------- */
+
+  /* A referendum is a Yes/No vote on a question, just for the
+     record. Each party takes a stance (Yes, Maybe or No); Maybe
+     means the party has not taken a position. The result never
+     creates, changes or ends an office, a leader, a transfer or a
+     retirement, and never appears in the History of officials. */
+  function createReferendum(question) {
+    return {
+      id: uid('r'),
+      question: question || ('Referendum ' + (state.referendums.length + 1)),
+      createdAt: Date.now(),
+      countedAt: null,
+      stances: {},
+      voteMode: 'auto',
+      votes: {},
+      result: null
+    };
+  }
+
+  function referendumById(id) {
+    for (var i = 0; i < state.referendums.length; i++) {
+      if (state.referendums[i].id === id) return state.referendums[i];
+    }
+    return null;
+  }
+
+  function getEditingReferendum() { return referendumById(editingReferendumId); }
+
+  /* A party's stance on a referendum question. Anything unset or
+     unreadable is Maybe: the party has not taken a position. */
+  function referendumStanceFor(ref, partyId) {
+    var stance = ref.stances ? ref.stances[partyId] : null;
+    return stance === 'yes' || stance === 'no' ? stance : 'maybe';
+  }
+
+  /* Count the recorded Yes/No votes. The tally is the stored
+     result, so it always matches the votes. */
+  function tallyReferendumVotes(ref) {
+    var yes = 0, no = 0;
+    Object.keys(ref.votes || {}).forEach(function (voterId) {
+      if (ref.votes[voterId] === 'yes') yes++;
+      else if (ref.votes[voterId] === 'no') no++;
+    });
+    return { yes: yes, no: no };
+  }
+
+  /* A motion needs a strict majority of Yes to pass. A tie is not
+     a win for either side. */
+  function referendumOutcome(tally) {
+    if (tally.yes > tally.no) return 'yes';
+    if (tally.no > tally.yes) return 'no';
+    return 'tied';
+  }
+
+  function referendumOutcomeLabel(outcome) {
+    if (outcome === 'yes') return 'Yes wins';
+    if (outcome === 'no') return 'No wins';
+    return 'Tied - no majority';
+  }
+
   /* The demo island for "Try a demo election" on the first setup
      screen. It mirrors the main site demo: 12 residents, four
      candidates and parties, and one election with votes already
@@ -806,6 +869,16 @@
     /* Votes are generated after the demo islanders are in state,
        since generateVotes ranks a candidate for every islander. */
     election.votes = generateVotes(election);
+    /* A demo referendum, already counted, so the feature is visible
+       in the demo: the Big Plans and Fun parties back the beach,
+       the Kind Island party is undecided, and the Quiet Ideas
+       party is against it. */
+    var demoReferendum = createReferendum('Should Demo Island build a new beach?');
+    demoReferendum.stances = { 'demo-p1': 'yes', 'demo-p2': 'yes', 'demo-p3': 'maybe', 'demo-p4': 'no' };
+    demoReferendum.votes = generateReferendumVotes(demoReferendum);
+    demoReferendum.result = tallyReferendumVotes(demoReferendum);
+    demoReferendum.countedAt = Date.now();
+    state.referendums = [demoReferendum];
     normaliseState();
     save();
     clearWizardDraft();
@@ -878,6 +951,7 @@
     ensureArray(state, 'islanders', 'Islanders');
     ensureArray(state, 'parties', 'Parties');
     ensureArray(state, 'elections', 'Elections');
+    ensureArray(state, 'referendums', 'Referendums');
     /* Migrate old party logo ids before any logo validation runs, so a
        saved logo keeps the same icon and pattern under the new scheme. */
     migratePartyLogoIds();
@@ -1174,6 +1248,49 @@
     if (!electionById(state.activeElectionId)) {
       state.activeElectionId = state.elections.length > 0 ? state.elections[0].id : null;
     }
+
+    /* Referendums: a Yes/No vote on a question, just for the
+       record. Stances name a real party and are Yes, No or Maybe;
+       anything else is Maybe. Votes name a real islander and are
+       Yes or No. A counted referendum keeps its result, recomputed
+       from the votes that remain so the tally always matches. */
+    var referendumIds = Object.create(null);
+    var droppedReferendums = 0;
+    state.referendums = state.referendums.filter(function (ref) {
+      if (!isRecord(ref)) { droppedReferendums++; return false; }
+      return true;
+    });
+    if (droppedReferendums > 0) normaliseWarnings.push(droppedReferendums + (droppedReferendums === 1 ? ' referendum' : ' referendums') + ' could not be read, so ' + (droppedReferendums === 1 ? 'it was' : 'they were') + ' left out.');
+    state.referendums.forEach(function (ref, refIndex) {
+      setUniqueId(ref, 'r', referendumIds);
+      if (typeof ref.question !== 'string' || !ref.question.trim()) ref.question = 'Referendum ' + (refIndex + 1);
+      ref.question = ref.question.trim().slice(0, 120);
+      if (typeof ref.createdAt !== 'number' || !isFinite(ref.createdAt) || ref.createdAt <= 0) ref.createdAt = state.createdAt;
+      if (typeof ref.countedAt !== 'number' || !isFinite(ref.countedAt) || ref.countedAt <= 0) ref.countedAt = null;
+      if (typeof ref.voteMode !== 'string' || (ref.voteMode !== 'manual' && ref.voteMode !== 'auto')) ref.voteMode = 'auto';
+      if (!isRecord(ref.stances)) ref.stances = {};
+      var cleanStances = {};
+      Object.keys(ref.stances).forEach(function (partyId) {
+        if (!partyIds[partyId]) return;
+        var stance = ref.stances[partyId];
+        cleanStances[partyId] = stance === 'yes' || stance === 'no' ? stance : 'maybe';
+      });
+      ref.stances = cleanStances;
+      if (!isRecord(ref.votes)) ref.votes = {};
+      var cleanVotes = {};
+      Object.keys(ref.votes).forEach(function (voterId) {
+        if (!islanderIds[voterId]) return;
+        if (ref.votes[voterId] === 'yes' || ref.votes[voterId] === 'no') cleanVotes[voterId] = ref.votes[voterId];
+      });
+      ref.votes = cleanVotes;
+      if (isRecord(ref.result) && isFinite(ref.result.yes) && isFinite(ref.result.no)) {
+        ref.result = tallyReferendumVotes(ref);
+        if (!ref.countedAt) ref.countedAt = Date.now();
+      } else {
+        ref.result = null;
+        ref.countedAt = null;
+      }
+    });
 
     /* Migrate the old per-title retired offices onto the latest term
        of each title. The person stays retired, but the title is free
@@ -2108,6 +2225,26 @@
     return votes;
   }
 
+  /* Generate every voter's Yes/No from their party's stance, with
+     a little randomness so results can vary between generations.
+     A member of a Yes party votes Yes about 80% of the time, a
+     member of a No party votes No about 80%, and a member of a
+     Maybe party, or an islander with no party, splits about
+     evenly, leaning a little one way or the other per person. */
+  function generateReferendumVotes(ref) {
+    var votes = {};
+    state.islanders.forEach(function (voter) {
+      var party = partyForIslander(voter.id);
+      var stance = party ? referendumStanceFor(ref, party.id) : 'maybe';
+      var yesChance = stance === 'yes' ? 0.8 : (stance === 'no' ? 0.2 : 0.5);
+      if (stance === 'maybe') {
+        yesChance += (seededRandom(voter.name + '|ref') - 0.5) * 0.2;
+      }
+      votes[voter.id] = Math.random() < yesChance ? 'yes' : 'no';
+    });
+    return votes;
+  }
+
   /* ---------- Preferential count (ported from the main site) ---------- */
 
   function isFormalBallot(ballot, candidateIds) {
@@ -2262,6 +2399,7 @@
     residentPageEl.hidden = true;
     partyPageEl.hidden = true;
     electionPageEl.hidden = true;
+    referendumPageEl.hidden = true;
     resultsPageEl.hidden = true;
     historyPageEl.hidden = true;
     officialsPageEl.hidden = true;
@@ -2356,6 +2494,15 @@
     electionPageEl.hidden = false;
     renderElectionPage();
     focusPageTitle('electionPageTitle');
+    window.scrollTo(0, 0);
+  }
+
+  function showReferendumPage(referendumId) {
+    editingReferendumId = referendumId;
+    hideAllPages();
+    referendumPageEl.hidden = false;
+    renderReferendumPage();
+    focusPageTitle('referendumPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -4195,6 +4342,8 @@
     var canCreateElection = state.islanders.length > 0;
     $('addElectionBtn').disabled = !canCreateElection;
     $('electionCreateHint').hidden = canCreateElection;
+    $('addReferendumBtn').disabled = !canCreateElection;
+    $('referendumCreateHint').hidden = canCreateElection;
 
     var leaderCard = $('leaderCard');
     var leadersMulti = $('leadersMulti');
@@ -4272,6 +4421,7 @@
     }
 
     renderElections();
+    renderReferendums();
   }
 
   function renderElections() {
@@ -4420,6 +4570,384 @@
     });
   }
 
+  /* ---------- Referendums ---------- */
+
+  /* Referendums on the main page, most recent first. A counted
+     referendum is locked: no Edit button, just the result and a
+     "See result" button. Clicking a row opens the referendum page. */
+  function renderReferendums() {
+    var list = $('referendumList');
+    list.innerHTML = '';
+    var sorted = state.referendums.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    sorted.forEach(function (ref) {
+      var li = document.createElement('li');
+      li.className = 'election-item';
+      li.addEventListener('click', function (event) {
+        if (event.target.closest('button, input, form')) return;
+        showReferendumPage(ref.id);
+      });
+      var text = document.createElement('div');
+      text.className = 'election-item-text';
+      var name = document.createElement('div');
+      name.className = 'election-item-name';
+      name.textContent = ref.question;
+      var sub = document.createElement('div');
+      sub.className = 'election-item-sub';
+      var dateLabel = ref.countedAt
+        ? 'Voted ' + formatShortDate(ref.countedAt)
+        : 'Created ' + formatShortDate(ref.createdAt);
+      if (ref.result) {
+        sub.textContent = referendumOutcomeLabel(referendumOutcome(ref.result)) +
+          ' · ' + ref.result.yes + ' Yes, ' + ref.result.no + ' No · ' + dateLabel;
+      } else {
+        sub.textContent = 'Not run yet · ' + dateLabel;
+      }
+      text.appendChild(name);
+      text.appendChild(sub);
+      var actions = document.createElement('span');
+      actions.className = 'election-item-actions';
+      if (ref.result) {
+        var outcome = referendumOutcome(ref.result);
+        var status = document.createElement('span');
+        status.className = 'election-item-status referendum-status--' + outcome;
+        status.textContent = referendumOutcomeLabel(outcome);
+        actions.appendChild(status);
+        var seeResult = document.createElement('button');
+        seeResult.type = 'button';
+        seeResult.className = 'election-results-btn';
+        seeResult.textContent = 'See result';
+        seeResult.addEventListener('click', function () { showReferendumPage(ref.id); });
+        actions.appendChild(seeResult);
+      } else {
+        var status2 = document.createElement('span');
+        status2.className = 'election-item-status';
+        status2.textContent = 'Not run yet';
+        actions.appendChild(status2);
+        var edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'election-edit-btn';
+        edit.appendChild(svgIcon('edit'));
+        edit.appendChild(document.createTextNode('Edit'));
+        edit.addEventListener('click', function () { showReferendumPage(ref.id); });
+        actions.appendChild(edit);
+      }
+      li.appendChild(text);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+  }
+
+  function renderReferendumPage() {
+    var ref = getEditingReferendum();
+    if (!ref) { showMainPage(); return; }
+    $('referendumPageTitle').textContent = ref.question;
+    $('deleteReferendumConfirm').hidden = true;
+    $('deleteReferendumBtn').hidden = false;
+    $('referendumQuestionInput').value = ref.question;
+    $('referendumQuestionInput').disabled = !!ref.result;
+    renderReferendumStances();
+    renderReferendumVoteMode();
+    renderReferendumCountArea();
+  }
+
+  /* One Yes / Maybe / No stance picker per party. Leaderless
+     parties can still take a stance; a party with no members
+     simply has no voters. Counted referendums are locked, so the
+     pickers are disabled once there is a result. */
+  function renderReferendumStances() {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    var list = $('referendumStanceList');
+    list.innerHTML = '';
+    var counted = !!ref.result;
+    if (state.parties.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'field-hint';
+      empty.textContent = 'No parties yet. Add a party on the Manage parties page, then come back to set its stance.';
+      list.appendChild(empty);
+      return;
+    }
+    state.parties.forEach(function (party) {
+      var row = document.createElement('div');
+      row.className = 'ref-stance-row';
+      var label = document.createElement('div');
+      label.className = 'ref-stance-party';
+      label.appendChild(createPartyLogo(partyColour(party), party.logoId, 'small'));
+      var name = document.createElement('span');
+      name.className = 'ref-stance-name';
+      name.textContent = party.name || 'Unnamed party';
+      label.appendChild(name);
+      var memberCount = (party.memberIds || []).length;
+      var count = document.createElement('span');
+      count.className = 'ref-stance-count';
+      count.textContent = memberCount + (memberCount === 1 ? ' member' : ' members');
+      label.appendChild(count);
+      row.appendChild(label);
+      var segmented = document.createElement('div');
+      segmented.className = 'candidate-segmented ref-stance-segmented';
+      ['yes', 'maybe', 'no'].forEach(function (value) {
+        var segLabel = document.createElement('label');
+        segLabel.className = 'candidate-segment';
+        var input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'refStance-' + party.id;
+        input.value = value;
+        input.checked = referendumStanceFor(ref, party.id) === value;
+        input.disabled = counted;
+        input.addEventListener('change', function () {
+          ref.stances[party.id] = value;
+          /* Stances shape the generated votes, so an auto-mode
+             referendum is regenerated to match. */
+          if (ref.voteMode === 'auto') ref.votes = generateReferendumVotes(ref);
+          save();
+          renderReferendumVoteMode();
+          renderReferendumCountArea();
+        });
+        var span = document.createElement('span');
+        span.textContent = value === 'yes' ? 'Yes' : (value === 'no' ? 'No' : 'Maybe');
+        segLabel.appendChild(input);
+        segLabel.appendChild(span);
+        segmented.appendChild(segLabel);
+      });
+      row.appendChild(segmented);
+      list.appendChild(row);
+    });
+  }
+
+  function renderReferendumVoteMode() {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    var counted = !!ref.result;
+    var radio = document.querySelector('input[name="referendumVoteMode"][value="' + ref.voteMode + '"]');
+    if (radio) radio.checked = true;
+    Array.prototype.forEach.call(document.querySelectorAll('input[name="referendumVoteMode"]'), function (r) { r.disabled = counted; });
+    var hint = $('referendumVoteModeHint');
+    var summary = $('referendumVoteSummary');
+    var manual = $('referendumManualVotes');
+    var draftButton = $('generateDraftReferendumVotesBtn');
+    var draftLabel = $('generateDraftReferendumVotesLabel');
+    var draftConfirmText = $('generateDraftReferendumConfirmText');
+    /* Auto mode always has votes: generate them the first time the
+       page is shown, so the count can run straight away. */
+    if (ref.voteMode === 'auto' && Object.keys(ref.votes).length === 0) {
+      ref.votes = generateReferendumVotes(ref);
+      save();
+    }
+    if (counted) {
+      hint.textContent = 'This referendum has been counted. Regenerate the votes to run it again.';
+      var countedVotes = Object.keys(ref.votes).length;
+      summary.textContent = countedVotes + ' vote' + (countedVotes === 1 ? '' : 's') + ' counted.';
+      manual.hidden = true;
+      draftButton.hidden = false;
+      draftLabel.textContent = 'Regenerate votes';
+      draftConfirmText.textContent = 'Replace the counted votes with new generated votes? The result will be cleared.';
+      return;
+    }
+    if (ref.voteMode === 'auto') {
+      hint.textContent = 'Votes are generated from each party\'s stance, with a little randomness so results can vary. Yes parties mostly vote Yes, No parties mostly vote No, and Maybe parties split about evenly.';
+      var votes = Object.keys(ref.votes).length;
+      summary.textContent = votes > 0 ? votes + ' vote' + (votes === 1 ? '' : 's') + ' generated.' : '';
+      manual.hidden = true;
+      draftButton.hidden = true;
+    } else {
+      hint.textContent = 'Set each islander\'s vote below. Islanders without a vote are not counted.';
+      summary.textContent = '';
+      manual.hidden = false;
+      draftButton.hidden = false;
+      draftLabel.textContent = 'Generate draft votes';
+      draftConfirmText.textContent = 'Replace your current votes with generated draft votes? Your hand-made votes will be lost.';
+      renderReferendumManualVotes();
+    }
+  }
+
+  /* One Yes/No control per islander, simpler than election
+     rankings: a single vote each. */
+  function renderReferendumManualVotes() {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    var container = $('referendumManualVotes');
+    container.innerHTML = '';
+    state.islanders.forEach(function (voter) {
+      var row = document.createElement('div');
+      row.className = 'ref-manual-row';
+      var who = document.createElement('div');
+      who.className = 'ref-manual-voter';
+      who.appendChild(createTemplateAvatar(voter, 'small'));
+      var name = document.createElement('span');
+      name.className = 'ref-manual-name';
+      name.textContent = displayName(voter);
+      who.appendChild(name);
+      var party = partyForIslander(voter.id);
+      var chip = document.createElement('span');
+      chip.className = 'voter-party-chip';
+      chip.textContent = party ? (party.name || 'Unnamed party') : 'Independent';
+      who.appendChild(chip);
+      row.appendChild(who);
+      var segmented = document.createElement('div');
+      segmented.className = 'candidate-segmented ref-vote-segmented';
+      ['yes', 'no'].forEach(function (value) {
+        var segLabel = document.createElement('label');
+        segLabel.className = 'candidate-segment';
+        var input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'refVote-' + voter.id;
+        input.value = value;
+        input.checked = ref.votes[voter.id] === value;
+        input.addEventListener('change', function () {
+          ref.votes[voter.id] = value;
+          save();
+          renderReferendumCountArea();
+        });
+        var span = document.createElement('span');
+        span.textContent = value === 'yes' ? 'Yes' : 'No';
+        segLabel.appendChild(input);
+        segLabel.appendChild(span);
+        segmented.appendChild(segLabel);
+      });
+      row.appendChild(segmented);
+      container.appendChild(row);
+    });
+  }
+
+  function renderReferendumCountArea() {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    var votes = Object.keys(ref.votes).filter(function (id) {
+      return ref.votes[id] === 'yes' || ref.votes[id] === 'no';
+    }).length;
+    var summary = $('referendumCountSummary');
+    var countBtn = $('countReferendumBtn');
+    if (ref.result) {
+      summary.textContent = '';
+      countBtn.hidden = true;
+      showReferendumResult(ref);
+    } else {
+      $('referendumCountResult').hidden = true;
+      $('referendumCountResult').innerHTML = '';
+      countBtn.hidden = false;
+      countBtn.disabled = votes === 0;
+      summary.textContent = votes > 0
+        ? votes + ' vote' + (votes === 1 ? '' : 's') + ' recorded. A strict majority of Yes is needed for the motion to pass.'
+        : 'No votes yet. Generate or set the votes first.';
+    }
+  }
+
+  /* Count the votes and store the result. No timed reveal: a
+     referendum is a straight Yes/No tally. */
+  function countReferendum() {
+    var ref = getEditingReferendum();
+    if (!ref || ref.result) return;
+    var tally = tallyReferendumVotes(ref);
+    if (tally.yes + tally.no === 0) return;
+    ref.result = tally;
+    ref.countedAt = Date.now();
+    save();
+    renderReferendumPage();
+  }
+
+  /* The result, just for the record: the outcome, a Yes/No bar,
+     and how each party's members actually voted, so it is clear
+     which parties held together and which split. */
+  function showReferendumResult(ref) {
+    var area = $('referendumCountResult');
+    area.innerHTML = '';
+    area.hidden = false;
+    var tally = ref.result;
+    var outcome = referendumOutcome(tally);
+    var total = tally.yes + tally.no;
+    var card = document.createElement('div');
+    card.className = 'count-winner-card';
+    card.appendChild(svgIcon('vote', 'count-winner-icon'));
+    var copy = document.createElement('div');
+    copy.className = 'count-winner-copy';
+    var kicker = document.createElement('p');
+    kicker.className = 'count-winner-kicker';
+    kicker.textContent = 'Referendum complete';
+    copy.appendChild(kicker);
+    var headline = document.createElement('p');
+    headline.className = 'count-winner';
+    headline.textContent = referendumOutcomeLabel(outcome);
+    copy.appendChild(headline);
+    var detail = document.createElement('p');
+    detail.className = 'count-detail';
+    detail.textContent = (outcome === 'yes'
+      ? 'The motion passes.'
+      : (outcome === 'no' ? 'The motion does not pass.' : 'The motion needs a strict majority of Yes to pass.')) +
+      ' ' + tally.yes + ' Yes, ' + tally.no + ' No · ' + formatShortDate(ref.countedAt);
+    copy.appendChild(detail);
+    card.appendChild(copy);
+    area.appendChild(card);
+    var yesPct = total > 0 ? Math.round((tally.yes / total) * 100) : 0;
+    var noPct = total > 0 ? 100 - yesPct : 0;
+    var bar = document.createElement('div');
+    bar.className = 'ref-bar';
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', tally.yes + ' Yes votes and ' + tally.no + ' No votes');
+    var yesSeg = document.createElement('div');
+    yesSeg.className = 'ref-bar-yes';
+    yesSeg.style.width = yesPct + '%';
+    var noSeg = document.createElement('div');
+    noSeg.className = 'ref-bar-no';
+    noSeg.style.width = noPct + '%';
+    bar.appendChild(yesSeg);
+    bar.appendChild(noSeg);
+    area.appendChild(bar);
+    var barLabels = document.createElement('p');
+    barLabels.className = 'ref-bar-labels';
+    barLabels.textContent = 'Yes ' + yesPct + '% (' + tally.yes + ') · No ' + noPct + '% (' + tally.no + ')';
+    area.appendChild(barLabels);
+    var breakdownTitle = document.createElement('h4');
+    breakdownTitle.className = 'count-rounds-title';
+    breakdownTitle.textContent = 'How each party voted';
+    area.appendChild(breakdownTitle);
+    var breakdown = document.createElement('div');
+    breakdown.className = 'ref-breakdown';
+    state.parties.forEach(function (party) {
+      var members = (party.memberIds || []).filter(function (id) { return !!islanderById(id); });
+      if (members.length === 0) return;
+      var yes = 0, no = 0;
+      members.forEach(function (id) {
+        if (ref.votes[id] === 'yes') yes++;
+        else if (ref.votes[id] === 'no') no++;
+      });
+      breakdown.appendChild(refBreakdownRow(party.name || 'Unnamed party', partyColour(party), party.logoId, yes, no));
+    });
+    var independents = state.islanders.filter(function (isl) { return !partyForIslander(isl.id); });
+    if (independents.length > 0) {
+      var indYes = 0, indNo = 0;
+      independents.forEach(function (isl) {
+        if (ref.votes[isl.id] === 'yes') indYes++;
+        else if (ref.votes[isl.id] === 'no') indNo++;
+      });
+      breakdown.appendChild(refBreakdownRow('Independent', null, null, indYes, indNo));
+    }
+    area.appendChild(breakdown);
+  }
+
+  function refBreakdownRow(name, colour, logoId, yes, no) {
+    var row = document.createElement('div');
+    row.className = 'ref-breakdown-row';
+    var label = document.createElement('span');
+    label.className = 'ref-breakdown-party';
+    if (colour) label.appendChild(createPartyLogo(colour, logoId, 'small'));
+    var nameEl = document.createElement('span');
+    nameEl.textContent = name;
+    label.appendChild(nameEl);
+    row.appendChild(label);
+    var counts = document.createElement('span');
+    counts.className = 'ref-breakdown-votes';
+    counts.textContent = 'Yes ' + yes + ' · No ' + no;
+    row.appendChild(counts);
+    return row;
+  }
+
+  /* Deleting a referendum touches nothing else: no election,
+     party or resident is involved in one. */
+  function deleteReferendum(id) {
+    state.referendums = state.referendums.filter(function (r) { return r.id !== id; });
+    save();
+  }
+
   /* ---------- Resident management ---------- */
 
   /* What a resident is involved in, for delete confirmations:
@@ -4485,6 +5013,13 @@
         p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
       });
       if (election.votes) delete election.votes[id];
+    });
+    /* Clean up any referendum that used them as a voter. A counted
+       referendum keeps its result, recomputed from the votes that
+       remain. */
+    state.referendums.forEach(function (ref) {
+      if (ref.votes) delete ref.votes[id];
+      if (ref.result) ref.result = tallyReferendumVotes(ref);
     });
     /* Repair the votes of elections that lost a candidate. A counted
        election whose winner was removed keeps its result; any other
@@ -5002,6 +5537,11 @@
       election.parties.forEach(function (slot) {
         if (slot.partyId === id) slot.partyId = '';
       });
+    });
+    /* Referendums only store the party's stance, so the stance goes
+       with the party. Its members' votes stay as they were cast. */
+    state.referendums.forEach(function (ref) {
+      if (ref.stances) delete ref.stances[id];
     });
     save();
   }
@@ -6943,6 +7483,117 @@
     save();
     $('newElectionForm').hidden = true;
     renderMainPage();
+  });
+
+  /* ---------- Referendum listeners ---------- */
+
+  $('referendumBack').addEventListener('click', function () { showMainPage(); });
+
+  /* The plus button opens a small form so the referendum can be
+     named as it is created, instead of always starting as
+     "Referendum N". */
+  $('addReferendumBtn').addEventListener('click', function () {
+    if (state.islanders.length === 0) {
+      $('referendumCreateHint').hidden = false;
+      return;
+    }
+    $('newReferendumQuestion').value = 'Referendum ' + (state.referendums.length + 1);
+    $('newReferendumForm').hidden = false;
+    $('newReferendumQuestion').focus();
+    $('newReferendumQuestion').select();
+  });
+  $('newReferendumCancel').addEventListener('click', function () {
+    $('newReferendumForm').hidden = true;
+  });
+  $('newReferendumForm').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    if (state.islanders.length === 0) {
+      $('newReferendumForm').hidden = true;
+      $('referendumCreateHint').hidden = false;
+      return;
+    }
+    var question = $('newReferendumQuestion').value.trim() || ('Referendum ' + (state.referendums.length + 1));
+    var ref = createReferendum(question);
+    state.referendums.push(ref);
+    save();
+    $('newReferendumForm').hidden = true;
+    renderMainPage();
+  });
+
+  /* The question is editable until the referendum is counted. */
+  $('referendumQuestionInput').addEventListener('change', function () {
+    var ref = getEditingReferendum();
+    if (!ref || ref.result) return;
+    var question = $('referendumQuestionInput').value.trim();
+    if (!question) {
+      $('referendumQuestionInput').value = ref.question;
+      return;
+    }
+    ref.question = question.slice(0, 120);
+    $('referendumPageTitle').textContent = ref.question;
+    save();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('input[name="referendumVoteMode"]'), function (radio) {
+    radio.addEventListener('change', function () {
+      var ref = getEditingReferendum();
+      if (!ref || ref.result) return;
+      ref.voteMode = radio.value;
+      /* Switching to Generate replaces the votes, so any stored
+         result no longer matches them. */
+      if (ref.voteMode === 'auto') {
+        ref.votes = generateReferendumVotes(ref);
+        ref.result = null;
+        ref.countedAt = null;
+      }
+      if (ref.voteMode === 'manual' && Object.keys(ref.votes).length === 0) {
+        ref.votes = generateReferendumVotes(ref);
+      }
+      save();
+      renderReferendumVoteMode();
+      renderReferendumCountArea();
+    });
+  });
+
+  /* Generating draft votes replaces hand-made votes, so it asks
+     first. On a counted referendum it also clears the result. */
+  $('generateDraftReferendumVotesBtn').addEventListener('click', function () {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    $('generateDraftReferendumConfirm').hidden = false;
+  });
+  $('generateDraftReferendumCancelBtn').addEventListener('click', function () {
+    $('generateDraftReferendumConfirm').hidden = true;
+  });
+  $('generateDraftReferendumConfirmBtn').addEventListener('click', function () {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    $('generateDraftReferendumConfirm').hidden = true;
+    ref.votes = generateReferendumVotes(ref);
+    ref.result = null;
+    ref.countedAt = null;
+    save();
+    renderReferendumPage();
+  });
+
+  $('countReferendumBtn').addEventListener('click', function () {
+    countReferendum();
+  });
+
+  $('deleteReferendumBtn').addEventListener('click', function () {
+    $('deleteReferendumConfirm').hidden = false;
+    $('deleteReferendumBtn').hidden = true;
+  });
+  $('deleteReferendumCancelBtn').addEventListener('click', function () {
+    $('deleteReferendumConfirm').hidden = true;
+    $('deleteReferendumBtn').hidden = false;
+  });
+  $('deleteReferendumConfirmBtn').addEventListener('click', function () {
+    var ref = getEditingReferendum();
+    if (ref) deleteReferendum(ref.id);
+    $('deleteReferendumConfirm').hidden = true;
+    $('deleteReferendumBtn').hidden = false;
+    showMainPage();
   });
 
   /* ---------- Onboarding listeners ---------- */
