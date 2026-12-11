@@ -48,7 +48,7 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retirements: [], endedOffices: [], officialNotes: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -911,6 +911,25 @@
       }
     });
 
+    /* Office renames: a display name per office, keyed by the
+       lowercased original title. The original title stays the
+       office's identity, so a rename only changes what the office is
+       called going forward; history and stored records keep the
+       original. Bad values are dropped. */
+    if (!isRecord(state.officeRenames) || Array.isArray(state.officeRenames)) state.officeRenames = {};
+    Object.keys(state.officeRenames).forEach(function (key) {
+      var renamed = state.officeRenames[key];
+      if (typeof renamed !== 'string' || !renamed.trim()) { delete state.officeRenames[key]; return; }
+      var cleanRenameKey = key.trim().toLocaleLowerCase();
+      if (!cleanRenameKey) { delete state.officeRenames[key]; return; }
+      if (cleanRenameKey !== key) {
+        if (typeof state.officeRenames[cleanRenameKey] !== 'string') state.officeRenames[cleanRenameKey] = renamed.trim();
+        delete state.officeRenames[key];
+      } else {
+        state.officeRenames[key] = renamed.trim();
+      }
+    });
+
     /* Transfers: a position handed from one party member to another.
        Each entry keeps the office title, both people, the time of the
        transfer and the election that put the first person in office.
@@ -1263,6 +1282,16 @@
     return String(title || '').trim().toLocaleLowerCase();
   }
 
+  /* The name an office is shown under: a rename when one is set,
+     otherwise the original title. The original title stays the
+     office's identity everywhere else. */
+  function officeDisplayTitle(titleKey, fallbackTitle) {
+    var renames = state.officeRenames || {};
+    var renamed = renames[titleKey];
+    if (typeof renamed === 'string' && renamed.trim()) return renamed.trim();
+    return fallbackTitle;
+  }
+
   function retirementFor(termId) {
     var retirements = state.retirements || [];
     for (var i = 0; i < retirements.length; i++) {
@@ -1321,6 +1350,7 @@
         election: holder.election,
         islander: holder.islander,
         title: title,
+        displayTitle: officeDisplayTitle(titleKey, title),
         winnerId: holder.winnerId,
         winnerName: holder.winnerName,
         transfer: holder.transfer
@@ -1456,7 +1486,7 @@
     sorted.forEach(function (election) {
       var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
       var key = title.toLocaleLowerCase();
-      if (!byKey[key]) byKey[key] = { title: title, titleKey: key };
+      if (!byKey[key]) byKey[key] = { title: title, titleKey: key, displayTitle: officeDisplayTitle(key, title) };
     });
     var offices = Object.keys(byKey).map(function (key) { return byKey[key]; })
       /* An ended office is deleted from the Manage officials page,
@@ -1484,6 +1514,10 @@
   /* Which office is waiting for a retire confirmation on the Manage
      officials page. Only one confirmation is shown at a time. */
   var pendingRetireTitleKey = null;
+
+  /* Which office is waiting to be renamed on the Manage officials
+     page. Only one rename form is shown at a time. */
+  var pendingRenameTitleKey = null;
 
   /* Which office is waiting for an End role confirmation on the
      Manage officials page. Only one confirmation is shown at a time. */
@@ -1520,6 +1554,7 @@
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
+    pendingRenameTitleKey = null;
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -1550,6 +1585,7 @@
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
+    pendingRenameTitleKey = null;
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -1577,9 +1613,67 @@
     pendingEndRoleTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
+    pendingRenameTitleKey = null;
     save();
     renderOfficialsPage();
     renderMainPage();
+  }
+
+  /* Return focus to an office card's Rename button after the rename
+     form closes. */
+  function focusOfficeRenameButton(titleKey) {
+    var rows = document.querySelectorAll('.leadership-office');
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute('data-title-key') !== titleKey) continue;
+      var btn = rows[i].querySelector('.office-rename-btn');
+      if (btn) btn.focus();
+      return;
+    }
+  }
+
+  /* Rename an office's display name. The original title stays the
+     office's identity: history, results and stored records keep it,
+     and only the office's name going forward changes. Renaming back
+     to the original clears the rename. */
+  function saveOfficeRename(titleKey, rawValue, errorEl) {
+    if (!state.officeRenames || typeof state.officeRenames !== 'object' || Array.isArray(state.officeRenames)) state.officeRenames = {};
+    var value = String(rawValue == null ? '' : rawValue).trim();
+    var offices = listOffices();
+    var office = null;
+    for (var i = 0; i < offices.length; i++) {
+      if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
+    }
+    if (!office) {
+      pendingRenameTitleKey = null;
+      renderOfficialsList();
+      return;
+    }
+    if (!value) {
+      errorEl.textContent = 'Give the office a name.';
+      errorEl.hidden = false;
+      return;
+    }
+    var lower = value.toLocaleLowerCase();
+    if (lower === titleKey) {
+      delete state.officeRenames[titleKey];
+    } else {
+      var clash = null;
+      for (var j = 0; j < offices.length; j++) {
+        if (offices[j].titleKey === titleKey) continue;
+        if (offices[j].titleKey === lower || offices[j].displayTitle.toLocaleLowerCase() === lower) { clash = offices[j]; break; }
+      }
+      if (clash) {
+        errorEl.textContent = 'There is already an office called ' + clash.displayTitle + '. Choose a different name.';
+        errorEl.hidden = false;
+        return;
+      }
+      state.officeRenames[titleKey] = value;
+    }
+    pendingRenameTitleKey = null;
+    save();
+    renderOfficialsPage();
+    renderMainPage();
+    focusOfficeRenameButton(titleKey);
   }
 
   /* The offices list on the Manage officials page: every office
@@ -1627,6 +1721,7 @@
       var candidates = holder ? transferCandidatesForTitle(office.titleKey) : [];
       var row = document.createElement('div');
       row.className = 'leadership-office' + (vacant ? ' is-vacant' : '');
+      row.setAttribute('data-title-key', office.titleKey);
       if (!vacant && colour) row.style.setProperty('--office-colour', colour);
       var band = document.createElement('div');
       band.className = 'leadership-office-band';
@@ -1636,7 +1731,7 @@
       head.className = 'leadership-office-head';
       var name = document.createElement('span');
       name.className = 'leadership-office-title';
-      name.textContent = office.title;
+      name.textContent = office.displayTitle;
       head.appendChild(name);
       var status = document.createElement('span');
       status.className = 'leadership-office-status' + (vacant ? ' is-vacant' : ' is-active');
@@ -1677,7 +1772,7 @@
         var confirm = document.createElement('div');
         confirm.className = 'delete-confirm';
         var confirmText = document.createElement('p');
-        confirmText.textContent = 'Retire ' + holderName + ' as ' + office.title + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.title + ' election. The title can still be used for future elections. This cannot be undone.';
+        confirmText.textContent = 'Retire ' + holderName + ' as ' + office.displayTitle + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.displayTitle + ' election. The title can still be used for future elections. This cannot be undone.';
         confirm.appendChild(confirmText);
         var actions = document.createElement('div');
         actions.className = 'form-actions';
@@ -1704,9 +1799,9 @@
         var endConfirmText = document.createElement('p');
         if (retirement) {
           var endedHolderName = retirement.holderName || (lastHolder ? lastHolder.winnerName : '');
-          endConfirmText.textContent = 'End the ' + office.title + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.title + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election for the ' + office.title + ' office later, but it will start fresh and will not be linked to the past holders.';
+          endConfirmText.textContent = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.displayTitle + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to the past holders.';
         } else {
-          endConfirmText.textContent = 'End the ' + office.title + ' role? This permanently deletes this office. Past history will not change. You can create a new election for the ' + office.title + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
+          endConfirmText.textContent = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. Past history will not change. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
         }
         endConfirm.appendChild(endConfirmText);
         var endActions = document.createElement('div');
@@ -1728,9 +1823,64 @@
         endActions.appendChild(endRoleBtn);
         endConfirm.appendChild(endActions);
         row.appendChild(endConfirm);
+      } else if (pendingRenameTitleKey === office.titleKey) {
+        /* Rename this office's display name. The original title stays
+           the identity, so history and stored records keep it. */
+        var renameForm = document.createElement('div');
+        renameForm.className = 'office-rename-form';
+        var renameInput = document.createElement('input');
+        renameInput.type = 'text';
+        renameInput.className = 'office-rename-input';
+        renameInput.value = office.displayTitle;
+        renameInput.setAttribute('aria-label', 'New name for the ' + office.displayTitle + ' office');
+        var renameError = document.createElement('p');
+        renameError.className = 'field-error office-rename-error';
+        renameError.hidden = true;
+        renameInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); saveOfficeRename(office.titleKey, renameInput.value, renameError); }
+        });
+        renameForm.appendChild(renameInput);
+        renameForm.appendChild(renameError);
+        var renameActions = document.createElement('div');
+        renameActions.className = 'form-actions';
+        var renameSaveBtn = document.createElement('button');
+        renameSaveBtn.type = 'button';
+        renameSaveBtn.className = 'btn btn-primary';
+        renameSaveBtn.textContent = 'Save';
+        renameSaveBtn.addEventListener('click', function () { saveOfficeRename(office.titleKey, renameInput.value, renameError); });
+        var renameCancelBtn = document.createElement('button');
+        renameCancelBtn.type = 'button';
+        renameCancelBtn.className = 'btn btn-secondary';
+        renameCancelBtn.textContent = 'Cancel';
+        renameCancelBtn.addEventListener('click', function () {
+          pendingRenameTitleKey = null;
+          renderOfficialsList();
+          focusOfficeRenameButton(office.titleKey);
+        });
+        renameActions.appendChild(renameSaveBtn);
+        renameActions.appendChild(renameCancelBtn);
+        renameForm.appendChild(renameActions);
+        row.appendChild(renameForm);
       } else {
         var rowActions = document.createElement('div');
         rowActions.className = 'leadership-office-actions';
+        var renameBtn = document.createElement('button');
+        renameBtn.type = 'button';
+        renameBtn.className = 'btn btn-secondary office-rename-btn';
+        renameBtn.textContent = 'Rename';
+        renameBtn.setAttribute('data-title-key', office.titleKey);
+        renameBtn.setAttribute('aria-label', 'Rename the ' + office.displayTitle + ' office');
+        renameBtn.addEventListener('click', function () {
+          pendingRetireTitleKey = null;
+          pendingEndRoleTitleKey = null;
+          pendingTransferTitleKey = null;
+          pendingTransferCandidateId = null;
+          pendingRenameTitleKey = office.titleKey;
+          renderOfficialsList();
+          var input = document.querySelector('.office-rename-input');
+          if (input) input.focus();
+        });
+        rowActions.appendChild(renameBtn);
         if (holder) {
           var transferBtn = document.createElement('button');
           transferBtn.type = 'button';
@@ -1741,6 +1891,7 @@
             pendingRetireTitleKey = null;
             pendingTransferTitleKey = office.titleKey;
             pendingTransferCandidateId = null;
+            pendingRenameTitleKey = null;
             renderOfficialsList();
           });
           rowActions.appendChild(transferBtn);
@@ -1751,6 +1902,7 @@
           retireActionBtn.addEventListener('click', function () {
             pendingTransferTitleKey = null;
             pendingTransferCandidateId = null;
+            pendingRenameTitleKey = null;
             pendingRetireTitleKey = office.titleKey;
             renderOfficialsList();
           });
@@ -1766,6 +1918,7 @@
             pendingRetireTitleKey = null;
             pendingTransferTitleKey = null;
             pendingTransferCandidateId = null;
+            pendingRenameTitleKey = null;
             pendingEndRoleTitleKey = office.titleKey;
             renderOfficialsList();
           });
@@ -1783,7 +1936,7 @@
           picker.className = 'transfer-picker';
           var pickerTitle = document.createElement('p');
           pickerTitle.className = 'transfer-picker-title';
-          pickerTitle.textContent = 'Transfer the ' + office.title + ' office to:';
+          pickerTitle.textContent = 'Transfer the ' + office.displayTitle + ' office to:';
           picker.appendChild(pickerTitle);
           candidates.forEach(function (candidate) {
             var candidateBtn = document.createElement('button');
@@ -4054,7 +4207,7 @@
           card.type = 'button';
           card.className = 'leader-mini-card';
           card.style.setProperty('--office-colour', leaderColour);
-          card.setAttribute('aria-label', 'See results for ' + leader.title + ': ' + leader.election.name);
+          card.setAttribute('aria-label', 'See results for ' + leader.displayTitle + ': ' + leader.election.name);
           var visuals = document.createElement('span');
           visuals.className = 'leader-mini-visuals';
           visuals.setAttribute('aria-hidden', 'true');
@@ -4064,7 +4217,7 @@
           copy.className = 'leader-mini-copy';
           var office = document.createElement('span');
           office.className = 'leader-mini-office';
-          office.textContent = leader.title;
+          office.textContent = leader.displayTitle;
           var official = document.createElement('strong');
           official.className = 'leader-mini-name';
           official.textContent = winnerName;
@@ -4088,7 +4241,7 @@
         leaderCard.hidden = false;
         var winner = leader.islander;
         var winnerName = winner ? displayName(winner) : (leader.winnerName || leader.election.winnerName);
-        $('leaderName').textContent = leader.election.winnerTitle + ' ' + winnerName;
+        $('leaderName').textContent = leader.displayTitle + ' ' + winnerName;
         var winParty = winningPartyOf(leader.election);
         var partyName = winParty ? (winParty.name || '') : '';
         $('leaderDetail').textContent = (partyName || winnerName) + ' forms government.';
@@ -4282,7 +4435,7 @@
     });
     listOffices().forEach(function (office) {
       var holder = currentHolderForTitle(office.titleKey);
-      if (holder && holder.winnerId === id && holder.election.winnerId !== id) lines.push(name + ' currently holds the ' + office.title + ' office.');
+      if (holder && holder.winnerId === id && holder.election.winnerId !== id) lines.push(name + ' currently holds the ' + office.displayTitle + ' office.');
     });
     return lines;
   }

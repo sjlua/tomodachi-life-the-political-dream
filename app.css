@@ -2507,6 +2507,11 @@ textarea,
 .leadership-office-actions { display: flex; gap: var(--s1); flex-wrap: wrap; margin-top: var(--s1); }
 .leadership-office-actions .btn { flex: 1 1 auto; min-height: 32px; padding: var(--s0) var(--s-mid); font-size: 0.85rem; }
 .leadership-office .delete-confirm { grid-column: 1 / -1; margin: var(--s-mid) 0 0; }
+/* Rename form on an office card: an inline panel like the delete
+   confirm, with a full-width input and Save/Cancel actions. */
+.office-rename-form { grid-column: 1 / -1; margin: var(--s-mid) 0 0; display: grid; gap: var(--s1); }
+.office-rename-input { width: 100%; }
+.office-rename-error { margin: 0; }
 .transfer-hint { grid-column: 1 / -1; margin: var(--s1) 0 0; }
 .transfer-picker { grid-column: 1 / -1; margin: var(--s-mid) 0 0; display: grid; gap: var(--s1); }
 .transfer-picker-title { margin: 0; font-size: 0.85rem; font-weight: 800; }
