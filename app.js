@@ -2393,10 +2393,10 @@
     counted.forEach(function (election) {
       var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
       var key = title.toLocaleLowerCase();
-      if (!byTitle[key]) byTitle[key] = { title: title, titleKey: key, terms: [] };
+      if (!byTitle[key]) byTitle[key] = { title: officeDisplayTitle(key, title), titleKey: key, terms: [] };
       byTitle[key].terms.push({
         termId: 'election:' + election.id,
-        title: title,
+        title: officeDisplayTitle(key, title),
         titleKey: key,
         winnerId: election.winnerId || '',
         winnerName: election.winnerName,
