@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=115">
+  <link rel="stylesheet" href="app.css?v=116">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -167,40 +167,16 @@
           <input type="text" id="islandName" name="islandName" placeholder="e.g. Trium" autocomplete="off" maxlength="60">
           <p class="field-error" id="islandNameError" hidden>Give your island a name to continue.</p>
         </div>
-        <fieldset class="field onboarding-candidate-count">
-          <legend>How many candidates in the first election?</legend>
-          <div class="candidate-segmented">
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="2">
-              <span>2</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="3">
-              <span>3</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="4" checked>
-              <span>4</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="5">
-              <span>5</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="6">
-              <span>6</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="7">
-              <span>7</span>
-            </label>
-            <label class="candidate-segment">
-              <input type="radio" name="onboardingCandidateCount" value="8">
-              <span>8</span>
-            </label>
+        <div class="field onboarding-candidate-count">
+          <label for="onboardingCandidateCount">How many candidates in the first election?</label>
+          <div class="candidate-count-stepper">
+            <button type="button" id="onboardingCandidateMinus" class="candidate-count-step" aria-label="One fewer candidate"><span aria-hidden="true">-</span></button>
+            <input type="number" id="onboardingCandidateCount" name="onboardingCandidateCount" value="4" min="2" step="1" inputmode="numeric" aria-describedby="onboardingCandidateHint onboardingLargeFieldNote">
+            <button type="button" id="onboardingCandidatePlus" class="candidate-count-step" aria-label="One more candidate"><span aria-hidden="true">+</span></button>
           </div>
-          <p class="field-hint">You can change this later on the election page.</p>
-        </fieldset>
+          <p class="field-hint" id="onboardingCandidateHint">At least 2, with no maximum. This is the starting number of candidate slots. You can add or remove slots later on the election page.</p>
+          <p class="field-hint large-field-note" id="onboardingLargeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
+        </div>
         <p class="field-hint">You can finish setup after naming your island and add islanders later.</p>
         <section class="onboarding-features" aria-labelledby="featuresTitle">
           <h3 id="featuresTitle">Explore the features</h3>
@@ -214,7 +190,7 @@
           </details>
           <details class="feature-card">
             <summary><span>Shape every election</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
-            <p>Choose 2–8 candidates, generate draft votes, then edit rankings by hand.</p>
+            <p>Add as many candidates as you like, at least 2, generate draft votes, then edit rankings by hand.</p>
           </details>
           <details class="feature-card">
             <summary><span>Follow the count</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
@@ -583,36 +559,10 @@
 
       <div class="election-card" id="officeCandidatesCard">
         <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Candidates</h3>
-        <div class="candidate-segmented">
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="2">
-            <span>2</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="3">
-            <span>3</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="4">
-            <span>4</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="5">
-            <span>5</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="6">
-            <span>6</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="7">
-            <span>7</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="electionCandidateCount" value="8">
-            <span>8</span>
-          </label>
-        </div>
+        <p class="candidate-count-summary" id="candidateCountSummary" aria-live="polite">4 candidates</p>
+        <p class="field-hint">Add a candidate slot for each person standing. There is no maximum, but an election needs at least 2 candidates, and each candidate needs a different islander. Remove a slot from its party card below.</p>
+        <p class="field-hint large-field-note" id="largeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
+        <button type="button" class="btn btn-secondary" id="addCandidateSlotBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a candidate</button>
       </div>
 
       <div class="election-card" id="officePartiesCard">
@@ -679,7 +629,7 @@
 
       <div class="election-card">
         <div id="countedElectionWarning" class="counted-warning" hidden>
-          <p>This election has already been counted. Changing the parties, votes or candidate count will clear the result.</p>
+          <p>This election has already been counted. Changing the parties, votes or candidate slots will clear the result.</p>
         </div>
         <p class="count-summary" id="countSummary"></p>
         <button type="button" class="btn btn-primary" id="countBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-play"/></svg> Run the election</button>
@@ -836,6 +786,6 @@
     </div>
   </dialog>
 <script src="core.js?v=5"></script>
-<script src="app.js?v=93"></script>
+<script src="app.js?v=94"></script>
 </body>
 </html>

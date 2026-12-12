@@ -5,7 +5,7 @@
    card, a manage-islanders card, and the elections list. The first
    election is created at setup only if at least one islander exists;
    the plus button adds more. Each election can be edited: race type,
-   candidate count,
+   candidate slots (at least 2, no maximum),
    parties (leader, slogan, key policy), votes (generated or manual),
    and a preferential count with a timer. Counted elections have a
    results page (first preferences, two-candidate preferred, round by
@@ -111,6 +111,10 @@
   var MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   var DEFAULT_CANDIDATE_COUNT = 4;
+  var MIN_CANDIDATE_COUNT = 2;
+  /* Above this many candidates, a plain note warns that ranking
+     everyone by hand will take a while. It never blocks anything. */
+  var LARGE_FIELD_THRESHOLD = 8;
   var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
@@ -128,8 +132,11 @@
   var partyFormRanking = [];
   var miiWarningFor = '';
   var returnToElectionAfterPartyPage = false;
+  /* A single-office election needs at least 2 candidates and has
+     no maximum. The practical limit is the islanders available,
+     since each candidate must be a different islander. */
   function isValidCandidateCount(count) {
-    return Number.isInteger(count) && count >= 2 && count <= 8;
+    return Number.isInteger(count) && count >= MIN_CANDIDATE_COUNT;
   }
   /* Election party cards are collapsed by default; this tracks which
      slot indexes are open, so re-rendering keeps them open. */
@@ -697,9 +704,30 @@
   var WIZARD_DRAFT_KEY = 'tlpl-wizard-draft';
 
   function onboardingCandidateCount() {
-    var checked = document.querySelector('input[name="onboardingCandidateCount"]:checked');
-    var count = checked ? parseInt(checked.value, 10) : DEFAULT_CANDIDATE_COUNT;
-    return isValidCandidateCount(count) ? count : DEFAULT_CANDIDATE_COUNT;
+    var input = $('onboardingCandidateCount');
+    var count = input ? Number(input.value) : NaN;
+    if (!isFinite(count)) return DEFAULT_CANDIDATE_COUNT;
+    return Math.max(MIN_CANDIDATE_COUNT, Math.floor(count));
+  }
+
+  /* Keep the onboarding stepper honest: the minus button stops at
+     the minimum of 2, there is no maximum, and a field of more
+     than 8 shows the large-field note. */
+  function renderOnboardingCandidateCount() {
+    var input = $('onboardingCandidateCount');
+    if (!input) return;
+    var count = onboardingCandidateCount();
+    var minus = $('onboardingCandidateMinus');
+    if (minus) minus.disabled = count <= MIN_CANDIDATE_COUNT;
+    var note = $('onboardingLargeFieldNote');
+    if (note) note.hidden = count <= LARGE_FIELD_THRESHOLD;
+  }
+
+  function setOnboardingCandidateCount(count) {
+    var input = $('onboardingCandidateCount');
+    if (!input) return;
+    input.value = String(isValidCandidateCount(count) ? count : DEFAULT_CANDIDATE_COUNT);
+    renderOnboardingCandidateCount();
   }
 
   function saveWizardDraft() {
@@ -816,10 +844,18 @@
 
   /* ---------- Elections ---------- */
 
+  /* One empty candidate slot: a party card with no party or leader
+     chosen yet. Slots are added and removed on the election page,
+     so the field can grow or shrink without a fixed maximum. */
+  function blankCandidateSlot(index) {
+    return { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null };
+  }
+
   function createElection(candidateCount, name) {
+    if (!isValidCandidateCount(candidateCount)) candidateCount = DEFAULT_CANDIDATE_COUNT;
     var parties = [];
     for (var i = 0; i < candidateCount; i++) {
-      parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: i % PARTY_LOGO_COUNT, ideology: null });
+      parties.push(blankCandidateSlot(i));
     }
     return {
       id: uid('e'),
@@ -8078,6 +8114,19 @@
 
   /* ---------- Election management ---------- */
 
+  /* The Candidates card on a single-office election page: how many
+     slots there are, the large-field note above 8, and the add
+     button. Removing a slot happens on its party card. */
+  function renderCandidateSlots(election) {
+    var summary = $('candidateCountSummary');
+    if (summary) {
+      summary.textContent = election.candidateCount +
+        (election.candidateCount === 1 ? ' candidate' : ' candidates');
+    }
+    var note = $('largeFieldNote');
+    if (note) note.hidden = election.candidateCount <= LARGE_FIELD_THRESHOLD;
+  }
+
   function renderElectionPage() {
     var election = getEditingElection();
     if (!election) { showMainPage(); return; }
@@ -8090,7 +8139,7 @@
     if (countedWarningText) {
       countedWarningText.textContent = government
         ? 'This government election has been counted and is locked. Regenerate the votes to run it again, which clears the result, any government formed, and its transfers, retirements and dissolution.'
-        : 'This election has already been counted. Changing the parties, votes or candidate count will clear the result.';
+        : 'This election has already been counted. Changing the parties, votes or candidate slots will clear the result.';
     }
     $('countArea').hidden = true;
     $('deleteElectionConfirm').hidden = true;
@@ -8126,8 +8175,7 @@
     if (government) {
       renderGovernmentSeats(election);
     } else {
-      var countRadio = document.querySelector('input[name="electionCandidateCount"][value="' + election.candidateCount + '"]');
-      if (countRadio) countRadio.checked = true;
+      renderCandidateSlots(election);
       renderParties();
     }
     renderVoteMode();
@@ -8186,7 +8234,28 @@
         if (expandedPartySlots[i]) delete expandedPartySlots[i]; else expandedPartySlots[i] = true;
         renderParties();
       });
-      card.appendChild(toggle);
+      /* The header row holds the collapse toggle and the slot
+         remove button side by side, so a slot can be removed
+         without opening its card. At the minimum of 2 candidates
+         every remove button is disabled. */
+      var cardHeader = document.createElement('div');
+      cardHeader.className = 'party-card-header';
+      cardHeader.appendChild(toggle);
+      var removeSlotBtn = document.createElement('button');
+      removeSlotBtn.type = 'button';
+      removeSlotBtn.className = 'btn btn-secondary party-slot-remove';
+      removeSlotBtn.textContent = 'Remove';
+      removeSlotBtn.disabled = election.parties.length <= MIN_CANDIDATE_COUNT;
+      removeSlotBtn.setAttribute('aria-label',
+        'Remove candidate slot ' + (i + 1) +
+        (leader ? ' (' + leader.name + ')' : '') +
+        (election.parties.length <= MIN_CANDIDATE_COUNT
+          ? '. An election needs at least 2 candidates.' : ''));
+      removeSlotBtn.addEventListener('click', function () {
+        removeCandidateSlot(i);
+      });
+      cardHeader.appendChild(removeSlotBtn);
+      card.appendChild(cardHeader);
       var body = document.createElement('div');
       body.className = 'party-card-body';
       body.hidden = !isOpen;
@@ -8520,7 +8589,53 @@
     $('shareLineupLabel').textContent = isMobileDevice() ? 'Share candidate lineup' : 'Download candidate lineup';
   }
 
-  /* When leaders or the candidate count change, the stored votes can
+  /* Add one empty candidate slot to the election being edited.
+     There is no maximum; the new card opens so its party and
+     leader can be chosen straight away. Adding a slot clears any
+     counted result, like any other lineup change. */
+  function addCandidateSlot() {
+    var election = getEditingElection();
+    if (!election || isGovernmentElection(election)) return;
+    election.parties.push(blankCandidateSlot(election.parties.length));
+    election.candidateCount = election.parties.length;
+    expandedPartySlots[election.parties.length - 1] = true;
+    refreshVotesAfterLeaderChange();
+    save();
+    renderElectionPage();
+  }
+
+  /* Remove the candidate slot at the given index. The minimum of
+     2 candidates is enforced here as well as by the disabled
+     buttons, so no path can shrink the field below a contest.
+     Manual rankings keep the candidates who stay, in order, and
+     any counted result is cleared. */
+  function removeCandidateSlot(index) {
+    var election = getEditingElection();
+    if (!election || isGovernmentElection(election)) return;
+    if (election.parties.length <= MIN_CANDIDATE_COUNT) return;
+    if (index < 0 || index >= election.parties.length) return;
+    election.parties.splice(index, 1);
+    election.candidateCount = election.parties.length;
+    var nextExpanded = {};
+    Object.keys(expandedPartySlots).forEach(function (key) {
+      var slotIndex = Number(key);
+      if (slotIndex < index) nextExpanded[slotIndex] = true;
+      else if (slotIndex > index) nextExpanded[slotIndex - 1] = true;
+    });
+    expandedPartySlots = nextExpanded;
+    refreshVotesAfterLeaderChange();
+    save();
+    renderElectionPage();
+    /* The remove button that was pressed is gone, so focus moves
+       to the card that took its place (or the last card). */
+    var cards = $('electionPartyList').children;
+    var focusIndex = Math.min(index, cards.length - 1);
+    var focusToggle = cards[focusIndex] &&
+      cards[focusIndex].querySelector('.party-card-toggle');
+    if (focusToggle) focusToggle.focus();
+  }
+
+  /* When leaders or the candidate slots change, the stored votes can
      point at candidates who no longer exist. Regenerate them so the
      votes always match the current parties. */
   function refreshVotesAfterLeaderChange() {
@@ -9404,26 +9519,8 @@
     save();
   });
 
-  Array.prototype.forEach.call(document.querySelectorAll('input[name="electionCandidateCount"]'), function (radio) {
-    radio.addEventListener('change', function () {
-      var election = getEditingElection();
-      if (!election || isGovernmentElection(election)) return;
-      election.candidateCount = parseInt(radio.value, 10);
-      while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null });
-      }
-      if (election.parties.length > election.candidateCount) {
-        election.parties.length = election.candidateCount;
-      }
-      election.countResult = null;
-      election.countedAt = null;
-      election.winnerName = null;
-      election.winnerId = null;
-      election.tieBreaks = {};
-      refreshVotesAfterLeaderChange();
-      save();
-      renderElectionPage();
-    });
+  $('addCandidateSlotBtn').addEventListener('click', function () {
+    addCandidateSlot();
   });
 
   Array.prototype.forEach.call(document.querySelectorAll('input[name="voteMode"]'), function (radio) {
@@ -10148,8 +10245,26 @@
     islandNameError.hidden = true;
     saveWizardDraft();
   });
-  Array.prototype.forEach.call(document.querySelectorAll('input[name="onboardingCandidateCount"]'), function (radio) {
-    radio.addEventListener('change', function () { saveWizardDraft(); });
+  /* The starting candidate count: a number box with step buttons.
+     At least 2, no maximum. Typing a smaller number or clearing
+     the box settles back to a valid count when the box loses
+     focus, so the first election always starts with a contest. */
+  $('onboardingCandidateCount').addEventListener('input', function () {
+    renderOnboardingCandidateCount();
+    saveWizardDraft();
+  });
+  $('onboardingCandidateCount').addEventListener('change', function () {
+    setOnboardingCandidateCount(onboardingCandidateCount());
+    saveWizardDraft();
+  });
+  $('onboardingCandidateMinus').addEventListener('click', function () {
+    setOnboardingCandidateCount(
+      Math.max(MIN_CANDIDATE_COUNT, onboardingCandidateCount() - 1));
+    saveWizardDraft();
+  });
+  $('onboardingCandidatePlus').addEventListener('click', function () {
+    setOnboardingCandidateCount(onboardingCandidateCount() + 1);
+    saveWizardDraft();
   });
 
   /* The first screen also offers a demo or a saved island, like a
@@ -10240,8 +10355,9 @@
       state.activeElectionId = firstElection.id;
     } else if (state.elections.length > 0 && state.islanders.length > 0) {
       /* Re-running setup: an un-run first election takes the
-         candidate count chosen this time. A counted election
-         keeps its count. */
+         starting candidate count chosen this time, and
+         normaliseState pads or trims its slots to match. A
+         counted election keeps its count and its result. */
       var first = state.elections[0];
       if (first && !first.countResult) first.candidateCount = onboardingCandidateCount();
     }
@@ -10297,12 +10413,12 @@
           }
         });
         islandNameInput.value = state.islandName;
-        var draftCount = document.querySelector('input[name="onboardingCandidateCount"][value="' + draft.candidateCount + '"]');
-        if (draftCount) draftCount.checked = true;
+        setOnboardingCandidateCount(draft.candidateCount);
       }
     }
     renderIslanders();
     updateFinishState();
+    renderOnboardingCandidateCount();
     showOnboarding(1);
   }
 })();
