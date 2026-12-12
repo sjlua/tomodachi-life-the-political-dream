@@ -34,7 +34,7 @@ Purpose: the design rules Sean corrected into this site, so a fresh agent does n
 
 ## Data / voting
 
-- **Candidate count is 2–8 per election, default 4** (onboarding step and election page; new elections via `+` default to 4). <!-- 10 Dec 2026 audit answers (1)(2) -->
+- **Candidate count has no maximum, minimum 2, default 4.** Onboarding asks for the starting number of candidate slots; the election page adds and removes slots. A field of more than 8 shows a plain note that manual ranking will take a while. Government seats have no per-seat candidate maximum either, and each seat needs at least 1 candidate to count. <!-- 10 Dec 2026 audit answers (1)(2); maximum removed 12 Dec 2026 -->
 - **Ties break on first preferences; if those tie too, the user picks** (loser, or winner in a final-two tie), stored on the election. <!-- 10 Dec 2026 audit answer (8) -->
 - **Auto-generated votes stay non-deterministic**, mimicking unpredictable human voting. Referendum auto votes: Yes-party ~80% Yes, No-party ~80% No, Maybe-party or no party ~50/50. <!-- 10 Dec 2026 audit answer (9) -->
 - **Party swing is −2 to +2 per other party** (Strongly against … Strongly favourable). It nudges generated further preferences by one point per step but never guarantees them; the own-party candidate is still forced first.

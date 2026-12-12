@@ -1,6 +1,6 @@
 # The Political Dream
 
-**Run a 2- to 8-candidate election, or a full government election, among your own island Miis, using Australian preferential voting.**
+**Run an election with 2 or more candidates, or a full government election, among your own island Miis, using Australian preferential voting.**
 
 [![Live site](https://img.shields.io/badge/Live%20site-sjlua.github.io-2ea44f)](https://sjlua.github.io/tomodachi-life-the-political-dream/)
 [![GitHub Pages](https://img.shields.io/badge/Hosted%20on-GitHub%20Pages-181717?logo=github)](https://github.com/sjlua/tomodachi-life-the-political-dream)
@@ -30,8 +30,8 @@ The demo island is built in. Tap "Try a demo election" on the first setup screen
 
 ## How to play
 
-1. **Set up your island.** The two-step wizard asks for an island name and how many candidates the first election has (2 to 8, default 4), then lets you add islanders. Each islander needs a name and a personality, and there is no limit on how many you add. Each islander is also given an ideology, from Progressive to Traditional, based on their personality with plenty of variety. You can change it later in Manage islanders. You can also load a saved island or try the demo instead.
-2. **Run elections.** New elections are created from the Elections list with the + button. Choose a single office or a full government. Single-office elections default to 4 candidates, and the count is changeable on the election page (2 to 8). Your islanders stay the same; each election has its own candidates, parties, votes and winner.
+1. **Set up your island.** The two-step wizard asks for an island name and how many candidates the first election starts with (at least 2, no maximum, default 4), then lets you add islanders. Each islander needs a name and a personality, and there is no limit on how many you add. Each islander is also given an ideology, from Progressive to Traditional, based on their personality with plenty of variety. You can change it later in Manage islanders. You can also load a saved island or try the demo instead.
+2. **Run elections.** New elections are created from the Elections list with the + button. Choose a single office or a full government. Single-office elections default to 4 candidates. On the election page you can add or remove candidate slots, with at least 2 candidates and no maximum. A field of more than 8 candidates shows a note that ranking everyone by hand will take a while. Your islanders stay the same; each election has its own candidates, parties, votes and winner.
 3. **Set up each election.** The election page has cards for Race type, Candidates, Parties, Votes and Count. Race type sets the winner title, such as Mayor, President, Prime Minister, Leader or Captain. A government election instead has seats and candidates, and the leader title, Prime Minister by default.
 4. **Rank them.** Every islander votes. In Generate mode the app generates draft votes mainly from ideology, so voters favour candidates close to their own outlook, plus personality family, party membership and party swing, with randomness so voters do not all vote alike. Party members always put their own party first. In Manual mode you rank by hand. "Generate draft votes" regenerates the draft votes at any time.
 5. **Count the votes** and see who wins, then run another election whenever you like.
@@ -46,7 +46,7 @@ Rank every candidate from favourite to least favourite. A candidate needs more t
 
 A full government election fills 4 to 7 seats. There is always one seat for each personality family (Confident, Energetic, Easy-going and Reserved), voted on only by islanders of that family, plus up to three island-wide seats voted on by everyone. A candidate does not need to belong to a family seat's family, but standing in their home family helps.
 
-Parties are filled in from their member ranking, leader first: the leader fills the first seat, rank 2 the next, and so on. A party does not have to contest every seat, and you can change who stands where, add or remove a party in a seat, or add an independent. One person can only stand in one seat.
+Parties are filled in from their member ranking, leader first: the leader fills the first seat, rank 2 the next, and so on. A party does not have to contest every seat, and you can change who stands where, add or remove a party in a seat, or add an independent. There is no maximum number of candidates in a seat, but every seat needs at least 1 candidate before it can be counted, so a single candidate wins that seat unopposed once the votes are in. One person can only stand in one seat.
 
 Each seat is counted by preferential voting, with the same tie rule as a single-office election. Party members put their own party candidate first in the seat where their party stands. Everyone else favours candidates close to their own outlook, with home-family, party leader and sitting member bonuses, party swing and a little randomness. Votes can also be ranked by hand, seat by seat, with only that seat's voters listed.
 
@@ -68,7 +68,7 @@ After a count, **See results** opens an MNN-styled results page for that electio
 
 ## Features
 
-- 2 to 8 candidates, with a winner title you choose
+- 2 or more candidates, with no maximum and a winner title you choose; add or remove candidate slots on the election page
 - Full government elections: 4 to 7 seats, family and island-wide seats, majority or coalition government, with transfer, retire, appoint and dissolve for the government in office
 - Preferential count, round by round, with bar charts
 - Tie-break by first preferences, then your choice
