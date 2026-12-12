@@ -2820,3 +2820,494 @@ textarea,
     min-height: 44px;
   }
 }
+
+/* ---------- Ideology and party ranking ---------- */
+/* The ideology badge shows the outlook label on a tinted pill.
+   Light tints carry dark ink and dark tints carry pale ink, so
+   every point on the scale passes WCAG AA in both themes. The
+   label text carries the meaning; the tint only separates the
+   five points. */
+.ideology-badge {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #e8e8e8;
+  color: #1b2419;
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ideology-badge[data-ideology="-2"] { background: #d7e8f7; }
+.ideology-badge[data-ideology="-1"] { background: #d9efe6; }
+.ideology-badge[data-ideology="0"] { background: #e8e8e8; }
+.ideology-badge[data-ideology="1"] { background: #f7ecd2; }
+.ideology-badge[data-ideology="2"] { background: #f6ddd3; }
+:root[data-theme="dark"] .ideology-badge { background: #3a3f44; color: #f1f3f5; }
+:root[data-theme="dark"] .ideology-badge[data-ideology="-2"] { background: #1d3a52; }
+:root[data-theme="dark"] .ideology-badge[data-ideology="-1"] { background: #1e4034; }
+:root[data-theme="dark"] .ideology-badge[data-ideology="0"] { background: #3a3f44; }
+:root[data-theme="dark"] .ideology-badge[data-ideology="1"] { background: #4a3a14; }
+:root[data-theme="dark"] .ideology-badge[data-ideology="2"] { background: #52281c; }
+/* Ideology selects keep a 44px touch target at every width. */
+.party-ideology-field select,
+#residentAddIdeology,
+.party-ideology {
+  width: 100%;
+  min-height: 44px;
+}
+#residentIdeologyField[hidden] { display: none; }
+/* The member ranking takes the full width of the party form, so
+   each row fits on a phone without scrolling sideways. */
+.party-form > .party-ranking-field { grid-column: 1 / -1; }
+.party-ranking { display: flex; flex-direction: column; }
+.party-ranking-empty { margin: 0; }
+.party-ranking-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "rank avatar name actions"
+    "rank avatar badge actions";
+  align-items: center;
+  column-gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.party-ranking-row:last-child { border-bottom: 0; }
+.party-ranking-rank {
+  grid-area: rank;
+  min-width: 24px;
+  text-align: center;
+  font-weight: 800;
+  color: var(--muted);
+}
+.party-ranking-row .template-avatar { grid-area: avatar; }
+.party-ranking-name {
+  grid-area: name;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.party-ranking-row .ideology-badge {
+  grid-area: badge;
+  justify-self: start;
+  margin-top: 2px;
+}
+.party-ranking-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 4px;
+}
+.party-ranking-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line-soft);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.party-ranking-move .icon { width: 18px; height: 18px; vertical-align: 0; }
+.party-ranking-move:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ---------- Government elections ---------- */
+.election-card[hidden] { display: none; }
+.election-kind-field { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.election-kind-field legend { margin-bottom: 8px; font-weight: 700; }
+.election-kind-field .candidate-segment span {
+  font-family: inherit;
+  font-size: 1rem;
+  padding: 0 8px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.gov-seat-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.gov-seat-slider-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+}
+.gov-seat-slider-row output {
+  flex: 0 0 auto;
+  min-width: 64px;
+  font-weight: 800;
+  text-align: right;
+}
+#govAutoNominateBtn { align-self: flex-start; min-height: 44px; }
+#govSeatList { display: grid; gap: 12px; min-width: 0; }
+.gov-seat-card {
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+.gov-seat-title { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: break-word; }
+.gov-seat-electorate { margin: 0 0 12px; }
+.gov-candidate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.gov-candidate-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.gov-candidate-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.gov-candidate-name { font-weight: 700; overflow-wrap: anywhere; }
+.gov-candidate-party { color: var(--muted); font-size: 0.9rem; overflow-wrap: break-word; }
+.gov-candidate-controls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.gov-candidate-change-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 180px;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.gov-candidate-select { width: 100%; min-height: 44px; min-width: 0; }
+.gov-candidate-remove { min-height: 44px; }
+.gov-seat-add {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  min-width: 0;
+}
+.gov-seat-add-control {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  min-width: 0;
+}
+.gov-seat-add-control select {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+}
+.gov-seat-add-control .btn { flex: 0 0 auto; min-height: 44px; }
+.gov-manual-seat { display: grid; gap: 12px; min-width: 0; }
+.gov-manual-seat-title { margin: 8px 0 0; font-size: 1.05rem; }
+.gov-manual-seat .field-hint { margin: 0; }
+.gov-result { display: grid; gap: 12px; min-width: 0; }
+.gov-parliament { display: grid; gap: 8px; min-width: 0; }
+.gov-parliament-bar {
+  display: flex;
+  height: 28px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+  background: var(--cream-dark);
+}
+.gov-parliament-segment { display: block; min-width: 0; }
+.gov-parliament-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gov-seat-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--line-soft);
+  box-sizing: border-box;
+}
+.gov-majority-note { margin: 0; }
+.gov-tally-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.gov-tally-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.gov-tally-name { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.gov-tally-count { font-weight: 800; white-space: nowrap; }
+.gov-governing-tag {
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #0b6e00;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+:root[data-theme="dark"] .gov-governing-tag { background: #8fd694; color: #10240f; }
+.gov-formation {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+.gov-formation-title { margin: 0; font-size: 1.1rem; }
+.gov-formation .field-hint { margin: 0; }
+.gov-formation-parties,
+.gov-formation-leader { border: 0; padding: 0; margin: 0; min-width: 0; }
+.gov-formation-parties legend,
+.gov-formation-leader legend { margin-bottom: 8px; font-weight: 700; }
+.gov-formation-party,
+.gov-formation-leader-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+  min-width: 0;
+  cursor: pointer;
+}
+.gov-formation-party input,
+.gov-formation-leader-option input {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+.gov-formation-party span,
+.gov-formation-leader-option span { min-width: 0; overflow-wrap: break-word; }
+.gov-formation-total { margin: 0; font-weight: 700; }
+.gov-form-government-btn { min-height: 44px; justify-self: start; }
+.gov-result-seats-title { margin: 8px 0 0; font-size: 1.1rem; }
+.gov-seat-outcome {
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+.gov-seat-outcome-title { margin: 0 0 8px; font-size: 1.05rem; overflow-wrap: break-word; }
+.gov-seat-winner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.gov-seat-winner-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+.gov-seat-winner-copy strong { overflow-wrap: anywhere; }
+.gov-seat-winner-copy span { color: var(--muted); font-size: 0.9rem; overflow-wrap: break-word; }
+.gov-seat-fp-title { margin: 16px 0 8px; font-size: 1rem; }
+.gov-seat-fp-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.gov-seat-fp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.gov-seat-fp-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.gov-seat-fp-votes { font-weight: 800; }
+.gov-seat-count-details { margin-top: 16px; min-width: 0; }
+.gov-seat-count-details summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gov-results-headline { margin: 0 0 8px; font-weight: 700; overflow-wrap: break-word; }
+.gov-results-setup-btn { min-height: 44px; margin-bottom: 12px; }
+@media (max-width: 560px) {
+  .gov-seat-card,
+  .gov-seat-outcome,
+  .gov-formation { padding: 12px; }
+  .gov-candidate-controls { align-items: stretch; }
+  .gov-candidate-remove { flex: 1 1 auto; }
+  .gov-seat-add-control { flex-wrap: wrap; }
+  .gov-seat-add-control .btn { flex: 1 1 auto; }
+  .gov-form-government-btn { justify-self: stretch; width: 100%; }
+  .gov-seat-dot { width: 28px; height: 28px; }
+}
+
+/* ---------- Government lifecycle: manage, main card, history ---------- */
+#governmentCardMain[hidden] { display: none; }
+.government-main-card { width: 100%; text-align: left; cursor: pointer; font: inherit; }
+.gov-status-line { margin: 0 0 12px; font-weight: 700; overflow-wrap: break-word; }
+.gov-manage { display: grid; gap: var(--s2); min-width: 0; }
+.gov-manage-title { margin: 0; }
+.gov-empty { margin: 0; }
+.gov-manage-card {
+  position: relative;
+  display: grid;
+  gap: var(--s-mid);
+  min-width: 0;
+  padding: var(--s2);
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+}
+.gov-manage-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+}
+.gov-manage-parties { font-weight: 800; overflow-wrap: break-word; }
+.gov-manage-summary { margin: 0; color: var(--muted); overflow-wrap: break-word; }
+.gov-manage-seats-title { margin: var(--s1) 0 0; font-size: 1rem; }
+.gov-role-row {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--office-colour, var(--line-soft));
+  border-radius: 10px;
+}
+.gov-role-row.is-vacant { border-left-color: var(--line-soft); }
+.gov-role-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  min-width: 0;
+}
+.gov-role-title { flex: 1 1 auto; min-width: 0; font-weight: 800; overflow-wrap: break-word; }
+.gov-role-tag {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--cream-dark);
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.gov-role-tag.is-governing { background: #0b6e00; color: #fff; }
+:root[data-theme="dark"] .gov-role-tag.is-governing { background: #8fd694; color: #10240f; }
+.gov-role-profile { display: flex; align-items: center; gap: var(--s-mid); min-width: 0; }
+.gov-role-profile .template-avatar { width: 56px; height: 56px; flex: 0 0 auto; }
+.gov-role-copy { min-width: 0; }
+.gov-role-holder {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  line-height: 1.2;
+  margin: 0;
+  overflow-wrap: break-word;
+}
+.gov-role-party {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  margin: var(--s0) 0 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.gov-role-detail { margin: 0; font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
+.gov-role-actions, .gov-manage-actions { display: flex; flex-wrap: wrap; gap: var(--s1); }
+.gov-role-actions .btn, .gov-manage-actions .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.gov-role-hint { margin: 0; }
+.gov-role-row .transfer-picker { margin-top: 0; }
+.gov-transfer-candidate { min-height: 44px; min-width: 0; }
+.gov-transfer-candidate .gov-candidate-copy { min-width: 0; }
+.gov-transfer-confirm-btn { min-height: 44px; }
+.history-governments { margin-top: var(--s3); display: grid; gap: var(--s2); min-width: 0; }
+.gov-history-card {
+  position: relative;
+  display: grid;
+  gap: var(--s-mid);
+  min-width: 0;
+  padding: var(--s2);
+  border: 1px solid var(--line-soft);
+  outline: 1px solid var(--line-soft);
+  outline-offset: 4px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--brass);
+  background: var(--card);
+}
+.gov-history-status { top: var(--s-mid); right: var(--s-mid); }
+.gov-history-title {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  line-height: 1.2;
+  margin: 0;
+  padding-right: 96px;
+  overflow-wrap: break-word;
+}
+.gov-history-summary { margin: 0; color: var(--muted); overflow-wrap: break-word; }
+.gov-history-subtitle { margin: var(--s1) 0 0; font-size: 1rem; }
+.gov-history-terms { display: grid; gap: var(--s-mid); min-width: 0; }
+.gov-history-term {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-mid);
+  min-width: 0;
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--plaque-tint);
+}
+.gov-history-term .template-avatar { width: 48px; height: 48px; flex: 0 0 auto; }
+.gov-history-term-copy { display: grid; gap: var(--s0); flex: 1 1 auto; min-width: 0; }
+.gov-history-term-name {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.1rem;
+  overflow-wrap: break-word;
+}
+.gov-history-term-party { font-weight: 700; overflow-wrap: break-word; }
+.gov-history-plaque { margin-top: var(--s1); }
+.gov-history-vacant { margin: 0; font-weight: 700; overflow-wrap: break-word; }
+.gov-history-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+.gov-history-seat { min-width: 0; overflow-wrap: break-word; }
+@media (max-width: 560px) {
+  .gov-manage-card, .gov-history-card { padding: var(--s-mid); }
+  .gov-role-row, .gov-history-term { padding: var(--s1); }
+  .gov-role-actions .btn, .gov-manage-actions .btn { flex: 1 1 100%; }
+  .gov-history-title { padding-right: 0; padding-top: var(--s3); }
+  .gov-history-plaque { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
+}
