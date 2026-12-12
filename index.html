@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=112">
+  <link rel="stylesheet" href="app.css?v=115">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -91,7 +91,7 @@
       <button type="button" id="saveDataBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-download"/></svg> Save data</button>
       <button type="button" id="loadDataBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-upload"/></svg> Load data</button>
       <div id="loadDataConfirm" class="delete-confirm" hidden>
-        <p>Load a saved island? This will replace your current island. A backup of your current island will be downloaded first.</p>
+        <p>Load a saved island? This will replace your current island. Use Save data first if you want to keep a copy.</p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="loadDataCancelBtn">Cancel</button>
           <button type="button" class="btn btn-primary" id="loadDataConfirmBtn">Replace island</button>
@@ -306,6 +306,17 @@
           </span>
         </button>
         <div id="leadersMulti" class="leaders-multi" aria-label="Current elected officials" hidden></div>
+        <button type="button" id="governmentCardMain" class="leader-card government-main-card" hidden>
+          <span class="leader-badge" aria-hidden="true">MNN</span>
+          <span class="leader-identity">
+            <span class="leader-visuals" id="governmentMainVisuals" aria-hidden="true"></span>
+            <span class="leader-copy">
+              <span class="leader-label">Current government</span>
+              <span class="leader-name" id="governmentMainName"></span>
+              <span class="leader-detail" id="governmentMainDetail"></span>
+            </span>
+          </span>
+        </button>
       </div>
 
       <button type="button" id="manageIslandersCard" class="nav-card">
@@ -341,7 +352,7 @@
         <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-book"/></svg>
         <span class="nav-card-text">
           <span class="nav-card-title">History of officials</span>
-          <span class="nav-card-sub">Every official, elected, replaced and retired</span>
+          <span class="nav-card-sub">Every official and government, elected, replaced and retired</span>
         </span>
         <svg class="icon icon-flip" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
       </button>
@@ -365,6 +376,20 @@
             <label for="newElectionName">Election name</label>
             <input type="text" id="newElectionName" maxlength="60" autocomplete="off">
           </div>
+          <fieldset class="field election-kind-field">
+            <legend>What kind of election?</legend>
+            <div class="candidate-segmented">
+              <label class="candidate-segment">
+                <input type="radio" name="newElectionKind" value="office" checked>
+                <span>Single office</span>
+              </label>
+              <label class="candidate-segment">
+                <input type="radio" name="newElectionKind" value="government">
+                <span>Full government</span>
+              </label>
+            </div>
+            <p class="field-hint" id="newElectionKindHint">One winner takes one job, such as Mayor.</p>
+          </fieldset>
           <div class="form-actions">
             <button type="button" class="btn btn-secondary" id="newElectionCancel">Cancel</button>
             <button type="submit" class="btn btn-primary">Create election</button>
@@ -418,6 +443,11 @@
         <div class="field">
           <label for="residentAddPersonality">Personality <span class="required-star" aria-hidden="true">*</span></label>
           <select id="residentAddPersonality"></select>
+        </div>
+        <div class="field" id="residentIdeologyField" hidden>
+          <label for="residentAddIdeology">Ideology</label>
+          <select id="residentAddIdeology"></select>
+          <p class="field-hint">Where they sit, from Progressive to Traditional. It shapes how they vote. A new islander is given an outlook from their personality, and you can change it here.</p>
         </div>
         <div class="field">
           <label for="residentAddMiiShareUrl">Tomodachi Share Mii URL (optional)</label>
@@ -483,6 +513,11 @@
           <label for="partyPolicy">Key policy</label>
           <input type="text" id="partyPolicy" maxlength="80" autocomplete="off">
         </div>
+        <div class="field party-ideology-field">
+          <label for="partyIdeology">Ideology</label>
+          <select id="partyIdeology"></select>
+          <p class="field-hint">Where the party sits, from Progressive to Traditional. Voters favour parties close to their own outlook.</p>
+        </div>
         <fieldset class="field party-members-field">
           <legend>Members</legend>
           <details id="partyMemberSelection" class="party-member-selection">
@@ -495,6 +530,11 @@
               <div id="partyMembers" class="member-checklist"></div>
             </div>
           </details>
+        </fieldset>
+        <fieldset class="field party-ranking-field">
+          <legend>Member ranking</legend>
+          <p class="field-hint">The leader is rank 1. Use the arrows to order the other members.</p>
+          <div id="partyRanking" class="party-ranking"></div>
         </fieldset>
         <fieldset class="field party-swing-field">
           <legend>Swing</legend>
@@ -529,19 +569,19 @@
       </div>
 
       <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Race type</h3>
+        <h3 class="election-card-title" id="raceTypeCardTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Race type</h3>
         <div class="field">
           <label for="electionNameInput">Election name</label>
           <input type="text" id="electionNameInput" maxlength="60" autocomplete="off">
         </div>
         <div class="field">
-          <label for="raceTypeInput">What are they running for?</label>
+          <label for="raceTypeInput" id="raceTypeLabel">What are they running for?</label>
           <input type="text" id="raceTypeInput" maxlength="40" placeholder="e.g. Mayor" autocomplete="off">
-          <p class="field-hint">The winner will be called the President, Mayor, Prime Minister, and so on.</p>
+          <p class="field-hint" id="raceTypeHint">The winner will be called the President, Mayor, Prime Minister, and so on.</p>
         </div>
       </div>
 
-      <div class="election-card">
+      <div class="election-card" id="officeCandidatesCard">
         <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Candidates</h3>
         <div class="candidate-segmented">
           <label class="candidate-segment">
@@ -575,7 +615,7 @@
         </div>
       </div>
 
-      <div class="election-card">
+      <div class="election-card" id="officePartiesCard">
         <div class="election-card-heading">
           <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Parties</h3>
           <button type="button" class="manage-parties-pill" id="managePartiesFromElection">Manage parties</button>
@@ -584,6 +624,32 @@
         <button type="button" class="btn btn-secondary share-image-button" id="shareLineupBtn" hidden>
           <svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-share"/></svg> <span id="shareLineupLabel">Share candidate lineup</span>
         </button>
+      </div>
+
+      <div class="election-card" id="governmentCard" hidden>
+        <div class="election-card-heading">
+          <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-crown"/></svg> Seats and candidates</h3>
+          <button type="button" class="manage-parties-pill" id="managePartiesFromGovernment">Manage parties</button>
+        </div>
+        <div class="field gov-seat-count-field">
+          <label for="govSeatCount">How many seats?</label>
+          <div class="gov-seat-slider-row">
+            <input type="range" id="govSeatCount" min="4" max="7" step="1" value="5" aria-describedby="govSeatCountHint">
+            <output id="govSeatCountValue" for="govSeatCount">5 seats</output>
+          </div>
+          <p class="field-hint" id="govSeatCountHint">There is always one seat for each personality family. Extra seats are island-wide, voted on by everyone.</p>
+        </div>
+        <p class="field-hint">Parties are filled in from their member ranking, leader first. A party does not have to contest every seat, and one person can only stand in one seat.</p>
+        <button type="button" class="btn btn-secondary" id="govAutoNominateBtn">Fill seats from party rankings</button>
+        <div id="govAutoNominateConfirm" class="delete-confirm" hidden>
+          <p>Replace the candidates in every seat with the party rankings? Independents and hand-made changes will be lost.</p>
+          <div class="form-actions">
+            <button type="button" class="btn btn-secondary" id="govAutoNominateCancelBtn">Cancel</button>
+            <button type="button" class="btn btn-primary" id="govAutoNominateConfirmBtn">Fill seats</button>
+          </div>
+        </div>
+        <p class="field-error" id="govSetupError" hidden></p>
+        <div id="govSeatList"></div>
       </div>
 
       <div class="election-card">
@@ -600,9 +666,9 @@
         </div>
         <p class="field-hint" id="voteModeHint"></p>
         <div id="voteSummary"></div>
-        <button type="button" class="btn btn-secondary" id="generateDraftVotesBtn" hidden><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-sparkle"/></svg> Generate draft votes</button>
+        <button type="button" class="btn btn-secondary" id="generateDraftVotesBtn" hidden><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-sparkle"/></svg> <span id="generateDraftVotesLabel">Generate draft votes</span></button>
         <div id="generateDraftConfirm" class="delete-confirm" hidden>
-          <p>Replace your current rankings with generated draft votes? Your hand-made rankings will be lost.</p>
+          <p id="generateDraftConfirmText">Replace your current rankings with generated draft votes? Your hand-made rankings will be lost.</p>
           <div class="form-actions">
             <button type="button" class="btn btn-secondary" id="generateDraftCancelBtn">Cancel</button>
             <button type="button" class="btn btn-primary" id="generateDraftConfirmBtn">Generate draft votes</button>
@@ -769,7 +835,7 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="core.js?v=2"></script>
-<script src="app.js?v=90"></script>
+<script src="core.js?v=5"></script>
+<script src="app.js?v=93"></script>
 </body>
 </html>

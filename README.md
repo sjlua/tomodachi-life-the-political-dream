@@ -1,6 +1,6 @@
 # The Political Dream
 
-**Run a 2- to 8-candidate election among your own island Miis, using Australian preferential voting.**
+**Run a 2- to 8-candidate election, or a full government election, among your own island Miis, using Australian preferential voting.**
 
 [![Live site](https://img.shields.io/badge/Live%20site-sjlua.github.io-2ea44f)](https://sjlua.github.io/tomodachi-life-the-political-dream/)
 [![GitHub Pages](https://img.shields.io/badge/Hosted%20on-GitHub%20Pages-181717?logo=github)](https://github.com/sjlua/tomodachi-life-the-political-dream)
@@ -30,10 +30,10 @@ The demo island is built in. Tap "Try a demo election" on the first setup screen
 
 ## How to play
 
-1. **Set up your island.** The two-step wizard asks for an island name and how many candidates the first election has (2 to 8, default 4), then lets you add islanders. Each islander needs a name and a personality, and there is no limit on how many you add. You can also load a saved island or try the demo instead.
-2. **Run elections.** New elections are created from the Elections list with the + button. They default to 4 candidates, and the count is changeable on the election page (2 to 8). Your islanders stay the same; each election has its own candidates, parties, votes and winner.
-3. **Set up each election.** The election page has cards for Race type, Candidates, Parties, Votes and Count. Race type sets the winner title, such as Mayor, President, Prime Minister, Leader or Captain.
-4. **Rank them.** Every islander votes. In Generate mode the app generates draft votes from personality family, party membership and party swing, with randomness so voters do not all vote alike. In Manual mode you rank by hand. "Generate draft votes" regenerates the draft votes at any time.
+1. **Set up your island.** The two-step wizard asks for an island name and how many candidates the first election has (2 to 8, default 4), then lets you add islanders. Each islander needs a name and a personality, and there is no limit on how many you add. Each islander is also given an ideology, from Progressive to Traditional, based on their personality with plenty of variety. You can change it later in Manage islanders. You can also load a saved island or try the demo instead.
+2. **Run elections.** New elections are created from the Elections list with the + button. Choose a single office or a full government. Single-office elections default to 4 candidates, and the count is changeable on the election page (2 to 8). Your islanders stay the same; each election has its own candidates, parties, votes and winner.
+3. **Set up each election.** The election page has cards for Race type, Candidates, Parties, Votes and Count. Race type sets the winner title, such as Mayor, President, Prime Minister, Leader or Captain. A government election instead has seats and candidates, and the leader title, Prime Minister by default.
+4. **Rank them.** Every islander votes. In Generate mode the app generates draft votes mainly from ideology, so voters favour candidates close to their own outlook, plus personality family, party membership and party swing, with randomness so voters do not all vote alike. Party members always put their own party first. In Manual mode you rank by hand. "Generate draft votes" regenerates the draft votes at any time.
 5. **Count the votes** and see who wins, then run another election whenever you like.
 
 ## How voting works
@@ -41,6 +41,20 @@ The demo island is built in. Tap "Try a demo election" on the first setup screen
 Rank every candidate from favourite to least favourite. A candidate needs more than half the counted votes to win. If nobody has it, the lowest candidate drops out and their votes move to each voter's next choice, then count again.
 
 **Ties:** if candidates tie for last, the one with the fewest first preferences drops out. If first preferences are tied too, you choose who goes. There is no look-back to earlier rounds and no deciding by lot. The final head-to-head between the last two is always shown.
+
+## Government elections
+
+A full government election fills 4 to 7 seats. There is always one seat for each personality family (Confident, Energetic, Easy-going and Reserved), voted on only by islanders of that family, plus up to three island-wide seats voted on by everyone. A candidate does not need to belong to a family seat's family, but standing in their home family helps.
+
+Parties are filled in from their member ranking, leader first: the leader fills the first seat, rank 2 the next, and so on. A party does not have to contest every seat, and you can change who stands where, add or remove a party in a seat, or add an independent. One person can only stand in one seat.
+
+Each seat is counted by preferential voting, with the same tie rule as a single-office election. Party members put their own party candidate first in the seat where their party stands. Everyone else favours candidates close to their own outlook, with home-family, party leader and sitting member bonuses, party swing and a little randomness. Votes can also be ranked by hand, seat by seat, with only that seat's voters listed.
+
+After the count, a seat tally and parliament visual show how the seats landed. A party with more than half the seats forms government and its leader becomes Prime Minister (or the leader title you chose). If no party has a majority, you build a coalition: pick parties that together reach more than half the seats, then choose which of their seat winners leads. There is no minority government. A counted government election is locked; regenerating the votes clears the result, any government formed, and its transfers, retirements and dissolution, so it can run again.
+
+The current government shows on the main page beside the single-office leaders, so a President and a Prime Minister can sit side by side. Manage officials opens with the current government: the Prime Minister, the governing party or coalition, every seat holder, any vacancies and the majority. The Prime Minister can be transferred to another member of their party (they keep their seat), and a seat can be transferred within the holder's party to someone who does not already hold a seat. An independent has no party to transfer within.
+
+Retiring is for the person, not the role, and cannot be undone. Retiring the Prime Minister leaves the role vacant until you appoint a member of a governing party; the government stays in office, and the retired Prime Minister keeps their seat. Retiring a seat holder leaves that seat vacant until the next government election. You can also dissolve the government early: the Prime Minister and every seat holder leave office, the history stays, and you can run a new government election whenever you like. Forming a new government replaces the old one. The History of officials records every government, its Prime Minister terms (with notes), who held each seat, and whether it is current, dissolved or replaced. Deleting a government election removes its government and history entries too, with a warning first.
 
 ## Elections and results
 
@@ -55,13 +69,14 @@ After a count, **See results** opens an MNN-styled results page for that electio
 ## Features
 
 - 2 to 8 candidates, with a winner title you choose
+- Full government elections: 4 to 7 seats, family and island-wide seats, majority or coalition government, with transfer, retire, appoint and dissolve for the government in office
 - Preferential count, round by round, with bar charts
 - Tie-break by first preferences, then your choice
 - Final head-to-head, always shown
 - Many elections, one shared island
-- Standalone parties, created once and reused in elections, each with a leader, members, colour, slogan, key policy and party swing
+- Standalone parties, created once and reused in elections, each with a leader, members in a ranking you can reorder, colour, slogan, key policy, party swing and an ideology you choose when you make the party
 - Single or Multiple leadership: show one current leader, or up to 3, one per office title
-- Transfer and Retire for office holders: retiring the occupier leaves the office vacant and the title reusable
+- Transfer and Retire for office holders and government roles: retiring the occupier leaves the office or seat vacant and the title reusable; a vacant Prime Minister role is filled by appointment
 - History of officials (MNN Archive), with per-official notes
 - Mii News bulletin style results and shareable candidate lineup and results images
 - TomodachiShare Mii portraits, see below
@@ -75,7 +90,7 @@ The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library wi
 
 On wide screens the page has a sidebar on the left and the content on the right. The sidebar holds Save data, Load data and Clear data, Appearance (Light, Dark or System) and Leadership (Single leader or Multiple leaders). On mobile the sidebar becomes a slide-in drawer, opened from the hamburger button in the slim sticky top bar. The Political Dream look (pale green and white, rounded pills, big green primary button) is theme overrides in `styles.css` and `app.css` on top of Pico, not a fight with it.
 
-The main page has a stats card (island name, residents, elections, first used, and the current leader), nav cards for Manage islanders, Manage parties, Manage officials and History of officials, and the Elections list. The election page has cards for Race type, Candidates, Parties, Votes and Count.
+The main page has a stats card (island name, residents, elections, referendums, first used, the current leader and the current government), nav cards for Manage islanders, Manage parties, Manage officials and History of officials, and the Elections and Referendums lists. The election page has cards for Race type, Candidates, Parties, Votes and Count.
 
 Pico is loaded from the jsDelivr CDN in `index.html`:
 
@@ -93,7 +108,7 @@ Honest limit: TomodachiShare has no public API, so the site can't pull a design 
 
 ## Saving your island
 
-Save data downloads a backup file of your island. Load data replaces your island with a saved file, and Clear data deletes everything on this device. Loading or clearing first downloads an automatic backup of your current island, so nothing is lost by accident. You can also rename your island, and switch Appearance between Light, Dark and System.
+Save data downloads a backup file of your island. Load data replaces your island with a saved file after asking first, and Clear data deletes everything on this device. Clearing first downloads an automatic backup of your current island, so nothing is lost by accident. Loading and trying the demo do not download a backup, so use Save data first if you want to keep a copy. You can also rename your island, and switch Appearance between Light, Dark and System.
 
 ## Hosting
 
@@ -131,7 +146,8 @@ Then open <http://localhost:8000>.
 | `index.html` | The page |
 | `styles.css` | The game-style look, and the offline grid fallback |
 | `app.css` | App-specific styles |
-| `app.js` | All the logic |
+| `core.js` | The pure voting and ideology logic, shared with the tests |
+| `app.js` | The app itself: pages, forms and saving |
 | `.htaccess` | Apache settings |
 | `.nojekyll` | Tells GitHub Pages not to use Jekyll |
 
