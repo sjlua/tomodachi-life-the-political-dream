@@ -452,8 +452,9 @@
 
   /* All office titles ever used, from every election's winner title
      (counted or not), deduped case-insensitively. Display casing comes
-     from the most recent election using that title. */
-  function listOffices(state) {
+     from the most recent election using that title. Ended offices
+     are included; listOffices and officesFor decide what to show. */
+  function allOfficeTitles(state) {
     var byKey = Object.create(null);
     var sorted = state.elections.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     sorted.forEach(function (election) {
@@ -461,10 +462,7 @@
       var key = title.toLocaleLowerCase();
       if (!byKey[key]) byKey[key] = { title: title, titleKey: key, displayTitle: officeDisplayTitle(state, key, title) };
     });
-    var offices = Object.keys(byKey).map(function (key) { return byKey[key]; })
-      /* An ended office is deleted from the Manage officials page,
-         so it is not listed until a new counted election rebuilds it. */
-      .filter(function (office) { return !isOfficeEnded(state, office.titleKey); });
+    var offices = Object.keys(byKey).map(function (key) { return byKey[key]; });
     offices.sort(function (a, b) {
       var at = a.title.toLocaleLowerCase();
       var bt = b.title.toLocaleLowerCase();
@@ -473,13 +471,20 @@
     return offices;
   }
 
+  function listOffices(state) {
+    /* An ended office is deleted from the Manage officials page,
+       so it is not listed until a new counted election rebuilds it. */
+    return allOfficeTitles(state).filter(function (office) {
+      return !isOfficeEnded(state, office.titleKey);
+    });
+  }
+
   /* Offices left vacant by retiring the occupier. A title that has
      never been elected is not counted: it has no leader yet, but
      nobody vacated it. */
   function countRetirementVacancies(state) {
-    return listOffices(state).filter(function (office) {
-      var holder = currentHolderForTitle(state, office.titleKey);
-      return !!holder && !!retirementFor(state, holder.termId);
+    return officesFor(state).filter(function (office) {
+      return office.vacantReason === 'retired';
     }).length;
   }
 
@@ -626,6 +631,47 @@
     return wings;
   }
 
+  /* One derivation for every office, used by both Manage officials
+     and History so the two pages cannot disagree. Records come back
+     in alphabetical title order and include ended offices (History
+     keeps them; Manage officials filters them out). Each record
+     carries the current holder (null when vacant), the latest
+     occupier regardless, why the office is vacant, who the position
+     can transfer to, and the office's history terms most recent
+     first. historyOrder is the wing's position in buildHistoryTerms
+     order (most recent activity first), so History can reproduce
+     its ordering exactly; historyTitle is the wing heading, whose
+     casing comes from the earliest counted election when the office
+     has not been renamed. */
+  function officesFor(state) {
+    var wingByKey = Object.create(null);
+    buildHistoryTerms(state).forEach(function (wing, index) {
+      wingByKey[wing.titleKey] = { wing: wing, historyOrder: index };
+    });
+    return allOfficeTitles(state).map(function (office) {
+      var ended = isOfficeEnded(state, office.titleKey);
+      var lastHolder = currentHolderForTitle(state, office.titleKey);
+      var retirement = lastHolder ? retirementFor(state, lastHolder.termId) : null;
+      var holder = ended ? null : currentLeaderForTitle(state, office.titleKey);
+      var entry = wingByKey[office.titleKey];
+      return {
+        title: office.title,
+        titleKey: office.titleKey,
+        displayTitle: office.displayTitle,
+        historyTitle: entry ? entry.wing.title : office.displayTitle,
+        ended: ended,
+        holder: holder,
+        lastHolder: lastHolder,
+        retirement: retirement,
+        vacantReason: holder ? null : (ended ? 'ended' : (retirement ? 'retired' : 'never-elected')),
+        transferCandidates: holder ? transferCandidatesForTitle(state, office.titleKey) : [],
+        terms: entry ? entry.wing.terms : [],
+        latestAt: entry ? entry.wing.latestAt : 0,
+        historyOrder: entry ? entry.historyOrder : -1
+      };
+    });
+  }
+
   return {
     PERSONALITIES: PERSONALITIES,
     TYPE_TO_FAMILY: TYPE_TO_FAMILY,
@@ -658,6 +704,7 @@
     listOffices: listOffices,
     countRetirementVacancies: countRetirementVacancies,
     getCurrentLeaders: getCurrentLeaders,
-    buildHistoryTerms: buildHistoryTerms
+    buildHistoryTerms: buildHistoryTerms,
+    officesFor: officesFor
   };
 });

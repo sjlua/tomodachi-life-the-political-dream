@@ -63,6 +63,7 @@
     return TLPLCore.transferCandidatesForTitle(state, titleKey);
   }
   function listOffices() { return TLPLCore.listOffices(state); }
+  function officesFor() { return TLPLCore.officesFor(state); }
   function getCurrentLeaders() { return TLPLCore.getCurrentLeaders(state); }
   function buildHistoryTerms() { return TLPLCore.buildHistoryTerms(state); }
 
@@ -1541,8 +1542,8 @@
      End role or Transfer buttons. A retired occupier leaves the
      office vacant; the title stays free for a future election. */
   function renderOfficialsPage() {
-    var offices = listOffices();
-    var vacantCount = countRetirementVacancies();
+    var offices = officesFor().filter(function (office) { return !office.ended; });
+    var vacantCount = offices.filter(function (office) { return office.vacantReason === 'retired'; }).length;
     var officialsTitle = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('officialsPageTitle').textContent = officialsTitle;
     officialsPageEl.setAttribute('aria-label', officialsTitle);
@@ -1555,7 +1556,7 @@
     var container = $('officialsList');
     if (!container) return;
     container.innerHTML = '';
-    var offices = listOffices();
+    var offices = officesFor().filter(function (office) { return !office.ended; });
     if (offices.length === 0) {
       var hint = document.createElement('p');
       hint.className = 'field-hint';
@@ -1570,15 +1571,16 @@
     offices.forEach(function (office) {
       /* holder is the current leader, or null when the office is
          vacant. lastHolder is the latest occupier regardless, so a
-         vacant office can still show who held it last. */
-      var holder = currentLeaderForTitle(office.titleKey);
-      var lastHolder = currentHolderForTitle(office.titleKey);
-      var retirement = lastHolder ? retirementFor(lastHolder.termId) : null;
+         vacant office can still show who held it last. Both come
+         from the shared officesFor derivation. */
+      var holder = office.holder;
+      var lastHolder = office.lastHolder;
+      var retirement = office.retirement;
       var vacant = !holder;
       var holderName = holder ? (holder.islander ? displayName(holder.islander) : holder.winnerName) : '';
       var party = holder ? winningPartyOf(holder.election) : null;
       var colour = party ? partyColour(party) : '';
-      var candidates = holder ? transferCandidatesForTitle(office.titleKey) : [];
+      var candidates = office.transferCandidates;
       var row = document.createElement('div');
       row.className = 'leadership-office' + (vacant ? ' is-vacant' : '');
       row.setAttribute('data-title-key', office.titleKey);
@@ -2257,7 +2259,14 @@
   function renderHistoryPage() {
     var content = $('historyContent');
     content.innerHTML = '';
-    var wings = buildHistoryTerms();
+    /* Wings come from the shared officesFor derivation, in the same
+       most-recent-activity order buildHistoryTerms produced. */
+    var wings = officesFor()
+      .filter(function (office) { return office.terms.length > 0; })
+      .sort(function (a, b) { return a.historyOrder - b.historyOrder; })
+      .map(function (office) {
+        return { title: office.historyTitle, titleKey: office.titleKey, terms: office.terms, latestAt: office.latestAt };
+      });
 
     var header = document.createElement('div');
     header.className = 'mnn-broadcast-header';
@@ -3766,8 +3775,9 @@
       partyLogoStack.appendChild(partyOverflow);
     }
     $('managePartiesSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
-    var officeCount = listOffices().length;
-    var vacantCount = countRetirementVacancies();
+    var officeRecords = officesFor().filter(function (office) { return !office.ended; });
+    var officeCount = officeRecords.length;
+    var vacantCount = officeRecords.filter(function (office) { return office.vacantReason === 'retired'; }).length;
     $('manageOfficialsTitle').textContent = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     $('manageOfficialsSub').textContent = officeCount + (officeCount === 1 ? ' office' : ' offices') +
       (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
@@ -4414,8 +4424,9 @@
       else if (isCandidate && election.countResult) lines.push(name + ' is a candidate in ' + election.name + '. Deleting ' + name + ' will erase that election\'s result.');
       else if (isCandidate) lines.push(name + ' is a candidate in ' + election.name + '.');
     });
-    listOffices().forEach(function (office) {
-      var holder = currentHolderForTitle(office.titleKey);
+    officesFor().forEach(function (office) {
+      if (office.ended) return;
+      var holder = office.lastHolder;
       if (holder && holder.winnerId === id && holder.election.winnerId !== id) lines.push(name + ' currently holds the ' + office.displayTitle + ' office.');
     });
     return lines;
