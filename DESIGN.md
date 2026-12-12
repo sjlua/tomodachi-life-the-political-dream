@@ -4,7 +4,7 @@ Purpose: the design rules Sean corrected into this site, so a fresh agent does n
 
 ## Copy / voice
 
-- **No emojis anywhere in the site files** (`index.html`, `app.js`, `styles.css`, `app.css`, `README.md`). Icons are hand-coded SVG, never emoji substitutes. <!-- 7 Dec 2026: "no emojis as icon substitutes" -->
+- **No emojis anywhere in the site files** (`index.html`, `core.js`, `app.js`, `styles.css`, `app.css`, `README.md`). Icons are hand-coded SVG, never emoji substitutes. <!-- 7 Dec 2026: "no emojis as icon substitutes" -->
 - **No em dashes anywhere in the site files**, including `&mdash;`. Use subheadings or short sentences instead. <!-- 7 Dec 2026: "no em dashes either" -->
 - **Australian English throughout; plain, common-person-friendly, game-like wording.** Extra info goes under info tooltips, not into the main flow. <!-- 7 Dec 2026: Sean asked for the site to be "more common-person friendly and game-like" -->
 - **Only name and personality are required islander fields**, marked with a red `*`. Level has no asterisk and is not required. <!-- 7 Dec 2026: "red * to denote required islander fields"; 8 Dec 2026 v43 -->
@@ -49,4 +49,4 @@ Purpose: the design rules Sean corrected into this site, so a fresh agent does n
 ## Verification
 
 - **Verify by measurement, never by a possibly cached screenshot.** Pixel-measure the rendered page; a screenshot may show a stale stylesheet. **Sean's iPhone is the real test for phone-width rendering.**
-- **Checks:** `grep -c "—" index.html app.js styles.css app.css` and `grep "&mdash;"` must be 0; emoji grep must be 0; `grep "window.confirm\|window.alert\|window.prompt" app.js` must be 0; run the verify suites (`referendum-verify.js`, `office-rename-verify.js`) after changes in their area.
+- **Checks:** `grep -c "—" index.html core.js app.js styles.css app.css` and `grep "&mdash;"` must be 0; emoji grep must be 0; `grep "window.confirm\|window.alert\|window.prompt" core.js app.js` must be 0; run the verify suites (`referendum-verify.js`, `office-rename-verify.js`) after changes in their area.
