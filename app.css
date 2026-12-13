@@ -185,9 +185,26 @@ h2[tabindex="-1"]:focus { outline: none; }
   border-radius: 12px;
   background: var(--cream-dark);
 }
-.candidate-segment { flex: 1; display: block; }
-.candidate-segment input {
+.candidate-segment { position: relative; flex: 1; display: block; }
+/* The radio itself is visually hidden; the span is the button.
+   Keep it at 1px with no border or background as well as
+   opacity 0, because Pico's disabled-input rule sets opacity
+   0.5 with higher specificity than a plain class rule, which
+   otherwise reveals Pico's blue checked-radio circle on the
+   corner of locked (counted) pickers. The disabled selector
+   below matches that specificity and, coming later, wins. */
+.candidate-segment input,
+.candidate-segment input:disabled {
   position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
   opacity: 0;
   pointer-events: none;
 }
@@ -902,9 +919,22 @@ body {
      column and is complete on all four sides. */
   margin: 0 4px;
 }
-.appearance-segment { flex: 1; display: block; }
-.appearance-segment input {
+.appearance-segment { position: relative; flex: 1; display: block; }
+/* Visually hidden radio, as for .candidate-segment above:
+   1px, no border or background, opacity 0 even when disabled,
+   so Pico's disabled opacity cannot reveal its blue circle. */
+.appearance-segment input,
+.appearance-segment input:disabled {
   position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
   opacity: 0;
   pointer-events: none;
 }
