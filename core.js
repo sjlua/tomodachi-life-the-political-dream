@@ -553,6 +553,17 @@
     return seats;
   }
 
+  /* The name shown for a seat in Manage government and History.
+     A seat can be renamed there after counting, which sets
+     displayName; the counted name stays in name for result
+     reports. Before any rename the two are the same. */
+  function seatDisplayName(seat) {
+    if (!seat) return '';
+    var display = typeof seat.displayName === 'string' ? seat.displayName.trim() : '';
+    if (display) return display;
+    return typeof seat.name === 'string' ? seat.name.trim() : '';
+  }
+
   /* Who votes for a seat: the family for a family seat, every
      islander for an island-wide seat. */
   function seatElectorate(seat, islanders) {
@@ -1170,7 +1181,7 @@
       });
       var record = {
         seatId: seat.id,
-        seatName: seat.name,
+        seatName: seatDisplayName(seat),
         kind: seat.kind,
         family: seat.family || null,
         winnerId: seat.winnerId || '',
@@ -1187,7 +1198,7 @@
           termId: 'government-seat:' + election.id + ':' + formedAt + ':' + seat.id,
           role: 'seat',
           seatId: seat.id,
-          seatName: seat.name,
+          seatName: seatDisplayName(seat),
           holderId: seat.winnerId,
           holderName: record.winnerName,
           partyKey: governmentPartyKey(winner),
@@ -1946,6 +1957,7 @@
     GOVERNMENT_BONUSES: GOVERNMENT_BONUSES,
     normaliseSeatCount: normaliseSeatCount,
     governmentSeatDefinitions: governmentSeatDefinitions,
+    seatDisplayName: seatDisplayName,
     seatElectorate: seatElectorate,
     majoritySeats: majoritySeats,
     governmentPartyKey: governmentPartyKey,

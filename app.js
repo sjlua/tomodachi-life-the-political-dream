@@ -53,6 +53,7 @@
   var GOVERNMENT_MAX_SEATS = TLPLCore.GOVERNMENT_MAX_SEATS;
   var normaliseSeatCount = TLPLCore.normaliseSeatCount;
   var governmentSeatDefinitions = TLPLCore.governmentSeatDefinitions;
+  var seatDisplayName = TLPLCore.seatDisplayName;
   var seatElectorate = TLPLCore.seatElectorate;
   var majoritySeats = TLPLCore.majoritySeats;
   var governmentPartyKey = TLPLCore.governmentPartyKey;
@@ -1029,13 +1030,33 @@
       }
     });
     var standing = Object.create(null);
+    var usedSeatNames = Object.create(null);
+    var usedSeatDisplayNames = Object.create(null);
+    function uniqueSeatName(value, fallback, used) {
+      var name = value || fallback;
+      if (used[name.toLocaleLowerCase()]) name = fallback;
+      var base = name;
+      var suffix = 2;
+      while (used[name.toLocaleLowerCase()]) {
+        name = base + ' ' + suffix;
+        suffix += 1;
+      }
+      used[name.toLocaleLowerCase()] = true;
+      return name;
+    }
     election.seats = definitions.map(function (definition, seatIndex) {
       var saved = savedById[definition.id] || {};
+      var savedSeatName = typeof saved.name === 'string'
+        ? saved.name.trim().slice(0, 60) : '';
+      var seatName = uniqueSeatName(savedSeatName, definition.name, usedSeatNames);
+      var savedDisplayName = typeof saved.displayName === 'string'
+        ? saved.displayName.trim().slice(0, 60) : '';
       var seat = {
         id: definition.id,
         kind: definition.kind,
         family: definition.family,
-        name: definition.name,
+        name: seatName,
+        displayName: uniqueSeatName(savedDisplayName, seatName, usedSeatDisplayNames),
         candidates: [],
         votes: {},
         tieBreaks: isRecord(saved.tieBreaks) ? saved.tieBreaks : {},
@@ -2309,8 +2330,94 @@
       return row;
     }
 
+    if (pending && pending.type === 'rename' && !isLeader) {
+      var countedSeat = null;
+      (government.election.seats || []).forEach(function (entry) {
+        if (entry.id === seat.seatId) countedSeat = entry;
+      });
+      var renameForm = document.createElement('div');
+      renameForm.className = 'gov-seat-rename-form';
+      var renameLabel = document.createElement('label');
+      var renameInputId = 'govSeatRename-' + seat.seatId;
+      renameLabel.setAttribute('for', renameInputId);
+      renameLabel.textContent = 'Seat name';
+      renameForm.appendChild(renameLabel);
+      var renameInput = document.createElement('input');
+      renameInput.type = 'text';
+      renameInput.id = renameInputId;
+      renameInput.className = 'gov-seat-rename-input';
+      renameInput.value = seat.seatName;
+      renameInput.placeholder = countedSeat ? countedSeat.name : seat.seatName;
+      renameInput.maxLength = 60;
+      renameForm.appendChild(renameInput);
+      var renameHint = document.createElement('p');
+      renameHint.className = 'field-hint gov-seat-rename-hint';
+      renameHint.id = renameInputId + '-hint';
+      renameHint.textContent = 'Clear this to use the original name, ' +
+        (countedSeat ? countedSeat.name : seat.seatName) +
+        '. The result report keeps the original name.';
+      renameForm.appendChild(renameHint);
+      var renameError = document.createElement('p');
+      renameError.className = 'field-error gov-seat-rename-error';
+      renameError.id = renameInputId + '-error';
+      renameError.hidden = true;
+      renameForm.appendChild(renameError);
+      renameInput.setAttribute('aria-describedby',
+        renameHint.id + ' ' + renameError.id);
+      renameInput.addEventListener('input', function () {
+        renameError.hidden = true;
+      });
+      renameInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          saveGovernmentSeatRename(government, seat, renameInput.value, renameError);
+        }
+      });
+      var renameActions = document.createElement('div');
+      renameActions.className = 'form-actions';
+      var renameSaveBtn = document.createElement('button');
+      renameSaveBtn.type = 'button';
+      renameSaveBtn.className = 'btn btn-primary gov-seat-rename-save-btn';
+      renameSaveBtn.textContent = 'Save';
+      renameSaveBtn.addEventListener('click', function () {
+        saveGovernmentSeatRename(government, seat, renameInput.value, renameError);
+      });
+      var renameCancelBtn = document.createElement('button');
+      renameCancelBtn.type = 'button';
+      renameCancelBtn.className = 'btn btn-secondary gov-seat-rename-cancel-btn';
+      renameCancelBtn.textContent = 'Cancel';
+      renameCancelBtn.addEventListener('click', function () {
+        pendingGovAction = null;
+        renderOfficialsList();
+        var rowNow = document.querySelector(
+          '.gov-role-row[data-seat-id="' + seat.seatId + '"]');
+        var btnNow = rowNow && rowNow.querySelector('.gov-seat-rename-btn');
+        if (btnNow) btnNow.focus();
+      });
+      renameActions.appendChild(renameSaveBtn);
+      renameActions.appendChild(renameCancelBtn);
+      renameForm.appendChild(renameActions);
+      row.appendChild(renameForm);
+      return row;
+    }
+
     var actions = document.createElement('div');
     actions.className = 'gov-role-actions';
+    if (!isLeader) {
+      var seatRenameBtn = document.createElement('button');
+      seatRenameBtn.type = 'button';
+      seatRenameBtn.className = 'btn btn-secondary gov-seat-rename-btn';
+      seatRenameBtn.textContent = 'Rename';
+      seatRenameBtn.setAttribute('aria-label', 'Rename the ' + seat.seatName);
+      seatRenameBtn.addEventListener('click', function () {
+        clearOfficePendings();
+        pendingGovAction = { type: 'rename', role: 'seat', seatId: seat.seatId, candidateId: null };
+        renderOfficialsList();
+        var input = document.querySelector('.gov-seat-rename-input');
+        if (input) input.focus();
+      });
+      actions.appendChild(seatRenameBtn);
+    }
     if (holder) {
       var transferBtn = document.createElement('button');
       transferBtn.type = 'button';
@@ -3512,17 +3619,24 @@
      real counts, then one wing per office with a framed exhibit for
      each term. Only dates, names and counts from the real elections
      and retired occupiers are shown; nothing is invented. */
+  /* Whether the Archived offices subsection on History is open.
+     It starts hidden on every load; keeping the choice here
+     means editing a note inside it does not collapse it. */
+  var historyArchivedOpen = false;
+
   function renderHistoryPage() {
     var content = $('historyContent');
     content.innerHTML = '';
     /* Wings come from the shared officesFor derivation, in the same
        most-recent-activity order buildHistoryTerms produced. */
-    var wings = officesFor()
+    var allWings = officesFor()
       .filter(function (office) { return office.terms.length > 0; })
       .sort(function (a, b) { return a.historyOrder - b.historyOrder; })
       .map(function (office) {
-        return { title: office.historyTitle, titleKey: office.titleKey, terms: office.terms, latestAt: office.latestAt };
+        return { title: office.historyTitle, titleKey: office.titleKey, terms: office.terms, latestAt: office.latestAt, ended: !!office.ended };
       });
+    var wings = allWings.filter(function (wing) { return !wing.ended; });
+    var archivedWings = allWings.filter(function (wing) { return wing.ended; });
 
     var header = document.createElement('div');
     header.className = 'mnn-broadcast-header';
@@ -3551,7 +3665,7 @@
     var totalTerms = 0;
     var officials = Object.create(null);
     var firstElected = null;
-    wings.forEach(function (wing) {
+    allWings.forEach(function (wing) {
       wing.terms.forEach(function (term) {
         totalTerms++;
         officials[term.winnerId || term.winnerName] = true;
@@ -3576,7 +3690,7 @@
       lede.textContent = governments.length + (governments.length === 1 ? ' government has' : ' governments have') +
         ' held office on ' + (state.islandName || 'the island') + '.';
     } else {
-      lede.textContent = totalOfficials + (totalOfficials === 1 ? ' official has' : ' officials have') + ' held ' + wings.length + (wings.length === 1 ? ' office' : ' offices') + ' on ' + (state.islandName || 'the island') + (firstElected ? ', beginning with the first election on ' + formatShortDate(firstElected) + '.' : '.') +
+      lede.textContent = totalOfficials + (totalOfficials === 1 ? ' official has' : ' officials have') + ' held ' + allWings.length + (allWings.length === 1 ? ' office' : ' offices') + ' on ' + (state.islandName || 'the island') + (firstElected ? ', beginning with the first election on ' + formatShortDate(firstElected) + '.' : '.') +
         (governments.length
           ? ' ' + governments.length + (governments.length === 1 ? ' government is' : ' governments are') + ' recorded below.'
           : '');
@@ -3597,7 +3711,7 @@
     }
     if (totalTerms === 0) return;
 
-    var stats = buildHistoryStats(wings);
+    var stats = buildHistoryStats(allWings);
     var statsSection = document.createElement('section');
     statsSection.className = 'history-stats';
     var statsTitle = document.createElement('h3');
@@ -3638,9 +3752,10 @@
     statsSection.appendChild(charts);
     content.appendChild(statsSection);
 
-    wings.forEach(function (wing) {
+    function buildHistoryWing(wing) {
       var section = document.createElement('section');
-      section.className = 'history-wing';
+      section.className = 'history-wing' + (wing.ended ? ' is-archived' : '');
+      section.dataset.titleKey = wing.titleKey;
       var wingHead = document.createElement('div');
       wingHead.className = 'history-wing-head';
       var wingTitle = document.createElement('h3');
@@ -3775,8 +3890,44 @@
         grid.appendChild(card);
       });
       section.appendChild(grid);
-      content.appendChild(section);
+      return section;
+    }
+
+    wings.forEach(function (wing) {
+      content.appendChild(buildHistoryWing(wing));
     });
+    if (wings.length === 0 && archivedWings.length > 0) {
+      var archivedEmpty = document.createElement('p');
+      archivedEmpty.className = 'history-empty';
+      archivedEmpty.textContent = 'No current offices are shown here. ' +
+        'Ended offices are in Archived offices below.';
+      content.appendChild(archivedEmpty);
+    }
+    if (archivedWings.length > 0) {
+      var archivedSection = document.createElement('section');
+      archivedSection.className = 'history-archived';
+      var archivedToggle = document.createElement('button');
+      archivedToggle.type = 'button';
+      archivedToggle.className = 'btn btn-secondary history-archived-toggle';
+      archivedToggle.textContent = 'Archived offices (' + archivedWings.length + ')';
+      archivedToggle.setAttribute('aria-expanded', String(historyArchivedOpen));
+      archivedToggle.setAttribute('aria-controls', 'historyArchivedOffices');
+      var archivedOffices = document.createElement('div');
+      archivedOffices.id = 'historyArchivedOffices';
+      archivedOffices.className = 'history-archived-offices';
+      archivedOffices.hidden = !historyArchivedOpen;
+      archivedWings.forEach(function (wing) {
+        archivedOffices.appendChild(buildHistoryWing(wing));
+      });
+      archivedToggle.addEventListener('click', function () {
+        historyArchivedOpen = !historyArchivedOpen;
+        archivedOffices.hidden = !historyArchivedOpen;
+        archivedToggle.setAttribute('aria-expanded', String(historyArchivedOpen));
+      });
+      archivedSection.appendChild(archivedToggle);
+      archivedSection.appendChild(archivedOffices);
+      content.appendChild(archivedSection);
+    }
   }
 
   /* ---------- Results page ---------- */
@@ -7116,6 +7267,7 @@
           kind: definition.kind,
           family: definition.family,
           name: definition.name,
+          displayName: definition.name,
           candidates: [],
           votes: {},
           tieBreaks: {},
@@ -7182,6 +7334,7 @@
       seat.countResult = null;
       seat.winnerId = null;
       seat.winnerName = null;
+      seat.displayName = seat.name;
     });
   }
 
@@ -7315,6 +7468,90 @@
     return '';
   }
 
+  /* The default label for a seat, from its definition: the
+     family seats and island-wide seats as first created. A
+     custom seat name replaces it in setup and in the result;
+     clearing the name brings the default back. */
+  function governmentSeatDefaultName(election, seat) {
+    var definition = null;
+    governmentSeatDefinitions(election.seatCount).forEach(function (entry) {
+      if (entry.id === seat.id) definition = entry;
+    });
+    return definition ? definition.name : seat.name;
+  }
+
+  function governmentSeatNameClash(seats, seatId, value, useDisplayName) {
+    var lower = value.toLocaleLowerCase();
+    var clash = null;
+    (seats || []).forEach(function (other) {
+      if (clash || other.id === seatId) return;
+      var otherName = useDisplayName ? seatDisplayName(other) : other.name;
+      if (otherName && otherName.toLocaleLowerCase() === lower) clash = otherName;
+    });
+    return clash;
+  }
+
+  /* Save a seat name from setup, before counting. Blank reverts
+     to the default label. A name already used by another seat
+     in this election is blocked with a plain inline error. */
+  function saveGovernmentSeatName(election, seat, rawValue, errorEl, headingEl, inputEl) {
+    if (election.countedAt) return false;
+    var value = String(rawValue == null ? '' : rawValue).trim().slice(0, 60);
+    if (!value) value = governmentSeatDefaultName(election, seat);
+    var clash = governmentSeatNameClash(election.seats, seat.id, value, false);
+    if (clash) {
+      errorEl.textContent = 'There is already a seat called ' + clash +
+        '. Choose a different name.';
+      errorEl.hidden = false;
+      return false;
+    }
+    errorEl.hidden = true;
+    seat.name = value;
+    seat.displayName = value;
+    if (inputEl) inputEl.value = value;
+    if (headingEl) headingEl.textContent = value;
+    save();
+    renderVoteMode();
+    renderCountArea();
+    return true;
+  }
+
+  /* Rename a current government seat from Manage government.
+     Only the display name changes, so Manage government and
+     History use the new name while the result report keeps
+     the name the seat was counted with. Blank reverts to the
+     counted name. */
+  function saveGovernmentSeatRename(government, seatRecord, rawValue, errorEl) {
+    var election = government.election;
+    var seat = null;
+    (election.seats || []).forEach(function (entry) {
+      if (entry.id === seatRecord.seatId) seat = entry;
+    });
+    if (!seat) {
+      pendingGovAction = null;
+      renderOfficialsList();
+      return;
+    }
+    var value = String(rawValue == null ? '' : rawValue).trim().slice(0, 60);
+    if (!value) value = seat.name;
+    var clash = governmentSeatNameClash(election.seats, seat.id, value, true);
+    if (clash) {
+      errorEl.textContent = 'There is already a seat called ' + clash +
+        '. Choose a different name.';
+      errorEl.hidden = false;
+      return;
+    }
+    seat.displayName = value;
+    pendingGovAction = null;
+    save();
+    renderOfficialsPage();
+    renderMainPage();
+    var row = document.querySelector(
+      '.gov-role-row[data-seat-id="' + seat.id + '"]');
+    var btn = row && row.querySelector('.gov-seat-rename-btn');
+    if (btn) btn.focus();
+  }
+
   /* Seat cards on the election page: who votes, who is standing,
      and controls to change, remove or add candidates. A counted
      government election is locked, so every control is disabled
@@ -7350,6 +7587,50 @@
         : 'Every islander votes for this seat (' +
           electorate.length + (electorate.length === 1 ? ' voter' : ' voters') + ').';
       card.appendChild(who);
+      var defaultSeatName = governmentSeatDefaultName(election, seat);
+      var seatNameField = document.createElement('div');
+      seatNameField.className = 'field gov-seat-name-field';
+      var seatNameLabel = document.createElement('label');
+      var seatNameInputId = 'govSeatName-' + seat.id;
+      seatNameLabel.setAttribute('for', seatNameInputId);
+      seatNameLabel.textContent = 'Seat name';
+      seatNameField.appendChild(seatNameLabel);
+      var seatNameInput = document.createElement('input');
+      seatNameInput.type = 'text';
+      seatNameInput.id = seatNameInputId;
+      seatNameInput.className = 'gov-seat-name-input';
+      seatNameInput.value = seat.name;
+      seatNameInput.placeholder = defaultSeatName;
+      seatNameInput.maxLength = 60;
+      seatNameInput.disabled = locked;
+      var seatNameHint = document.createElement('p');
+      seatNameHint.className = 'field-hint gov-seat-name-hint';
+      seatNameHint.id = seatNameInputId + '-hint';
+      seatNameHint.textContent = 'Clear this to use the default name, ' +
+        defaultSeatName + '.';
+      var seatNameError = document.createElement('p');
+      seatNameError.className = 'field-error gov-seat-name-error';
+      seatNameError.id = seatNameInputId + '-error';
+      seatNameError.hidden = true;
+      seatNameInput.setAttribute('aria-describedby',
+        seatNameHint.id + ' ' + seatNameError.id);
+      seatNameInput.addEventListener('input', function () {
+        seatNameError.hidden = true;
+      });
+      seatNameInput.addEventListener('change', function () {
+        saveGovernmentSeatName(election, seat, seatNameInput.value,
+          seatNameError, heading, seatNameInput);
+      });
+      seatNameInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          seatNameInput.blur();
+        }
+      });
+      seatNameField.appendChild(seatNameInput);
+      seatNameField.appendChild(seatNameHint);
+      seatNameField.appendChild(seatNameError);
+      card.appendChild(seatNameField);
 
       if (seat.candidates.length === 0) {
         var empty = document.createElement('p');
@@ -9676,6 +9957,7 @@
         kind: definition.kind,
         family: definition.family,
         name: definition.name,
+        displayName: definition.name,
         candidates: [],
         votes: {},
         tieBreaks: {},

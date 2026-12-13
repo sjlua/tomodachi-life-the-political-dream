@@ -2727,6 +2727,10 @@ textarea,
 .history-legend-label { flex: 1 1 auto; overflow-wrap: break-word; }
 .history-legend-value { flex: 0 0 auto; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .history-wing { margin-top: var(--s3); }
+.history-archived { margin-top: var(--s3); min-width: 0; }
+.history-archived-toggle { min-height: 44px; max-width: 100%; overflow-wrap: break-word; }
+.history-archived-offices[hidden] { display: none; }
+.history-archived-offices .history-wing:first-child { margin-top: var(--s2); }
 .history-wing-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s-mid); flex-wrap: wrap; padding-bottom: var(--s1); border-bottom: 2px solid var(--line-soft); }
 .history-wing-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.35rem; margin: 0; overflow-wrap: break-word; }
 .history-note-editor { margin-top: var(--s-mid); display: grid; gap: var(--s1); }
@@ -3037,6 +3041,10 @@ textarea,
 }
 .gov-seat-title { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: break-word; }
 .gov-seat-electorate { margin: 0 0 12px; }
+.gov-seat-name-field { display: grid; gap: 4px; margin: 0 0 12px; min-width: 0; }
+.gov-seat-name-field label { font-weight: 700; font-size: 0.9rem; }
+.gov-seat-name-input { width: 100%; min-height: 44px; min-width: 0; }
+.gov-seat-name-hint, .gov-seat-name-error { margin: 0; }
 .gov-candidate-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -3350,6 +3358,11 @@ textarea,
   overflow-wrap: break-word;
 }
 .gov-role-hint { margin: 0; }
+.gov-seat-rename-form { display: grid; gap: var(--s1); min-width: 0; }
+.gov-seat-rename-form label { font-weight: 700; font-size: 0.9rem; }
+.gov-seat-rename-input { width: 100%; min-height: 44px; min-width: 0; }
+.gov-seat-rename-hint, .gov-seat-rename-error { margin: 0; }
+.gov-seat-rename-form .btn { min-height: 44px; }
 .gov-role-row .transfer-picker { margin-top: 0; }
 .gov-transfer-candidate { min-height: 44px; min-width: 0; }
 .gov-transfer-candidate .gov-candidate-copy { min-width: 0; }
