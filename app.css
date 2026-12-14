@@ -858,7 +858,7 @@ body {
    and it overlays the list below instead of shifting layout. */
 .polling-header { position: relative; justify-content: flex-start; }
 .polling-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.polling-info-btn {
+.polling-info-btn, .info-tooltip-btn {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -873,16 +873,16 @@ body {
   color: var(--muted);
   cursor: pointer;
 }
-.polling-info-btn .icon { width: 22px; height: 22px; }
-.polling-info-btn[aria-expanded="true"] { color: var(--green-ink); }
+.polling-info-btn .icon, .info-tooltip-btn .icon { width: 22px; height: 22px; }
+.polling-info-btn[aria-expanded="true"], .info-tooltip-btn[aria-expanded="true"] { color: var(--green-ink); }
 @media (hover: hover) and (pointer: fine) {
-  .polling-info-btn:hover { color: var(--green-ink); }
+  .polling-info-btn:hover, .info-tooltip-btn:hover { color: var(--green-ink); }
 }
-.polling-info-btn:focus-visible {
+.polling-info-btn:focus-visible, .info-tooltip-btn:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.polling-tooltip {
+.polling-tooltip, .info-tooltip {
   position: absolute;
   left: 0;
   top: calc(100% + 4px);
@@ -898,7 +898,7 @@ body {
   line-height: 1.45;
   overflow-wrap: break-word;
 }
-.polling-tooltip[hidden] { display: none; }
+.polling-tooltip[hidden], .info-tooltip[hidden] { display: none; }
 .polling-item { cursor: default; color: var(--ink); }
 .polling-select-btn {
   min-height: 44px;
@@ -3248,6 +3248,8 @@ textarea,
 }
 .gov-seat-count-actions .btn { min-height: 44px; }
 #govAutoNominateBtn { align-self: flex-start; min-height: 44px; }
+.gov-fill-row { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
+.gov-fill-tooltip { top: calc(100% + 4px); width: min(420px, 100%); }
 #govSeatList { display: grid; gap: 12px; min-width: 0; }
 .gov-seat-card {
   border: 1px solid var(--line-soft);

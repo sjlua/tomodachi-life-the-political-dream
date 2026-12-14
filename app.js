@@ -12390,48 +12390,46 @@
 
   /* ---------- MNN Polling listeners ---------- */
 
-  /* The polling description lives in a tooltip beside the
-     heading instead of a paragraph. It opens on hover and
-     keyboard focus, a tap or click pins it open or closed,
-     and Escape or tapping elsewhere dismisses it. */
-  if ($('pollingInfoBtn') && $('pollingInfoTooltip')) {
-    var pollingInfoBtn = $('pollingInfoBtn');
-    var pollingInfoTooltip = $('pollingInfoTooltip');
-    var pollingInfoPinned = false;
-    var setPollingInfoOpen = function (open) {
-      pollingInfoTooltip.hidden = !open;
-      pollingInfoBtn.setAttribute('aria-expanded', String(open));
+  /* Info descriptions live in tooltips instead of paragraphs.
+     They open on hover and keyboard focus, a tap or click pins
+     them open or closed, and Escape or tapping elsewhere
+     dismisses them. */
+  function setupInfoTooltip(buttonId, tooltipId) {
+    var button = $(buttonId);
+    var tooltip = $(tooltipId);
+    if (!button || !tooltip) return;
+    var pinned = false;
+    var setOpen = function (open) {
+      tooltip.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
     };
-    pollingInfoBtn.addEventListener('mouseenter', function () {
-      setPollingInfoOpen(true);
+    button.addEventListener('mouseenter', function () { setOpen(true); });
+    button.addEventListener('mouseleave', function () {
+      if (!pinned) setOpen(false);
     });
-    pollingInfoBtn.addEventListener('mouseleave', function () {
-      if (!pollingInfoPinned) setPollingInfoOpen(false);
+    button.addEventListener('focus', function () { setOpen(true); });
+    button.addEventListener('blur', function () {
+      if (!pinned) setOpen(false);
     });
-    pollingInfoBtn.addEventListener('focus', function () {
-      setPollingInfoOpen(true);
+    button.addEventListener('click', function () {
+      pinned = !pinned;
+      setOpen(pinned);
     });
-    pollingInfoBtn.addEventListener('blur', function () {
-      if (!pollingInfoPinned) setPollingInfoOpen(false);
-    });
-    pollingInfoBtn.addEventListener('click', function () {
-      pollingInfoPinned = !pollingInfoPinned;
-      setPollingInfoOpen(pollingInfoPinned);
-    });
-    pollingInfoBtn.addEventListener('keydown', function (ev) {
+    button.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape') {
-        pollingInfoPinned = false;
-        setPollingInfoOpen(false);
+        pinned = false;
+        setOpen(false);
       }
     });
     document.addEventListener('click', function (ev) {
-      if (pollingInfoPinned && ev.target !== pollingInfoBtn &&
-          !pollingInfoBtn.contains(ev.target)) {
-        pollingInfoPinned = false;
-        setPollingInfoOpen(false);
+      if (pinned && ev.target !== button && !button.contains(ev.target)) {
+        pinned = false;
+        setOpen(false);
       }
     });
   }
+  setupInfoTooltip('pollingInfoBtn', 'pollingInfoTooltip');
+  setupInfoTooltip('govFillInfoBtn', 'govFillInfoTooltip');
   if ($('pollingShare')) {
     $('pollingShare').addEventListener('input', function () {
       var value = Number($('pollingShare').value);
