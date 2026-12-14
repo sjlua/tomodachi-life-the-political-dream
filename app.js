@@ -52,7 +52,11 @@
   var GOVERNMENT_MIN_SEATS = TLPLCore.GOVERNMENT_MIN_SEATS;
   var GOVERNMENT_MAX_SEATS = TLPLCore.GOVERNMENT_MAX_SEATS;
   var normaliseSeatCount = TLPLCore.normaliseSeatCount;
+  var GOVERNMENT_FAMILIES = TLPLCore.GOVERNMENT_FAMILIES;
   var governmentSeatDefinitions = TLPLCore.governmentSeatDefinitions;
+  var governmentSeatFamilies = TLPLCore.governmentSeatFamilies;
+  var governmentFamilyListLabel = TLPLCore.governmentFamilyListLabel;
+  var governmentSeatDefaultNames = TLPLCore.governmentSeatDefaultNames;
   var seatDisplayName = TLPLCore.seatDisplayName;
   var seatElectorate = TLPLCore.seatElectorate;
   var majoritySeats = TLPLCore.majoritySeats;
@@ -103,6 +107,32 @@
   }
   function isGovernmentElection(election) {
     return !!election && election.kind === 'government';
+  }
+  /* A seat's stored kind and family mirror its selected
+     families: one family, all four for island-wide, or a
+     combination in between. The families list is the truth. */
+  function governmentSeatKind(families) {
+    if (families.length === GOVERNMENT_FAMILIES.length) return 'island';
+    return families.length === 1 ? 'family' : 'multi';
+  }
+  function governmentSeatFamily(families) {
+    return families.length === 1 ? families[0] : null;
+  }
+  /* Who can vote for a seat, in plain words, with the voter
+     count when one is given. */
+  function governmentWhoVotesText(seat, voterCount) {
+    var families = governmentSeatFamilies(seat);
+    var count = typeof voterCount === 'number'
+      ? ' (' + voterCount + (voterCount === 1 ? ' voter' : ' voters') + ')'
+      : '';
+    if (families.length === GOVERNMENT_FAMILIES.length) {
+      return 'Every islander votes for this seat' + count + '.';
+    }
+    if (families.length === 1) {
+      return 'Only ' + families[0] + ' islanders vote for this seat' + count + '.';
+    }
+    return governmentFamilyListLabel(families) +
+      ' islanders vote for this seat' + count + '.';
   }
 
   var STORAGE_KEY = 'tlpl-v1';
@@ -997,14 +1027,17 @@
     });
   }
 
-  /* Clean one government election from a loaded save. Seats are
-     rebuilt from the definitions for the stored seat count, so a
-     hand-edited save cannot invent a seat or drop a family seat.
-     Candidates keep their snapshots (party name, colour, ideology,
-     members) like office election slots do. A counted seat keeps
-     its winner even after that islander is deleted, as a former
-     islander. A formation only survives when it still reaches a
-     majority with a leader who won a seat. */
+  /* Clean one government election from a loaded save. The saved
+     seat list is kept as set up, electorates and names included,
+     clamped to 2 to 7 seats, so an older 4 to 7 seat government
+     loads unchanged and a smaller or district-style one round
+     trips. Only a save with fewer than 2 seats is padded back
+     to size from the default definitions. Candidates keep their
+     snapshots (party name, colour, ideology, members) like
+     office election slots do. A counted seat keeps its winner
+     even after that islander is deleted, as a former islander.
+     A formation only survives when it still reaches a majority
+     with a leader who won a seat. */
   function normaliseGovernmentElection(election, islanderIds, partyIds) {
     function isRecord(value) {
       return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -1012,8 +1045,37 @@
     function validColour(colour) {
       return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour);
     }
-    election.seatCount = normaliseSeatCount(
-      typeof election.seatCount === 'number' ? election.seatCount : election.candidateCount);
+    var savedSeats = Array.isArray(election.seats) ? election.seats : [];
+    /* The seat list itself is the truth when it holds a usable
+       number of seats. The stored count only sizes the padding
+       for a save whose seat list is missing or too short. */
+    var requestedCount = normaliseSeatCount(
+      typeof election.seatCount === 'number' ? election.seatCount
+        : (typeof election.candidateCount === 'number' ? election.candidateCount
+          : savedSeats.length));
+    var seatEntries = savedSeats.slice(0, GOVERNMENT_MAX_SEATS)
+      .map(function (seat) { return isRecord(seat) ? seat : {}; });
+    if (seatEntries.length < GOVERNMENT_MIN_SEATS) {
+      var usedIds = Object.create(null);
+      seatEntries.forEach(function (seat) {
+        if (typeof seat.id === 'string' && seat.id) usedIds[seat.id] = true;
+      });
+      governmentSeatDefinitions(requestedCount).forEach(function (definition) {
+        if (seatEntries.length >= requestedCount) return;
+        if (usedIds[definition.id]) return;
+        usedIds[definition.id] = true;
+        seatEntries.push({
+          id: definition.id, kind: definition.kind, family: definition.family,
+          families: definition.families.slice()
+        });
+      });
+      while (seatEntries.length < requestedCount) {
+        seatEntries.push({
+          kind: 'island', family: null, families: GOVERNMENT_FAMILIES.slice()
+        });
+      }
+    }
+    election.seatCount = seatEntries.length;
     election.candidateCount = election.seatCount;
     election.parties = [];
     election.votes = {};
@@ -1021,14 +1083,44 @@
     if (typeof election.winnerTitle !== 'string' || !election.winnerTitle.trim()) {
       election.winnerTitle = 'Prime Minister';
     }
-    var definitions = governmentSeatDefinitions(election.seatCount);
-    var savedSeats = Array.isArray(election.seats) ? election.seats : [];
-    var savedById = Object.create(null);
-    savedSeats.forEach(function (seat) {
-      if (isRecord(seat) && typeof seat.id === 'string' && !savedById[seat.id]) {
-        savedById[seat.id] = seat;
+    /* Each seat's electorate, cleaned to the families selected
+       for it. An older family seat becomes that one family and
+       an older island-wide seat becomes all four; a seat with
+       nothing readable falls back to its id, then to all four.
+       The selection is never empty. */
+    var seatFamiliesList = seatEntries.map(function (saved) {
+      var hasFamilies = Array.isArray(saved.families) && saved.families.some(function (family) {
+        return GOVERNMENT_FAMILIES.indexOf(family) !== -1;
+      });
+      if (hasFamilies || saved.kind || saved.family) {
+        return governmentSeatFamilies(saved);
       }
+      var fromId = typeof saved.id === 'string'
+        ? GOVERNMENT_FAMILIES.filter(function (family) {
+            return saved.id === 'seat-' + family.toLocaleLowerCase();
+          })[0]
+        : null;
+      return fromId ? [fromId] : GOVERNMENT_FAMILIES.slice();
     });
+    var defaultSeatNames = governmentSeatDefaultNames(seatFamiliesList.map(function (families) {
+      return { families: families };
+    }));
+    var usedSeatIds = Object.create(null);
+    function uniqueSeatId(saved, seatIndex) {
+      var id = typeof saved.id === 'string' ? saved.id.trim() : '';
+      if (id && !usedSeatIds[id]) {
+        usedSeatIds[id] = true;
+        return id;
+      }
+      var suffix = seatIndex + 1;
+      id = 'seat-' + suffix;
+      while (usedSeatIds[id]) {
+        suffix += 1;
+        id = 'seat-' + suffix;
+      }
+      usedSeatIds[id] = true;
+      return id;
+    }
     var standing = Object.create(null);
     var usedSeatNames = Object.create(null);
     var usedSeatDisplayNames = Object.create(null);
@@ -1044,18 +1136,26 @@
       used[name.toLocaleLowerCase()] = true;
       return name;
     }
-    election.seats = definitions.map(function (definition, seatIndex) {
-      var saved = savedById[definition.id] || {};
+    election.seats = seatEntries.map(function (saved, seatIndex) {
+      var families = seatFamiliesList[seatIndex];
       var savedSeatName = typeof saved.name === 'string'
         ? saved.name.trim().slice(0, 60) : '';
-      var seatName = uniqueSeatName(savedSeatName, definition.name, usedSeatNames);
+      var seatName = uniqueSeatName(savedSeatName, defaultSeatNames[seatIndex], usedSeatNames);
       var savedDisplayName = typeof saved.displayName === 'string'
         ? saved.displayName.trim().slice(0, 60) : '';
       var seat = {
-        id: definition.id,
-        kind: definition.kind,
-        family: definition.family,
+        id: uniqueSeatId(saved, seatIndex),
+        kind: governmentSeatKind(families),
+        family: governmentSeatFamily(families),
+        families: families.slice(),
         name: seatName,
+        /* Whether the name is the default for its electorate, so
+           changing the electorate renames it while a custom name
+           is kept. Older saves have no flag, so it is read from
+           whether the name is the default. */
+        nameIsDefault: typeof saved.nameIsDefault === 'boolean'
+          ? saved.nameIsDefault
+          : seatName === defaultSeatNames[seatIndex],
         displayName: uniqueSeatName(savedDisplayName, seatName, usedSeatDisplayNames),
         candidates: [],
         votes: {},
@@ -7169,14 +7269,16 @@
 
   /* ---------- Government elections ---------- */
 
-  /* A government election fills 4 to 7 seats: one for each
-     personality family, voted on by that family, plus island-wide
-     seats voted on by everyone. Each seat stores its candidates
-     as snapshots, like office election party slots, its own
-     votes, tie-break choices and count. The formation stores
-     the governing parties and who leads them. There is no
-     minority government: the governing parties must together
-     hold more than half the seats. */
+  /* A government election fills 2 to 7 seats. A new one starts
+     with one seat for each personality family, voted on by that
+     family, plus an island-wide seat voted on by everyone, and
+     setup can choose which families can vote for any seat.
+     Each seat stores
+     its candidates as snapshots, like office election party
+     slots, its own votes, tie-break choices and count. The
+     formation stores the governing parties and who leads them.
+     There is no minority government: the governing parties must
+     together hold more than half the seats. */
 
   /* Formation choices being made on screen, per election, until
      the government is formed and stored. */
@@ -7229,12 +7331,13 @@
   }
 
   /* Fill every seat from the party rankings, matching members
-     to their family seat where possible. The leader stands,
-     and a party with fewer members than seats contests the
-     seats that best match its members. */
+     to a seat for their family where possible, duplicate family
+     seats included. The leader stands, and a party with fewer
+     members than seats contests the seats that best match its
+     members. */
   function applyAutoNominations(election) {
     var nominations = governmentAutoNominations(
-      state.parties, election.seatCount, state.islanders);
+      state.parties, election.seats, state.islanders);
     election.seats.forEach(function (seat, index) {
       seat.candidates = [];
       var plan = nominations[index];
@@ -7266,7 +7369,9 @@
           id: definition.id,
           kind: definition.kind,
           family: definition.family,
+          families: definition.families.slice(),
           name: definition.name,
+          nameIsDefault: true,
           displayName: definition.name,
           candidates: [],
           votes: {},
@@ -7343,17 +7448,21 @@
      Everyone else favours candidates close to their outlook,
      with a family-seat bonus, party leader and sitting member bonuses,
      party swing and randomness, so regeneration can differ. */
-  function generateGovernmentVotes(election) {
+  function generateGovernmentSeatVotes(election, seat) {
     var current = currentGovernment(election.id);
     var holders = current ? current.holders : {};
-    (election.seats || []).forEach(function (seat) {
-      var votes = {};
-      seatElectorate(seat, state.islanders).forEach(function (voter) {
-        votes[voter.id] = orderGovernmentBallotForVoter(seat.candidates, voter, seat, {
-          incumbentId: holders[seat.id] || null
-        });
+    var votes = {};
+    seatElectorate(seat, state.islanders).forEach(function (voter) {
+      votes[voter.id] = orderGovernmentBallotForVoter(seat.candidates, voter, seat, {
+        incumbentId: holders[seat.id] || null
       });
-      seat.votes = votes;
+    });
+    seat.votes = votes;
+  }
+
+  function generateGovernmentVotes(election) {
+    (election.seats || []).forEach(function (seat) {
+      generateGovernmentSeatVotes(election, seat);
     });
   }
 
@@ -7395,8 +7504,11 @@
         problems.push('The ' + seat.name + ' has no candidates yet.');
       }
       if (seatElectorate(seat, state.islanders).length === 0) {
-        problems.push('Nobody can vote for the ' + seat.name + ' yet. Add a ' +
-          seat.family + ' islander first.');
+        var families = governmentSeatFamilies(seat);
+        problems.push(families.length === GOVERNMENT_FAMILIES.length
+          ? 'Nobody can vote for the ' + seat.name + ' yet. Add an islander first.'
+          : 'Nobody can vote for the ' + seat.name + ' yet. Add a ' +
+            governmentFamilyListLabel(families) + ' islander first.');
       }
     });
     return problems;
@@ -7468,16 +7580,106 @@
     return '';
   }
 
-  /* The default label for a seat, from its definition: the
-     family seats and island-wide seats as first created. A
-     custom seat name replaces it in setup and in the result;
-     clearing the name brings the default back. */
-  function governmentSeatDefaultName(election, seat) {
-    var definition = null;
-    governmentSeatDefinitions(election.seatCount).forEach(function (entry) {
-      if (entry.id === seat.id) definition = entry;
+  /* The default label for a seat, from who can vote for it and
+     where it sits among seats with the same selection: the
+     first Confident seat is Confident seat, a second one is
+     Confident seat 2, a combination is Confident and Energetic
+     seat, and island-wide seats are numbered from 1. A custom
+     seat name replaces it in setup and in the result; clearing
+     the name brings the default back. */
+  /* The live seat record for an id. Saving normalises the
+     state and replaces seat records, so a control built before
+     a save can hold a stale copy; handlers resolve by id. */
+  function liveGovernmentSeat(election, seatId) {
+    var found = null;
+    (election.seats || []).forEach(function (seat) {
+      if (seat.id === seatId) found = seat;
     });
-    return definition ? definition.name : seat.name;
+    return found;
+  }
+
+  function governmentSeatDefaultName(election, seat) {
+    var seats = election.seats || [];
+    var defaults = governmentSeatDefaultNames(seats);
+    var index = -1;
+    seats.forEach(function (entry, entryIndex) {
+      if (entry.id === seat.id) index = entryIndex;
+    });
+    return index === -1 ? seat.name : defaults[index];
+  }
+
+  /* The default label, stepped to the next number when another
+     seat already uses it, so a default name never clashes with
+     a custom name or an older default. Confident seat steps to
+     Confident seat 2, then 3; Island-wide seat 1 steps to
+     Island-wide seat 2. */
+  function governmentSeatUniqueDefaultName(election, seat) {
+    var base = governmentSeatDefaultName(election, seat);
+    var name = base;
+    var match = /^(.*?) (\d+)$/.exec(base);
+    var stem = match ? match[1] : base;
+    var suffix = match ? Number(match[2]) : 1;
+    while (governmentSeatNameClash(election.seats, seat.id, name, false)) {
+      suffix += 1;
+      name = stem + ' ' + suffix;
+    }
+    return name;
+  }
+
+  /* Change which families can vote for one seat, before
+     counting. At least one family must stay selected, so an
+     empty selection is refused here as well as in the control.
+     Candidates stay as set up, hand-made changes included;
+     Fill seats from party rankings re-matches them to the new
+     electorates when asked. A default seat name follows the
+     new selection, a custom name is kept. Generated votes for
+     the seat are rebuilt from the new electorate; manual
+     rankings keep the voters who can still vote and drop the
+     rest, so nobody ineligible keeps a ballot. Other seats are
+     untouched. */
+  function changeGovernmentSeatFamilies(election, seat, families, focusFamily) {
+    if (!election || election.countedAt) return false;
+    seat = liveGovernmentSeat(election, seat.id) || seat;
+    var selected = GOVERNMENT_FAMILIES.filter(function (family) {
+      return (families || []).indexOf(family) !== -1;
+    });
+    if (selected.length === 0) return false;
+    if (selected.join('|') === governmentSeatFamilies(seat).join('|')) return false;
+    var wasDefault = seat.nameIsDefault !== false &&
+      (seat.nameIsDefault === true ||
+        seat.name === governmentSeatDefaultName(election, seat));
+    var oldName = seat.name;
+    seat.families = selected.slice();
+    seat.kind = governmentSeatKind(selected);
+    seat.family = governmentSeatFamily(selected);
+    if (wasDefault) {
+      seat.name = governmentSeatUniqueDefaultName(election, seat);
+      seat.nameIsDefault = true;
+      if (seat.displayName === oldName) seat.displayName = seat.name;
+    }
+    if (election.voteMode === 'auto') {
+      generateGovernmentSeatVotes(election, seat);
+    } else {
+      var electorate = {};
+      seatElectorate(seat, state.islanders).forEach(function (voter) {
+        electorate[voter.id] = true;
+      });
+      Object.keys(seat.votes || {}).forEach(function (voterId) {
+        if (!electorate[voterId]) delete seat.votes[voterId];
+      });
+    }
+    seat.tieBreaks = {};
+    save();
+    renderGovernmentSeats(election);
+    renderVoteMode();
+    renderCountArea();
+    if (focusFamily) {
+      var box = document.querySelector(
+        '.gov-seat-card[data-seat-id="' + seat.id + '"] ' +
+        '.gov-seat-family-input[value="' + focusFamily + '"]');
+      if (box) box.focus();
+    }
+    return true;
   }
 
   function governmentSeatNameClash(seats, seatId, value, useDisplayName) {
@@ -7496,8 +7698,10 @@
      in this election is blocked with a plain inline error. */
   function saveGovernmentSeatName(election, seat, rawValue, errorEl, headingEl, inputEl) {
     if (election.countedAt) return false;
+    seat = liveGovernmentSeat(election, seat.id) || seat;
     var value = String(rawValue == null ? '' : rawValue).trim().slice(0, 60);
-    if (!value) value = governmentSeatDefaultName(election, seat);
+    var blank = !value;
+    if (blank) value = governmentSeatUniqueDefaultName(election, seat);
     var clash = governmentSeatNameClash(election.seats, seat.id, value, false);
     if (clash) {
       errorEl.textContent = 'There is already a seat called ' + clash +
@@ -7507,6 +7711,7 @@
     }
     errorEl.hidden = true;
     seat.name = value;
+    seat.nameIsDefault = blank || value === governmentSeatDefaultName(election, seat);
     seat.displayName = value;
     if (inputEl) inputEl.value = value;
     if (headingEl) headingEl.textContent = value;
@@ -7579,14 +7784,60 @@
       heading.textContent = seat.name;
       card.appendChild(heading);
       var electorate = seatElectorate(seat, state.islanders);
+      var seatFamilies = governmentSeatFamilies(seat);
+      var seatFamiliesField = document.createElement('fieldset');
+      seatFamiliesField.className = 'field gov-seat-families-field';
+      var seatFamiliesLegend = document.createElement('legend');
+      seatFamiliesLegend.textContent = 'Who can vote for this seat?';
+      seatFamiliesField.appendChild(seatFamiliesLegend);
+      var seatFamilyOptions = document.createElement('div');
+      seatFamilyOptions.className = 'gov-seat-family-options';
       var who = document.createElement('p');
       who.className = 'field-hint gov-seat-electorate';
-      who.textContent = seat.kind === 'family'
-        ? 'Only ' + seat.family + ' islanders vote for this seat (' +
-          electorate.length + (electorate.length === 1 ? ' voter' : ' voters') + ').'
-        : 'Every islander votes for this seat (' +
-          electorate.length + (electorate.length === 1 ? ' voter' : ' voters') + ').';
-      card.appendChild(who);
+      who.id = 'govSeatFamilies-' + seat.id + '-hint';
+      who.textContent = governmentWhoVotesText(seat, electorate.length);
+      var seatFamiliesError = document.createElement('p');
+      seatFamiliesError.className = 'field-error gov-seat-families-error';
+      seatFamiliesError.id = 'govSeatFamilies-' + seat.id + '-error';
+      seatFamiliesError.hidden = true;
+      GOVERNMENT_FAMILIES.forEach(function (family) {
+        var optionLabel = document.createElement('label');
+        optionLabel.className = 'gov-seat-family-option';
+        var optionInput = document.createElement('input');
+        optionInput.type = 'checkbox';
+        optionInput.className = 'gov-seat-family-input';
+        optionInput.value = family;
+        optionInput.checked = seatFamilies.indexOf(family) !== -1;
+        optionInput.disabled = locked;
+        optionInput.setAttribute('aria-describedby',
+          who.id + ' ' + seatFamiliesError.id);
+        optionInput.addEventListener('change', function () {
+          var liveSeat = liveGovernmentSeat(election, seat.id) || seat;
+          var selected = governmentSeatFamilies(liveSeat).slice();
+          if (optionInput.checked) {
+            if (selected.indexOf(family) === -1) selected.push(family);
+          } else {
+            selected = selected.filter(function (entry) { return entry !== family; });
+          }
+          if (selected.length === 0) {
+            /* The last group stays: a seat always has voters. */
+            optionInput.checked = true;
+            seatFamiliesError.textContent =
+              'At least one group must be able to vote for this seat.';
+            seatFamiliesError.hidden = false;
+            return;
+          }
+          seatFamiliesError.hidden = true;
+          changeGovernmentSeatFamilies(election, liveSeat, selected, family);
+        });
+        optionLabel.appendChild(optionInput);
+        optionLabel.appendChild(document.createTextNode(family));
+        seatFamilyOptions.appendChild(optionLabel);
+      });
+      seatFamiliesField.appendChild(seatFamilyOptions);
+      seatFamiliesField.appendChild(who);
+      seatFamiliesField.appendChild(seatFamiliesError);
+      card.appendChild(seatFamiliesField);
       var defaultSeatName = governmentSeatDefaultName(election, seat);
       var seatNameField = document.createElement('div');
       seatNameField.className = 'field gov-seat-name-field';
@@ -7661,8 +7912,10 @@
         if (candidate.leaderId === candidate.candidateId && !candidate.isIndependent) {
           tags.push('Party leader');
         }
-        if (seat.kind === 'family' && candidate.family === seat.family) {
-          tags.push('An islander of the ' + seat.family + ' family');
+        var seatFamiliesNow = governmentSeatFamilies(seat);
+        if (seatFamiliesNow.length < GOVERNMENT_FAMILIES.length &&
+            seatFamiliesNow.indexOf(candidate.family) !== -1) {
+          tags.push('An islander of the ' + candidate.family + ' family');
         }
         detail.textContent = tags.join(' · ');
         copy.appendChild(detail);
@@ -7705,13 +7958,18 @@
           changeSelect.appendChild(opt);
         });
         changeSelect.addEventListener('change', function () {
+          var liveSeat = liveGovernmentSeat(election, seat.id) || seat;
+          var liveCandidate = liveSeat.candidates.filter(function (entry) {
+            return entry.candidateId === candidate.candidateId;
+          })[0] || candidate;
           var next = islanderById(changeSelect.value);
-          if (!next || next.id === candidate.candidateId) return;
+          if (!next || next.id === liveCandidate.candidateId) return;
           if (govStandingIds(election)[next.id]) {
             setDataStatus(next.name + ' is already standing in another seat. One person can only stand in one seat.', true);
-            changeSelect.value = candidate.candidateId;
+            changeSelect.value = liveCandidate.candidateId;
             return;
           }
+          candidate = liveCandidate;
           candidate.candidateId = next.id;
           candidate.candidateName = next.name;
           candidate.family = next.family;
@@ -7737,8 +7995,9 @@
         removeBtn.setAttribute('aria-label',
           'Remove ' + candidate.candidateName + ' from the ' + seat.name);
         removeBtn.addEventListener('click', function () {
-          seat.candidates = seat.candidates.filter(function (entry) {
-            return entry !== candidate;
+          var liveSeat = liveGovernmentSeat(election, seat.id) || seat;
+          liveSeat.candidates = liveSeat.candidates.filter(function (entry) {
+            return entry.candidateId !== candidate.candidateId;
           });
           refreshGovernmentVotes(election);
           save();
@@ -7793,7 +8052,8 @@
               setDataStatus('Every member of that party is already standing in another seat.', true);
               return;
             }
-            seat.candidates.push(govCandidateEntry(party, person));
+            (liveGovernmentSeat(election, seat.id) || seat)
+              .candidates.push(govCandidateEntry(party, person));
             refreshGovernmentVotes(election);
             save();
             renderGovernmentSeats(election);
@@ -7862,7 +8122,8 @@
               setDataStatus(person.name + ' is already standing in another seat. One person can only stand in one seat.', true);
               return;
             }
-            seat.candidates.push(govIndependentEntry(person));
+            (liveGovernmentSeat(election, seat.id) || seat)
+              .candidates.push(govIndependentEntry(person));
             refreshGovernmentVotes(election);
             save();
             renderGovernmentSeats(election);
@@ -9364,9 +9625,7 @@
         group.appendChild(heading);
         var who = document.createElement('p');
         who.className = 'field-hint';
-        who.textContent = seat.kind === 'family'
-          ? 'Only ' + seat.family + ' islanders vote for this seat.'
-          : 'Every islander votes for this seat.';
+        who.textContent = governmentWhoVotesText(seat);
         group.appendChild(who);
         var voters = seatElectorate(seat, state.islanders).slice().sort(function (a, b) {
           return a.name.localeCompare(b.name, 'en-AU', { sensitivity: 'base' });
@@ -9929,35 +10188,35 @@
     renderCountArea();
   });
 
-  /* Seat count: 4 to 7 seats, changed with Add a seat and
+  /* Seat count: 2 to 7 seats, changed with Add a seat and
      Remove a seat like candidate slots in a single-office
-     race. The four family seats stay. Adding appends an
-     island-wide seat; removing takes away the last island-wide
-     seat. Seats that stay keep their candidates and votes. */
+     race. Adding appends an island-wide seat, which setup can
+     then change to a family seat; removing takes away the last
+     seat, whatever its electorate. Seats that stay keep their
+     electorate, name, candidates, votes and tie-breaks exactly
+     as they were. */
   function changeGovernmentSeatCount(total, focusButtonId) {
     var election = getEditingElection();
     if (!election || !isGovernmentElection(election) || election.countedAt) return;
     total = normaliseSeatCount(total);
-    if (total === election.seatCount) return;
-    var existing = {};
-    var preservedVotes = {};
-    var preservedTieBreaks = {};
-    election.seats.forEach(function (seat) {
-      existing[seat.id] = seat;
-      preservedVotes[seat.id] = seat.votes;
-      preservedTieBreaks[seat.id] = seat.tieBreaks;
-    });
-    var newSeatIds = [];
-    election.seatCount = total;
-    election.candidateCount = total;
-    election.seats = governmentSeatDefinitions(total).map(function (definition) {
-      if (!existing[definition.id]) newSeatIds.push(definition.id);
-      return existing[definition.id] || {
-        id: definition.id,
-        kind: definition.kind,
-        family: definition.family,
-        name: definition.name,
-        displayName: definition.name,
+    if (total === election.seats.length) return;
+    while (election.seats.length > total) {
+      election.seats.pop();
+    }
+    var newSeats = [];
+    while (election.seats.length < total) {
+      var usedIds = {};
+      election.seats.forEach(function (seat) { usedIds[seat.id] = true; });
+      var suffix = 1;
+      while (usedIds['seat-island-' + suffix]) suffix += 1;
+      var seat = {
+        id: 'seat-island-' + suffix,
+        kind: 'island',
+        family: null,
+        families: GOVERNMENT_FAMILIES.slice(),
+        name: '',
+        nameIsDefault: true,
+        displayName: '',
         candidates: [],
         votes: {},
         tieBreaks: {},
@@ -9965,14 +10224,21 @@
         winnerId: null,
         winnerName: null
       };
-    });
-    /* Fill only a newly added island-wide seat from the
-       rankings: each party's highest-ranked member who is not
-       already standing. Hand-made changes in seats that stay,
-       including a seat left empty, are preserved. */
+      election.seats.push(seat);
+      seat.name = governmentSeatUniqueDefaultName(election, seat);
+      seat.displayName = seat.name;
+      newSeats.push(seat);
+    }
+    election.seatCount = election.seats.length;
+    election.candidateCount = election.seatCount;
+    /* Fill only a newly added seat from the rankings: each
+       party's highest-ranked member who is not already
+       standing. Hand-made changes in seats that stay, including
+       a seat left empty, are preserved, votes included. A new
+       seat gets generated votes in Generate mode and starts
+       unranked in Manual mode. */
     var standing = govStandingIds(election);
-    election.seats.forEach(function (seat) {
-      if (newSeatIds.indexOf(seat.id) === -1) return;
+    newSeats.forEach(function (seat) {
       state.parties.forEach(function (party) {
         var ranked = rankedMemberIds(party.memberIds, party.leaderId);
         var person = null;
@@ -9984,13 +10250,7 @@
           standing[person.id] = seat.id;
         }
       });
-    });
-    refreshGovernmentVotes(election);
-    election.seats.forEach(function (seat) {
-      if (Object.prototype.hasOwnProperty.call(preservedVotes, seat.id)) {
-        seat.votes = preservedVotes[seat.id];
-        seat.tieBreaks = preservedTieBreaks[seat.id];
-      }
+      if (election.voteMode === 'auto') generateGovernmentSeatVotes(election, seat);
     });
     save();
     renderElectionPage();
@@ -10450,7 +10710,7 @@
   Array.prototype.forEach.call(document.querySelectorAll('input[name="newElectionKind"]'), function (radio) {
     radio.addEventListener('change', function () {
       $('newElectionKindHint').textContent = radio.value === 'government'
-        ? 'Parties contest 4 to 7 seats. The party or parties with more than half the seats form government.'
+        ? 'Parties contest 2 to 7 seats. The party or parties with more than half the seats form government.'
         : 'One winner takes one job, such as Mayor.';
     });
   });

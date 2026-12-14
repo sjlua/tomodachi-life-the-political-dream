@@ -503,15 +503,19 @@
 
   /* ---------- Government elections ---------- */
 
-  /* A government election fills 4 to 7 seats. There is always one
-     seat for each personality family, voted on only by islanders
-     of that family, plus up to three island-wide seats voted on
-     by everyone. A candidate need not belong to a family seat's
-     family. The party or parties that together hold more than
-     half the seats form the government; there is no minority
-     government. */
+  /* A government election fills 2 to 7 seats. A new government
+     starts with one seat for each personality family, voted on
+     only by islanders of that family, plus island-wide seats
+     voted on by everyone. Setup chooses which personality
+     families can vote for each seat, one family, a combination
+     such as Confident and Energetic, or all four, which is the
+     island-wide seat. Duplicate combinations are allowed for a
+     district-style setup. A candidate need not belong to a
+     selected family. The party or parties that together hold
+     more than half the seats form the government; there is no
+     minority government. */
   var GOVERNMENT_FAMILIES = ['Confident', 'Energetic', 'Easy-going', 'Reserved'];
-  var GOVERNMENT_MIN_SEATS = 4;
+  var GOVERNMENT_MIN_SEATS = 2;
   var GOVERNMENT_MAX_SEATS = 7;
 
   /* Extra points in a government seat, on top of the usual
@@ -528,29 +532,88 @@
     return Math.max(GOVERNMENT_MIN_SEATS, Math.min(GOVERNMENT_MAX_SEATS, Math.round(value)));
   }
 
-  /* The seat definitions for a government of the given size, in
-     display order: the four family seats, then the island-wide
-     seats. Ids are stable, so a seat keeps its identity when
-     the size changes. */
+  /* The default seat definitions for a government of the given
+     size, in display order: family seats first, then island-wide
+     seats. A government of four is the four family seats, a
+     smaller one starts with the first families, and seats past
+     four are island-wide. These are only the starting defaults:
+     setup can change any seat's electorate, so a saved election
+     keeps its own seat list rather than being rebuilt from its
+     size. Ids are stable for the defaults, so existing saves
+     keep the seat identities they were counted with. */
   function governmentSeatDefinitions(seatCount) {
     var total = normaliseSeatCount(seatCount);
-    var seats = GOVERNMENT_FAMILIES.map(function (family) {
-      return {
-        id: 'seat-' + family.toLocaleLowerCase(),
-        kind: 'family',
-        family: family,
-        name: family + ' seat'
-      };
-    });
+    var seats = GOVERNMENT_FAMILIES.slice(0, Math.min(total, GOVERNMENT_FAMILIES.length))
+      .map(function (family) {
+        return {
+          id: 'seat-' + family.toLocaleLowerCase(),
+          kind: 'family',
+          family: family,
+          families: [family],
+          name: family + ' seat'
+        };
+      });
     for (var i = 1; i <= total - GOVERNMENT_FAMILIES.length; i++) {
       seats.push({
         id: 'seat-island-' + i,
         kind: 'island',
         family: null,
+        families: GOVERNMENT_FAMILIES.slice(),
         name: 'Island-wide seat ' + i
       });
     }
     return seats;
+  }
+
+  /* Which personality families can vote for a seat, in family
+     order. A stored families list is cleaned to real families;
+     an older family seat becomes that one family and an older
+     island-wide seat becomes all four. Anything unreadable is
+     all four, voted on by everyone, and the list is never
+     empty, so a seat always has an electorate. */
+  function governmentSeatFamilies(seat) {
+    if (seat && Array.isArray(seat.families)) {
+      var selected = GOVERNMENT_FAMILIES.filter(function (family) {
+        return seat.families.indexOf(family) !== -1;
+      });
+      if (selected.length > 0) return selected;
+    }
+    if (seat && seat.kind === 'family' &&
+        GOVERNMENT_FAMILIES.indexOf(seat.family) !== -1) {
+      return [seat.family];
+    }
+    return GOVERNMENT_FAMILIES.slice();
+  }
+
+  /* A list of families in plain words: Confident, Confident
+     and Energetic, or Confident, Energetic and Easy-going. */
+  function governmentFamilyListLabel(families) {
+    var list = (families || []).slice();
+    if (list.length <= 1) return list[0] || '';
+    return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
+  }
+
+  /* The default name for each seat in a list, in seat order,
+     from who can vote for it. One family gives Confident seat,
+     a combination gives Confident and Energetic seat, and all
+     four gives Island-wide seat, numbered from 1 as island-wide
+     seats have always been. The first seat with a given
+     selection keeps the plain name and extra seats with the
+     same selection are numbered from 2, so duplicate selections
+     never share a default name and the first seat keeps its
+     name when a duplicate appears. */
+  function governmentSeatDefaultNames(seats) {
+    var seen = {};
+    return (seats || []).map(function (seat) {
+      var families = governmentSeatFamilies(seat);
+      var key = families.join('|');
+      seen[key] = (seen[key] || 0) + 1;
+      if (families.length === GOVERNMENT_FAMILIES.length) {
+        return 'Island-wide seat ' + seen[key];
+      }
+      var base = governmentFamilyListLabel(families) + ' seat';
+      return seen[key] === 1 ? base : base + ' ' + seen[key];
+    });
   }
 
   /* The name shown for a seat in Manage government and History.
@@ -564,12 +627,16 @@
     return typeof seat.name === 'string' ? seat.name.trim() : '';
   }
 
-  /* Who votes for a seat: the family for a family seat, every
-     islander for an island-wide seat. */
+  /* Who votes for a seat: islanders whose personality family
+     is selected for it. All four families selected is the
+     island-wide seat, so every islander votes. */
   function seatElectorate(seat, islanders) {
     var all = islanders || [];
-    if (!seat || seat.kind !== 'family') return all.slice();
-    return all.filter(function (islander) { return islander.family === seat.family; });
+    var families = governmentSeatFamilies(seat);
+    if (families.length === GOVERNMENT_FAMILIES.length) return all.slice();
+    return all.filter(function (islander) {
+      return families.indexOf(islander.family) !== -1;
+    });
   }
 
   /* Seats needed to govern: more than half. */
@@ -613,7 +680,8 @@
   /* Auto-nomination from party rankings. Each party contests as
      many seats as it has ranked members, up to the number of
      seats. Members are assigned to seats to maximise matches
-     between a member's personality family and a family seat.
+     between a member's personality family and the families
+     selected for a seat.
      The leader stands whenever the party contests a seat and is
      placed in their family seat where that fits the best
      assignment. Remaining ties prefer higher-ranked members
@@ -625,10 +693,22 @@
      party is skipped, which can only happen in a hand-edited
      save, since a person can only be in one party. islanders
      supplies each member's family; without it, ranking and
-     seat order decide. Returns one entry per seat, in seat
-     order, each a list of { partyId, candidateId, rank }. */
-  function governmentAutoNominations(parties, seatCount, islanders) {
-    var definitions = governmentSeatDefinitions(seatCount);
+     seat order decide. seats is the election's seat list, so
+     duplicate family seats and island-wide seats are matched as
+     set up; a plain seat count is also accepted and uses the
+     default definitions for that size. Returns one entry per
+     seat, in seat order, each a list of
+     { partyId, candidateId, rank }. */
+  function governmentAutoNominations(parties, seats, islanders) {
+    var definitions = Array.isArray(seats)
+      ? seats.slice(0, GOVERNMENT_MAX_SEATS).map(function (seat, index) {
+          return {
+            id: seat && typeof seat.id === 'string' && seat.id
+              ? seat.id : 'seat-' + (index + 1),
+            families: governmentSeatFamilies(seat)
+          };
+        })
+      : governmentSeatDefinitions(seats);
     var bySeat = definitions.map(function () { return []; });
     var standing = {};
     var familyById = {};
@@ -647,6 +727,15 @@
       return count;
     }
 
+    /* A member matches a seat when their family is selected for
+       it and the seat is narrower than the whole island. An
+       island-wide seat matches nobody in particular, as before,
+       so it takes the highest-ranked members left. */
+    function seatMatchesFamily(definition, family) {
+      return definition.families.length < GOVERNMENT_FAMILIES.length &&
+        definition.families.indexOf(family) !== -1;
+    }
+
     /* Compare two partial assignments for one party after the
        same ranked members have been considered. Positive means
        the first is better. */
@@ -660,16 +749,19 @@
       for (var rankIndex = 0; rankIndex < considered; rankIndex++) {
         var aMatched = a.assignment.some(function (entry, seatIndex) {
           return entry && entry.rankIndex === rankIndex &&
-            definitions[seatIndex].kind === 'family' &&
-            entry.family === definitions[seatIndex].family;
+            seatMatchesFamily(definitions[seatIndex], entry.family);
         });
         var bMatched = b.assignment.some(function (entry, seatIndex) {
           return entry && entry.rankIndex === rankIndex &&
-            definitions[seatIndex].kind === 'family' &&
-            entry.family === definitions[seatIndex].family;
+            seatMatchesFamily(definitions[seatIndex], entry.family);
         });
         if (aMatched !== bMatched) return aMatched ? 1 : -1;
       }
+      /* Then narrower electorates: a member who matches a seat
+         voted on by fewer families is preferred there over a
+         broader seat, once who stands and who matches is
+         settled. */
+      if (a.specificity !== b.specificity) return a.specificity - b.specificity;
       for (var seatIndex = 0; seatIndex < definitions.length; seatIndex++) {
         var aEntry = a.assignment[seatIndex];
         var bEntry = b.assignment[seatIndex];
@@ -691,6 +783,7 @@
       var dp = new Array(1 << definitions.length).fill(null);
       dp[0] = {
         matches: 0,
+        specificity: 0,
         included: [],
         assignment: definitions.map(function () { return null; })
       };
@@ -705,9 +798,11 @@
             if (mask & (1 << seatIndex)) return;
             var assignment = state.assignment.slice();
             assignment[seatIndex] = entry;
+            var matched = seatMatchesFamily(definition, entry.family);
             var candidate = {
-              matches: state.matches +
-                (definition.kind === 'family' && entry.family === definition.family ? 1 : 0),
+              matches: state.matches + (matched ? 1 : 0),
+              specificity: state.specificity +
+                (matched ? GOVERNMENT_FAMILIES.length - definition.families.length : 0),
               included: state.included.concat(entryIndex),
               assignment: assignment
             };
@@ -927,7 +1022,9 @@
       candidateIdeology: candidate.ideology,
       randomFn: options.randomFn
     });
-    if (seat && seat.kind === 'family' && candidate.family === seat.family) {
+    var seatFamilies = governmentSeatFamilies(seat);
+    if (seatFamilies.length < GOVERNMENT_FAMILIES.length &&
+        seatFamilies.indexOf(candidate.family) !== -1) {
       score += GOVERNMENT_BONUSES.homeFamily;
     }
     if (candidate.leaderId && candidate.leaderId === person.id) {
@@ -1184,6 +1281,7 @@
         seatName: seatDisplayName(seat),
         kind: seat.kind,
         family: seat.family || null,
+        families: governmentSeatFamilies(seat),
         winnerId: seat.winnerId || '',
         winnerName: seat.winnerName || (winner ? winner.candidateName : ''),
         terms: [],
@@ -1957,6 +2055,9 @@
     GOVERNMENT_BONUSES: GOVERNMENT_BONUSES,
     normaliseSeatCount: normaliseSeatCount,
     governmentSeatDefinitions: governmentSeatDefinitions,
+    governmentSeatFamilies: governmentSeatFamilies,
+    governmentFamilyListLabel: governmentFamilyListLabel,
+    governmentSeatDefaultNames: governmentSeatDefaultNames,
     seatDisplayName: seatDisplayName,
     seatElectorate: seatElectorate,
     majoritySeats: majoritySeats,
