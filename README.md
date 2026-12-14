@@ -44,7 +44,7 @@ Rank every candidate from favourite to least favourite. A candidate needs more t
 
 ## Government elections
 
-A full government election fills 4 to 7 seats. There is always one seat for each personality family (Confident, Energetic, Easy-going and Reserved), voted on only by islanders of that family, plus up to three island-wide seats voted on by everyone. A candidate does not need to belong to a family seat's family, but an islander of that family gets a bonus in that seat. Use Add a seat and Remove a seat to choose 4 to 7 seats; the four family seats always stay, and extra seats are island-wide. Each seat has a Seat name field: give it your own name, or clear it to use the default name, such as Confident seat. Seat names must be different within the election.
+A full government election fills 2 to 7 seats. A new government starts with one seat for each personality family (Confident, Energetic, Easy-going and Reserved), voted on only by islanders of that family, plus an island-wide seat voted on by everyone. Use Add a seat and Remove a seat to choose 2 to 7 seats for a smaller or larger government; Add a seat adds an island-wide seat and Remove a seat removes the last seat. Each seat has a Who can vote for this seat field, so any seat can be voted on by one personality family, a combination such as Confident and Energetic, or all four families, which is voted on by the whole island. Two seats can share the same combination. A candidate does not need to belong to a family seat's family, but an islander of that family gets a bonus in that seat. Each seat also has a Seat name field: give it your own name, or clear it to use the default name, such as Confident seat. Extra seats with the same voters are numbered, such as Confident seat 2, and a combination seat is named for its groups, such as Confident and Energetic seat. Seat names must be different within the election.
 
 Parties are filled in from their member ranking, matching members to their family seat where possible. The leader stands, and a party with fewer members than seats contests the seats that best match its members. You can change who stands where, add or remove a party in a seat, or use Add an independent to reveal the independent picker for a seat. There is no maximum number of candidates in a seat, but every seat needs at least 1 candidate before it can be counted, so a single candidate wins that seat unopposed once the votes are in. One person can only stand in one seat.
 
@@ -69,7 +69,7 @@ After a count, **See results** opens an MNN-styled results page for that electio
 ## Features
 
 - 2 or more candidates, with no maximum and a winner title you choose; add or remove candidate slots on the election page
-- Full government elections: 4 to 7 seats, family and island-wide seats, majority or coalition government, with transfer, retire, appoint and dissolve for the government in office
+- Full government elections: 2 to 7 seats, family and island-wide seats with a selectable electorate per seat, majority or coalition government, with transfer, retire, appoint and dissolve for the government in office
 - Preferential count, round by round, with bar charts
 - Tie-break by first preferences, then your choice
 - Final head-to-head, always shown
