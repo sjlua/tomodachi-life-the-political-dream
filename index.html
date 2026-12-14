@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=122">
+  <link rel="stylesheet" href="app.css?v=123">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -398,7 +398,7 @@
         <div class="elections-header">
           <h2 class="elections-title">MNN Polling</h2>
         </div>
-        <p class="polling-intro">MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results.</p>
+        <p class="polling-intro">MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. Each poll is saved to polling history below, so sentiment can be followed over time.</p>
         <ul id="pollingList" class="election-list"></ul>
         <div id="pollingControls" class="polling-controls" hidden>
           <div class="field polling-slider-field">
@@ -412,6 +412,7 @@
           </div>
         </div>
         <div id="pollingResult" class="polling-result" aria-live="polite" hidden></div>
+        <div id="pollingHistory" class="polling-history"></div>
       </section>
     </section>
 
@@ -805,6 +806,6 @@
     </div>
   </dialog>
 <script src="core.js?v=11"></script>
-<script src="app.js?v=100"></script>
+<script src="app.js?v=101"></script>
 </body>
 </html>

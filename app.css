@@ -3534,3 +3534,70 @@ textarea,
   .gov-history-title { padding-right: 0; padding-top: var(--s3); }
   .gov-history-plaque { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
 }
+
+/* Saved MNN polling history and sentiment over time. */
+.polling-history { margin-top: 20px; display: grid; gap: 12px; min-width: 0; }
+.polling-history-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.polling-history-title { margin: 0; }
+.polling-history-subtitle { margin: 8px 0 0; }
+.polling-history-clear-btn, .polling-delete-btn { min-height: 44px; white-space: nowrap; }
+.polling-history-empty { margin: 0; }
+.polling-saved-note { margin: 0; font-weight: 700; }
+.polling-lean, .polling-sentiment { display: grid; gap: 10px; min-width: 0; }
+.polling-lean .field-hint { margin: 0; }
+.polling-sentiment-card {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.polling-sentiment-name { font-weight: 700; overflow-wrap: anywhere; }
+.polling-sentiment-sub { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.polling-trend-row { display: grid; gap: 6px; min-width: 0; }
+.polling-trend-name { font-weight: 700; overflow-wrap: anywhere; }
+.polling-trend-bars { display: grid; gap: 6px; min-width: 0; }
+.polling-trend-point {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+}
+.polling-trend-value { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.polling-sentiment-polls { display: grid; gap: 0; min-width: 0; }
+.polling-sentiment-poll {
+  padding: 10px 0;
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.polling-sentiment-poll-head { font-weight: 700; overflow-wrap: anywhere; }
+.polling-sentiment-line { margin: 4px 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.polling-saved-list { display: grid; gap: 0; min-width: 0; }
+.polling-saved-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.polling-saved-row:last-child { border-bottom: 0; }
+.polling-saved-text { min-width: 0; }
+.polling-saved-name { font-weight: 700; overflow-wrap: anywhere; }
+.polling-saved-detail { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.polling-saved-row .delete-confirm { flex: 1 1 auto; min-width: 0; }
+@media (max-width: 560px) {
+  .polling-history-clear-btn { justify-self: stretch; }
+  .polling-saved-row { flex-direction: column; align-items: stretch; }
+  .polling-delete-btn { justify-self: stretch; }
+}
