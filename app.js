@@ -6103,12 +6103,30 @@
       var isSelected = !!pollSelection && pollSelection.kind === item.kind && pollSelection.id === item.id;
       select.textContent = isSelected ? 'Selected' : 'Poll this';
       select.setAttribute('aria-pressed', String(isSelected));
-      select.setAttribute('aria-label', 'Poll ' + item.name);
+      select.setAttribute('aria-expanded', String(isSelected));
+      select.setAttribute('aria-controls', 'pollingControls pollingResult');
+      select.setAttribute('aria-label', isSelected
+        ? 'Collapse polling for ' + item.name
+        : 'Poll ' + item.name);
+      select.dataset.pollKind = item.kind;
+      select.dataset.pollId = item.id;
       select.disabled = !item.ready;
       select.addEventListener('click', function () {
-        pollSelection = { kind: item.kind, id: item.id };
+        if (isSelected) {
+          /* Clicking Selected collapses back to the page-launch
+             state: no item selected, no result panel, and the
+             share slider reset to its default. */
+          pollSelection = null;
+          pollPercent = POLL_DEFAULT_PERCENT;
+        } else {
+          pollSelection = { kind: item.kind, id: item.id };
+        }
         lastPoll = null;
         renderPolling();
+        list.querySelectorAll('.polling-select-btn').forEach(function (button) {
+          if (button.dataset.pollKind === item.kind &&
+              button.dataset.pollId === item.id) button.focus();
+        });
       });
       actions.appendChild(select);
       li.appendChild(text);
@@ -6777,30 +6795,6 @@
       selectedGroup = groups[0];
       selectedPollHistoryKey = selectedGroup.key;
     }
-
-    /* Section jump links, so the page is scannable. */
-    var nav = document.createElement('nav');
-    nav.className = 'polling-history-nav';
-    nav.setAttribute('aria-label', 'Polling history sections');
-    [['Latest', 'pollingLatestSection', 'trophy'],
-     ['Trend', 'pollingTrendSection', 'chart'],
-     ['Saved polls', 'pollingSavedSection', 'list']].forEach(function (entry) {
-      var link = document.createElement('button');
-      link.type = 'button';
-      link.className = 'polling-history-nav-btn';
-      link.appendChild(svgIcon(entry[2], 'polling-nav-icon'));
-      var label = document.createElement('span');
-      label.textContent = entry[0];
-      link.appendChild(label);
-      link.addEventListener('click', function () {
-        var target = $(entry[1]);
-        if (target && target.scrollIntoView) {
-          target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      });
-      nav.appendChild(link);
-    });
-    container.appendChild(nav);
 
     /* Latest party lean as headline cards. Each figure is the
        party's latest recorded share, labelled with its source

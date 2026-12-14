@@ -3706,25 +3706,11 @@ textarea,
 .polling-empty-icon { width: 40px; height: 40px; color: var(--muted); }
 .polling-saved-note { margin: 0; font-weight: 700; }
 .polling-history-section { min-width: 0; scroll-margin-top: 16px; }
-.polling-history-nav { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.polling-history-nav-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--line-input);
-  border-radius: 999px;
-  background: var(--card);
-  color: var(--ink);
-  font-weight: 700;
-  cursor: pointer;
-}
-.polling-nav-icon, .polling-inline-icon { width: 18px; height: 18px; flex: none; }
+.polling-inline-icon { width: 18px; height: 18px; flex: none; }
 @media (hover: hover) and (pointer: fine) {
-  .polling-history-nav-btn:hover, .polling-item-chip:hover { background: var(--focus-tint, var(--card)); }
+  .polling-item-chip:hover { background: var(--focus-tint, var(--card)); }
 }
-.polling-history-nav-btn:focus-visible, .polling-item-chip:focus-visible,
+.polling-item-chip:focus-visible,
 .polling-delete-btn:focus-visible, .polling-chart-data-btn:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
