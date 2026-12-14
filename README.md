@@ -90,7 +90,9 @@ The layout uses [Pico CSS](https://picocss.com) v2, a lightweight CSS library wi
 
 On wide screens the page has a sidebar on the left and the content on the right. The sidebar holds Save data, Load data and Clear data, Appearance (Light, Dark or System) and Leadership (Single leader or Multiple leaders). On mobile the sidebar becomes a slide-in drawer, opened from the hamburger button in the slim sticky top bar. The Political Dream look (pale green and white, rounded pills, big green primary button) is theme overrides in `styles.css` and `app.css` on top of Pico, not a fight with it.
 
-The main page has a stats card (island name, residents, elections, referendums, first used, the current leader and the current government), nav cards for Manage islanders, Manage parties, Manage officials and History of officials, and the Elections and Referendums lists. The election page has cards for Race type, Candidates, Parties, Votes and Count.
+The main page has a stats card (island name, residents, elections, referendums, first used, the current leader and the current government), nav cards for Manage islanders, Manage parties, Manage officials and History of officials, and the Elections, Referendums and MNN Polling lists. The election page has cards for Race type, Candidates, Parties, Votes and Count.
+
+MNN Polling previews how an uncounted single-office election, government election or referendum could turn out. A slider chooses what share of islanders MNN polls, from 10% to 70% in 10% steps; polling more than 70% would give away the result, so 70% is the cap. MNN samples that share of the eligible voters at random (within each seat for a government election) and runs the usual voting model for them, then reports first-preference shares and a projected winner, projected seats and whether a majority or coalition is likely, or sampled Yes and No shares. A poll is a simulation only: it is not saved and never changes the real votes, results, offices or history. Counted items cannot be polled. Polling again draws a new sample, and smaller samples are less reliable.
 
 Pico is loaded from the jsDelivr CDN in `index.html`:
 
