@@ -1037,8 +1037,9 @@
      office election slots do. A counted seat keeps its winner
      even after that islander is deleted, as a former islander.
      A formation only survives when it still reaches a majority.
-     Its leader is optional, but a named leader must have won a
-     seat for a governing party. */
+     A named leader must have won a seat for a governing party.
+     A government formed before a leader was required keeps its
+     formation with no leader, so one can be appointed. */
   function normaliseGovernmentElection(election, islanderIds, partyIds) {
     function isRecord(value) {
       return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -1306,7 +1307,8 @@
     }
     var formation = isRecord(election.formation) ? election.formation : null;
     var check = formation && allCounted
-      ? validateFormation(election.seats, formation.partyIds, formation.primeMinisterId)
+      ? validateFormation(election.seats, formation.partyIds, formation.primeMinisterId,
+          { allowLeaderless: true })
       : null;
     if (check && check.ok) {
       election.formation = {
@@ -2337,7 +2339,7 @@
     var noLeader = isLeader && !holder && record.terms.length === 0;
     var status = document.createElement('span');
     status.className = 'leadership-office-status ' + (holder ? 'is-active' : 'is-vacant');
-    status.textContent = holder ? 'Active' : (noLeader ? 'No leader' : 'Vacant');
+    status.textContent = holder ? 'Active' : (noLeader ? 'To be appointed' : 'Vacant');
     head.appendChild(status);
     row.appendChild(head);
 
@@ -2352,7 +2354,7 @@
     holderEl.className = 'gov-role-holder';
     holderEl.textContent = holder
       ? (holder.islander ? displayName(holder.islander) : holder.holderName)
-      : (noLeader ? 'No leader' : 'Vacant');
+      : (noLeader ? government.leaderTitle + ' to be appointed' : 'Vacant');
     copy.appendChild(holderEl);
     if (holder && holder.party) {
       var partyLine = document.createElement('p');
@@ -2396,9 +2398,9 @@
           ? 'Appoint a member of a governing party to fill the role. The government stays in office.'
           : 'The seat stays vacant until the next government election.');
     } else if (noLeader) {
-      detail.textContent = 'This government has no ' + government.leaderTitle +
-        '. Appoint a member of a governing party whenever you like. ' +
-        'The government stays in office either way.';
+      detail.textContent = 'This government needs a ' + government.leaderTitle +
+        '. Appoint a member of a governing party. ' +
+        'The government stays in office.';
     } else {
       detail.textContent = 'No holder yet.';
     }
@@ -2713,7 +2715,7 @@
     status.textContent = government.primeMinister.holder
       ? 'In office'
       : (government.primeMinister.terms.length === 0
-        ? 'In office · No leader'
+        ? 'In office · Leader to be appointed'
         : government.leaderTitle + ' vacant');
     head.appendChild(status);
     card.appendChild(head);
@@ -2777,7 +2779,7 @@
       (government
         ? ' · Government in office' + (government.primeMinister.holder ? ''
           : (government.primeMinister.terms.length === 0
-            ? ', no leader'
+            ? ', leader to be appointed'
             : ', ' + government.leaderTitle + ' vacant'))
         : (buildGovernmentHistory().length ? ' · No government in office' : ''));
     renderOfficialsList();
@@ -3700,9 +3702,9 @@
         var noLeaderLine = document.createElement('p');
         noLeaderLine.className = 'gov-history-vacant gov-history-no-leader';
         noLeaderLine.textContent = government.isCurrent
-          ? 'No leader. This government formed without a ' + government.leaderTitle +
-            '. Appoint one from Manage officials whenever you like.'
-          : 'No leader. This government had no ' + government.leaderTitle + '.';
+          ? 'Leader to be appointed. Appoint a ' + government.leaderTitle +
+            ' from Manage officials.'
+          : 'No ' + government.leaderTitle + ' was appointed for this government.';
         pmList.appendChild(noLeaderLine);
       } else if (government.primeMinister.vacant && government.isCurrent) {
         var vacant = document.createElement('p');
@@ -4460,34 +4462,21 @@
     title.appendChild(svgIcon('crown', 'icon-small'));
     title.appendChild(document.createTextNode(' Government election result'));
     card.appendChild(title);
-    var headline = document.createElement('p');
-    headline.className = 'gov-results-headline';
-    if (election.formation) {
-      var governingNames = election.formation.partyIds.map(function (key) {
-        return tally.byParty[key] ? tally.byParty[key].name : key;
-      });
-      headline.textContent = (election.formation.primeMinisterName
-        ? election.formation.primeMinisterName + ' is ' + election.winnerTitle + '. '
-        : 'No leader. ') + governingNames.join(' and ') +
-        (governingNames.length === 1 ? ' forms' : ' form') + ' government with ' +
-        coalitionSeatCount(tally, election.formation.partyIds) + ' of ' +
-        tally.totalSeats + ' seats.';
-    } else {
+    /* One government summary only: the formed panel inside the
+       result below. A headline here as well repeated the same
+       parties, seats and appoint line two more times. The only
+       headline kept is the not formed yet prompt. */
+    if (!election.formation) {
+      var headline = document.createElement('p');
+      headline.className = 'gov-results-headline';
       headline.textContent = 'Every seat is counted. No government has been formed yet.';
+      card.appendChild(headline);
     }
-    card.appendChild(headline);
     var countedNote = document.createElement('p');
-    countedNote.className = 'field-hint';
+    countedNote.className = 'field-hint gov-results-counted-note';
     countedNote.textContent = 'Counted ' + formatShortDate(election.countedAt) +
       ' · ' + tally.totalSeats + ' seats';
     card.appendChild(countedNote);
-    var statusLine = governmentStatusLine(election);
-    if (statusLine) {
-      var statusNote = document.createElement('p');
-      statusNote.className = 'gov-status-line';
-      statusNote.textContent = statusLine;
-      card.appendChild(statusNote);
-    }
     card.appendChild(buildGovernmentResult(election, function () {
       renderResultsPage();
       renderMainPage();
@@ -5522,18 +5511,27 @@
           : partyColour(government.governingParties[0]);
         govCard.style.background = govColour;
         govCard.style.color = inkOn(govColour);
+        var govNames = governingPartyNames(government);
+        var leaderToAppoint = !pm && government.primeMinister.terms.length === 0;
+        /* A government formed before a leader was required leads
+           with its parties, not a large No leader headline. The
+           appoint prompt sits in the detail line, and the card
+           opens Manage officials where the leader is appointed. */
         $('governmentMainName').textContent = pm
           ? government.leaderTitle + ' ' +
             (pm.islander ? displayName(pm.islander) : pm.holderName)
-          : (government.primeMinister.terms.length === 0
-            ? 'No leader'
+          : (leaderToAppoint
+            ? joinNames(govNames) + (government.isCoalition ? ' coalition' : ' government')
             : government.leaderTitle + ' vacant');
-        var govNames = governingPartyNames(government);
-        $('governmentMainDetail').textContent = joinNames(govNames) +
-          (govNames.length === 1 ? ' forms' : ' form') + ' government · ' +
-          government.seatsHeld + ' of ' + government.totalSeats + ' seats' +
-          (government.vacantSeats > 0
-            ? ' · ' + government.vacantSeats + ' vacant' : '');
+        $('governmentMainDetail').textContent = leaderToAppoint
+          ? 'Leader to be appointed · ' + government.seatsHeld + ' of ' +
+            government.totalSeats + ' seats · Appoint a ' +
+            government.leaderTitle + ' in Manage officials'
+          : joinNames(govNames) +
+            (govNames.length === 1 ? ' forms' : ' form') + ' government · ' +
+            government.seatsHeld + ' of ' + government.totalSeats + ' seats' +
+            (government.vacantSeats > 0
+              ? ' · ' + government.vacantSeats + ' vacant' : '');
         var govVisuals = $('governmentMainVisuals');
         govVisuals.innerHTML = '';
         if (pm && pm.islander) govVisuals.appendChild(createTemplateAvatar(pm.islander, 'regular', govColour));
@@ -5618,7 +5616,7 @@
           (govRecord && govRecord.endReason === 'dissolved' ? ' · Dissolved' : '') +
           (govRecord && govRecord.isCurrent && !govRecord.primeMinister.holder
             ? (govRecord.primeMinister.terms.length === 0
-              ? ' · No leader'
+              ? ' · Leader to be appointed'
               : ' · ' + govRecord.leaderTitle + ' vacant')
             : '')
         : election.candidateCount + ' candidates · ' + electionDateLabel;
@@ -5722,9 +5720,11 @@
         winnerName.textContent = government && govRecord && govRecord.isCurrent
           ? (currentPm
               ? (currentPm.islander ? displayName(currentPm.islander) : currentPm.holderName)
-              : (govRecord.primeMinister.terms.length === 0 ? 'No leader' : 'Vacant'))
+              : (govRecord.primeMinister.terms.length === 0
+                ? 'Leader to be appointed' : 'Vacant'))
           : (winner ? displayName(winner)
-            : (election.winnerName || (government ? 'No leader' : '')));
+            : (election.winnerName ||
+              (government ? 'Leader to be appointed' : '')));
         status.appendChild(winnerName);
         actions.appendChild(status);
         var results = document.createElement('button');
@@ -7609,7 +7609,8 @@
     var pm = record.primeMinister.holder;
     if (!pm) {
       return record.primeMinister.terms.length === 0
-        ? 'This government has no leader. Appoint one from Manage officials whenever you like.'
+        ? 'Leader to be appointed. Appoint a ' + record.leaderTitle +
+          ' from Manage officials.'
         : 'The ' + record.leaderTitle + ' role is vacant. ' +
           'Appoint a replacement from Manage officials.';
     }
@@ -8272,11 +8273,12 @@
   }
 
   /* Forming the government after the count. A party with a
-     majority governs on its own. Otherwise the user picks
-     parties that together reach a majority. A leader is
-     optional either way: No leader is an explicit choice, and
-     a leader can be appointed later. The button stays off
-     until the parties chosen can actually form a government. */
+     majority governs on its own, with its leader preselected
+     as government leader. Otherwise the user picks parties
+     that together reach a majority and chooses a leader from
+     their seat winners. A government must have a leader, so
+     the button stays off until the parties chosen reach a
+     majority and a leader is chosen. */
   function buildFormationUI(election, rerender) {
     var tally = governmentSeatTally(election.seats);
     if (tally.countedSeats < tally.totalSeats) return null;
@@ -8292,21 +8294,28 @@
       kicker.className = 'count-winner-kicker';
       kicker.textContent = 'Government formed';
       copy.appendChild(kicker);
-      var headline = document.createElement('p');
-      headline.className = 'count-winner';
-      headline.textContent = election.formation.primeMinisterName
-        ? election.formation.primeMinisterName + ' is ' + election.winnerTitle
-        : 'No leader';
-      copy.appendChild(headline);
       var governingNames = election.formation.partyIds.map(function (key) {
         return tally.byParty[key] ? tally.byParty[key].name : key;
       });
+      var headline = document.createElement('p');
+      headline.className = 'count-winner';
+      /* An older government formed before a leader was required
+         leads with its parties. The appoint prompt is the small
+         detail line below, not the headline. */
+      headline.textContent = election.formation.primeMinisterName
+        ? election.formation.primeMinisterName + ' is ' + election.winnerTitle
+        : governingNames.join(' and ') +
+          (governingNames.length === 1 ? ' forms' : ' form') + ' government';
+      copy.appendChild(headline);
       var detail = document.createElement('p');
       detail.className = 'count-detail';
-      detail.textContent = governingNames.join(' and ') +
-        (governingNames.length === 1 ? ' forms' : ' form') + ' government with ' +
-        coalitionSeatCount(tally, election.formation.partyIds) + ' of ' +
-        tally.totalSeats + ' seats.';
+      detail.textContent = election.formation.primeMinisterName
+        ? governingNames.join(' and ') +
+          (governingNames.length === 1 ? ' forms' : ' form') + ' government with ' +
+          coalitionSeatCount(tally, election.formation.partyIds) + ' of ' +
+          tally.totalSeats + ' seats.'
+        : coalitionSeatCount(tally, election.formation.partyIds) + ' of ' +
+          tally.totalSeats + ' seats.';
       var formedStatus = governmentStatusLine(election);
       if (formedStatus) detail.textContent += ' ' + formedStatus;
       copy.appendChild(detail);
@@ -8325,6 +8334,13 @@
       };
       govFormationSelection[election.id] = selection;
     }
+    if (majorityParty && !selection.leaderId) {
+      /* Preselect the majority party leader when they won a
+         seat, otherwise its first seat winner in the leader
+         options order. The user can pick someone else. */
+      var majorityOptions = governmentLeaderOptions(election.seats, [majorityParty.key]);
+      if (majorityOptions.length) selection.leaderId = majorityOptions[0].candidateId;
+    }
     var title = document.createElement('h4');
     title.className = 'gov-formation-title';
     title.textContent = majorityParty ? 'Form the government' : 'No party has a majority';
@@ -8333,9 +8349,9 @@
     explain.className = 'field-hint';
     explain.textContent = majorityParty
       ? majorityParty.name + ' won ' + majorityParty.seats + ' of ' + tally.totalSeats +
-        ' seats, so it forms government on its own. A leader is optional.'
+        ' seats, so it forms government on its own. Choose its leader below.'
       : 'A government needs more than half the seats, so pick parties that add up to at least ' +
-        tally.majority + ' of ' + tally.totalSeats + ' seats. A leader is optional.';
+        tally.majority + ' of ' + tally.totalSeats + ' seats, then choose a leader.';
     wrap.appendChild(explain);
 
     var partyFieldset = document.createElement('fieldset');
@@ -8395,31 +8411,13 @@
     var leaderFieldset = document.createElement('fieldset');
     leaderFieldset.className = 'field gov-formation-leader';
     var leaderLegend = document.createElement('legend');
-    leaderLegend.textContent = 'Government leader (optional)';
+    leaderLegend.textContent = 'Government leader';
     leaderFieldset.appendChild(leaderLegend);
     var leaderHint = document.createElement('p');
     leaderHint.className = 'field-hint';
-    leaderHint.textContent = 'Choose who is ' + election.winnerTitle +
-      ', or form the government with no leader and appoint one later from Manage officials.';
+    leaderHint.textContent = 'A government must have a leader. Choose who is ' +
+      election.winnerTitle + ' from the governing parties seat winners.';
     leaderFieldset.appendChild(leaderHint);
-    var noLeaderLabel = document.createElement('label');
-    noLeaderLabel.className = 'gov-formation-leader-option gov-formation-no-leader-option';
-    var noLeaderRadio = document.createElement('input');
-    noLeaderRadio.type = 'radio';
-    noLeaderRadio.name = 'govLeader-' + election.id;
-    noLeaderRadio.className = 'gov-formation-leader-radio gov-formation-no-leader-radio';
-    noLeaderRadio.value = '';
-    noLeaderRadio.checked = !selection.leaderId;
-    noLeaderRadio.addEventListener('change', function () {
-      selection.leaderId = '';
-      var fresh = buildFormationUI(election, rerender);
-      if (fresh) wrap.replaceWith(fresh);
-    });
-    noLeaderLabel.appendChild(noLeaderRadio);
-    var noLeaderText = document.createElement('span');
-    noLeaderText.textContent = 'No leader';
-    noLeaderLabel.appendChild(noLeaderText);
-    leaderFieldset.appendChild(noLeaderLabel);
     if (leaderOptions.length === 0) {
       var none = document.createElement('p');
       none.className = 'field-hint';
@@ -8451,6 +8449,13 @@
     });
     wrap.appendChild(leaderFieldset);
 
+    if (held >= tally.majority && !selection.leaderId) {
+      var leaderNeeded = document.createElement('p');
+      leaderNeeded.className = 'gov-formation-leader-needed';
+      leaderNeeded.setAttribute('role', 'status');
+      leaderNeeded.textContent = 'Choose a leader to form the government.';
+      wrap.appendChild(leaderNeeded);
+    }
     var check = validateFormation(election.seats, selection.partyKeys, selection.leaderId);
     var formBtn = document.createElement('button');
     formBtn.type = 'button';
@@ -8486,7 +8491,7 @@
      count runs again. Nothing is stored as counted until every
      seat has a winner. The government is then formed in the
      formation step, majority party or coalition, with a leader
-     chosen there or no leader at all. */
+     chosen there. */
   function countGovernmentElection(election) {
     var results = [];
     for (var i = 0; i < election.seats.length; i++) {
@@ -8788,7 +8793,7 @@
       ? 'What is the leader of the government called?'
       : 'What are they running for?';
     $('raceTypeHint').textContent = government
-      ? 'Having a leader is optional. If the government has one, they will be called the Prime Minister, Premier, President, and so on.'
+      ? 'The leader of the government will be called the Prime Minister, Premier, President, and so on. A leader must be chosen when the government is formed.'
       : 'The winner will be called the President, Mayor, Prime Minister, and so on.';
     var raceTitle = $('raceTypeCardTitle');
     raceTitle.childNodes[raceTitle.childNodes.length - 1].textContent =
@@ -9707,7 +9712,7 @@
       summary.textContent = election.formation
         ? (election.formation.primeMinisterName
           ? election.formation.primeMinisterName + ' is ' + election.winnerTitle + '.'
-          : 'Government formed with no leader.')
+          : 'Government formed. Leader to be appointed.')
         : 'Every seat is counted. Now form the government.';
       area.innerHTML = '';
       area.hidden = false;

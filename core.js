@@ -949,13 +949,15 @@
     return options;
   }
 
-  /* Check a proposed government: every seat counted and the
-     parties together reach a majority (no minority government).
-     A leader is optional: an empty leaderId forms a government
-     with no leader, while a chosen leader must have won a seat
-     for one of those parties. Returns the seat count and
-     plain-language reasons when it cannot form. */
-  function validateFormation(seats, partyKeys, leaderId) {
+  /* Check a proposed government: every seat counted, the
+     parties together reach a majority (no minority government)
+     and a leader is chosen. The leader must have won a seat
+     for one of those parties. opts.allowLeaderless is only
+     for reading a government formed before a leader was
+     required, so it still loads and a leader can be appointed.
+     Returns the seat count and plain-language reasons when it
+     cannot form. */
+  function validateFormation(seats, partyKeys, leaderId, opts) {
     var tally = governmentSeatTally(seats);
     var keys = [];
     (partyKeys || []).forEach(function (key) {
@@ -981,7 +983,9 @@
     options.forEach(function (option) {
       if (option.candidateId === leaderId) leader = option;
     });
-    if (leaderId && !leader) {
+    if (!leaderId && !(opts && opts.allowLeaderless)) {
+      errors.push('Choose a leader. A government must have one.');
+    } else if (leaderId && !leader) {
       errors.push('The leader must have won a seat for one of the governing parties.');
     }
     return {
@@ -1094,15 +1098,15 @@
   /* ---------- Government lifecycle ----------
      A formed government stays in office until it is dissolved
      early or a newer government is formed, which supersedes it.
-     Having a leader is optional. When there is one (the
-     election's winner title, Prime Minister by default), the
-     leader and each seat holder can be transferred within
-     their party, or retired. Retiring is for the occupier, not
-     the role, and is permanent for that government: a retired
-     seat stays vacant until the next government election, while
-     a leaderless government, or one whose leader retired, can
-     appoint a member of a governing party so the government
-     can carry on.
+     A government must have a leader (the election's winner
+     title, Prime Minister by default). The leader and each
+     seat holder can be transferred within their party, or
+     retired. Retiring is for the occupier, not the role, and
+     is permanent for that government: a retired seat stays
+     vacant until the next government election, while a
+     government whose leader retired, or an older government
+     formed before a leader was required, can appoint a member
+     of a governing party so the government can carry on.
      Nothing here is stored beyond three record lists on state:
      governmentTransfers, governmentRetirements and
      dissolvedGovernments. Each record names the election and
@@ -1385,8 +1389,8 @@
       if (!toId || retiredIds[toId]) return;
       if (event.type === 'appointment') {
         /* Only the leader role is filled by appointment, and
-           only while it has no holder, whether the government
-           formed with no leader or the leader retired. */
+           only while it has no holder, whether it is an older
+           government still to appoint one or the leader retired. */
         if (role !== primeMinister || role.holder) return;
         if (record.fromId && role.lastHolder && record.fromId !== role.lastHolder.holderId) return;
         var appointed = makeTerm({

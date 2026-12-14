@@ -566,10 +566,17 @@ body {
   color: inherit;
 }
 .leader-detail { display: block; margin: 2px 0 0; color: inherit; font-size: 0.9rem; }
-.leader-identity { display: flex; align-items: center; gap: 16px; padding-right: 72px; }
+.leader-identity { display: flex; align-items: center; gap: 16px; padding-right: 60px; min-width: 0; }
 .leader-visuals { position: relative; display: block; flex: 0 0 68px; width: 68px; height: 68px; }
 .leader-visuals .template-avatar { width: 56px; height: 56px; }
 .leader-visuals .party-logo { position: absolute; right: 0; bottom: 0; border: 2px solid currentColor; border-radius: 9px; background: var(--card); }
+.leader-visuals .party-logo:only-child {
+  position: static;
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin: 4px auto;
+}
 .leader-copy { display: block; min-width: 0; }
 .leader-copy .leader-name,
 .leader-copy .leader-detail { overflow-wrap: anywhere; }
@@ -1852,6 +1859,8 @@ body {
   #resultsContent > .results-rounds,
   #resultsContent > .results-reactions,
   #resultsContent > .results-votes,
+  #resultsContent > .gov-results-card,
+  #resultsContent > .gov-results-setup-btn,
   #resultsContent > .danger-zone { grid-column: 1 / -1; }
   .mnn-article-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mnn-article-results-title { grid-column: 1 / -1; }
@@ -2421,7 +2430,7 @@ body {
   font-weight: 700;
 }
 @media (max-width: 520px) {
-  .leader-identity { padding-right: 0; }
+  .leader-identity { padding-right: 56px; }
   .leader-visuals { display: none; }
 }
 @media (max-width: 680px) {
@@ -3264,7 +3273,9 @@ textarea,
   cursor: pointer;
 }
 .gov-results-headline { margin: 0 0 8px; font-weight: 700; overflow-wrap: break-word; }
-.gov-results-setup-btn { min-height: 44px; margin-bottom: 12px; }
+.gov-results-counted-note { margin: 0 0 12px; }
+.gov-results-setup-btn { min-height: 44px; margin: 0; justify-self: start; }
+.gov-formation-leader-needed { margin: 0; font-weight: 700; overflow-wrap: break-word; }
 @media (max-width: 560px) {
   .gov-seat-card,
   .gov-seat-outcome,
@@ -3274,6 +3285,7 @@ textarea,
   .gov-seat-add-control { flex-wrap: wrap; }
   .gov-seat-add-control .btn { flex: 1 1 auto; }
   .gov-form-government-btn { justify-self: stretch; width: 100%; }
+  .gov-results-setup-btn { justify-self: stretch; width: 100%; }
   .gov-seat-dot { width: 28px; height: 28px; }
 }
 
@@ -3281,6 +3293,9 @@ textarea,
 #governmentCardMain[hidden] { display: none; }
 .government-main-card { width: 100%; text-align: left; cursor: pointer; font: inherit; }
 .gov-status-line { margin: 0 0 12px; font-weight: 700; overflow-wrap: break-word; }
+.gov-formed-card .count-winner-copy { min-width: 0; }
+.gov-formed-card .count-winner,
+.gov-formed-card .count-detail { overflow-wrap: break-word; }
 .gov-manage { display: grid; gap: var(--s2); min-width: 0; }
 .gov-manage-title { margin: 0; }
 .gov-empty { margin: 0; }
@@ -3420,8 +3435,19 @@ textarea,
 .gov-history-term-party { font-weight: 700; overflow-wrap: break-word; }
 .gov-history-plaque { margin-top: var(--s1); }
 .gov-history-vacant { margin: 0; font-weight: 700; overflow-wrap: break-word; }
-.gov-history-seats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
-.gov-history-seat { min-width: 0; overflow-wrap: break-word; }
+.gov-history-seats {
+  list-style: disc;
+  margin: 0;
+  padding: 0 0 0 1.4em;
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+}
+.gov-history-seat { list-style: disc; min-width: 0; padding-left: 0.15em; overflow-wrap: break-word; }
+.gov-history-no-leader { font-weight: 400; color: var(--muted); font-size: 0.95rem; }
+.gov-tally-list > li,
+.gov-seat-fp-list > li,
+.history-legend > li { list-style: none; }
 @media (max-width: 560px) {
   .gov-manage-card, .gov-history-card { padding: var(--s-mid); }
   .gov-role-row, .gov-history-term { padding: var(--s1); }
