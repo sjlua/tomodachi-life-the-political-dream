@@ -949,11 +949,12 @@
     return options;
   }
 
-  /* Check a proposed government: every seat counted, the parties
-     together reach a majority (no minority government), and the
-     chosen leader won a seat for one of those parties. Returns
-     the seat count and plain-language reasons when it cannot
-     form. */
+  /* Check a proposed government: every seat counted and the
+     parties together reach a majority (no minority government).
+     A leader is optional: an empty leaderId forms a government
+     with no leader, while a chosen leader must have won a seat
+     for one of those parties. Returns the seat count and
+     plain-language reasons when it cannot form. */
   function validateFormation(seats, partyKeys, leaderId) {
     var tally = governmentSeatTally(seats);
     var keys = [];
@@ -980,9 +981,7 @@
     options.forEach(function (option) {
       if (option.candidateId === leaderId) leader = option;
     });
-    if (!leaderId) {
-      errors.push('Choose who leads the government.');
-    } else if (!leader) {
+    if (leaderId && !leader) {
       errors.push('The leader must have won a seat for one of the governing parties.');
     }
     return {
@@ -1095,13 +1094,15 @@
   /* ---------- Government lifecycle ----------
      A formed government stays in office until it is dissolved
      early or a newer government is formed, which supersedes it.
-     The leader (the election's winner title, Prime Minister by
-     default) and each seat holder can be transferred within
+     Having a leader is optional. When there is one (the
+     election's winner title, Prime Minister by default), the
+     leader and each seat holder can be transferred within
      their party, or retired. Retiring is for the occupier, not
      the role, and is permanent for that government: a retired
      seat stays vacant until the next government election, while
-     a vacant leader role can be filled by appointing a member
-     of a governing party, so the government can carry on.
+     a leaderless government, or one whose leader retired, can
+     appoint a member of a governing party so the government
+     can carry on.
      Nothing here is stored beyond three record lists on state:
      governmentTransfers, governmentRetirements and
      dissolvedGovernments. Each record names the election and
@@ -1122,9 +1123,7 @@
   function isFormedGovernment(election) {
     return !!election && election.kind === 'government' && !!election.countedAt &&
       !!election.formation && Array.isArray(election.formation.partyIds) &&
-      election.formation.partyIds.length > 0 &&
-      typeof election.formation.primeMinisterId === 'string' &&
-      !!election.formation.primeMinisterId;
+      election.formation.partyIds.length > 0;
   }
 
   function governmentRecordMatches(record, election) {
@@ -1251,9 +1250,11 @@
         });
       });
     }
+    var hasInitialLeader = typeof formation.primeMinisterId === 'string' &&
+      !!formation.primeMinisterId;
     var primeMinister = {
       title: governmentLeaderTitle(election),
-      terms: [makeTerm({
+      terms: hasInitialLeader ? [makeTerm({
         termId: 'government-pm:' + election.id + ':' + formedAt,
         role: 'prime-minister',
         title: governmentLeaderTitle(election),
@@ -1261,15 +1262,15 @@
         holderName: formation.primeMinisterName || '',
         partyKey: pmPartyKey,
         startedAt: formedAt
-      })],
+      })] : [],
       holder: null,
       lastHolder: null,
-      vacant: false,
-      vacantReason: null,
+      vacant: !hasInitialLeader,
+      vacantReason: hasInitialLeader ? null : 'no-leader',
       retirement: null
     };
-    primeMinister.holder = primeMinister.terms[0];
-    primeMinister.lastHolder = primeMinister.terms[0];
+    primeMinister.holder = primeMinister.terms[0] || null;
+    primeMinister.lastHolder = primeMinister.terms[0] || null;
 
     var seats = (election.seats || []).map(function (seat) {
       var winner = null;
@@ -1384,7 +1385,8 @@
       if (!toId || retiredIds[toId]) return;
       if (event.type === 'appointment') {
         /* Only the leader role is filled by appointment, and
-           only while it is vacant after a retirement. */
+           only while it has no holder, whether the government
+           formed with no leader or the leader retired. */
         if (role !== primeMinister || role.holder) return;
         if (record.fromId && role.lastHolder && record.fromId !== role.lastHolder.holderId) return;
         var appointed = makeTerm({
@@ -1578,7 +1580,7 @@
   }
 
   /* Who a government role can pass to. The leader passes within
-     their own party; a vacant leader role is appointed from
+     their own party; a leaderless government appoints from
      any governing party; a seat passes within the holder's
      party to someone who does not already hold a seat. An
      independent has nobody to pass to. Anyone who retired
