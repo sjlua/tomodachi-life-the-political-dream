@@ -6621,8 +6621,8 @@
 
   function pollTrendChart(group, series) {
     var ns = 'http://www.w3.org/2000/svg';
-    var width = 640, height = 300;
-    var left = 44, right = 58, top = 18, bottom = 38;
+    var width = 560, height = 220;
+    var left = 40, right = 52, top = 14, bottom = 32;
     var plotW = width - left - right;
     var plotH = height - top - bottom;
     var maxShare = 20;
@@ -6655,16 +6655,16 @@
         return line.name + ' latest ' + (latest ? formatPollShare(latest.share) : 'no polls');
       }).join(', ') + '. Full figures are in the chart data table.'
     });
-    for (var tick = 0; tick <= 4; tick++) {
-      var value = maxShare * tick / 4;
+    var tickStep = maxShare <= 60 ? 10 : 20;
+    for (var value = 0; value <= maxShare; value += tickStep) {
       var y = yFor(value);
       el('line', {
         x1: left, x2: left + plotW, y1: y, y2: y,
-        'class': tick === 0 ? 'polling-chart-axis' : 'polling-chart-grid'
+        'class': value === 0 ? 'polling-chart-axis' : 'polling-chart-grid'
       }, svg);
       el('text', {
         x: left - 8, y: y + 4, 'text-anchor': 'end', 'class': 'polling-chart-label'
-      }, svg, Math.round(value) + '%');
+      }, svg, value + '%');
     }
     var labelIndexes = count === 1 ? [0]
       : (count === 2 ? [0, 1] : [0, Math.floor((count - 1) / 2), count - 1]);
@@ -6682,24 +6682,48 @@
           points: line.points.map(function (point) {
             return xFor(point.index) + ',' + yFor(point.share);
           }).join(' '),
-          fill: 'none', stroke: line.colour, 'stroke-width': 3,
+          fill: 'none', stroke: line.colour, 'stroke-width': 2.5,
           'stroke-linejoin': 'round', 'stroke-linecap': 'round',
           'class': 'polling-chart-line', 'data-party': line.name
         }, svg);
       }
       line.points.forEach(function (point) {
         el('circle', {
-          cx: xFor(point.index), cy: yFor(point.share), r: 5,
+          cx: xFor(point.index), cy: yFor(point.share), r: 4,
           fill: line.colour, 'class': 'polling-chart-dot', 'data-party': line.name
         }, svg);
       });
+    });
+    /* End labels stack apart when parties tie or sit close, so
+       every latest share stays readable beside its dot. */
+    var endLabels = series.map(function (line) {
       var latest = line.points[line.points.length - 1];
-      if (latest) {
-        el('text', {
-          x: xFor(latest.index) + 10, y: yFor(latest.share) + 5,
-          fill: line.colour, 'class': 'polling-chart-endlabel'
-        }, svg, formatPollShare(latest.share));
+      return latest ? {
+        name: line.name, colour: line.colour, share: latest.share,
+        x: xFor(latest.index) + 9, y: yFor(latest.share) + 4
+      } : null;
+    }).filter(function (label) { return !!label; })
+      .sort(function (a, b) { return a.y - b.y; });
+    var minGap = 16;
+    endLabels.forEach(function (label, index) {
+      label.y = Math.max(top + 10, label.y);
+      if (index > 0 && label.y - endLabels[index - 1].y < minGap) {
+        label.y = endLabels[index - 1].y + minGap;
       }
+    });
+    for (var labelIndex = endLabels.length - 1; labelIndex >= 0; labelIndex--) {
+      var maxY = top + plotH + 4;
+      if (endLabels[labelIndex].y > maxY) endLabels[labelIndex].y = maxY;
+      if (labelIndex > 0 &&
+          endLabels[labelIndex].y - endLabels[labelIndex - 1].y < minGap) {
+        endLabels[labelIndex - 1].y = endLabels[labelIndex].y - minGap;
+      }
+    }
+    endLabels.forEach(function (label) {
+      el('text', {
+        x: label.x, y: label.y, fill: label.colour,
+        'class': 'polling-chart-endlabel', 'data-party': label.name
+      }, svg, formatPollShare(label.share));
     });
     return svg;
   }
@@ -6733,6 +6757,10 @@
     container.innerHTML = '';
     var polls = sortedPollsNewestFirst();
 
+    /* The polling history is an MNN page: studio masthead and
+       red Polling Desk banner, like the MNN results pages. */
+    container.appendChild(pollResultHeader('MNN Polling Desk',
+      polls.length ? 'Latest ' + formatPollDateShort(polls[0].conductedAt) : 'Polling history'));
     var header = document.createElement('div');
     header.className = 'polling-history-header';
     var summary = document.createElement('p');
@@ -7193,7 +7221,7 @@
     container.appendChild(savedSection);
   }
 
-  function pollResultHeader(title) {
+  function pollResultHeader(title, clockText) {
     var header = document.createElement('div');
     header.className = 'mnn-broadcast-header polling-result-header';
     var masthead = document.createElement('div');
@@ -7211,7 +7239,7 @@
     bug.appendChild(bugNet);
     var clock = document.createElement('div');
     clock.className = 'mnn-clock';
-    clock.textContent = 'MNN Polling';
+    clock.textContent = clockText || 'MNN Polling';
     masthead.appendChild(bug);
     masthead.appendChild(clock);
     var banner = document.createElement('p');
