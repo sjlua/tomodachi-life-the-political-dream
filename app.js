@@ -36,6 +36,12 @@
   var tallyReferendumVotes = TLPLCore.tallyReferendumVotes;
   var referendumOutcome = TLPLCore.referendumOutcome;
   var referendumOutcomeLabel = TLPLCore.referendumOutcomeLabel;
+  var POLL_MIN_PERCENT = TLPLCore.POLL_MIN_PERCENT;
+  var POLL_MAX_PERCENT = TLPLCore.POLL_MAX_PERCENT;
+  var POLL_STEP_PERCENT = TLPLCore.POLL_STEP_PERCENT;
+  var POLL_DEFAULT_PERCENT = TLPLCore.POLL_DEFAULT_PERCENT;
+  var pollSampleSize = TLPLCore.pollSampleSize;
+  var sampleWithoutReplacement = TLPLCore.sampleWithoutReplacement;
   var IDEOLOGY_LABELS = TLPLCore.IDEOLOGY_LABELS;
   var normaliseIdeology = TLPLCore.normaliseIdeology;
   var ideologyLabel = TLPLCore.ideologyLabel;
@@ -155,6 +161,12 @@
   var electionEditMode = false;
   var editingReferendumId = null;
   var pendingDeleteElectionId = null;
+  /* MNN polling lives outside island state: the selected item,
+     the chosen share and the last poll result are never saved,
+     so polling cannot change an election. */
+  var pollSelection = null;
+  var pollPercent = POLL_DEFAULT_PERCENT;
+  var lastPoll = null;
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
@@ -3075,11 +3087,14 @@
      a party candidate, the personal ideology for an independent),
      then personality family, personal appeal and party swing, with
      seeded and random jitters to vary generated ballots. */
-  function generateVotes(election) {
+  /* voters defaults to every islander. MNN polling passes its
+     sampled voters instead, so a poll uses the same model without
+     touching the election's stored votes. */
+  function generateVotes(election, voters) {
     var candidateIds = getCandidateIds(election);
     var candidates = candidateIds.map(islanderById).filter(function (c) { return !!c; });
     var votes = {};
-    state.islanders.forEach(function (voter) {
+    (voters || state.islanders).forEach(function (voter) {
       var ranked = candidates.slice();
       var ownPartyCandidate = null;
       var ownSlot = null;
@@ -3127,9 +3142,9 @@
      member of a No party votes No about 80%, and a member of a
      Maybe party, or an islander with no party, splits about
      evenly, leaning a little one way or the other per person. */
-  function generateReferendumVotes(ref) {
+  function generateReferendumVotes(ref, voters) {
     var votes = {};
-    state.islanders.forEach(function (voter) {
+    (voters || state.islanders).forEach(function (voter) {
       var party = partyForIslander(voter.id);
       var stance = party ? referendumStanceFor(ref, party.id) : 'maybe';
       var yesChance = stance === 'yes' ? 0.8 : (stance === 'no' ? 0.2 : 0.5);
@@ -5548,6 +5563,7 @@
 
     renderElections();
     renderReferendums();
+    renderPolling();
   }
 
   function renderElections() {
@@ -5824,6 +5840,462 @@
       li.appendChild(actions);
       list.appendChild(li);
     });
+  }
+
+  /* ---------- MNN Polling ---------- */
+
+  /* MNN polls a share of the electorate before anything is
+     counted, to preview how a result could look. The slider
+     runs from 10% to 70%: polling more than 70% would give away
+     the result. A poll samples islanders at random and runs the
+     usual vote model for them only. Nothing is saved, so a poll
+     never generates, overwrites or changes the real votes,
+     results, offices or history. Counted items cannot be polled,
+     because their result is already known. */
+
+  function pollableItems() {
+    var items = [];
+    state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; })
+      .forEach(function (election) {
+        if (election.countedAt || election.winnerName || election.formation) return;
+        if (isGovernmentElection(election)) {
+          var problems = governmentSetupProblems(election);
+          items.push({
+            kind: 'government', id: election.id, name: election.name,
+            sub: 'Government election · ' + (election.seats || []).length + ' seats',
+            ready: problems.length === 0,
+            reason: problems.length ? problems[0] : '',
+            election: election
+          });
+        } else {
+          var candidateIds = getCandidateIds(election);
+          var ready = candidateIds.length >= 2 && state.islanders.length > 0;
+          items.push({
+            kind: 'office', id: election.id, name: election.name,
+            sub: 'Single office · ' + candidateIds.length +
+              (candidateIds.length === 1 ? ' candidate' : ' candidates'),
+            ready: ready,
+            reason: ready ? '' : (state.islanders.length === 0
+              ? 'Add at least one islander before polling.'
+              : 'Add at least two candidates before polling.'),
+            election: election
+          });
+        }
+      });
+    state.referendums.slice().sort(function (a, b) { return b.createdAt - a.createdAt; })
+      .forEach(function (ref) {
+        if (ref.countedAt || ref.result) return;
+        items.push({
+          kind: 'referendum', id: ref.id, name: ref.question,
+          sub: 'Referendum',
+          ready: state.islanders.length > 0,
+          reason: state.islanders.length > 0 ? '' : 'Add at least one islander before polling.',
+          referendum: ref
+        });
+      });
+    return items;
+  }
+
+  function selectedPollItem() {
+    if (!pollSelection) return null;
+    var found = null;
+    pollableItems().forEach(function (item) {
+      if (item.kind === pollSelection.kind && item.id === pollSelection.id && item.ready) found = item;
+    });
+    return found;
+  }
+
+  /* About how many islanders the chosen share asks for this item.
+     A government poll samples within each seat, so the count is
+     the sampled voters added across seats. */
+  function pollSampleCount(item, percent) {
+    if (!item) return 0;
+    if (item.kind === 'government') {
+      var total = 0;
+      (item.election.seats || []).forEach(function (seat) {
+        total += pollSampleSize(seatElectorate(seat, state.islanders).length, percent);
+      });
+      return total;
+    }
+    return pollSampleSize(state.islanders.length, percent);
+  }
+
+  function updatePollingShareText() {
+    var valueEl = $('pollingShareValue');
+    if (!valueEl) return;
+    var item = selectedPollItem();
+    if (!item) { valueEl.textContent = ''; return; }
+    var count = pollSampleCount(item, pollPercent);
+    if (item.kind === 'government') {
+      valueEl.textContent = pollPercent + '% of each seat\u2019s voters, about ' + count +
+        (count === 1 ? ' voter' : ' voters') + ' across ' +
+        (item.election.seats || []).length + ' seats.';
+    } else {
+      valueEl.textContent = pollPercent + '%, about ' + count + ' of ' +
+        state.islanders.length + (state.islanders.length === 1 ? ' islander.' : ' islanders.');
+    }
+  }
+
+  function renderPolling() {
+    var list = $('pollingList');
+    if (!list) return;
+    var items = pollableItems();
+    if (pollSelection && !selectedPollItem()) {
+      pollSelection = null;
+      lastPoll = null;
+    }
+    list.innerHTML = '';
+    if (items.length === 0) {
+      var empty = document.createElement('li');
+      empty.className = 'election-empty';
+      empty.textContent = 'Nothing to poll yet. Add an election or referendum that has not been counted, and MNN can poll it.';
+      list.appendChild(empty);
+    }
+    items.forEach(function (item) {
+      var li = document.createElement('li');
+      li.className = 'election-item polling-item';
+      var text = document.createElement('div');
+      text.className = 'election-item-text';
+      var name = document.createElement('div');
+      name.className = 'election-item-name';
+      name.textContent = item.name;
+      var sub = document.createElement('div');
+      sub.className = 'election-item-sub';
+      sub.textContent = item.ready ? item.sub : item.sub + ' · ' + item.reason;
+      text.appendChild(name);
+      text.appendChild(sub);
+      var actions = document.createElement('span');
+      actions.className = 'election-item-actions';
+      var select = document.createElement('button');
+      select.type = 'button';
+      select.className = 'btn btn-secondary polling-select-btn';
+      var isSelected = !!pollSelection && pollSelection.kind === item.kind && pollSelection.id === item.id;
+      select.textContent = isSelected ? 'Selected' : 'Poll this';
+      select.setAttribute('aria-pressed', String(isSelected));
+      select.setAttribute('aria-label', 'Poll ' + item.name);
+      select.disabled = !item.ready;
+      select.addEventListener('click', function () {
+        pollSelection = { kind: item.kind, id: item.id };
+        lastPoll = null;
+        renderPolling();
+      });
+      actions.appendChild(select);
+      li.appendChild(text);
+      li.appendChild(actions);
+      list.appendChild(li);
+    });
+    var controls = $('pollingControls');
+    if (controls) controls.hidden = !selectedPollItem();
+    var slider = $('pollingShare');
+    if (slider) {
+      slider.min = String(POLL_MIN_PERCENT);
+      slider.max = String(POLL_MAX_PERCENT);
+      slider.step = String(POLL_STEP_PERCENT);
+      slider.value = String(pollPercent);
+    }
+    updatePollingShareText();
+    renderPollResult();
+  }
+
+  function pollPercentText(part, total) {
+    if (!total) return '0%';
+    return Math.round(part / total * 100) + '%';
+  }
+
+  function pollReliabilityNote(sampleSize) {
+    return 'MNN polled ' + sampleSize + (sampleSize === 1 ? ' islander' : ' islanders') +
+      ' for this preview. Smaller samples are less reliable: a 10% poll can point the wrong way, and even a 70% poll is a projection, not the result.';
+  }
+
+  /* Run one poll of the selected item. Each run draws a fresh
+     random sample, so polling again can give a different
+     preview. The result is kept in memory only. */
+  function conductPoll() {
+    var item = selectedPollItem();
+    if (!item) return;
+    if (item.kind === 'office') {
+      var election = item.election;
+      var sample = sampleWithoutReplacement(
+        state.islanders, pollSampleSize(state.islanders.length, pollPercent));
+      var votes = generateVotes(election, sample);
+      var candidateIds = getCandidateIds(election);
+      var ballots = sample.map(function (voter) { return votes[voter.id]; })
+        .filter(function (ballot) { return !!ballot; });
+      var firstPrefs = {};
+      candidateIds.forEach(function (id) { firstPrefs[id] = 0; });
+      ballots.forEach(function (ballot) {
+        if (ballot.length && firstPrefs[ballot[0]] !== undefined) firstPrefs[ballot[0]] += 1;
+      });
+      lastPoll = {
+        kind: 'office', id: item.id, name: item.name, percent: pollPercent,
+        sampleSize: sample.length, electorateSize: state.islanders.length,
+        candidateIds: candidateIds, firstPrefs: firstPrefs,
+        count: countPreferential(ballots, candidateIds, {}),
+        manual: election.voteMode === 'manual'
+      };
+    } else if (item.kind === 'government') {
+      var gov = item.election;
+      var seatPolls = (gov.seats || []).map(function (seat) {
+        var electorate = seatElectorate(seat, state.islanders);
+        var seatSample = sampleWithoutReplacement(
+          electorate, pollSampleSize(electorate.length, pollPercent));
+        var seatVotes = governmentSeatBallots(gov, seat, seatSample);
+        var seatBallots = seatSample.map(function (voter) { return seatVotes[voter.id]; })
+          .filter(function (ballot) { return !!ballot; });
+        var seatCount = countPreferential(seatBallots, seatCandidateIds(seat), {});
+        var winner = null;
+        (seat.candidates || []).forEach(function (candidate) {
+          if (candidate.candidateId === seatCount.winner) winner = candidate;
+        });
+        return {
+          seat: seat, electorateSize: electorate.length,
+          sampleSize: seatSample.length, count: seatCount, winner: winner
+        };
+      });
+      var projectedSeats = seatPolls.map(function (seatPoll) {
+        var copy = {};
+        Object.keys(seatPoll.seat).forEach(function (key) { copy[key] = seatPoll.seat[key]; });
+        copy.winnerId = seatPoll.winner ? seatPoll.winner.candidateId : null;
+        return copy;
+      });
+      lastPoll = {
+        kind: 'government', id: item.id, name: item.name, percent: pollPercent,
+        sampleSize: seatPolls.reduce(function (sum, seatPoll) { return sum + seatPoll.sampleSize; }, 0),
+        seatPolls: seatPolls,
+        tally: governmentSeatTally(projectedSeats),
+        totalSeats: (gov.seats || []).length,
+        manual: gov.voteMode === 'manual'
+      };
+    } else {
+      var ref = item.referendum;
+      var refSample = sampleWithoutReplacement(
+        state.islanders, pollSampleSize(state.islanders.length, pollPercent));
+      var refVotes = generateReferendumVotes(ref, refSample);
+      var yes = 0, no = 0;
+      refSample.forEach(function (voter) {
+        if (refVotes[voter.id] === 'yes') yes += 1;
+        else if (refVotes[voter.id] === 'no') no += 1;
+      });
+      lastPoll = {
+        kind: 'referendum', id: item.id, name: item.name, percent: pollPercent,
+        sampleSize: refSample.length, electorateSize: state.islanders.length,
+        yes: yes, no: no, manual: ref.voteMode === 'manual'
+      };
+    }
+    renderPollResult();
+  }
+
+  function pollResultHeader(title) {
+    var header = document.createElement('div');
+    header.className = 'mnn-broadcast-header polling-result-header';
+    var masthead = document.createElement('div');
+    masthead.className = 'mnn-masthead';
+    var bug = document.createElement('div');
+    bug.className = 'mnn-bug';
+    bug.appendChild(svgIcon('news', 'mnn-bug-icon'));
+    var bugName = document.createElement('span');
+    bugName.className = 'mnn-bug-name';
+    bugName.textContent = 'Mii News';
+    var bugNet = document.createElement('span');
+    bugNet.className = 'mnn-bug-net';
+    bugNet.textContent = 'MNN';
+    bug.appendChild(bugName);
+    bug.appendChild(bugNet);
+    var clock = document.createElement('div');
+    clock.className = 'mnn-clock';
+    clock.textContent = 'MNN Polling';
+    masthead.appendChild(bug);
+    masthead.appendChild(clock);
+    var banner = document.createElement('p');
+    banner.className = 'mnn-breaking';
+    banner.textContent = title;
+    header.appendChild(masthead);
+    header.appendChild(banner);
+    return header;
+  }
+
+  function pollShareRow(label, detail, share, colour) {
+    var row = document.createElement('div');
+    row.className = 'polling-share-row';
+    var head = document.createElement('div');
+    head.className = 'polling-share-head';
+    var name = document.createElement('span');
+    name.className = 'polling-share-name';
+    name.textContent = label;
+    var value = document.createElement('span');
+    value.className = 'polling-share-value';
+    value.textContent = detail;
+    head.appendChild(name);
+    head.appendChild(value);
+    var track = document.createElement('div');
+    track.className = 'polling-bar';
+    track.setAttribute('aria-hidden', 'true');
+    var fill = document.createElement('div');
+    fill.className = 'polling-bar-fill';
+    fill.style.width = Math.max(0, Math.min(100, share)) + '%';
+    if (colour) fill.style.background = colour;
+    track.appendChild(fill);
+    row.appendChild(head);
+    row.appendChild(track);
+    return row;
+  }
+
+  function renderPollResult() {
+    var container = $('pollingResult');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!lastPoll || !pollSelection ||
+        lastPoll.kind !== pollSelection.kind || lastPoll.id !== pollSelection.id) {
+      container.hidden = true;
+      return;
+    }
+    container.hidden = false;
+    container.appendChild(pollResultHeader('Poll projection: ' + lastPoll.name));
+    var body = document.createElement('div');
+    body.className = 'polling-result-body';
+    var summary = document.createElement('p');
+    summary.className = 'polling-summary';
+    if (lastPoll.kind === 'government') {
+      summary.textContent = 'MNN polled ' + lastPoll.percent + '% of each seat\u2019s voters, ' +
+        lastPoll.sampleSize + (lastPoll.sampleSize === 1 ? ' voter' : ' voters') +
+        ' across ' + lastPoll.totalSeats + ' seats.';
+    } else {
+      summary.textContent = 'MNN polled ' + lastPoll.sampleSize + ' of ' +
+        lastPoll.electorateSize + ' islanders (' + lastPoll.percent + '%).';
+    }
+    body.appendChild(summary);
+    if (lastPoll.manual) {
+      var manualNote = document.createElement('p');
+      manualNote.className = 'field-hint polling-manual-note';
+      manualNote.textContent = 'This vote uses hand-made votes. MNN polling is a simulation using the usual voting model.';
+      body.appendChild(manualNote);
+    }
+
+    if (lastPoll.kind === 'office') {
+      var election = findById(state.elections, lastPoll.id);
+      var rows = lastPoll.candidateIds.map(function (id) {
+        var person = islanderById(id);
+        var slot = null;
+        (election ? election.parties : []).forEach(function (party) {
+          if (party.leaderId === id) slot = party;
+        });
+        return {
+          id: id,
+          name: person ? displayName(person) : id,
+          partyName: slot && slot.name ? slot.name : 'Independent',
+          colour: partyColour(slot),
+          votes: lastPoll.firstPrefs[id] || 0
+        };
+      }).sort(function (a, b) { return b.votes - a.votes || a.name.localeCompare(b.name); });
+      var shares = document.createElement('div');
+      shares.className = 'polling-shares';
+      rows.forEach(function (row) {
+        shares.appendChild(pollShareRow(
+          row.name + ' (' + row.partyName + ')',
+          pollPercentText(row.votes, lastPoll.sampleSize) + ' first preferences, ' +
+            row.votes + ' of ' + lastPoll.sampleSize,
+          lastPoll.sampleSize ? row.votes / lastPoll.sampleSize * 100 : 0,
+          row.colour));
+      });
+      body.appendChild(shares);
+      var projection = document.createElement('p');
+      projection.className = 'polling-projection';
+      if (lastPoll.count.winner) {
+        var winnerPerson = islanderById(lastPoll.count.winner);
+        projection.textContent = 'MNN projection: ' +
+          (winnerPerson ? displayName(winnerPerson) : lastPoll.count.winner) +
+          ' would win on these sampled votes.';
+      } else {
+        projection.textContent = 'MNN projection: too close to call. The sampled preferential count is tied.';
+      }
+      body.appendChild(projection);
+    } else if (lastPoll.kind === 'government') {
+      var seatList = document.createElement('div');
+      seatList.className = 'polling-seats';
+      lastPoll.seatPolls.forEach(function (seatPoll) {
+        var row = document.createElement('div');
+        row.className = 'polling-seat-row';
+        var seatName = document.createElement('span');
+        seatName.className = 'polling-seat-name';
+        seatName.textContent = seatDisplayName(seatPoll.seat);
+        var seatDetail = document.createElement('span');
+        seatDetail.className = 'polling-seat-detail';
+        seatDetail.textContent = governmentWhoVotesText(seatPoll.seat, seatPoll.electorateSize) +
+          ' Polled ' + seatPoll.sampleSize + '. ' +
+          (seatPoll.winner
+            ? 'Projected winner: ' + seatPoll.winner.candidateName +
+              ' (' + (seatPoll.winner.partyName || 'Independent') + ').'
+            : 'Too close to call in this seat.');
+        row.appendChild(seatName);
+        row.appendChild(seatDetail);
+        seatList.appendChild(row);
+      });
+      body.appendChild(seatList);
+      var tallyRows = (lastPoll.tally.parties || []).slice()
+        .sort(function (a, b) { return b.seats - a.seats || a.name.localeCompare(b.name); });
+      var tallyEl = document.createElement('div');
+      tallyEl.className = 'polling-shares polling-tally';
+      tallyRows.forEach(function (party) {
+        tallyEl.appendChild(pollShareRow(
+          party.name,
+          party.seats + ' of ' + lastPoll.totalSeats + ' seats projected',
+          lastPoll.totalSeats ? party.seats / lastPoll.totalSeats * 100 : 0,
+          party.colour || null));
+      });
+      body.appendChild(tallyEl);
+      var tiedSeats = lastPoll.seatPolls.filter(function (seatPoll) { return !seatPoll.winner; }).length;
+      var govProjection = document.createElement('p');
+      govProjection.className = 'polling-projection';
+      var majority = majoritySeats(lastPoll.totalSeats);
+      var leader = tallyRows[0];
+      if (leader && leader.seats >= majority) {
+        govProjection.textContent = 'MNN projection: ' + leader.name + ' would hold ' +
+          leader.seats + ' of ' + lastPoll.totalSeats +
+          ' seats, a majority, and could form government alone.';
+      } else {
+        govProjection.textContent = 'MNN projection: no party would hold a majority on its own (' +
+          majority + ' of ' + lastPoll.totalSeats +
+          ' seats needed), so a coalition would be needed to form government.';
+      }
+      if (tiedSeats > 0) {
+        govProjection.textContent += ' ' + tiedSeats +
+          (tiedSeats === 1 ? ' seat is' : ' seats are') + ' too close to call in this poll.';
+      }
+      body.appendChild(govProjection);
+    } else {
+      var total = lastPoll.yes + lastPoll.no;
+      var refShares = document.createElement('div');
+      refShares.className = 'polling-shares';
+      refShares.appendChild(pollShareRow('Yes',
+        pollPercentText(lastPoll.yes, total) + ', ' + lastPoll.yes + ' of ' + total,
+        total ? lastPoll.yes / total * 100 : 0, '#0b6e00'));
+      refShares.appendChild(pollShareRow('No',
+        pollPercentText(lastPoll.no, total) + ', ' + lastPoll.no + ' of ' + total,
+        total ? lastPoll.no / total * 100 : 0, '#5b6470'));
+      body.appendChild(refShares);
+      var refProjection = document.createElement('p');
+      refProjection.className = 'polling-projection';
+      if (lastPoll.yes > lastPoll.no) {
+        refProjection.textContent = 'MNN projection: Yes would win on these sampled votes.';
+      } else if (lastPoll.no > lastPoll.yes) {
+        refProjection.textContent = 'MNN projection: No would win on these sampled votes.';
+      } else {
+        refProjection.textContent = 'MNN projection: the sampled votes are tied, so there is no projected winner.';
+      }
+      body.appendChild(refProjection);
+    }
+
+    var reliability = document.createElement('p');
+    reliability.className = 'field-hint polling-reliability';
+    reliability.textContent = pollReliabilityNote(lastPoll.sampleSize);
+    body.appendChild(reliability);
+    var again = document.createElement('button');
+    again.type = 'button';
+    again.className = 'btn btn-secondary polling-again-btn';
+    again.textContent = 'Poll again with a new sample';
+    again.addEventListener('click', function () { conductPoll(); });
+    body.appendChild(again);
+    container.appendChild(body);
   }
 
   function renderReferendumPage() {
@@ -7485,16 +7957,24 @@
      Everyone else favours candidates close to their outlook,
      with a family-seat bonus, party leader and sitting member bonuses,
      party swing and randomness, so regeneration can differ. */
-  function generateGovernmentSeatVotes(election, seat) {
+  /* Ballots for the given voters in one seat, returned without
+     storing them. Generating the election's votes stores the
+     result on the seat; MNN polling passes its sampled voters
+     and keeps the ballots to itself. */
+  function governmentSeatBallots(election, seat, voters) {
     var current = currentGovernment(election.id);
     var holders = current ? current.holders : {};
     var votes = {};
-    seatElectorate(seat, state.islanders).forEach(function (voter) {
+    voters.forEach(function (voter) {
       votes[voter.id] = orderGovernmentBallotForVoter(seat.candidates, voter, seat, {
         incumbentId: holders[seat.id] || null
       });
     });
-    seat.votes = votes;
+    return votes;
+  }
+
+  function generateGovernmentSeatVotes(election, seat) {
+    seat.votes = governmentSeatBallots(election, seat, seatElectorate(seat, state.islanders));
   }
 
   function generateGovernmentVotes(election) {
@@ -10784,6 +11264,21 @@
     $('newElectionForm').hidden = true;
     renderMainPage();
   });
+
+  /* ---------- MNN Polling listeners ---------- */
+
+  if ($('pollingShare')) {
+    $('pollingShare').addEventListener('input', function () {
+      var value = Number($('pollingShare').value);
+      if (isFinite(value)) {
+        pollPercent = Math.max(POLL_MIN_PERCENT, Math.min(POLL_MAX_PERCENT, value));
+      }
+      updatePollingShareText();
+    });
+  }
+  if ($('conductPollBtn')) {
+    $('conductPollBtn').addEventListener('click', function () { conductPoll(); });
+  }
 
   /* ---------- Referendum listeners ---------- */
 

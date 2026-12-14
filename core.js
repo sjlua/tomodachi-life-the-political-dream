@@ -281,6 +281,51 @@
     return 'Tied - no majority';
   }
 
+  /* ---------- MNN polling ---------- */
+
+  /* MNN polls a share of the electorate, chosen on a slider from
+     10% to 70% in 10% steps. Polling more than 70% would give
+     away the result, so 70% is the cap. */
+  var POLL_MIN_PERCENT = 10;
+  var POLL_MAX_PERCENT = 70;
+  var POLL_STEP_PERCENT = 10;
+  var POLL_DEFAULT_PERCENT = 30;
+
+  /* How many islanders a poll of the given share asks, out of an
+     electorate of the given size: the share rounded to the
+     nearest islander, at least 1 when anyone can vote, and never
+     more than 70% of the electorate. The cap can pull the sample
+     below the rounded share in a small electorate, where rounding
+     up would pass 70%; a one-person electorate still polls that
+     one person. */
+  function pollSampleSize(electorateSize, percent) {
+    var size = Math.floor(Number(electorateSize));
+    if (!isFinite(size) || size <= 0) return 0;
+    var share = Number(percent);
+    if (!isFinite(share)) share = POLL_DEFAULT_PERCENT;
+    share = Math.max(POLL_MIN_PERCENT, Math.min(POLL_MAX_PERCENT, share));
+    var rounded = Math.round(size * share / 100);
+    var cap = Math.max(1, Math.floor(size * POLL_MAX_PERCENT / 100));
+    return Math.max(1, Math.min(rounded, cap, size));
+  }
+
+  /* A random sample without replacement: nobody is polled twice.
+     The input list is left untouched. randomFn is injectable for
+     tests and defaults to Math.random. */
+  function sampleWithoutReplacement(items, count, randomFn) {
+    var pool = (items || []).slice();
+    var wanted = Math.max(0, Math.min(Math.floor(Number(count)) || 0, pool.length));
+    var random = typeof randomFn === 'function' ? randomFn : Math.random;
+    var sample = [];
+    while (sample.length < wanted) {
+      var index = Math.floor(random() * pool.length);
+      if (index < 0) index = 0;
+      if (index >= pool.length) index = pool.length - 1;
+      sample.push(pool.splice(index, 1)[0]);
+    }
+    return sample;
+  }
+
   /* A candidate's broad personal appeal, stable per person: some
      islanders are simply liked by more of the island. Worth up to
      1.5 points, so a well-liked independent can draw support from
@@ -2051,6 +2096,12 @@
     tallyReferendumVotes: tallyReferendumVotes,
     referendumOutcome: referendumOutcome,
     referendumOutcomeLabel: referendumOutcomeLabel,
+    POLL_MIN_PERCENT: POLL_MIN_PERCENT,
+    POLL_MAX_PERCENT: POLL_MAX_PERCENT,
+    POLL_STEP_PERCENT: POLL_STEP_PERCENT,
+    POLL_DEFAULT_PERCENT: POLL_DEFAULT_PERCENT,
+    pollSampleSize: pollSampleSize,
+    sampleWithoutReplacement: sampleWithoutReplacement,
     personalAppeal: personalAppeal,
     scoreCandidateForVoter: scoreCandidateForVoter,
     orderBallotForVoter: orderBallotForVoter,

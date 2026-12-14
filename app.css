@@ -851,6 +851,85 @@ body {
 .ref-breakdown-party { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
 .ref-breakdown-votes { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
 
+/* ---------- MNN Polling ---------- */
+.polling-intro { margin: 0 0 12px; color: var(--muted); }
+.polling-item { cursor: default; }
+.polling-select-btn { min-height: 44px; white-space: nowrap; }
+.polling-select-btn[aria-pressed="true"] {
+  background: var(--green-ink);
+  border-color: var(--green-ink);
+  color: #fff;
+}
+:root[data-theme="dark"] .polling-select-btn[aria-pressed="true"] { color: #10240f; }
+.polling-controls {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  padding: 16px;
+  margin-top: 8px;
+}
+.polling-controls[hidden] { display: none; }
+.polling-slider-field { margin: 0; }
+.polling-slider-field input[type="range"] {
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0;
+  accent-color: var(--green-ink);
+}
+.polling-share-value { margin: 0 0 4px; font-weight: 700; }
+.polling-actions { margin-top: 12px; }
+.polling-actions .btn { min-height: 44px; }
+.polling-result { margin-top: 12px; }
+.polling-result[hidden] { display: none; }
+.polling-result-body {
+  background: var(--card);
+  border: 1px solid var(--line-soft);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  padding: 16px;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.polling-summary { margin: 0; font-weight: 700; }
+.polling-manual-note, .polling-reliability { margin: 0; }
+.polling-shares { display: grid; gap: 10px; min-width: 0; }
+.polling-share-row { display: grid; gap: 4px; min-width: 0; }
+.polling-share-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.polling-share-name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.polling-share-value { color: var(--muted); font-size: 0.9rem; text-align: right; }
+.polling-bar {
+  height: 14px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--cream-dark);
+}
+.polling-bar-fill { height: 100%; border-radius: 7px; background: var(--green-ink); }
+.polling-seats { display: grid; gap: 0; min-width: 0; }
+.polling-seat-row {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+  min-width: 0;
+}
+.polling-seat-row:last-child { border-bottom: 0; }
+.polling-seat-name { font-weight: 700; overflow-wrap: anywhere; }
+.polling-seat-detail { color: var(--muted); overflow-wrap: anywhere; }
+.polling-projection { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.polling-again-btn { justify-self: start; min-height: 44px; }
+@media (max-width: 560px) {
+  .polling-share-head { flex-direction: column; gap: 0; }
+  .polling-share-value { text-align: left; }
+  .polling-again-btn { justify-self: stretch; }
+}
+
 /* ---------- Appearance segmented control ---------- */
 /* The same iOS-style segmented control as the candidate picker, sized
    for words instead of numbers. The heading needs a gap above the

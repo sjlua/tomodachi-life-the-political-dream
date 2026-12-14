@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=121">
+  <link rel="stylesheet" href="app.css?v=122">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -393,6 +393,25 @@
             <button type="submit" class="btn btn-primary">Create referendum</button>
           </div>
         </form>
+      </section>
+      <section class="elections-section polling-section" aria-label="MNN Polling">
+        <div class="elections-header">
+          <h2 class="elections-title">MNN Polling</h2>
+        </div>
+        <p class="polling-intro">MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results.</p>
+        <ul id="pollingList" class="election-list"></ul>
+        <div id="pollingControls" class="polling-controls" hidden>
+          <div class="field polling-slider-field">
+            <label for="pollingShare">Share of islanders polled</label>
+            <input type="range" id="pollingShare" min="10" max="70" step="10" value="30" aria-describedby="pollingShareValue pollingShareNote">
+            <p class="polling-share-value" id="pollingShareValue"></p>
+            <p class="field-hint" id="pollingShareNote">MNN polls at most 70% of islanders. Polling more than that would give away the result.</p>
+          </div>
+          <div class="form-actions polling-actions">
+            <button type="button" class="btn btn-primary" id="conductPollBtn">Conduct MNN poll</button>
+          </div>
+        </div>
+        <div id="pollingResult" class="polling-result" aria-live="polite" hidden></div>
       </section>
     </section>
 
@@ -785,7 +804,7 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="core.js?v=10"></script>
-<script src="app.js?v=99"></script>
+<script src="core.js?v=11"></script>
+<script src="app.js?v=100"></script>
 </body>
 </html>
