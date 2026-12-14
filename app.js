@@ -234,6 +234,7 @@
   var partyPageEl = $('partyPage');
   var electionPageEl = $('electionPage');
   var referendumPageEl = $('referendumPage');
+  var pollingHistoryPageEl = $('pollingHistoryPage');
   var resultsPageEl = $('resultsPage');
   var historyPageEl = $('historyPage');
   var officialsPageEl = $('officialsPage');
@@ -3295,6 +3296,7 @@
     partyPageEl.hidden = true;
     electionPageEl.hidden = true;
     referendumPageEl.hidden = true;
+    pollingHistoryPageEl.hidden = true;
     resultsPageEl.hidden = true;
     historyPageEl.hidden = true;
     officialsPageEl.hidden = true;
@@ -3446,6 +3448,15 @@
     referendumPageEl.hidden = false;
     renderReferendumPage();
     focusPageTitle('referendumPageTitle');
+    window.scrollTo(0, 0);
+  }
+
+  function showPollingHistoryPage() {
+    document.title = 'Polling history - The Political Dream';
+    hideAllPages();
+    pollingHistoryPageEl.hidden = false;
+    renderPollingHistory();
+    focusPageTitle('pollingHistoryPageTitle');
     window.scrollTo(0, 0);
   }
 
@@ -6033,6 +6044,12 @@
   }
 
   function updatePollingShareText() {
+    var sliderEl = $('pollingShare');
+    if (sliderEl) {
+      var fill = (pollPercent - POLL_MIN_PERCENT) /
+        (POLL_MAX_PERCENT - POLL_MIN_PERCENT) * 100;
+      sliderEl.style.setProperty('--poll-fill', fill + '%');
+    }
     var valueEl = $('pollingShareValue');
     if (!valueEl) return;
     var item = selectedPollItem();
@@ -6107,7 +6124,25 @@
     }
     updatePollingShareText();
     renderPollResult();
+    renderPollingHistoryEntry();
     renderPollingHistory();
+  }
+
+  /* The main page carries one Polling history entry, styled
+     like an election or referendum item. The full history,
+     latest lean and sentiment live on their own page. */
+  function renderPollingHistoryEntry() {
+    var sub = $('pollingHistoryEntrySub');
+    if (!sub) return;
+    var polls = sortedPollsNewestFirst();
+    if (polls.length === 0) {
+      sub.textContent = 'No saved polls yet';
+      return;
+    }
+    var latest = polls[0];
+    sub.textContent = polls.length + (polls.length === 1 ? ' saved poll' : ' saved polls') +
+      ' \u00b7 Latest: ' + latest.itemName + ', ' + latest.percent + '% polled' +
+      (latest.outcomeText ? ' \u00b7 ' + latest.outcomeText : '');
   }
 
   function pollPercentText(part, total) {
@@ -6496,10 +6531,6 @@
     container.innerHTML = '';
     var headingRow = document.createElement('div');
     headingRow.className = 'polling-history-header';
-    var heading = document.createElement('h3');
-    heading.className = 'polling-history-title';
-    heading.textContent = 'Polling history';
-    headingRow.appendChild(heading);
     var polls = sortedPollsNewestFirst();
     if (polls.length > 0 && !pendingClearPolls) {
       var clearBtn = document.createElement('button');
@@ -6858,6 +6889,14 @@
       ? 'Saved to polling history.'
       : 'This poll could not be saved to polling history in this browser.';
     body.appendChild(savedNote);
+    if (lastPoll.savedToHistory) {
+      var viewHistory = document.createElement('button');
+      viewHistory.type = 'button';
+      viewHistory.className = 'btn btn-secondary polling-view-history-btn';
+      viewHistory.textContent = 'View polling history';
+      viewHistory.addEventListener('click', function () { showPollingHistoryPage(); });
+      body.appendChild(viewHistory);
+    }
 
     if (lastPoll.kind === 'office') {
       var election = findById(state.elections, lastPoll.id);
@@ -11955,6 +11994,48 @@
 
   /* ---------- MNN Polling listeners ---------- */
 
+  /* The polling description lives in a tooltip beside the
+     heading instead of a paragraph. It opens on hover and
+     keyboard focus, a tap or click pins it open or closed,
+     and Escape or tapping elsewhere dismisses it. */
+  if ($('pollingInfoBtn') && $('pollingInfoTooltip')) {
+    var pollingInfoBtn = $('pollingInfoBtn');
+    var pollingInfoTooltip = $('pollingInfoTooltip');
+    var pollingInfoPinned = false;
+    var setPollingInfoOpen = function (open) {
+      pollingInfoTooltip.hidden = !open;
+      pollingInfoBtn.setAttribute('aria-expanded', String(open));
+    };
+    pollingInfoBtn.addEventListener('mouseenter', function () {
+      setPollingInfoOpen(true);
+    });
+    pollingInfoBtn.addEventListener('mouseleave', function () {
+      if (!pollingInfoPinned) setPollingInfoOpen(false);
+    });
+    pollingInfoBtn.addEventListener('focus', function () {
+      setPollingInfoOpen(true);
+    });
+    pollingInfoBtn.addEventListener('blur', function () {
+      if (!pollingInfoPinned) setPollingInfoOpen(false);
+    });
+    pollingInfoBtn.addEventListener('click', function () {
+      pollingInfoPinned = !pollingInfoPinned;
+      setPollingInfoOpen(pollingInfoPinned);
+    });
+    pollingInfoBtn.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') {
+        pollingInfoPinned = false;
+        setPollingInfoOpen(false);
+      }
+    });
+    document.addEventListener('click', function (ev) {
+      if (pollingInfoPinned && ev.target !== pollingInfoBtn &&
+          !pollingInfoBtn.contains(ev.target)) {
+        pollingInfoPinned = false;
+        setPollingInfoOpen(false);
+      }
+    });
+  }
   if ($('pollingShare')) {
     $('pollingShare').addEventListener('input', function () {
       var value = Number($('pollingShare').value);
@@ -11966,6 +12047,14 @@
   }
   if ($('conductPollBtn')) {
     $('conductPollBtn').addEventListener('click', function () { conductPoll(); });
+  }
+  if ($('pollingHistoryEntry')) {
+    $('pollingHistoryEntry').addEventListener('click', function () {
+      showPollingHistoryPage();
+    });
+  }
+  if ($('pollingHistoryBack')) {
+    $('pollingHistoryBack').addEventListener('click', function () { showMainPage(); });
   }
 
   /* ---------- Referendum listeners ---------- */

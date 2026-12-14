@@ -852,9 +852,61 @@ body {
 .ref-breakdown-votes { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
 
 /* ---------- MNN Polling ---------- */
-.polling-intro { margin: 0 0 12px; color: var(--muted); }
-.polling-item { cursor: default; }
-.polling-select-btn { min-height: 44px; white-space: nowrap; }
+/* The description is a tooltip beside the heading, not a
+   paragraph. It is positioned against the full-width header
+   row so it always stays inside the section at phone width,
+   and it overlays the list below instead of shifting layout. */
+.polling-header { position: relative; justify-content: flex-start; }
+.polling-title-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.polling-info-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.polling-info-btn .icon { width: 22px; height: 22px; }
+.polling-info-btn[aria-expanded="true"] { color: var(--green-ink); }
+@media (hover: hover) and (pointer: fine) {
+  .polling-info-btn:hover { color: var(--green-ink); }
+}
+.polling-info-btn:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.polling-tooltip {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  width: min(340px, 100%);
+  padding: 12px 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--solid-ring), 0 8px 24px rgba(0, 0, 0, 0.18);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  overflow-wrap: break-word;
+}
+.polling-tooltip[hidden] { display: none; }
+.polling-item { cursor: default; color: var(--ink); }
+.polling-select-btn {
+  min-height: 44px;
+  white-space: nowrap;
+  background: var(--card);
+  border-color: var(--line-input);
+  color: var(--ink);
+}
 .polling-select-btn[aria-pressed="true"] {
   background: var(--green-ink);
   border-color: var(--green-ink);
@@ -870,15 +922,91 @@ body {
 }
 .polling-controls[hidden] { display: none; }
 .polling-slider-field { margin: 0; }
+.polling-slider-field label { color: var(--ink); }
+/* Custom track and thumb from theme tokens: the native
+   accent-colour slider was nearly invisible on dark cards.
+   The filled share of the track is set from the slider value
+   as --poll-fill, so the chosen share reads at a glance. */
 .polling-slider-field input[type="range"] {
+  --poll-fill: 33.333%;
   width: 100%;
   min-height: 44px;
   margin: 4px 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
   accent-color: var(--green-ink);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
 }
-.polling-share-value { margin: 0 0 4px; font-weight: 700; }
+.polling-slider-field input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg,
+    var(--green-ink) var(--poll-fill),
+    color-mix(in srgb, var(--muted) 55%, var(--card)) var(--poll-fill));
+}
+.polling-slider-field input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 3px solid var(--green-ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.polling-slider-field input[type="range"]::-moz-range-track {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--muted) 55%, var(--card));
+}
+.polling-slider-field input[type="range"]::-moz-range-progress {
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--green-ink);
+}
+.polling-slider-field input[type="range"]::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 3px solid var(--green-ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+.polling-slider-field input[type="range"]:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+/* Sample-size text sits under the slider, left aligned with
+   the label. It has its own class: sharing the share-row
+   value class right-aligned it away from the slider. */
+.polling-share-summary { margin: 0 0 4px; color: var(--ink); font-weight: 700; text-align: left; }
 .polling-actions { margin-top: 12px; }
 .polling-actions .btn { min-height: 44px; }
+/* Accessible primary from theme tokens, as for the selected
+   Poll this button: the shared bright green with black text
+   clashed with the dark theme. Green-ink with white text is
+   6.5:1 in light mode; in dark mode the lighter green-ink
+   takes dark text instead. */
+.polling-actions .btn-primary {
+  background: var(--green-ink);
+  border-color: var(--green-ink);
+  color: #fff;
+}
+:root[data-theme="dark"] .polling-actions .btn-primary { color: #10240f; }
+@media (hover: hover) and (pointer: fine) {
+  .polling-actions .btn-primary:hover {
+    background: color-mix(in srgb, var(--green-ink) 85%, var(--ink));
+  }
+  .polling-select-btn:hover, .polling-again-btn:hover, .polling-history-view-btn:hover, .polling-view-history-btn:hover,
+  .polling-history-clear-btn:hover, .polling-delete-btn:hover {
+    background: var(--focus-tint);
+  }
+}
 .polling-result { margin-top: 12px; }
 .polling-result[hidden] { display: none; }
 .polling-result-body {
@@ -908,7 +1036,7 @@ body {
   height: 14px;
   border-radius: 7px;
   overflow: hidden;
-  background: var(--cream-dark);
+  background: color-mix(in srgb, var(--ink) 16%, var(--card));
 }
 .polling-bar-fill { height: 100%; border-radius: 7px; background: var(--green-ink); }
 .polling-seats { display: grid; gap: 0; min-width: 0; }
@@ -923,7 +1051,7 @@ body {
 .polling-seat-name { font-weight: 700; overflow-wrap: anywhere; }
 .polling-seat-detail { color: var(--muted); overflow-wrap: anywhere; }
 .polling-projection { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
-.polling-again-btn { justify-self: start; min-height: 44px; }
+.polling-again-btn { justify-self: start; min-height: 44px; background: var(--card); border-color: var(--line-input); color: var(--ink); }
 @media (max-width: 560px) {
   .polling-share-head { flex-direction: column; gap: 0; }
   .polling-share-value { text-align: left; }
@@ -3535,8 +3663,25 @@ textarea,
   .gov-history-plaque { grid-template-columns: minmax(0, auto) minmax(0, 1fr); }
 }
 
-/* Saved MNN polling history and sentiment over time. */
+/* Saved MNN polling history and sentiment over time. The main
+   page carries one entry item; the full history is its own
+   page, like an election result or referendum. */
+.polling-history-entry-list { margin-top: 12px; }
+.polling-history-entry { cursor: pointer; color: var(--ink); }
+.polling-history-view-btn, .polling-view-history-btn {
+  min-height: 44px;
+  white-space: nowrap;
+  background: var(--card);
+  border-color: var(--line-input);
+  color: var(--ink);
+}
+.polling-view-history-btn { justify-self: start; }
+@media (max-width: 560px) {
+  .polling-view-history-btn { justify-self: stretch; }
+}
 .polling-history { margin-top: 20px; display: grid; gap: 12px; min-width: 0; }
+#pollingHistoryPage .polling-history { margin-top: 0; }
+#pollingHistoryPage .polling-history-header { justify-content: flex-end; }
 .polling-history-header {
   display: flex;
   justify-content: space-between;
@@ -3547,8 +3692,8 @@ textarea,
 }
 .polling-history-title { margin: 0; }
 .polling-history-subtitle { margin: 8px 0 0; }
-.polling-history-clear-btn, .polling-delete-btn { min-height: 44px; white-space: nowrap; }
-.polling-history-empty { margin: 0; }
+.polling-history-clear-btn, .polling-delete-btn { min-height: 44px; white-space: nowrap; background: var(--card); border-color: var(--line-input); color: var(--ink); }
+.polling-history-empty { margin: 0; color: var(--muted); }
 .polling-saved-note { margin: 0; font-weight: 700; }
 .polling-lean, .polling-sentiment { display: grid; gap: 10px; min-width: 0; }
 .polling-lean .field-hint { margin: 0; }
