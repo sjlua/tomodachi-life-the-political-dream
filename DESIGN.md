@@ -24,6 +24,7 @@ Purpose: the design rules Sean corrected into this site, so a fresh agent does n
 
 - **Spacing uses only the tokens in `styles.css`:** `--s0: 4px`, `--s1: 8px`, `--s-mid: 12px`, `--s2: 16px`, `--s3: 24px`, `--s4: 32px`. No one-off spacing values. History/officials/main cards use 16px padding.
 - **Mobile: content sits closer to the screen edge, text stays inset.** Below 1200px page side padding drops 16px to 8px (text ends up ~28px from the edge). Below phone/tablet width top padding is 0 and page padding is 16px top / 32px bottom. <!-- 12 Dec 2026: "closer to the edge of the screen. Apply this to every single screen" + Apple HIG -->
+- **The Edit party card groups fields by meaning:** Identity (name, colour, logo, slogan), Leadership (leader, leader likeability), Platform (key policy, ideology), People (members, member ranking) and Relationships (swing), each a labelled section with an icon. Layout follows the card width with container queries, not just the viewport: one column on narrow cards, Leadership and Platform side by side from 640px card width, and People and swing splitting into two columns from 980px, so it holds up across phone, tablet split view and wide desktop aspect ratios. Long names wrap instead of cutting off. <!-- 16 Dec 2026, Edit party grouping -->
 - **44px touch targets** (menu toggle, inputs 44px on mobile, input height 48px desktop). **Rows stack on mobile; the page never scrolls sideways** (`img`/`svg` max-width 100%, long words break, header eyebrow wraps).
 
 ## Interaction / dialogs
