@@ -50,6 +50,53 @@
   var IDEOLOGY_MIN = -2;
   var IDEOLOGY_MAX = 2;
 
+  /* Leader likeability: a five-point scale stored as an integer
+     from -2 (Very disliked) to 2 (Very liked), with 0 as Neutral.
+     It belongs to the party leader and shapes how electable the
+     whole party looks to every islander, not only its members.
+     Each step is worth half a point for any candidate of the
+     party, and another half point when the candidate is the
+     leader themself, so a Very liked leader adds 1 point to a
+     party candidate and 2 points to their own score, while a
+     Very disliked leader takes the same away. That is noticeable
+     next to ideology (up to 5), family affinity (4 to 1), swing
+     (one point per step) and the government bonuses, without
+     overriding absolute party loyalty. */
+  var LIKEABILITY_LABELS = [
+    'Very disliked',
+    'Disliked',
+    'Neutral',
+    'Liked',
+    'Very liked'
+  ];
+  var LIKEABILITY_MIN = -2;
+  var LIKEABILITY_MAX = 2;
+  var LIKEABILITY_PARTY_WEIGHT = 0.5;
+  var LIKEABILITY_OWN_WEIGHT = 0.5;
+
+  function normaliseLikeability(value) {
+    if (typeof value !== 'number' || !isFinite(value)) return null;
+    return Math.max(LIKEABILITY_MIN, Math.min(LIKEABILITY_MAX, Math.round(value)));
+  }
+
+  function likeabilityLabel(value) {
+    var clean = normaliseLikeability(value);
+    return clean === null ? '' : LIKEABILITY_LABELS[clean - LIKEABILITY_MIN];
+  }
+
+  /* Points a leader's likeability adds to a candidate's score
+     for any voter. candidateIsLeader adds the leader's own
+     component on top of the party electability component. An
+     unreadable value, such as an independent with no party
+     leader, scores nothing. */
+  function likeabilityBonus(value, candidateIsLeader) {
+    var clean = normaliseLikeability(value);
+    if (clean === null) return 0;
+    var bonus = clean * LIKEABILITY_PARTY_WEIGHT;
+    if (candidateIsLeader) bonus += clean * LIKEABILITY_OWN_WEIGHT;
+    return bonus;
+  }
+
   /* The typical outlook of each personality type, as the centre the
      generated ideology usually sits near. Types spread out within
      each family, so family alone does not fix an outlook: a Thinker
@@ -340,7 +387,11 @@
      same outlook and 1.25 points less for each step apart, so
      opposite ends score 0. Personality family affinity is worth
      4 points for the voter's own family down to 1 for the most
-     distant. Personal appeal adds up to 1.5, a seeded liking for
+     distant. The party leader's likeability adds half a point
+     per step for every voter, and another half point per step
+     when the candidate is the leader, so a liked leader helps
+     the whole party and helps themself most. Personal appeal
+     adds up to 1.5, a seeded liking for
      this pairing up to 1, and a fresh random jitter up to 1.5, so
      generated ballots still vary. Ideology outweighs family, but
      family and appeal together can still carry a candidate whose
@@ -350,7 +401,10 @@
      orderBallotForVoter).
      options.candidateIdeology overrides the candidate's personal
      ideology, for a party candidate judged on the party outlook.
-     options.randomFn replaces Math.random for the jitter. When
+     options.leaderLikeability is the candidate's party leader
+     rating, with options.candidateIsLeader for the leader's own
+     extra component. options.randomFn replaces Math.random for
+     the jitter. When
      either outlook cannot be read, ideology scores a neutral 2.5,
      the middle of its range. */
   function scoreCandidateForVoter(cand, voter, options) {
@@ -364,7 +418,9 @@
     var ideologyScore = closeness === null ? 2.5 : closeness * 1.25;
     var rand = typeof options.randomFn === 'function' ? options.randomFn : Math.random;
     var jitter = seededRandom(voter.name + '|' + cand.name) + rand() * 1.5;
-    return ideologyScore + familyScore + personalAppeal(cand) + jitter;
+    return ideologyScore + familyScore +
+      likeabilityBonus(options.leaderLikeability, !!options.candidateIsLeader) +
+      personalAppeal(cand) + jitter;
   }
 
   /* Order one voter's ballot. Party loyalty is absolute: when the
@@ -564,8 +620,9 @@
   var GOVERNMENT_MAX_SEATS = 7;
 
   /* Extra points in a government seat, on top of the usual
-     candidate score (ideology up to 5, family affinity, appeal
-     and jitter). Standing in the seat for your own family helps most,
+     candidate score (ideology up to 5, family affinity, leader
+     likeability, appeal and jitter). Standing in the seat for
+     your own family helps most,
      holding the seat already helps just as much, and leading
      your party helps a little. Party swing adds its usual
      -2 to +2 on top, and party loyalty still puts a member's
@@ -1055,7 +1112,8 @@
      seat. Party swing is added by the caller through
      options.swing, as in a single-office election.
      candidate carries the snapshot fields (candidateId,
-     candidateName, family, ideology, leaderId); voter is the
+     candidateName, family, ideology, leaderId, leaderLikeability);
+     voter is the
      islander record. options.incumbentId names the current
      holder of the seat, if any. */
   function scoreGovernmentCandidateForVoter(candidate, voter, seat, options) {
@@ -1068,6 +1126,9 @@
     };
     var score = scoreCandidateForVoter(person, voter, {
       candidateIdeology: candidate.ideology,
+      leaderLikeability: candidate.partyId ? candidate.leaderLikeability : null,
+      candidateIsLeader: !!candidate.partyId && !!candidate.leaderId &&
+        candidate.leaderId === person.id,
       randomFn: options.randomFn
     });
     var seatFamilies = governmentSeatFamilies(seat);
@@ -2084,6 +2145,14 @@
     generateIdeologySeeded: generateIdeologySeeded,
     candidateIdeology: candidateIdeology,
     defaultPartyIdeology: defaultPartyIdeology,
+    LIKEABILITY_LABELS: LIKEABILITY_LABELS,
+    LIKEABILITY_MIN: LIKEABILITY_MIN,
+    LIKEABILITY_MAX: LIKEABILITY_MAX,
+    LIKEABILITY_PARTY_WEIGHT: LIKEABILITY_PARTY_WEIGHT,
+    LIKEABILITY_OWN_WEIGHT: LIKEABILITY_OWN_WEIGHT,
+    normaliseLikeability: normaliseLikeability,
+    likeabilityLabel: likeabilityLabel,
+    likeabilityBonus: likeabilityBonus,
     rankedMemberIds: rankedMemberIds,
     seededRandom: seededRandom,
     findById: findById,

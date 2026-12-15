@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=130">
+  <link rel="stylesheet" href="app.css?v=131">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -406,7 +406,7 @@
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
             </button>
           </div>
-          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. Each poll is saved to polling history below, so sentiment can be followed over time. Before polling, refresh the candidates in the election if party rankings, membership, names, ideology or swing have changed in Manage parties. For a government election, use Fill seats from party rankings. That rebuilds the nominations and removes independents, so add them again if needed. For a single-office election, re-pick the parties. Swing edits sync on their own when a party is saved.</span>
+          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. Each poll is saved to polling history below, so sentiment can be followed over time. Before polling, refresh the candidates in the election if party rankings, membership, names, ideology, swing or leader likeability have changed in Manage parties. For a government election, use Fill seats from party rankings. That rebuilds the nominations and removes independents, so add them again if needed. For a single-office election, re-pick the parties. Swing and leader likeability edits sync on their own when a party is saved.</span>
         </div>
         <ul id="pollingList" class="election-list"></ul>
         <div id="pollingControls" class="polling-controls" hidden>
@@ -535,6 +535,11 @@
           <select id="partyIdeology"></select>
           <p class="field-hint">Where the party sits, from Progressive to Traditional. Voters favour parties close to their own outlook.</p>
         </div>
+        <div class="field party-likeability-field">
+          <label for="partyLeaderLikeability">Leader likeability</label>
+          <select id="partyLeaderLikeability" aria-describedby="partyLikeabilityHint"></select>
+          <p class="field-hint" id="partyLikeabilityHint">How liked the leader is, from Very disliked to Very liked. A liked leader makes the whole party more electable with every islander, and helps the leader most.</p>
+        </div>
         <fieldset class="field party-members-field">
           <legend>Members</legend>
           <details id="partyMemberSelection" class="party-member-selection">
@@ -636,7 +641,7 @@
           <button type="button" class="info-tooltip-btn" id="govFillInfoBtn" aria-label="About filling seats from party rankings" aria-expanded="false" aria-describedby="govFillInfoTooltip">
             <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
           </button>
-          <span class="info-tooltip gov-fill-tooltip" id="govFillInfoTooltip" role="tooltip" hidden>Fill seats re-runs nominations from each party's current member ranking in Manage parties. The leader is rank 1 and stands whenever the party contests a seat. Members are matched to seats their personality family can vote for where possible. A party with fewer members than seats contests its best-matching seats, island-wide seats take the highest-ranked remaining members, and nobody stands in two seats. Refilling replaces hand-made candidate changes and removes independents already added. It refreshes each party's name, colour, logo, leader, membership and ranking, ideology and swing from Manage parties. Swing edits also sync into uncounted seats straight away when a party is saved. Counted elections stay locked and unchanged.</span>
+          <span class="info-tooltip gov-fill-tooltip" id="govFillInfoTooltip" role="tooltip" hidden>Fill seats re-runs nominations from each party's current member ranking in Manage parties. The leader is rank 1 and stands whenever the party contests a seat. Members are matched to seats their personality family can vote for where possible. A party with fewer members than seats contests its best-matching seats, island-wide seats take the highest-ranked remaining members, and nobody stands in two seats. Refilling replaces hand-made candidate changes and removes independents already added. It refreshes each party's name, colour, logo, leader, membership and ranking, ideology, swing and leader likeability from Manage parties. Swing and leader likeability edits also sync into uncounted seats straight away when a party is saved. Counted elections stay locked and unchanged.</span>
         </div>
         <div id="govAutoNominateConfirm" class="delete-confirm" hidden>
           <p>Replace the candidates in every seat with the party rankings? Independents and hand-made changes will be lost.</p>
@@ -846,7 +851,7 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="core.js?v=11"></script>
-<script src="app.js?v=108"></script>
+<script src="core.js?v=12"></script>
+<script src="app.js?v=109"></script>
 </body>
 </html>

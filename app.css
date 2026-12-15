@@ -3166,10 +3166,41 @@ textarea,
 :root[data-theme="dark"] .ideology-badge[data-ideology="0"] { background: #3a3f44; }
 :root[data-theme="dark"] .ideology-badge[data-ideology="1"] { background: #4a3a14; }
 :root[data-theme="dark"] .ideology-badge[data-ideology="2"] { background: #52281c; }
-/* Ideology selects keep a 44px touch target at every width. */
+/* The leader likeability badge sits beside the ideology badge
+   in the party list, on the same tinted-pill pattern: red tints
+   for disliked, grey for Neutral, green tints for liked. The
+   label text carries the meaning in both themes. */
+.likeability-badge {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 4px;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: #e8e8e8;
+  color: #1b2419;
+  font-size: 0.85rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.likeability-badge[data-likeability="-2"] { background: #f6d3d3; }
+.likeability-badge[data-likeability="-1"] { background: #f7e3d2; }
+.likeability-badge[data-likeability="0"] { background: #e8e8e8; }
+.likeability-badge[data-likeability="1"] { background: #dcefd2; }
+.likeability-badge[data-likeability="2"] { background: #c4e8c0; }
+:root[data-theme="dark"] .likeability-badge { background: #3a3f44; color: #f1f3f5; }
+:root[data-theme="dark"] .likeability-badge[data-likeability="-2"] { background: #52201f; }
+:root[data-theme="dark"] .likeability-badge[data-likeability="-1"] { background: #4a3014; }
+:root[data-theme="dark"] .likeability-badge[data-likeability="0"] { background: #3a3f44; }
+:root[data-theme="dark"] .likeability-badge[data-likeability="1"] { background: #2c4423; }
+:root[data-theme="dark"] .likeability-badge[data-likeability="2"] { background: #1e5225; }
+/* Ideology and likeability selects keep a 44px touch target at
+   every width. */
 .party-ideology-field select,
+.party-likeability-field select,
 #residentAddIdeology,
-.party-ideology {
+.party-ideology,
+.party-likeability {
   width: 100%;
   min-height: 44px;
 }

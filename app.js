@@ -49,6 +49,9 @@
   var generateIdeologySeeded = TLPLCore.generateIdeologySeeded;
   var candidateIdeology = TLPLCore.candidateIdeology;
   var defaultPartyIdeology = TLPLCore.defaultPartyIdeology;
+  var LIKEABILITY_LABELS = TLPLCore.LIKEABILITY_LABELS;
+  var normaliseLikeability = TLPLCore.normaliseLikeability;
+  var likeabilityLabel = TLPLCore.likeabilityLabel;
   var rankedMemberIds = TLPLCore.rankedMemberIds;
   var scoreCandidateForVoter = TLPLCore.scoreCandidateForVoter;
   var orderBallotForVoter = TLPLCore.orderBallotForVoter;
@@ -411,6 +414,36 @@
       select.appendChild(opt);
     });
     if (placeholder && normaliseIdeology(value) === null) select.value = '';
+  }
+
+  /* A leader likeability badge for the party list: the rating
+     label on a tinted pill, prefixed so it reads as the leader's
+     rating rather than a party outlook. */
+  function likeabilityBadge(value) {
+    var badge = document.createElement('span');
+    badge.className = 'likeability-badge';
+    var clean = normaliseLikeability(value);
+    if (clean === null) clean = 0;
+    badge.setAttribute('data-likeability', String(clean));
+    badge.textContent = 'Leader: ' + likeabilityLabel(clean);
+    return badge;
+  }
+
+  /* Fill a select with the five leader likeability options, Very
+     disliked to Very liked. Neutral is the default for a new
+     party and for parties from older saves. */
+  function fillLikeabilityOptions(select, value) {
+    select.innerHTML = '';
+    var clean = normaliseLikeability(value);
+    if (clean === null) clean = 0;
+    LIKEABILITY_LABELS.forEach(function (label, index) {
+      var opt = document.createElement('option');
+      opt.value = String(index - 2);
+      opt.textContent = label;
+      if (clean === index - 2) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.value = String(clean);
   }
 
   function parseTomodachiShareMiiUrl(value) {
@@ -926,7 +959,7 @@
      chosen yet. Slots are added and removed on the election page,
      so the field can grow or shrink without a fixed maximum. */
   function blankCandidateSlot(index) {
-    return { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null };
+    return { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0 };
   }
 
   function createElection(candidateCount, name) {
@@ -1000,14 +1033,14 @@
     /* Member lists are rankings: the leader first, then the other
        members in order. Priya is in no party. */
     var demoParties = [
-      { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', slogan: 'Let us build it properly.', policy: 'Free community hall upgrades for everyone', memberIds: ['demo-maya', 'demo-jess', 'demo-sam'], colour: '#0f766e', ideology: -1 },
-      { id: 'demo-p2', name: 'The Fun Party', leaderId: 'demo-leo', slogan: 'More fun, less fuss.', policy: 'Free pizza for everyone on Fridays', memberIds: ['demo-leo', 'demo-max', 'demo-alex'], colour: '#ff6b5e', ideology: 0 },
-      { id: 'demo-p3', name: 'The Kind Island Party', leaderId: 'demo-ruby', slogan: 'Look after each other.', policy: 'Free warm fuzzies for every neighbour', memberIds: ['demo-ruby', 'demo-eli'], colour: '#fbbf24', ideology: -2 },
-      { id: 'demo-p4', name: 'The Quiet Ideas Party', leaderId: 'demo-finn', slogan: 'Think first, then act.', policy: 'A new library corner in every home', memberIds: ['demo-finn', 'demo-zoe', 'demo-tom'], colour: '#7c5cbf', ideology: 1 }
+      { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', slogan: 'Let us build it properly.', policy: 'Free community hall upgrades for everyone', memberIds: ['demo-maya', 'demo-jess', 'demo-sam'], colour: '#0f766e', ideology: -1, leaderLikeability: 1 },
+      { id: 'demo-p2', name: 'The Fun Party', leaderId: 'demo-leo', slogan: 'More fun, less fuss.', policy: 'Free pizza for everyone on Fridays', memberIds: ['demo-leo', 'demo-max', 'demo-alex'], colour: '#ff6b5e', ideology: 0, leaderLikeability: 2 },
+      { id: 'demo-p3', name: 'The Kind Island Party', leaderId: 'demo-ruby', slogan: 'Look after each other.', policy: 'Free warm fuzzies for every neighbour', memberIds: ['demo-ruby', 'demo-eli'], colour: '#fbbf24', ideology: -2, leaderLikeability: 2 },
+      { id: 'demo-p4', name: 'The Quiet Ideas Party', leaderId: 'demo-finn', slogan: 'Think first, then act.', policy: 'A new library corner in every home', memberIds: ['demo-finn', 'demo-zoe', 'demo-tom'], colour: '#7c5cbf', ideology: 1, leaderLikeability: 0 }
     ];
     var election = createElection(4, 'Demo Election');
     election.parties = demoParties.map(function (p) {
-      return { partyId: p.id, name: p.name, leaderId: p.leaderId, slogan: p.slogan, policy: p.policy, memberIds: p.memberIds.slice(), colour: p.colour, logoId: defaultPartyLogoId(p.id), ideology: p.ideology };
+      return { partyId: p.id, name: p.name, leaderId: p.leaderId, slogan: p.slogan, policy: p.policy, memberIds: p.memberIds.slice(), colour: p.colour, logoId: defaultPartyLogoId(p.id), ideology: p.ideology, leaderLikeability: normaliseLikeability(p.leaderLikeability) || 0 };
     });
     state = {
       islandName: 'Demo Island',
@@ -1280,6 +1313,11 @@
             ? entry.logoId
             : (linked ? linked.logoId : defaultPartyLogoId(partyKey)),
           ideology: ideology,
+          leaderLikeability: isIndependent ? null
+            : (normaliseLikeability(entry.leaderLikeability) !== null
+              ? normaliseLikeability(entry.leaderLikeability)
+              : (linked && normaliseLikeability(linked.leaderLikeability) !== null
+                ? normaliseLikeability(linked.leaderLikeability) : 0)),
           leaderId: leaderId,
           memberIds: isIndependent ? [candidateId].filter(function (id) { return !!islanderIds[id]; }) : memberIds,
           swing: swing,
@@ -1579,6 +1617,11 @@
         party.ideology = normaliseIdeology(party.ideology);
       }
       if (!isRecord(party.swing)) party.swing = {};
+      /* Leader likeability defaults to Neutral for a party from
+         an older save, so existing leaders are neither liked nor
+         disliked until the rating is set in Manage parties. */
+      party.leaderLikeability = normaliseLikeability(party.leaderLikeability) === null
+        ? 0 : normaliseLikeability(party.leaderLikeability);
       if (!validColour(party.colour) || !partyColourPasses(party.colour)) {
         if (validColour(party.colour)) normaliseWarnings.push((party.name || 'A party') + ' had a colour without enough contrast for its text, so it was replaced.');
         party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
@@ -1634,7 +1677,7 @@
       }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0 });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -1644,7 +1687,7 @@
       election.parties.forEach(function (slot, index) {
         if (!isRecord(slot)) {
           normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
-          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null };
+          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0 };
           slot = election.parties[index];
         }
         if (typeof slot.partyId !== 'string' || !partyIds[slot.partyId] || usedPartyIds[slot.partyId]) slot.partyId = '';
@@ -1684,6 +1727,17 @@
           slot.ideology = linkedIdeologyParty ? normaliseIdeology(linkedIdeologyParty.ideology) : null;
         } else {
           slot.ideology = normaliseIdeology(slot.ideology);
+        }
+        /* The slot keeps its own copy of the leader likeability,
+           like the ideology. An older slot linked to a party
+           takes that party's rating; a draft defaults to Neutral. */
+        if (normaliseLikeability(slot.leaderLikeability) === null) {
+          var linkedLikeabilityParty = slot.partyId ? partyById(slot.partyId) : null;
+          slot.leaderLikeability = linkedLikeabilityParty &&
+            normaliseLikeability(linkedLikeabilityParty.leaderLikeability) !== null
+            ? normaliseLikeability(linkedLikeabilityParty.leaderLikeability) : 0;
+        } else {
+          slot.leaderLikeability = normaliseLikeability(slot.leaderLikeability);
         }
         if (!isRecord(slot.swing)) slot.swing = {};
         var slotSwing = {};
@@ -3232,8 +3286,10 @@
      party's candidate goes first, whatever the scores say. The rest
      are scored mainly on ideology closeness (the party ideology for
      a party candidate, the personal ideology for an independent),
-     then personality family, personal appeal and party swing, with
-     seeded and random jitters to vary generated ballots. */
+     then personality family, the party leader's likeability for
+     every voter (the candidate is the leader, so their own
+     component applies too), personal appeal and party swing,
+     with seeded and random jitters to vary generated ballots. */
   /* voters defaults to every islander. MNN polling passes its
      sampled voters instead, so a poll uses the same model without
      touching the election's stored votes. */
@@ -3268,7 +3324,11 @@
           if (election.parties[j].leaderId === cand.id) { slot = election.parties[j]; break; }
         }
         scoreByCandidate[cand.id] =
-          scoreCandidateForVoter(cand, voter, { candidateIdeology: candidateIdeology(cand, slot) }) +
+          scoreCandidateForVoter(cand, voter, {
+            candidateIdeology: candidateIdeology(cand, slot),
+            leaderLikeability: slot ? slot.leaderLikeability : null,
+            candidateIsLeader: !!slot && slot.leaderId === cand.id
+          }) +
           swingBonus(ownSlot, cand, election);
       });
       function scoreWithSwing(cand) { return scoreByCandidate[cand.id]; }
@@ -3379,8 +3439,10 @@
     window.scrollTo(0, 0);
   }
 
-  /* Copy a party's swing into every uncounted election slot that
-     uses it, regenerating auto-mode votes when the swing changed. */
+  /* Copy a party's swing and leader likeability into every
+     uncounted election slot that uses it, regenerating auto-mode
+     votes when either changed. Counted elections keep the
+     snapshot they were counted with. */
   function syncPartySwingToElections(party) {
     state.elections.forEach(function (election) {
       if (isGovernmentElection(election)) {
@@ -3391,6 +3453,11 @@
             if (candidate.partyId !== party.id) return;
             if (JSON.stringify(candidate.swing || {}) !== JSON.stringify(party.swing || {})) {
               candidate.swing = Object.assign({}, party.swing || {});
+              govChanged = true;
+            }
+            if (normaliseLikeability(candidate.leaderLikeability) !==
+                normaliseLikeability(party.leaderLikeability)) {
+              candidate.leaderLikeability = normaliseLikeability(party.leaderLikeability) || 0;
               govChanged = true;
             }
           });
@@ -3407,6 +3474,11 @@
         if (slot.partyId !== party.id) return;
         if (JSON.stringify(slot.swing || {}) !== JSON.stringify(party.swing || {})) {
           slot.swing = Object.assign({}, party.swing || {});
+          changed = true;
+        }
+        if (normaliseLikeability(slot.leaderLikeability) !==
+            normaliseLikeability(party.leaderLikeability)) {
+          slot.leaderLikeability = normaliseLikeability(party.leaderLikeability) || 0;
           changed = true;
         }
       });
@@ -3433,6 +3505,12 @@
             candidate.swing = Object.assign({}, swing);
             govChanged = true;
           }
+          if (normaliseLikeability(candidate.leaderLikeability) !==
+              normaliseLikeability(savedParty.leaderLikeability)) {
+            candidate.leaderLikeability =
+              normaliseLikeability(savedParty.leaderLikeability) || 0;
+            govChanged = true;
+          }
         });
       });
       if (!govChanged) return;
@@ -3451,6 +3529,11 @@
       var swing = savedParty.swing || {};
       if (JSON.stringify(slot.swing || {}) !== JSON.stringify(swing)) {
         slot.swing = Object.assign({}, swing);
+        changed = true;
+      }
+      if (normaliseLikeability(slot.leaderLikeability) !==
+          normaliseLikeability(savedParty.leaderLikeability)) {
+        slot.leaderLikeability = normaliseLikeability(savedParty.leaderLikeability) || 0;
         changed = true;
       }
     });
@@ -8597,6 +8680,7 @@
       text.appendChild(sub);
       appendPartySloganPolicy(text, party);
       text.appendChild(ideologyBadge(party.ideology));
+      if (leader) text.appendChild(likeabilityBadge(party.leaderLikeability));
       if (!leader) {
         var noLeaderBadge = document.createElement('span');
         noLeaderBadge.className = 'party-flag-badge';
@@ -8907,6 +8991,8 @@
     /* Ideology must be chosen for a new party. An existing party
        shows the ideology already saved for it. */
     fillIdeologyOptions($('partyIdeology'), party ? party.ideology : null, 'Choose an ideology');
+    /* Leader likeability defaults to Neutral for a new party. */
+    fillLikeabilityOptions($('partyLeaderLikeability'), party ? party.leaderLikeability : 0);
     partyFormRanking = party ? (party.memberIds || []).slice() : [];
     var members = $('partyMembers');
     members.innerHTML = '';
@@ -9130,6 +9216,8 @@
     var colour = $('partyColour').value || DEFAULT_PARTY_COLOURS[0];
     var logoId = editingPartyLogoId;
     var ideology = normaliseIdeology(parseInt($('partyIdeology').value, 10));
+    var leaderLikeability = normaliseLikeability(parseInt($('partyLeaderLikeability').value, 10));
+    if (leaderLikeability === null) leaderLikeability = 0;
     /* The ranking is the member list, leader first. Reconcile
        first so it matches the checkboxes exactly. */
     reconcilePartyFormRanking();
@@ -9179,8 +9267,9 @@
       savedParty.memberIds = memberIds;
       savedParty.swing = swing;
       savedParty.ideology = ideology;
+      savedParty.leaderLikeability = leaderLikeability;
     } else {
-      savedParty = { id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology };
+      savedParty = { id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability };
       state.parties.push(savedParty);
     }
     syncPartySwingToElections(savedParty);
@@ -9242,6 +9331,8 @@
       colour: partyColour(party),
       logoId: party.logoId,
       ideology: normaliseIdeology(party.ideology),
+      leaderLikeability: normaliseLikeability(party.leaderLikeability) === null
+        ? 0 : normaliseLikeability(party.leaderLikeability),
       leaderId: party.leaderId || '',
       memberIds: rankedMemberIds(party.memberIds, party.leaderId),
       swing: Object.assign({}, party.swing || {}),
@@ -9262,6 +9353,7 @@
       ],
       logoId: defaultPartyLogoId('independent:' + person.id),
       ideology: normaliseIdeology(person.ideology),
+      leaderLikeability: null,
       leaderId: person.id,
       memberIds: [person.id],
       swing: {},
@@ -10935,6 +11027,7 @@
           party.logoId = defaultPartyLogoId(election.id + '-' + i);
           party.swing = {};
           party.ideology = null;
+          party.leaderLikeability = 0;
           party.isDraft = true;
           expandedPartySlots[i] = true;
           refreshVotesAfterLeaderChange();
@@ -10962,6 +11055,8 @@
         party.memberIds = (savedParty.memberIds || []).slice();
         party.swing = Object.assign({}, savedParty.swing || {});
         party.ideology = normaliseIdeology(savedParty.ideology);
+        party.leaderLikeability = normaliseLikeability(savedParty.leaderLikeability) === null
+          ? 0 : normaliseLikeability(savedParty.leaderLikeability);
         refreshVotesAfterLeaderChange();
         save();
         renderParties();
@@ -11141,6 +11236,31 @@
       ideologyField.appendChild(ideologyHint);
       details.appendChild(ideologyField);
 
+      var likeabilityField = document.createElement('div');
+      likeabilityField.className = 'field party-likeability-field';
+      var likeabilityLabelEl = document.createElement('label');
+      likeabilityLabelEl.textContent = 'Leader likeability';
+      var likeabilitySelect = document.createElement('select');
+      likeabilitySelect.className = 'party-likeability';
+      likeabilitySelect.setAttribute('aria-label', 'Leader likeability for party ' + (i + 1));
+      likeabilitySelect.setAttribute('aria-describedby', 'partySlotLikeabilityHint' + i);
+      fillLikeabilityOptions(likeabilitySelect, party.leaderLikeability);
+      likeabilitySelect.addEventListener('change', function () {
+        party.leaderLikeability = normaliseLikeability(parseInt(likeabilitySelect.value, 10)) || 0;
+        /* Likeability shapes the generated votes for every voter,
+           so rebuild them the same way a leader change does. */
+        refreshVotesAfterLeaderChange();
+        save();
+      });
+      var likeabilityHint = document.createElement('p');
+      likeabilityHint.className = 'field-hint';
+      likeabilityHint.id = 'partySlotLikeabilityHint' + i;
+      likeabilityHint.textContent = 'A liked leader makes the whole party more electable with every islander, and helps the leader most.';
+      likeabilityField.appendChild(likeabilityLabelEl);
+      likeabilityField.appendChild(likeabilitySelect);
+      likeabilityField.appendChild(likeabilityHint);
+      details.appendChild(likeabilityField);
+
       var saveActions = document.createElement('div');
       saveActions.className = 'party-save-actions';
       var saveButton = document.createElement('button');
@@ -11186,7 +11306,8 @@
             logoId: party.logoId,
             memberIds: memberIds,
             swing: {},
-            ideology: normaliseIdeology(party.ideology)
+            ideology: normaliseIdeology(party.ideology),
+            leaderLikeability: normaliseLikeability(party.leaderLikeability) || 0
           };
           state.parties.push(savedParty);
         } else {
@@ -11198,6 +11319,7 @@
           savedParty.logoId = party.logoId;
           savedParty.memberIds = memberIds;
           savedParty.ideology = normaliseIdeology(party.ideology);
+          savedParty.leaderLikeability = normaliseLikeability(party.leaderLikeability) || 0;
         }
         party.partyId = savedParty.id;
         party.isDraft = false;
@@ -11328,7 +11450,7 @@
       return;
     }
     if (election.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated for each seat from the islanders who vote for it, mainly from ideology, plus a bonus for an islander of the seat family, party leader and sitting member bonuses, party swing and a little randomness. Party members put their own party candidate first in the seat where their party stands.';
+      hint.textContent = 'Votes are generated for each seat from the islanders who vote for it, mainly from ideology, plus leader likeability for every voter, a bonus for an islander of the seat family, party leader and sitting member bonuses, party swing and a little randomness. Party members put their own party candidate first in the seat where their party stands.';
       var formal = 0;
       var ballots = 0;
       election.seats.forEach(function (seat) {
@@ -11378,7 +11500,7 @@
       return;
     }
     if (election.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated mainly from ideology, so islanders favour parties close to their own outlook, plus personality and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.';
+      hint.textContent = 'Votes are generated mainly from ideology, so islanders favour parties close to their own outlook, plus personality, leader likeability for every voter and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.';
       var autoBallots = Object.keys(election.votes).map(function (voterId) { return election.votes[voterId]; });
       var formal = autoBallots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
       var informal = autoBallots.length - formal;
