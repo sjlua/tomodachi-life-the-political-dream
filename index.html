@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=131">
+  <link rel="stylesheet" href="app.css?v=132">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -500,69 +500,94 @@
       <button type="button" id="addPartyBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a party</button>
       <form id="partyForm" class="party-form" hidden>
         <h3 id="partyFormTitle">New party</h3>
-        <div class="field party-name-field">
+        <section class="party-form-section party-form-section-identity" aria-labelledby="partySectionIdentityTitle">
+          <h4 class="party-form-section-title" id="partySectionIdentityTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Identity</h4>
+          <div class="party-form-section-fields">
+          <div class="field party-name-field">
           <label for="partyName">Party name</label>
           <input type="text" id="partyName" maxlength="60" autocomplete="off">
-        </div>
-        <div class="field party-colour-field">
+          </div>
+          <div class="field party-colour-field">
           <label for="partyColour">Colour</label>
           <div class="colour-field">
-            <input type="color" id="partyColour" class="colour-swatch" value="#0f766e" aria-label="Party colour">
-            <span class="colour-value" id="partyColourValue">#0f766e</span>
+          <input type="color" id="partyColour" class="colour-swatch" value="#0f766e" aria-label="Party colour">
+          <span class="colour-value" id="partyColourValue">#0f766e</span>
           </div>
-        </div>
-        <div class="field party-logo-field">
+          </div>
+          <div class="field party-logo-field">
           <label for="partyLogoPreview">Party logo</label>
           <button type="button" id="partyLogoPreview" class="party-logo-preview" aria-label="Choose party logo" aria-haspopup="dialog" aria-controls="partyLogoDialog"></button>
           <p class="field-hint">Choose a layout and symbol; the party colour is used automatically.</p>
-        </div>
-        <div class="field party-leader-field">
-          <label for="partyLeader">Leader</label>
-          <select id="partyLeader"></select>
-        </div>
-        <div class="field party-slogan-field">
+          </div>
+          <div class="field party-slogan-field">
           <label for="partySlogan">Slogan</label>
           <input type="text" id="partySlogan" maxlength="48" placeholder="e.g. Look after each other." autocomplete="off" aria-describedby="partySloganHint">
           <p class="field-hint" id="partySloganHint">A short phrase people remember. Up to 48 characters.</p>
-        </div>
-        <div class="field party-policy-field">
-          <label for="partyPolicy">Key policy</label>
-          <input type="text" id="partyPolicy" maxlength="140" placeholder="e.g. Build a new library and open it every day." autocomplete="off" aria-describedby="partyPolicyHint">
-          <p class="field-hint" id="partyPolicyHint">One specific promise the party will deliver. Up to 140 characters.</p>
-        </div>
-        <div class="field party-ideology-field">
-          <label for="partyIdeology">Ideology</label>
-          <select id="partyIdeology"></select>
-          <p class="field-hint">Where the party sits, from Progressive to Traditional. Voters favour parties close to their own outlook.</p>
-        </div>
-        <div class="field party-likeability-field">
+          </div>
+          </div>
+        </section>
+        <section class="party-form-section party-form-section-leadership" aria-labelledby="partySectionLeadershipTitle">
+          <h4 class="party-form-section-title" id="partySectionLeadershipTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-crown"/></svg> Leadership</h4>
+          <div class="party-form-section-fields">
+          <div class="field party-leader-field">
+          <label for="partyLeader">Leader</label>
+          <select id="partyLeader"></select>
+          </div>
+          <div class="field party-likeability-field">
           <label for="partyLeaderLikeability">Leader likeability</label>
           <select id="partyLeaderLikeability" aria-describedby="partyLikeabilityHint"></select>
           <p class="field-hint" id="partyLikeabilityHint">How liked the leader is, from Very disliked to Very liked. A liked leader makes the whole party more electable with every islander, and helps the leader most.</p>
-        </div>
-        <fieldset class="field party-members-field">
+          </div>
+          </div>
+        </section>
+        <section class="party-form-section party-form-section-platform" aria-labelledby="partySectionPlatformTitle">
+          <h4 class="party-form-section-title" id="partySectionPlatformTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-book"/></svg> Platform</h4>
+          <div class="party-form-section-fields">
+          <div class="field party-policy-field">
+          <label for="partyPolicy">Key policy</label>
+          <input type="text" id="partyPolicy" maxlength="140" placeholder="e.g. Build a new library and open it every day." autocomplete="off" aria-describedby="partyPolicyHint">
+          <p class="field-hint" id="partyPolicyHint">One specific promise the party will deliver. Up to 140 characters.</p>
+          </div>
+          <div class="field party-ideology-field">
+          <label for="partyIdeology">Ideology</label>
+          <select id="partyIdeology"></select>
+          <p class="field-hint">Where the party sits, from Progressive to Traditional. Voters favour parties close to their own outlook.</p>
+          </div>
+          </div>
+        </section>
+        <section class="party-form-section party-form-section-people" aria-labelledby="partySectionPeopleTitle">
+          <h4 class="party-form-section-title" id="partySectionPeopleTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> People</h4>
+          <div class="party-form-section-fields">
+          <fieldset class="field party-members-field">
           <legend>Members</legend>
           <details id="partyMemberSelection" class="party-member-selection">
-            <summary id="partyMemberSummary">
-              <span>Choose residents</span>
-              <svg class="icon icon-down party-member-selection-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-            </summary>
-            <div class="party-member-selection-content">
-              <p class="field-hint">The leader is always a member. Members always put their own party first when it runs in an election.</p>
-              <div id="partyMembers" class="member-checklist"></div>
-            </div>
+          <summary id="partyMemberSummary">
+          <span>Choose residents</span>
+          <svg class="icon icon-down party-member-selection-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
+          </summary>
+          <div class="party-member-selection-content">
+          <p class="field-hint">The leader is always a member. Members always put their own party first when it runs in an election.</p>
+          <div id="partyMembers" class="member-checklist"></div>
+          </div>
           </details>
-        </fieldset>
-        <fieldset class="field party-ranking-field">
+          </fieldset>
+          <fieldset class="field party-ranking-field">
           <legend>Member ranking</legend>
           <p class="field-hint">The leader is rank 1. Use the arrows to order the other members.</p>
           <div id="partyRanking" class="party-ranking"></div>
-        </fieldset>
-        <fieldset class="field party-swing-field">
+          </fieldset>
+          </div>
+        </section>
+        <section class="party-form-section party-form-section-relationships" aria-labelledby="partySectionRelationshipsTitle">
+          <h4 class="party-form-section-title" id="partySectionRelationshipsTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-globe"/></svg> Relationships</h4>
+          <div class="party-form-section-fields">
+          <fieldset class="field party-swing-field">
           <legend>Swing</legend>
           <p class="field-hint">How this party leans towards the other parties in further preferences. This nudges generated votes, it does not guarantee them.</p>
           <div id="partySwing" class="swing-list"></div>
-        </fieldset>
+          </fieldset>
+          </div>
+        </section>
         <p class="field-error" id="partyFormError" hidden></p>
         <div class="form-actions">
           <button type="button" class="btn btn-secondary" id="partyFormCancel">Cancel</button>

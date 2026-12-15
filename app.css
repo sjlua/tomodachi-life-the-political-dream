@@ -2205,25 +2205,88 @@ body {
   cursor: pointer;
 }
 .party-remove .icon { width: 20px; height: 20px; }
+/* Edit party card: fields are grouped by what they describe, and
+   the layout follows the card width itself (container queries), so
+   it holds up in a narrow phone column, a tablet split view and a
+   wide desktop shell alike. One column when the card is narrow;
+   Leadership and Platform sit side by side once there is room, and
+   People splits members from ranking only on wide cards. */
 .party-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 16px;
+  container-type: inline-size;
+  container-name: party-form;
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-radius: 16px;
   padding: 16px;
   margin-top: 12px;
 }
-.party-form > * { margin-block: 0; }
-.party-form > h3,
-.party-form > .field-error,
-.party-form > .form-actions,
-.party-form > .danger-zone { grid-column: 1 / -1; }
-.party-form > .field { min-width: 0; }
-.party-form > fieldset.field { min-width: 0; padding: 0; border: 0; }
-.party-form > fieldset.field legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.party-form > * { margin-block: 0; min-width: 0; }
+.party-form-section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+}
+.party-form-section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 1rem;
+}
+.party-form-section-title .icon { flex: 0 0 auto; color: var(--green-ink); }
+.party-form-section-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.party-form-section-fields > .field { min-width: 0; margin: 0; }
+.party-form-section-fields > fieldset.field { min-width: 0; padding: 0; border: 0; }
+.party-form-section-fields > fieldset.field legend { margin-bottom: 8px; padding: 0; font-weight: 700; }
+.party-form .field input,
+.party-form .field select { max-width: 100%; }
+.party-form .member-check-name {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.party-form .member-check-personality,
+.party-form .member-check-party {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+@container party-form (min-width: 640px) {
+  .party-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .party-form > h3,
+  .party-form-section-identity,
+  .party-form-section-people,
+  .party-form-section-relationships,
+  .party-form > .field-error,
+  .party-form > .form-actions,
+  .party-form > .danger-zone { grid-column: 1 / -1; }
+  .party-form-section-identity .party-form-section-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .party-form-section-identity .party-name-field,
+  .party-form-section-identity .party-slogan-field { grid-column: 1 / -1; }
+}
+@container party-form (min-width: 980px) {
+  .party-form-section-people .party-form-section-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .party-form-section-relationships .swing-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+  }
+}
 .party-logo-field {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
@@ -2267,7 +2330,8 @@ body {
 #partyList .party-form { margin-top: 0; margin-bottom: 12px; }
 .party-form h3 { margin: 0; font-size: 1.15rem; }
 @media (max-width: 760px) {
-  .party-form { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .party-form { gap: 12px; }
+  .party-form-section { padding: 12px; }
 }
 .member-checklist {
   display: flex;
@@ -3207,7 +3271,7 @@ textarea,
 #residentIdeologyField[hidden] { display: none; }
 /* The member ranking takes the full width of the party form, so
    each row fits on a phone without scrolling sideways. */
-.party-form > .party-ranking-field { grid-column: 1 / -1; }
+.party-form .party-ranking-field { min-width: 0; }
 .party-ranking { display: flex; flex-direction: column; }
 .party-ranking-empty { margin: 0; }
 .party-ranking-row {
