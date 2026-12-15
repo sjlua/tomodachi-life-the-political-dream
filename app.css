@@ -2144,6 +2144,10 @@ body {
 .party-item-text { grid-area: text; min-width: 0; }
 .party-item-name { font-weight: 700; }
 .party-item-sub { color: var(--muted); font-size: 0.9rem; }
+.party-tagline { margin-top: 2px; font-style: italic; overflow-wrap: anywhere; }
+.party-key-policy { margin-top: 2px; color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+.party-key-policy-label { font-weight: 700; color: var(--ink); }
+.party-card-summary { margin-top: 8px; min-width: 0; }
 .party-item-actions { grid-area: actions; justify-self: end; display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .party-order-actions { display: flex; align-items: center; gap: 4px; }
 .party-move-btn {

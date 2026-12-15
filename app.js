@@ -114,6 +114,27 @@
   function isGovernmentElection(election) {
     return !!election && election.kind === 'government';
   }
+  /* Slogan as a quoted tagline, key policy labelled as the
+     commitment, so the two never read as the same thing. */
+  function appendPartySloganPolicy(container, party) {
+    if (!party) return;
+    if (party.slogan) {
+      var tagline = document.createElement('div');
+      tagline.className = 'party-tagline';
+      tagline.textContent = '"' + party.slogan + '"';
+      container.appendChild(tagline);
+    }
+    if (party.policy) {
+      var policyLine = document.createElement('div');
+      policyLine.className = 'party-key-policy';
+      var policyLabel = document.createElement('span');
+      policyLabel.className = 'party-key-policy-label';
+      policyLabel.textContent = 'Key policy: ';
+      policyLine.appendChild(policyLabel);
+      policyLine.appendChild(document.createTextNode(party.policy));
+      container.appendChild(policyLine);
+    }
+  }
   /* A seat's stored kind and family mirror its selected
      families: one family, all four for island-wide, or a
      combination in between. The families list is the truth. */
@@ -151,6 +172,12 @@
 
   var DEFAULT_CANDIDATE_COUNT = 4;
   var MIN_CANDIDATE_COUNT = 2;
+  /* A slogan is the short tagline people remember; a key policy
+     is the specific commitment, so it gets the longer limit.
+     Existing saved text over a limit is grandfathered: it loads
+     and saves unchanged, and maxlength only limits new typing. */
+  var SLOGAN_MAX_LENGTH = 48;
+  var POLICY_MAX_LENGTH = 140;
   /* Above this many candidates, a plain note warns that ranking
      everyone by hand will take a while. It never blocks anything. */
   var LARGE_FIELD_THRESHOLD = 8;
@@ -4765,9 +4792,9 @@
     if (winSlot) {
       var winPartyName = winSlot.name || 'winning party';
       var partyDetails = [];
-      if (winSlot.slogan) partyDetails.push('the slogan "' + winSlot.slogan + '"');
-      if (winSlot.policy) partyDetails.push('the key policy "' + winSlot.policy + '"');
-      if (partyDetails.length) lede += ' The ' + winPartyName + ' campaigned on ' + partyDetails.join(' and ') + '.';
+      if (winSlot.slogan) partyDetails.push('under the slogan "' + winSlot.slogan + '"');
+      if (winSlot.policy) partyDetails.push('with the key policy commitment "' + winSlot.policy + '"');
+      if (partyDetails.length) lede += ' The ' + winPartyName + ' campaigned ' + partyDetails.join(', ') + '.';
     }
     standfirst.textContent = lede;
     story.appendChild(standfirst);
@@ -8309,6 +8336,7 @@
       sub.textContent = (leader ? displayName(leader) : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
       text.appendChild(name);
       text.appendChild(sub);
+      appendPartySloganPolicy(text, party);
       text.appendChild(ideologyBadge(party.ideology));
       if (!leader) {
         var noLeaderBadge = document.createElement('span');
@@ -10527,6 +10555,12 @@
       });
       cardHeader.appendChild(removeSlotBtn);
       card.appendChild(cardHeader);
+      if (party.slogan || party.policy) {
+        var slotSummary = document.createElement('div');
+        slotSummary.className = 'party-card-summary';
+        appendPartySloganPolicy(slotSummary, party);
+        card.appendChild(slotSummary);
+      }
       var body = document.createElement('div');
       body.className = 'party-card-body';
       body.hidden = !isOpen;
@@ -10735,12 +10769,18 @@
       sloganLabel.textContent = 'Slogan';
       var sloganInput = document.createElement('input');
       sloganInput.type = 'text';
-      sloganInput.maxLength = 80;
-      sloganInput.placeholder = 'e.g. Buildings for everyone.';
+      sloganInput.maxLength = SLOGAN_MAX_LENGTH;
+      sloganInput.placeholder = 'e.g. Look after each other.';
       sloganInput.value = party.slogan || '';
-      sloganInput.addEventListener('change', function () { party.slogan = sloganInput.value.trim(); save(); });
+      sloganInput.setAttribute('aria-describedby', 'partySlotSloganHint' + i);
+      sloganInput.addEventListener('change', function () { party.slogan = sloganInput.value.trim(); save(); renderParties(); });
+      var sloganHint = document.createElement('p');
+      sloganHint.className = 'field-hint';
+      sloganHint.id = 'partySlotSloganHint' + i;
+      sloganHint.textContent = 'A short phrase people remember. Up to 48 characters.';
       sloganField.appendChild(sloganLabel);
       sloganField.appendChild(sloganInput);
+      sloganField.appendChild(sloganHint);
       details.appendChild(sloganField);
 
       var policyField = document.createElement('div');
@@ -10749,12 +10789,18 @@
       policyLabel.textContent = 'Key policy';
       var policyInput = document.createElement('input');
       policyInput.type = 'text';
-      policyInput.maxLength = 80;
-      policyInput.placeholder = 'e.g. Build a new library.';
+      policyInput.maxLength = POLICY_MAX_LENGTH;
+      policyInput.placeholder = 'e.g. Build a new library and open it every day.';
       policyInput.value = party.policy || '';
-      policyInput.addEventListener('change', function () { party.policy = policyInput.value.trim(); save(); });
+      policyInput.setAttribute('aria-describedby', 'partySlotPolicyHint' + i);
+      policyInput.addEventListener('change', function () { party.policy = policyInput.value.trim(); save(); renderParties(); });
+      var policyHint = document.createElement('p');
+      policyHint.className = 'field-hint';
+      policyHint.id = 'partySlotPolicyHint' + i;
+      policyHint.textContent = 'One specific promise the party will deliver. Up to 140 characters.';
       policyField.appendChild(policyLabel);
       policyField.appendChild(policyInput);
+      policyField.appendChild(policyHint);
       details.appendChild(policyField);
 
       var ideologyField = document.createElement('div');

@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=128">
+  <link rel="stylesheet" href="app.css?v=129">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -522,11 +522,13 @@
         </div>
         <div class="field party-slogan-field">
           <label for="partySlogan">Slogan</label>
-          <input type="text" id="partySlogan" maxlength="80" autocomplete="off">
+          <input type="text" id="partySlogan" maxlength="48" placeholder="e.g. Look after each other." autocomplete="off" aria-describedby="partySloganHint">
+          <p class="field-hint" id="partySloganHint">A short phrase people remember. Up to 48 characters.</p>
         </div>
         <div class="field party-policy-field">
           <label for="partyPolicy">Key policy</label>
-          <input type="text" id="partyPolicy" maxlength="80" autocomplete="off">
+          <input type="text" id="partyPolicy" maxlength="140" placeholder="e.g. Build a new library and open it every day." autocomplete="off" aria-describedby="partyPolicyHint">
+          <p class="field-hint" id="partyPolicyHint">One specific promise the party will deliver. Up to 140 characters.</p>
         </div>
         <div class="field party-ideology-field">
           <label for="partyIdeology">Ideology</label>
@@ -843,6 +845,6 @@
     </div>
   </dialog>
 <script src="core.js?v=11"></script>
-<script src="app.js?v=106"></script>
+<script src="app.js?v=107"></script>
 </body>
 </html>
