@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=129">
+  <link rel="stylesheet" href="app.css?v=130">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -406,7 +406,7 @@
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
             </button>
           </div>
-          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. Each poll is saved to polling history below, so sentiment can be followed over time.</span>
+          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. Each poll is saved to polling history below, so sentiment can be followed over time. Before polling, refresh the candidates in the election if party rankings, membership, names, ideology or swing have changed in Manage parties. For a government election, use Fill seats from party rankings. That rebuilds the nominations and removes independents, so add them again if needed. For a single-office election, re-pick the parties. Swing edits sync on their own when a party is saved.</span>
         </div>
         <ul id="pollingList" class="election-list"></ul>
         <div id="pollingControls" class="polling-controls" hidden>
@@ -689,8 +689,10 @@
           <p class="count-status" id="countStatus">Revealing the count</p>
           <div class="count-live-round" id="countLiveRound" aria-live="polite"></div>
           <div class="count-progress" id="countProgress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="count-progress-fill" id="countProgressFill"></div></div>
-          <p class="count-timer" id="countTimer"></p>
-          <button type="button" class="btn btn-secondary" id="skipCountBtn">Skip to the result</button>
+          <div class="count-meta-row">
+            <p class="count-timer" id="countTimer"></p>
+            <button type="button" class="btn btn-secondary" id="skipCountBtn">Skip to the result</button>
+          </div>
         </div>
         <div id="countResult" class="count-result" hidden></div>
       </div>
@@ -845,6 +847,6 @@
     </div>
   </dialog>
 <script src="core.js?v=11"></script>
-<script src="app.js?v=107"></script>
+<script src="app.js?v=108"></script>
 </body>
 </html>

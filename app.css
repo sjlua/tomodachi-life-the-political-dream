@@ -3998,3 +3998,92 @@ textarea,
   .polling-chart-label { font-size: 14px; }
   .polling-chart-endlabel { font-size: 15px; }
 }
+
+/* ---------- Government results and count reveal polish ----------
+   Visual summary first: majority line on the parliament bar,
+   initialled seat dots, tally cards, share bars per seat, and
+   selectable formation rows. Theme tokens throughout, text wraps
+   instead of cutting off, and nothing overflows at 390px. */
+.gov-results-card .mnn-reporter { margin: 0 0 12px; }
+.gov-parliament { gap: 10px; }
+.gov-parliament-bar { position: relative; height: 34px; }
+.gov-majority-marker {
+  position: absolute; top: -2px; bottom: -2px; width: 3px;
+  margin-left: -1px; background: var(--ink); border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--card);
+}
+.gov-majority-marker-label {
+  margin: 0; color: var(--muted); font-size: 0.85rem; font-weight: 700;
+}
+.gov-parliament-dots { gap: 10px; }
+.gov-seat-dot {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; font-weight: 800; font-size: 1rem;
+  line-height: 1;
+}
+.gov-tally-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+.gov-tally-row {
+  padding: 10px 12px; border: 1px solid var(--line-soft);
+  border-radius: 12px; background: var(--cream-dark); min-height: 44px;
+}
+.gov-tally-count { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.gov-formation { background: var(--cream-dark); }
+.gov-formation-party, .gov-formation-leader-option {
+  padding: 8px 12px; margin-bottom: 8px;
+  border: 1px solid var(--line-soft); border-radius: 12px;
+  background: var(--card);
+}
+.gov-formation-party:has(input:checked),
+.gov-formation-leader-option:has(input:checked) {
+  border-color: var(--focus); background: var(--focus-tint); font-weight: 700;
+}
+.gov-formation-party:has(input:focus-visible),
+.gov-formation-leader-option:has(input:focus-visible) {
+  outline: 3px solid var(--focus-ring); outline-offset: 2px;
+}
+.gov-formation-total {
+  padding: 10px 12px; border-radius: 12px; background: var(--card);
+  border: 1px solid var(--line-soft); overflow-wrap: break-word;
+}
+.gov-seat-fp-row { flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; }
+.gov-seat-fp-row.is-winner { background: var(--focus-tint); }
+.gov-seat-fp-votes { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.gov-seat-fp-track {
+  display: block; flex: 1 1 100%; height: 8px; overflow: hidden;
+  border-radius: var(--radius-pill); background: var(--cream-dark);
+}
+.gov-seat-fp-fill { display: block; height: 100%; border-radius: inherit; }
+.gov-seat-count-details summary { gap: 8px; overflow-wrap: break-word; }
+.gov-seat-winner .results-winner-tag { margin-left: auto; }
+
+/* Count reveal: one calm card, ranked bars, timer and skip in a
+   single row that wraps on narrow screens. */
+#countArea:not([hidden]) {
+  gap: 12px; padding: 16px; border: 1px solid var(--line-soft);
+  border-radius: 16px; background: var(--cream-dark);
+}
+.count-status {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.3rem; line-height: 1.2; overflow-wrap: break-word;
+}
+#countArea .count-live-bars { background: var(--card); padding: 14px; }
+.count-live-label { display: grid; gap: 1px; }
+.count-live-party { color: var(--muted); font-size: 0.82rem; font-weight: 600; overflow-wrap: anywhere; }
+.count-live-track { height: 14px; background: var(--cream-dark); }
+.count-progress { height: 12px; background: var(--card); border: 1px solid var(--line-soft); }
+.count-meta-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; min-width: 0;
+}
+.count-meta-row .count-timer { background: var(--card); }
+.count-meta-row #skipCountBtn { min-height: 44px; margin: 0; }
+@media (max-width: 560px) {
+  .gov-seat-dot { width: 36px; height: 36px; }
+  .gov-parliament-bar { height: 30px; }
+  #countArea:not([hidden]) { padding: 12px; }
+  .count-status { font-size: 1.15rem; }
+  .count-meta-row #skipCountBtn { flex: 1 1 auto; }
+  .gov-seat-winner .results-winner-tag { margin-left: 0; }
+}
