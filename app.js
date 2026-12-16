@@ -4994,19 +4994,23 @@
     });
   }
 
-  function wrapShareText(value, maxChars, maxLines) {
+  /* Share text always wraps in full. Key information such as
+     slogans, policies, names and portfolios is never cut off
+     with an ellipsis; layouts grow to fit the wrapped lines,
+     and a single very long word is broken across lines. */
+  function wrapShareText(value, maxChars) {
+    var limit = Math.max(4, maxChars || 40);
     var words = String(value || '').trim().split(/\s+/).filter(Boolean);
     var lines = [];
     var line = '';
     words.forEach(function (word) {
-      if (word.length > maxChars) {
-        if (line) lines.push(line);
-        line = '';
-        lines.push(word.slice(0, maxChars - 1) + '…');
-        return;
+      while (word.length > limit) {
+        if (line) { lines.push(line); line = ''; }
+        lines.push(word.slice(0, limit));
+        word = word.slice(limit);
       }
       var next = line ? line + ' ' + word : word;
-      if (next.length > maxChars && line) {
+      if (next.length > limit && line) {
         lines.push(line);
         line = word;
       } else {
@@ -5015,20 +5019,22 @@
     });
     if (line) lines.push(line);
     if (!lines.length) lines.push('');
-    if (lines.length > maxLines) {
-      lines = lines.slice(0, maxLines);
-      var last = lines[maxLines - 1];
-      lines[maxLines - 1] = last.slice(0, Math.max(0, maxChars - 1)).replace(/\s+$/, '') + '…';
-    }
     return lines;
   }
 
-  function shareSvgText(value, x, y, fontSize, fill, weight, maxChars, maxLines, anchor) {
-    var lines = wrapShareText(value, maxChars, maxLines);
+  function shareLineHeight(fontSize) {
+    return Math.round(fontSize * 1.18);
+  }
+
+  function shareSvgTextLines(lines, x, y, fontSize, fill, weight, anchor) {
     var tspans = lines.map(function (line, index) {
-      return '<tspan x="' + x + '" dy="' + (index ? Math.round(fontSize * 1.15) : 0) + '">' + escapeShareText(line) + '</tspan>';
+      return '<tspan x="' + x + '" dy="' + (index ? shareLineHeight(fontSize) : 0) + '">' + escapeShareText(line) + '</tspan>';
     }).join('');
     return '<text x="' + x + '" y="' + y + '" fill="' + fill + '" font-family="Arial, Helvetica, sans-serif" font-size="' + fontSize + '" font-weight="' + weight + '" text-anchor="' + (anchor || 'start') + '">' + tspans + '</text>';
+  }
+
+  function shareSvgText(value, x, y, fontSize, fill, weight, maxChars, maxLines, anchor) {
+    return shareSvgTextLines(wrapShareText(value, maxChars), x, y, fontSize, fill, weight, anchor);
   }
 
   function shareSvgAsset(svg, x, y, width, height) {
@@ -5146,18 +5152,42 @@
       if (party.slogan) lines.push(partyName + ': "' + party.slogan + '"');
       if (party.policy) lines.push('Key policy: ' + party.policy);
     });
-    return lines.slice(0, 4);
+    return lines;
   }
 
-  function cabinetShareHeight(election) {
-    var count = election && election.formation
-      ? (election.formation.cabinet || []).length : 0;
-    var rows = Math.ceil(count / 2);
-    return 720 + cabinetShareInfoLines(election).length * 28 + rows * 92;
+  function cabinetShareEntries(election) {
+    var formation = election.formation || null;
+    if (!formation) return [];
+    var record = governmentRecordFor(election);
+    return (formation.cabinet || []).map(function (entry) {
+      var current = null;
+      if (record) {
+        record.cabinet.forEach(function (cabinetEntry) {
+          if (cabinetEntry.portfolioId === entry.id) current = cabinetEntry;
+        });
+      }
+      var holder = current ? current.holder : null;
+      var displayHolder = holder || (record && record.endReason && current ? current.lastHolder : null);
+      var ministerName = displayHolder ? displayHolder.holderName : 'Vacant';
+      var partyName = displayHolder
+        ? partyDisplayName(displayHolder.party, displayHolder.holderName)
+        : '';
+      return {
+        title: entry.title,
+        ministerLine: ministerName + (partyName ? ' · ' + partyName : ''),
+        colour: shareSafeColour(displayHolder ? partyColour(displayHolder.party) : entry.colour),
+        titleLines: wrapShareText(entry.title, 50),
+        ministerLines: wrapShareText(
+          ministerName + (partyName ? ' · ' + partyName : ''), 44)
+      };
+    });
   }
 
-  function createCabinetShareSvg(election) {
-    var height = cabinetShareHeight(election);
+  /* Cabinet share layout is measured from the wrapped text, so
+     the image is exactly as tall as its content: full slogan
+     and policy lines, every portfolio, then the footer, with
+     no blank bottom half. */
+  function cabinetShareModel(election) {
     var formation = election.formation || null;
     var record = formation ? governmentRecordFor(election) : null;
     var presidentName = formation
@@ -5176,7 +5206,6 @@
         isIndependent: !slot.partyId
       } : null;
     }
-    var presidentColour = shareSafeColour(presidentParty ? partyColour(presidentParty) : '');
     var presidentPartyName = presidentParty
       ? partyDisplayName(presidentParty, presidentName)
       : independentDisplayName(presidentName);
@@ -5184,10 +5213,80 @@
     var headline = formation
       ? joinNames(governingNames) + (governingNames.length > 1 ? ' form government' : ' forms government')
       : presidentName + ' elected ' + (election.winnerTitle || 'President');
+    var headlineLines = wrapShareText(headline, 42);
+    var presidentLines = wrapShareText(
+      (election.winnerTitle || 'President') + ': ' + presidentName +
+      ' (' + presidentPartyName + ')', 80);
+    var infoBlocks = cabinetShareInfoLines(election).map(function (line) {
+      return wrapShareText(line, 96);
+    });
+    var result = election.countResult;
+    var resultText = result && result.formal
+      ? result.formal + ' formal votes in ' + election.name
+      : election.convertedFromSeats
+        ? 'Converted from the seat results of ' + election.name +
+          '. The seat winners became the cabinet, with portfolios named ' +
+          'from their seats, so the government carried on without a new vote.'
+        : '';
+    var resultLines = resultText ? wrapShareText(resultText, 96) : [];
+    var y = 282;
+    var headlineY = y;
+    y += headlineLines.length * shareLineHeight(36) + 18;
+    var presidentY = y;
+    y += presidentLines.length * shareLineHeight(20) + 12;
+    var infoYs = infoBlocks.map(function (lines) {
+      var blockY = y;
+      y += lines.length * shareLineHeight(17) + 8;
+      return blockY;
+    });
+    var resultY = resultLines.length ? y : 0;
+    if (resultLines.length) y += resultLines.length * shareLineHeight(17) + 8;
+    var ministryTitleY = y + 28;
+    var entries = cabinetShareEntries(election);
+    var rowHeights = [];
+    for (var i = 0; i < entries.length; i += 2) {
+      var pair = entries.slice(i, i + 2);
+      rowHeights.push(Math.max.apply(null, pair.map(function (entry) {
+        return 30 + entry.titleLines.length * shareLineHeight(17) +
+          entry.ministerLines.length * shareLineHeight(20);
+      })));
+    }
+    var ministryTop = ministryTitleY + 24;
+    var ministryBottom = formation
+      ? ministryTop + rowHeights.reduce(function (sum, h) { return sum + h; }, 0)
+      : ministryTitleY + 64;
+    var footerY = ministryBottom + 52;
+    return {
+      formation: formation, record: record,
+      presidentName: presidentName, presidentParty: presidentParty,
+      headlineLines: headlineLines, headlineY: headlineY,
+      presidentLines: presidentLines, presidentY: presidentY,
+      infoBlocks: infoBlocks, infoYs: infoYs,
+      resultLines: resultLines, resultY: resultY,
+      ministryTitleY: ministryTitleY, ministryTop: ministryTop,
+      entries: entries, rowHeights: rowHeights,
+      footerY: footerY, height: footerY + 72
+    };
+  }
+
+  function cabinetShareHeight(election) {
+    return cabinetShareModel(election).height;
+  }
+
+  function createCabinetShareSvg(election) {
+    var model = cabinetShareModel(election);
+    var height = model.height;
+    var formation = model.formation;
+    var presidentParty = model.presidentParty;
+    var presidentColour = shareSafeColour(presidentParty ? partyColour(presidentParty) : '');
     var counted = election.countedAt ? new Date(election.countedAt) : new Date();
     var dateLabel = counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
     var islandLabel = state.islandName || 'Your island';
+    var islandLines = wrapShareText(islandLabel, 22);
     var reporter = reporterForElection(election);
+    var reporterLines = reporter
+      ? wrapShareText('Reported by ' + reporter.name + ', MNN', 52) : [];
+    var footerIslandLines = wrapShareText('Mii News Network · ' + islandLabel, 52);
     var presidentLogo = presidentParty && !presidentParty.isIndependent
       ? shareSvgAsset(createPartyLogo(partyColour(presidentParty), presidentParty.logoId), 88, 215, 72, 72) : '';
     var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
@@ -5196,79 +5295,56 @@
       '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient></defs>',
       '<rect width="1200" height="' + height + '" fill="url(#share-bg)"/>',
       '<rect width="1200" height="102" fill="#1565c0"/>',
-      shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18, 1),
+      shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18),
       '<rect x="260" y="34" width="74" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
       shareSvgText('MNN', 297, 57, 18, '#ffffff', 800, 6, 1, 'middle'),
-      shareSvgText(islandLabel, 1045, 58, 19, '#ffffff', 700, 22, 1, 'end'),
+      shareSvgTextLines(islandLines, 1045,
+        islandLines.length > 1 ? 42 : 58, 19, '#ffffff', 700, 'end'),
       islandFlag,
       '<rect y="102" width="1200" height="44" fill="#c62828"/>',
-      shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28, 1),
+      shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28),
       shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
       '<rect x="52" y="174" width="1096" height="' + (height - 220) + '" rx="24" fill="#ffffff"/>',
       '<rect x="52" y="174" width="10" height="' + (height - 220) + '" rx="5" fill="' + presidentColour + '"/>',
       presidentLogo,
-      shareSvgText(formation ? 'NEW GOVERNMENT' : 'PRESIDENT-ELECT', 180, 236, 15, presidentColour, 800, 24, 1),
-      shareSvgText(headline, 180, 282, 36, '#142033', 800, 30, 2),
-      shareSvgText((election.winnerTitle || 'President') + ': ' + presidentName +
-        ' (' + presidentPartyName + ')', 180, 356, 20, '#536174', 600, 52, 1)
+      shareSvgText(formation ? 'NEW GOVERNMENT' : 'PRESIDENT-ELECT', 180, 236, 15, presidentColour, 800, 24),
+      shareSvgTextLines(model.headlineLines, 180, model.headlineY, 36, '#142033', 800),
+      shareSvgTextLines(model.presidentLines, 180, model.presidentY, 20, '#536174', 600)
     ];
-    var infoLines = cabinetShareInfoLines(election);
-    infoLines.forEach(function (line, lineIndex) {
-      parts.push(shareSvgText(line, 180, 392 + lineIndex * 28,
-        17, '#536174', 600, 72, 1));
+    model.infoBlocks.forEach(function (lines, index) {
+      parts.push(shareSvgTextLines(lines, 180, model.infoYs[index], 17, '#536174', 600));
     });
-    var infoOffset = infoLines.length * 28;
-    var result = election.countResult;
-    if (result && result.formal) {
-      parts.push(shareSvgText(result.formal + ' formal votes in ' + election.name,
-        180, 392 + infoOffset, 17, '#536174', 600, 52, 1));
-    } else if (election.convertedFromSeats) {
-      parts.push(shareSvgText('Converted from the seat results of ' + election.name,
-        180, 392 + infoOffset, 17, '#536174', 600, 52, 1));
+    if (model.resultLines.length) {
+      parts.push(shareSvgTextLines(model.resultLines, 180, model.resultY, 17, '#536174', 600));
     }
-    var ministryTop = 440 + infoOffset;
-    parts.push(shareSvgText('THE NEW MINISTRY', 88, ministryTop, 16, presidentColour, 800, 24, 1));
+    parts.push(shareSvgText('THE NEW MINISTRY', 88, model.ministryTitleY, 16, presidentColour, 800, 24));
     if (!formation) {
-      parts.push(shareSvgText('Cabinet to be announced', 88, ministryTop + 52, 24, '#142033', 700, 40, 1));
+      parts.push(shareSvgText('Cabinet to be announced', 88, model.ministryTitleY + 52, 24, '#142033', 700, 40));
     } else {
-      (formation.cabinet || []).forEach(function (entry, index) {
-        var current = null;
-        if (record) {
-          record.cabinet.forEach(function (cabinetEntry) {
-            if (cabinetEntry.portfolioId === entry.id) current = cabinetEntry;
-          });
-        }
-        var holder = current ? current.holder : null;
-        var displayHolder = holder || (record && record.endReason && current ? current.lastHolder : null);
-        var ministerName = displayHolder ? displayHolder.holderName : 'Vacant';
-        var partyName = displayHolder
-          ? partyDisplayName(displayHolder.party, displayHolder.holderName)
-          : '';
-        var colour = shareSafeColour(displayHolder ? partyColour(displayHolder.party) : entry.colour);
+      var rowY = model.ministryTop;
+      model.entries.forEach(function (entry, index) {
         var column = index % 2;
         var row = Math.floor(index / 2);
         var x = 88 + column * 540;
-        var y = ministryTop + 36 + row * 92;
-        parts.push('<rect x="' + x + '" y="' + y + '" width="8" height="72" rx="4" fill="' + colour + '"/>');
-        parts.push(shareSvgText(entry.title, x + 24, y + 24, 17, colour, 800, 30, 1));
-        parts.push(shareSvgText(ministerName + (partyName ? ' · ' + partyName : ''),
-          x + 24, y + 56, 20, '#142033', 700, 30, 1));
+        var y = model.ministryTop + model.rowHeights.slice(0, row)
+          .reduce(function (sum, h) { return sum + h; }, 0);
+        parts.push('<rect x="' + x + '" y="' + y + '" width="8" height="' +
+          (model.rowHeights[row] - 18) + '" rx="4" fill="' + entry.colour + '"/>');
+        parts.push(shareSvgTextLines(entry.titleLines, x + 24, y + 24, 17, entry.colour, 800));
+        parts.push(shareSvgTextLines(entry.ministerLines, x + 24,
+          y + 24 + entry.titleLines.length * shareLineHeight(17) + 10,
+          20, '#142033', 700));
       });
     }
     if (reporter) {
-      parts.push(shareSvgText('Reported by ' + reporter.name + ', MNN',
-        88, height - 76, 16, '#536174', 600, 48, 1));
+      parts.push(shareSvgTextLines(reporterLines, 88, model.footerY, 16, '#536174', 600));
     }
-    parts.push(shareSvgText('Mii News Network · ' + islandLabel,
-      1140, height - 76, 16, '#536174', 600, 32, 1, 'end'));
+    parts.push(shareSvgTextLines(footerIslandLines, 1140, model.footerY, 16, '#536174', 600, 'end'));
     parts.push('</svg>');
     return parts.join('');
   }
 
-  function createMnnShareSvg(election) {
-    if (election && isCabinetElection(election)) {
-      return createCabinetShareSvg(election);
-    }
+  function mnnShareModel(election) {
     var result = election && election.countResult;
     if (!result || !result.winner) throw new Error('Election results are not available.');
     result = resultWithTcp(result,
@@ -5277,94 +5353,202 @@
     var winner = islanderById(result.winner);
     var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
     var winnerParty = election.parties.filter(function (party) { return party.leaderId === result.winner; })[0] || null;
-    var winnerColour = shareSafeColour(partyColour(winnerParty));
-    var winnerPartyName = slotPartyDisplayName(winnerParty, winnerName);
     var resultRounds = Array.isArray(result.rounds) ? result.rounds : [];
     var firstCounts = resultRounds[0] && resultRounds[0].counts ? resultRounds[0].counts : {};
     var totalVotes = Number(result.formal) || 0;
     var ranked = getCandidateIds(election).map(function (id) {
       var person = islanderById(id);
-      return { id: id, name: person ? person.name : 'Candidate', votes: Number(firstCounts[id]) || 0, party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
+      var name = person ? person.name : 'Candidate';
+      return { id: id, name: name, nameLines: wrapShareText(name, 62),
+        votes: Number(firstCounts[id]) || 0,
+        party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
     }).sort(function (a, b) { return b.votes - a.votes; }).slice(0, 3);
-    var counted = election.countedAt ? new Date(election.countedAt) : new Date();
-    var dateLabel = counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
     var islandLabel = state.islandName || 'Your island';
     var winnerTitle = election.winnerTitle || 'Mayor';
     var reporter = reporterForElection(election);
-    var winnerLogo = winnerParty ? shareSvgAsset(createPartyLogo(partyColour(winnerParty), winnerParty.logoId), 88, 215, 72, 72) : '';
-    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
-    var parts = [
-      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">',
-      '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient><clipPath id="tcp-share-clip"><rect x="835" y="557" width="250" height="14" rx="7"/></clipPath></defs>',
-      '<rect width="1200" height="720" fill="url(#share-bg)"/>',
-      '<rect width="1200" height="102" fill="#1565c0"/>',
-      shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18, 1),
-      '<rect x="260" y="34" width="74" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
-      shareSvgText('MNN', 297, 57, 18, '#ffffff', 800, 6, 1, 'middle'),
-      shareSvgText(islandLabel, 1045, 58, 19, '#ffffff', 700, 22, 1, 'end'),
-      islandFlag,
-      '<rect y="102" width="1200" height="44" fill="#c62828"/>',
-      shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28, 1),
-      shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
-      '<rect x="52" y="174" width="1096" height="500" rx="24" fill="#ffffff"/>',
-      '<rect x="52" y="174" width="10" height="500" rx="5" fill="' + winnerColour + '"/>',
-      winnerLogo,
-      shareSvgText('ELECTION WINNER', 180, 236, 15, winnerColour, 800, 24, 1),
-      shareSvgText(winnerName, 180, 282, 38, '#142033', 800, 27, 2),
-      shareSvgText('Elected ' + (winnerTitle ? 'as ' + winnerTitle : '') + ' of ' + islandLabel, 180, 350, 19, '#536174', 600, 48, 1),
-      shareSvgText(winnerPartyName, 180, 377, 18, winnerColour, 700, 36, 1),
-      reporter ? '<circle cx="98" cy="407" r="15" fill="' + shareSafeColour(partyColour(winnerParty)) + '"/>' : '',
-      reporter ? shareSvgText(reporter.name.trim().charAt(0).toUpperCase(), 98, 413, 16, inkOn(shareSafeColour(partyColour(winnerParty))), 800, 1, 1, 'middle') : '',
-      reporter ? shareSvgText('MNN REPORTER · ' + reporter.name, 122, 413, 14, '#536174', 700, 42, 1) : '',
-      shareSvgText('FIRST-PREFERENCE LEADERS', 88, 436, 14, '#536174', 800, 28, 1),
-      '<rect x="805" y="210" width="310" height="428" rx="20" fill="#f3f6fb"/>',
-      shareSvgText('COUNT SNAPSHOT', 835, 246, 14, '#536174', 800, 24, 1)
-    ];
-    ranked.forEach(function (candidate, index) {
-      var y = 466 + index * 64;
-      var percentage = totalVotes ? candidate.votes / totalVotes * 100 : 0;
-      var colour = shareSafeColour(partyColour(candidate.party));
-      var barWidth = Math.max(0, Math.min(640, 640 * percentage / 100));
-      parts.push(shareSvgText(candidate.name, 88, y, 17, '#142033', 700, 26, 1));
-      parts.push(shareSvgText(candidate.votes + ' · ' + percentage.toFixed(1) + '%', 760, y, 16, '#536174', 700, 18, 1, 'end'));
-      parts.push('<rect x="88" y="' + (y + 10) + '" width="640" height="12" rx="6" fill="#e7edf5"/>');
-      parts.push('<rect x="88" y="' + (y + 10) + '" width="' + barWidth.toFixed(1) + '" height="12" rx="6" fill="' + colour + '"/>');
+    var winnerLines = wrapShareText(winnerName, 28);
+    var electedLines = wrapShareText(
+      'Elected ' + (winnerTitle ? 'as ' + winnerTitle : '') + ' of ' + islandLabel, 56);
+    var partyLines = wrapShareText(slotPartyDisplayName(winnerParty, winnerName), 56);
+    var reporterLines = reporter
+      ? wrapShareText('MNN REPORTER · ' + reporter.name, 58) : [];
+    var y = 282;
+    var winnerY = y;
+    y += winnerLines.length * shareLineHeight(38) + 14;
+    var electedY = y;
+    y += electedLines.length * shareLineHeight(19) + 8;
+    var partyY = y;
+    y += partyLines.length * shareLineHeight(18) + 14;
+    var reporterY = reporter ? y + 6 : 0;
+    if (reporter) y += reporterLines.length * shareLineHeight(14) + 16;
+    var leadersTitleY = Math.max(436, y + 18);
+    var rowY = leadersTitleY + 30;
+    ranked.forEach(function (candidate) {
+      candidate.y = rowY;
+      rowY += candidate.nameLines.length * shareLineHeight(17) + 42;
     });
-    [
-      { y: 282, value: String(totalVotes), label: 'FORMAL VOTES' },
-      { y: 366, value: String(getCandidateIds(election).length), label: 'CANDIDATES' },
-      { y: 450, value: String(resultRounds.length), label: 'COUNT ROUNDS' }
-    ].forEach(function (stat) {
-      parts.push('<rect x="835" y="' + (stat.y - 20) + '" width="250" height="66" rx="14" fill="#ffffff"/>');
-      parts.push(shareSvgText(stat.label, 855, stat.y, 12, '#68778d', 800, 20, 1));
-      parts.push(shareSvgText(stat.value, 855, stat.y + 28, 24, '#142033', 800, 12, 1));
-    });
+    var leftBottom = rowY;
     var finalists = result.tcp && Array.isArray(result.tcp.candidates) ? result.tcp.candidates : [];
+    var tcp = null;
     if (finalists.length === 2) {
       var tcpA = finalists[0] === result.winner ? finalists[0] : finalists[1];
       var tcpB = tcpA === finalists[0] ? finalists[1] : finalists[0];
-      var tcpVotesA = Number(result.tcp.counts[tcpA]) || 0;
-      var tcpVotesB = Number(result.tcp.counts[tcpB]) || 0;
-      var tcpTotal = tcpVotesA + tcpVotesB;
-      var tcpShareA = tcpTotal ? tcpVotesA / tcpTotal * 100 : 50;
-      var tcpPersonA = islanderById(tcpA);
-      var tcpPersonB = islanderById(tcpB);
-      var tcpPartyA = election.parties.filter(function (party) { return party.leaderId === tcpA; })[0];
-      var tcpPartyB = election.parties.filter(function (party) { return party.leaderId === tcpB; })[0];
-      parts.push(shareSvgText('TWO-CANDIDATE PREFERRED', 835, 524, 12, '#68778d', 800, 30, 1));
-      parts.push(shareSvgText(tcpPersonA ? tcpPersonA.name : 'Winner', 835, 548, 12, '#142033', 700, 18, 1));
-      parts.push(shareSvgText(tcpPersonB ? tcpPersonB.name : 'Runner-up', 1085, 548, 12, '#142033', 700, 18, 1, 'end'));
-      parts.push('<rect x="835" y="557" width="250" height="14" rx="7" fill="#e7edf5"/>');
-      parts.push('<g clip-path="url(#tcp-share-clip)">');
-      parts.push('<rect x="835" y="557" width="' + (250 * tcpShareA / 100).toFixed(1) + '" height="14" fill="' + shareSafeColour(partyColour(tcpPartyA)) + '"/>');
-      parts.push('<rect x="' + (835 + 250 * tcpShareA / 100).toFixed(1) + '" y="557" width="' + (250 * (100 - tcpShareA) / 100).toFixed(1) + '" height="14" fill="' + shareSafeColour(partyColour(tcpPartyB)) + '"/>');
-      parts.push('</g>');
-      parts.push(shareSvgText(tcpVotesA + ' votes · ' + tcpShareA.toFixed(1) + '%', 835, 596, 11, '#536174', 700, 22, 1));
-      parts.push(shareSvgText(tcpVotesB + ' votes · ' + (100 - tcpShareA).toFixed(1) + '%', 1085, 596, 11, '#536174', 700, 22, 1, 'end'));
+      var personA = islanderById(tcpA);
+      var personB = islanderById(tcpB);
+      tcp = {
+        a: tcpA, b: tcpB,
+        votesA: Number(result.tcp.counts[tcpA]) || 0,
+        votesB: Number(result.tcp.counts[tcpB]) || 0,
+        nameALines: wrapShareText(personA ? personA.name : 'Winner', 34),
+        nameBLines: wrapShareText(personB ? personB.name : 'Runner-up', 34),
+        partyA: election.parties.filter(function (party) { return party.leaderId === tcpA; })[0],
+        partyB: election.parties.filter(function (party) { return party.leaderId === tcpB; })[0]
+      };
+      tcp.total = tcp.votesA + tcp.votesB;
+      tcp.shareA = tcp.total ? tcp.votesA / tcp.total * 100 : 50;
+      tcp.namesHeight = Math.max(tcp.nameALines.length, tcp.nameBLines.length) *
+        shareLineHeight(12);
     }
-    parts.push(shareSvgText('Mii News Network · The Political Dream', 600, 702, 13, '#68778d', 600, 42, 1, 'middle'));
+    var snapshotBottom = tcp ? 548 + tcp.namesHeight + 62 : 520;
+    var footerY = Math.max(leftBottom, snapshotBottom) + 44;
+    return {
+      result: result, winnerName: winnerName, winnerParty: winnerParty,
+      winnerColour: shareSafeColour(partyColour(winnerParty)),
+      resultRounds: resultRounds, totalVotes: totalVotes, ranked: ranked,
+      islandLabel: islandLabel, islandLines: wrapShareText(islandLabel, 22),
+      reporter: reporter, winnerLines: winnerLines, winnerY: winnerY,
+      electedLines: electedLines, electedY: electedY,
+      partyLines: partyLines, partyY: partyY,
+      reporterLines: reporterLines, reporterY: reporterY,
+      leadersTitleY: leadersTitleY, tcp: tcp,
+      snapshotBottom: snapshotBottom, footerY: footerY,
+      height: footerY + 68
+    };
+  }
+
+  function mnnShareHeight(election) {
+    return isCabinetElection(election)
+      ? cabinetShareHeight(election)
+      : mnnShareModel(election).height;
+  }
+
+  function createMnnShareSvg(election) {
+    if (election && isCabinetElection(election)) {
+      return createCabinetShareSvg(election);
+    }
+    var model = mnnShareModel(election);
+    var height = model.height;
+    var counted = election.countedAt ? new Date(election.countedAt) : new Date();
+    var dateLabel = counted.toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' });
+    var winnerLogo = model.winnerParty ? shareSvgAsset(createPartyLogo(partyColour(model.winnerParty), model.winnerParty.logoId), 88, 215, 72, 72) : '';
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
+    var tcpBarY = model.tcp ? 548 + model.tcp.namesHeight + 10 : 0;
+    var parts = [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="' + height + '" viewBox="0 0 1200 ' + height + '">',
+      '<defs><linearGradient id="share-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e8eef8"/><stop offset="1" stop-color="#f8fafc"/></linearGradient>' +
+        (model.tcp ? '<clipPath id="tcp-share-clip"><rect x="835" y="' + tcpBarY + '" width="250" height="14" rx="7"/></clipPath>' : '') + '</defs>',
+      '<rect width="1200" height="' + height + '" fill="url(#share-bg)"/>',
+      '<rect width="1200" height="102" fill="#1565c0"/>',
+      shareSvgText('Mii News', 58, 64, 40, '#ffffff', 800, 18),
+      '<rect x="260" y="34" width="74" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
+      shareSvgText('MNN', 297, 57, 18, '#ffffff', 800, 6, 1, 'middle'),
+      shareSvgTextLines(model.islandLines, 1045,
+        model.islandLines.length > 1 ? 42 : 58, 19, '#ffffff', 700, 'end'),
+      islandFlag,
+      '<rect y="102" width="1200" height="44" fill="#c62828"/>',
+      shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28),
+      shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
+      '<rect x="52" y="174" width="1096" height="' + (height - 220) + '" rx="24" fill="#ffffff"/>',
+      '<rect x="52" y="174" width="10" height="' + (height - 220) + '" rx="5" fill="' + model.winnerColour + '"/>',
+      winnerLogo,
+      shareSvgText('ELECTION WINNER', 180, 236, 15, model.winnerColour, 800, 24),
+      shareSvgTextLines(model.winnerLines, 180, model.winnerY, 38, '#142033', 800),
+      shareSvgTextLines(model.electedLines, 180, model.electedY, 19, '#536174', 600),
+      shareSvgTextLines(model.partyLines, 180, model.partyY, 18, model.winnerColour, 700),
+      model.reporter ? '<circle cx="98" cy="' + (model.reporterY - 6) + '" r="15" fill="' + model.winnerColour + '"/>' : '',
+      model.reporter ? shareSvgText(model.reporter.name.trim().charAt(0).toUpperCase(), 98, model.reporterY, 16, inkOn(model.winnerColour), 800, 1, 1, 'middle') : '',
+      model.reporter ? shareSvgTextLines(model.reporterLines, 122, model.reporterY, 14, '#536174', 700) : '',
+      shareSvgText('FIRST-PREFERENCE LEADERS', 88, model.leadersTitleY, 14, '#536174', 800, 28),
+      '<rect x="805" y="210" width="310" height="' + (model.snapshotBottom - 186) + '" rx="20" fill="#f3f6fb"/>',
+      shareSvgText('COUNT SNAPSHOT', 835, 246, 14, '#536174', 800, 24)
+    ];
+    model.ranked.forEach(function (candidate) {
+      var percentage = model.totalVotes ? candidate.votes / model.totalVotes * 100 : 0;
+      var colour = shareSafeColour(partyColour(candidate.party));
+      var barWidth = Math.max(0, Math.min(640, 640 * percentage / 100));
+      var barY = candidate.y + candidate.nameLines.length * shareLineHeight(17) + 6;
+      parts.push(shareSvgTextLines(candidate.nameLines, 88, candidate.y, 17, '#142033', 700));
+      parts.push(shareSvgText(candidate.votes + ' · ' + percentage.toFixed(1) + '%', 760, candidate.y, 16, '#536174', 700, 18, 1, 'end'));
+      parts.push('<rect x="88" y="' + barY + '" width="640" height="12" rx="6" fill="#e7edf5"/>');
+      parts.push('<rect x="88" y="' + barY + '" width="' + barWidth.toFixed(1) + '" height="12" rx="6" fill="' + colour + '"/>');
+    });
+    [
+      { y: 282, value: String(model.totalVotes), label: 'FORMAL VOTES' },
+      { y: 366, value: String(getCandidateIds(election).length), label: 'CANDIDATES' },
+      { y: 450, value: String(model.resultRounds.length), label: 'COUNT ROUNDS' }
+    ].forEach(function (stat) {
+      parts.push('<rect x="835" y="' + (stat.y - 20) + '" width="250" height="66" rx="14" fill="#ffffff"/>');
+      parts.push(shareSvgText(stat.label, 855, stat.y, 12, '#68778d', 800, 20));
+      parts.push(shareSvgText(stat.value, 855, stat.y + 28, 24, '#142033', 800, 12));
+    });
+    if (model.tcp) {
+      var tcp = model.tcp;
+      parts.push(shareSvgText('TWO-CANDIDATE PREFERRED', 835, 524, 12, '#68778d', 800, 30));
+      parts.push(shareSvgTextLines(tcp.nameALines, 835, 548, 12, '#142033', 700));
+      parts.push(shareSvgTextLines(tcp.nameBLines, 1085, 548, 12, '#142033', 700, 'end'));
+      parts.push('<rect x="835" y="' + tcpBarY + '" width="250" height="14" rx="7" fill="#e7edf5"/>');
+      parts.push('<g clip-path="url(#tcp-share-clip)">');
+      parts.push('<rect x="835" y="' + tcpBarY + '" width="' + (250 * tcp.shareA / 100).toFixed(1) + '" height="14" fill="' + shareSafeColour(partyColour(tcp.partyA)) + '"/>');
+      parts.push('<rect x="' + (835 + 250 * tcp.shareA / 100).toFixed(1) + '" y="' + tcpBarY + '" width="' + (250 * (100 - tcp.shareA) / 100).toFixed(1) + '" height="14" fill="' + shareSafeColour(partyColour(tcp.partyB)) + '"/>');
+      parts.push('</g>');
+      parts.push(shareSvgText(tcp.votesA + ' votes · ' + tcp.shareA.toFixed(1) + '%', 835, tcpBarY + 38, 11, '#536174', 700, 22));
+      parts.push(shareSvgText(tcp.votesB + ' votes · ' + (100 - tcp.shareA).toFixed(1) + '%', 1085, tcpBarY + 38, 11, '#536174', 700, 22, 1, 'end'));
+    }
+    parts.push(shareSvgText('Mii News Network · The Political Dream', 600, model.footerY, 13, '#68778d', 600, 42, 1, 'middle'));
     parts.push('</svg>');
     return parts.join('');
+  }
+
+  function lineupShareModel(election) {
+    var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
+      var leader = islanderById(party.leaderId);
+      var name = leader ? leader.name : 'Candidate';
+      var partyName = slotPartyDisplayName(party, leader ? leader.name : '');
+      return {
+        number: index + 1, name: name, partyName: partyName,
+        nameLines: wrapShareText(name, 30),
+        partyLines: wrapShareText(partyName, 44),
+        colour: partyColour(party),
+        safeColour: shareSafeColour(partyColour(party)),
+        logoId: party.logoId
+      };
+    });
+    var nameLines = wrapShareText(election.name, 52);
+    var metaLines = wrapShareText(
+      (election.winnerTitle || 'Mayor') + ' · ' + candidates.length + ' candidates', 44);
+    var islandLines = wrapShareText(state.islandName || 'Your island', 30);
+    var headerHeight = Math.max(
+      nameLines.length * shareLineHeight(22),
+      metaLines.length * shareLineHeight(15)) + 24;
+    var cardTop = 176 + headerHeight + 24;
+    var rowHeights = [];
+    for (var i = 0; i < candidates.length; i += 2) {
+      rowHeights.push(Math.max.apply(null, candidates.slice(i, i + 2).map(function (candidate) {
+        return 92 + candidate.nameLines.length * shareLineHeight(25) +
+          candidate.partyLines.length * shareLineHeight(16);
+      })));
+    }
+    var cardsBottom = cardTop + rowHeights.reduce(function (sum, h) { return sum + h; }, 0) +
+      Math.max(0, rowHeights.length - 1) * 14;
+    return {
+      candidates: candidates, nameLines: nameLines, metaLines: metaLines,
+      islandLines: islandLines, headerHeight: headerHeight, cardTop: cardTop,
+      rowHeights: rowHeights, height: cardsBottom + 86
+    };
+  }
+
+  function lineupShareHeight(election) {
+    return lineupShareModel(election).height;
   }
 
   function createLineupShareSvg(election) {
@@ -5372,22 +5556,8 @@
         !hasCompleteCandidateLineup(election)) {
       throw new Error('The candidate lineup is incomplete.');
     }
-    var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
-      var leader = islanderById(party.leaderId);
-      return {
-        number: index + 1,
-        name: leader ? leader.name : 'Candidate',
-        partyName: slotPartyDisplayName(party, leader ? leader.name : ''),
-        colour: partyColour(party),
-        safeColour: shareSafeColour(partyColour(party)),
-        logoId: party.logoId
-      };
-    });
-    var rows = Math.ceil(candidates.length / 2);
-    var rowHeight = 144;
-    var rowGap = 14;
-    var height = lineupShareHeight(candidates.length);
-    var cardTop = 250;
+    var model = lineupShareModel(election);
+    var height = model.height;
     var electionDate = election.countedAt || election.createdAt;
     var dateLabel = electionDate
       ? new Date(electionDate).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
@@ -5398,41 +5568,41 @@
       '<defs><linearGradient id="lineup-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101e42"/><stop offset="1" stop-color="#172b55"/></linearGradient></defs>',
       '<rect width="1200" height="' + height + '" fill="#eef2f8"/>',
       '<rect width="1200" height="76" fill="#1565c0"/>',
-      shareSvgText('Mii News', 58, 50, 33, '#ffffff', 800, 18, 1),
+      shareSvgText('Mii News', 58, 50, 33, '#ffffff', 800, 18),
       '<rect x="245" y="24" width="66" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
       shareSvgText('MNN', 278, 47, 17, '#ffffff', 800, 6, 1, 'middle'),
       islandFlag,
-      shareSvgText(state.islandName || 'Your island', 1058, 70, 16, '#ffffff', 700, 22, 1, 'end'),
+      shareSvgTextLines(model.islandLines, 1058,
+        model.islandLines.length > 1 ? 34 : 52, 16, '#ffffff', 700, 'end'),
       '<rect y="76" width="1200" height="40" fill="#c62828"/>',
-      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 58, 102, 15, '#ffffff', 800, 50, 1),
+      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 58, 102, 15, '#ffffff', 800, 50),
       shareSvgText('ELECTION DATE · ' + dateLabel, 1142, 102, 15, '#ffffff', 700, 30, 1, 'end'),
-      '<rect y="116" width="1200" height="110" fill="url(#lineup-bg)"/>',
-      shareSvgText('THE RACE IS ON', 58, 164, 40, '#ffffff', 800, 28, 1),
-      shareSvgText(election.name, 58, 201, 22, '#dbe7ff', 700, 42, 1),
-      shareSvgText((election.winnerTitle || 'Mayor') + ' · ' + candidates.length + ' candidates', 1142, 199, 15, '#9fc5ff', 700, 38, 1, 'end')
+      '<rect y="116" width="1200" height="' + (60 + model.headerHeight) + '" fill="url(#lineup-bg)"/>',
+      shareSvgText('THE RACE IS ON', 58, 164, 40, '#ffffff', 800, 28),
+      shareSvgTextLines(model.nameLines, 58, 201, 22, '#dbe7ff', 700),
+      shareSvgTextLines(model.metaLines, 1142, 199, 15, '#9fc5ff', 700, 'end')
     ];
-    candidates.forEach(function (candidate, index) {
+    model.candidates.forEach(function (candidate, index) {
       var column = index % 2;
       var row = Math.floor(index / 2);
       var x = 56 + column * 556;
-      var y = cardTop + row * (rowHeight + rowGap);
+      var y = model.cardTop + model.rowHeights.slice(0, row)
+        .reduce(function (sum, h) { return sum + h + 14; }, 0);
+      var rowHeight = model.rowHeights[row];
       var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 22, y + 39, 66, 66);
       parts.push('<rect x="' + x + '" y="' + y + '" width="532" height="' + rowHeight + '" rx="22" fill="#ffffff"/>');
       parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.safeColour + '"/>');
       parts.push(logo);
-      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 108, y + 34, 12, candidate.safeColour, 800, 18, 1));
-      parts.push(shareSvgText(candidate.name, x + 108, y + 69, 25, '#172033', 800, 26, 2));
-      parts.push(shareSvgText(candidate.partyName, x + 108, y + 119, 16, '#58677d', 700, 36, 1));
+      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 108, y + 34, 12, candidate.safeColour, 800, 18));
+      parts.push(shareSvgTextLines(candidate.nameLines, x + 108, y + 69, 25, '#172033', 800));
+      parts.push(shareSvgTextLines(candidate.partyLines, x + 108,
+        y + 69 + candidate.nameLines.length * shareLineHeight(25) + 16,
+        16, '#58677d', 700));
     });
     parts.push('<line x1="56" y1="' + (height - 43) + '" x2="1144" y2="' + (height - 43) + '" stroke="#d7dfeb" stroke-width="2"/>');
     parts.push(shareSvgText('MII NEWS NETWORK · THE POLITICAL DREAM', 600, height - 18, 12, '#52627a', 700, 42, 1, 'middle'));
     parts.push('</svg>');
     return parts.join('');
-  }
-
-  function lineupShareHeight(candidateCount) {
-    var rows = Math.ceil(candidateCount / 2);
-    return Math.max(480, 250 + rows * 144 + Math.max(0, rows - 1) * 14 + 86);
   }
 
   function renderShareSvgToPng(svgMarkup, width, height) {
@@ -7128,7 +7298,7 @@
         shareSvgImage(
           createMnnShareSvg(election),
           1200,
-          isCabinetElection(election) ? cabinetShareHeight(election) : 720,
+          mnnShareHeight(election),
           safeShareFileName(election.name) + '-mnn-results.png',
           'MNN results: ' + election.name,
           isCabinetElection(election)
@@ -12013,7 +12183,7 @@
       shareSvgImage(
         createLineupShareSvg(election),
         1200,
-        lineupShareHeight(election.candidateCount),
+        lineupShareHeight(election),
         safeShareFileName(election.name) + '-candidate-lineup.png',
         'The race is on: ' + election.name,
         'The candidates are set for ' + election.name + ' on ' + (state.islandName || 'the island') + '. Who will win?'
