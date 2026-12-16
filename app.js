@@ -318,6 +318,7 @@
   var lastPoll = null;
   var pendingDeletePollId = null;
   var pendingClearPolls = false;
+  var pendingDeletePollGroupKey = null;
   var selectedPollHistoryKey = null;
   var showPollChartData = false;
   var editingPartyId = null;
@@ -3708,9 +3709,14 @@
     var container = $('officialsList');
     if (!container) return;
     container.innerHTML = '';
+    /* Government first, then elected offices, then appointed
+       officials and the appoint action. */
     container.appendChild(buildGovernmentManageSection());
-    container.appendChild(buildAppointOfficialSection());
-    var offices = officesFor().filter(function (office) { return !office.ended; });
+    var offices = officesFor().filter(function (office) { return !office.ended; })
+      .sort(function (a, b) {
+        if (!!a.appointed !== !!b.appointed) return a.appointed ? 1 : -1;
+        return 0;
+      });
     if (offices.length === 0) {
       var hint = document.createElement('p');
       hint.className = 'field-hint';
@@ -3718,6 +3724,7 @@
         ? 'No single offices yet. Single offices appear here once a single-office election has a winner title, or once you appoint an official.'
         : 'No single offices yet. Single offices appear here once an election has a winner title, or once you appoint an official.';
       container.appendChild(hint);
+      container.appendChild(buildAppointOfficialSection());
       return;
     }
     var heading = document.createElement('h3');
@@ -3994,6 +4001,7 @@
       }
       container.appendChild(row);
     });
+    container.appendChild(buildAppointOfficialSection());
   }
 
   /* ---------- Auto-fill (ported from the main site) ---------- */
@@ -4837,28 +4845,62 @@
         var item = document.createElement('li');
         item.className = 'gov-history-portfolio';
         item.setAttribute('data-portfolio-id', entry.portfolioId);
-        var chain = entry.terms.map(function (term, index) {
-          var label = term.party && term.party.isIndependent
-            ? partyDisplayName(term.party, term.holderName)
-            : term.holderName + ' (' + partyDisplayName(term.party, term.holderName) + ')';
-          if (index > 0) label += term.viaAppointment ? ' by appointment' : ' by transfer';
-          return label;
-        }).join(', then ');
-        var ending = '';
-        var last = entry.terms[entry.terms.length - 1];
-        if (entry.vacant && government.isCurrent && entry.retirement) {
-          ending = ' Vacant since ' + formatShortDate(entry.retirement.retiredAt) + '.';
-        } else if (last && last.endReason === 'retired') {
-          ending = ' Retired ' + formatShortDate(last.endAt) + '.';
+        var last = entry.terms[entry.terms.length - 1] || null;
+        var shown = entry.holder || last;
+        if (shown) setChartColourVars(item, partyColour(shown.party));
+        if (shown && shown.islander) {
+          item.appendChild(createTemplateAvatar(
+            shown.islander, 'small', partyColour(shown.party)));
         }
+        var copy = document.createElement('div');
+        copy.className = 'gov-history-portfolio-copy';
         var portfolioTitle = document.createElement('strong');
         portfolioTitle.className = 'gov-history-portfolio-title';
         portfolioTitle.textContent = entry.displayTitle;
-        item.appendChild(portfolioTitle);
-        var portfolioChain = document.createElement('span');
-        portfolioChain.className = 'gov-history-portfolio-chain';
-        portfolioChain.textContent = (chain || 'Vacant') + '.' + ending;
-        item.appendChild(portfolioChain);
+        copy.appendChild(portfolioTitle);
+        if (shown) {
+          var minister = document.createElement('span');
+          minister.className = 'gov-history-portfolio-minister';
+          minister.textContent = shown.islander
+            ? displayName(shown.islander) : shown.holderName;
+          copy.appendChild(minister);
+          var party = document.createElement('span');
+          party.className = 'gov-history-portfolio-party';
+          party.textContent = partyDisplayName(shown.party, shown.holderName);
+          copy.appendChild(party);
+        } else {
+          var vacant = document.createElement('span');
+          vacant.className = 'gov-history-portfolio-vacant';
+          vacant.textContent = 'Vacant';
+          copy.appendChild(vacant);
+        }
+        var detail = '';
+        if (entry.vacant && government.isCurrent && entry.retirement) {
+          detail = 'Vacant since ' + formatShortDate(entry.retirement.retiredAt);
+        } else if (last && last.endReason === 'retired') {
+          detail = 'Retired ' + formatShortDate(last.endAt);
+        }
+        if (entry.terms.length > 1) {
+          var earlier = entry.terms.slice(0, -1).map(function (term, index) {
+            var label = term.party && term.party.isIndependent
+              ? partyDisplayName(term.party, term.holderName)
+              : term.holderName + ' (' +
+                partyDisplayName(term.party, term.holderName) + ')';
+            if (index > 0) {
+              label += term.viaAppointment ? ' by appointment' : ' by transfer';
+            }
+            return label;
+          }).join(', then ');
+          detail = detail ? detail + ' · Previously ' + earlier
+            : 'Previously ' + earlier;
+        }
+        if (detail) {
+          var detailLine = document.createElement('span');
+          detailLine.className = 'gov-history-portfolio-detail';
+          detailLine.textContent = detail;
+          copy.appendChild(detailLine);
+        }
+        item.appendChild(copy);
         cabinetList.appendChild(item);
       });
       card.appendChild(cabinetList);
@@ -4887,7 +4929,15 @@
       .map(function (office) {
         return { title: office.historyTitle, titleKey: office.titleKey, terms: office.terms, latestAt: office.latestAt, ended: !!office.ended };
       });
-    var wings = allWings.filter(function (wing) { return !wing.ended; });
+    /* Elected office wings before appointed-only wings;
+       archived offices stay at the bottom. */
+    var wings = allWings.filter(function (wing) { return !wing.ended; })
+      .sort(function (a, b) {
+        var aAppointedOnly = a.terms.every(function (term) { return term.appointed; });
+        var bAppointedOnly = b.terms.every(function (term) { return term.appointed; });
+        if (aAppointedOnly !== bAppointedOnly) return aAppointedOnly ? 1 : -1;
+        return 0;
+      });
     var archivedWings = allWings.filter(function (wing) { return wing.ended; });
 
     var header = document.createElement('div');
@@ -5020,6 +5070,26 @@
       statsSection.appendChild(charts);
     }
 
+    if (governments.length) {
+      if (totalTerms > 0) statsSubtitle('Governments');
+      var govStats = buildGovernmentHistoryStats(governments);
+      summaryStrip([
+        [String(govStats.totalGovernments), govStats.totalGovernments === 1 ? 'Government formed' : 'Governments formed'],
+        [String(govStats.totalLeaders), govStats.totalLeaders === 1 ? 'Government leader' : 'Government leaders'],
+        [String(govStats.totalLeaderTerms), govStats.totalLeaderTerms === 1 ? 'Leader term' : 'Leader terms']
+      ]);
+      if (govStats.longestLeader) {
+        var govHighlights = document.createElement('div');
+        govHighlights.className = 'history-highlights';
+        govHighlights.appendChild(highlightCard(govStats.longestLeader, 'Longest-serving government leader'));
+        statsSection.appendChild(govHighlights);
+      }
+      statCharts([
+        historyBarChart('Cabinet portfolios held by party', govStats.portfoliosByParty, govStats.totalPortfolios),
+        historyBarChart('Alone and coalition governments', govStats.byFormation, govStats.totalGovernments)
+      ]);
+      statsSection.appendChild(historyEndingLine('How governments ended', govStats.byEnding));
+    }
     if (totalTerms > 0) {
       if (governments.length) statsSubtitle('Offices');
       var stats = buildHistoryStats(allWings);
@@ -5047,26 +5117,6 @@
       }
     }
 
-    if (governments.length) {
-      if (totalTerms > 0) statsSubtitle('Governments');
-      var govStats = buildGovernmentHistoryStats(governments);
-      summaryStrip([
-        [String(govStats.totalGovernments), govStats.totalGovernments === 1 ? 'Government formed' : 'Governments formed'],
-        [String(govStats.totalLeaders), govStats.totalLeaders === 1 ? 'Government leader' : 'Government leaders'],
-        [String(govStats.totalLeaderTerms), govStats.totalLeaderTerms === 1 ? 'Leader term' : 'Leader terms']
-      ]);
-      if (govStats.longestLeader) {
-        var govHighlights = document.createElement('div');
-        govHighlights.className = 'history-highlights';
-        govHighlights.appendChild(highlightCard(govStats.longestLeader, 'Longest-serving government leader'));
-        statsSection.appendChild(govHighlights);
-      }
-      statCharts([
-        historyBarChart('Cabinet portfolios held by party', govStats.portfoliosByParty, govStats.totalPortfolios),
-        historyBarChart('Alone and coalition governments', govStats.byFormation, govStats.totalGovernments)
-      ]);
-      statsSection.appendChild(historyEndingLine('How governments ended', govStats.byEnding));
-    }
     content.appendChild(statsSection);
     if (governments.length) {
       content.appendChild(buildGovernmentHistorySection(governments));
@@ -9257,6 +9307,7 @@
       clearBtn.addEventListener('click', function () {
         pendingClearPolls = true;
         pendingDeletePollId = null;
+        pendingDeletePollGroupKey = null;
         renderPollingHistory();
       });
       header.appendChild(clearBtn);
@@ -9270,6 +9321,7 @@
           state.polls = [];
           pendingClearPolls = false;
           pendingDeletePollId = null;
+          pendingDeletePollGroupKey = null;
           selectedPollHistoryKey = null;
           if (lastPoll) lastPoll.savedToHistory = false;
           save();
@@ -9711,6 +9763,7 @@
         deleteBtn.addEventListener('click', function () {
           pendingDeletePollId = poll.id;
           pendingClearPolls = false;
+          pendingDeletePollGroupKey = null;
           renderPollingHistory();
         });
         row.appendChild(deleteBtn);
@@ -9719,6 +9772,59 @@
     });
     savedSection.appendChild(savedList);
     historyPanel.appendChild(savedSection);
+
+    /* Delete every saved poll for the selected vote only, at
+       the bottom of its panel. Other votes keep their polling. */
+    var deleteGroupSection = document.createElement('section');
+    deleteGroupSection.className = 'polling-history-section polling-delete-group';
+    if (pendingDeletePollGroupKey === selectedGroup.key) {
+      deleteGroupSection.appendChild(confirmBlock(
+        'Delete all ' + selectedGroup.polls.length +
+          (selectedGroup.polls.length === 1 ? ' saved poll' : ' saved polls') +
+          ' for ' + selectedGroup.itemName +
+          '? Polling for other elections and referendums will not be changed. This cannot be undone.',
+        'Delete polling',
+        function () {
+          var deletedIds = {};
+          selectedGroup.polls.forEach(function (poll) { deletedIds[poll.id] = true; });
+          state.polls = (state.polls || []).filter(function (saved) {
+            return !deletedIds[saved.id];
+          });
+          pendingDeletePollGroupKey = null;
+          pendingDeletePollId = null;
+          pendingClearPolls = false;
+          selectedPollHistoryKey = null;
+          if (lastPoll && deletedIds[lastPoll.recordId]) {
+            lastPoll.savedToHistory = false;
+          }
+          save();
+          renderPolling();
+          var nextTab = document.querySelector('.polling-item-tab.is-selected');
+          if (nextTab) nextTab.focus();
+        },
+        function () {
+          pendingDeletePollGroupKey = null;
+          renderPollingHistory();
+          var deleteBtn = document.querySelector('.polling-delete-group-btn');
+          if (deleteBtn) deleteBtn.focus();
+        }));
+    } else {
+      var deleteGroupBtn = document.createElement('button');
+      deleteGroupBtn.type = 'button';
+      deleteGroupBtn.className = 'btn btn-danger polling-delete-group-btn';
+      deleteGroupBtn.textContent = 'Delete polling for ' + selectedGroup.itemName;
+      deleteGroupBtn.addEventListener('click', function () {
+        pendingDeletePollGroupKey = selectedGroup.key;
+        pendingDeletePollId = null;
+        pendingClearPolls = false;
+        renderPollingHistory();
+        var confirmBtn = document.querySelector(
+          '.polling-delete-group .delete-confirm .btn-secondary');
+        if (confirmBtn) confirmBtn.focus();
+      });
+      deleteGroupSection.appendChild(deleteGroupBtn);
+    }
+    historyPanel.appendChild(deleteGroupSection);
   }
 
   function pollResultHeader(title, clockText) {

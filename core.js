@@ -2123,7 +2123,12 @@
         startedAt: holder.startedAt || 0
       });
     });
-    leaders.sort(function (a, b) { return b.startedAt - a.startedAt; });
+    /* Elected offices before appointed officials, newest first
+       within each group. The government card sits before both. */
+    leaders.sort(function (a, b) {
+      if (!!a.appointed !== !!b.appointed) return a.appointed ? 1 : -1;
+      return b.startedAt - a.startedAt;
+    });
     return leaders;
   }
 

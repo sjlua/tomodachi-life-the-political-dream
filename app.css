@@ -4468,3 +4468,92 @@ textarea,
   .history-summary-strip[data-count="3"] .history-summary-item { border-top: 0; }
   .history-summary-strip[data-count="3"] .history-summary-item:nth-child(2) { border-left: 1px solid var(--line-soft); }
 }
+
+/* History governments: the leader exhibit spans the card so its
+   plaque values have room, and cabinet portfolios are portrait
+   cards with a chart-safe party accent. */
+.gov-history-card { gap: var(--s-mid); padding: var(--s2); }
+.gov-history-status { top: var(--s2); right: var(--s2); }
+.gov-history-title { padding-right: 112px; }
+.gov-history-subtitle {
+  margin: var(--s-mid) 0 0; font-size: 0.95rem; font-weight: 800;
+  letter-spacing: 0.06em; text-transform: uppercase; color: #1565c0;
+}
+:root[data-theme="dark"] .gov-history-subtitle { color: #90caf9; }
+.gov-history-terms {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  align-items: stretch;
+}
+.gov-history-term {
+  display: grid; grid-template-columns: 88px minmax(0, 1fr);
+  align-items: start; gap: var(--s2); padding: var(--s2);
+  border-radius: 12px;
+}
+.gov-history-term .template-avatar {
+  width: 88px; height: 88px; border: 3px solid var(--brass);
+}
+.gov-history-term-copy { min-width: 0; }
+.gov-history-term-name { font-size: 1.45rem; line-height: 1.15; }
+.gov-history-term-party { color: var(--muted); }
+.gov-history-plaque {
+  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  gap: var(--s1) var(--s2); margin-top: var(--s-mid);
+  padding-top: var(--s-mid); border-top: 1px solid var(--line-soft);
+}
+.gov-history-plaque dd { min-width: 0; overflow-wrap: break-word; }
+.gov-history-cabinet {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: var(--s-mid); margin: 0;
+}
+.gov-history-portfolio {
+  display: flex; align-items: center; gap: var(--s-mid);
+  min-width: 0; padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--chart-colour, var(--line-soft));
+  border-radius: 12px; background: var(--card);
+}
+:root[data-theme="dark"] .gov-history-portfolio {
+  border-left-color: var(--chart-colour-dark, var(--line-soft));
+}
+.gov-history-portfolio .template-avatar {
+  width: 56px; height: 56px; flex: 0 0 auto;
+}
+.gov-history-portfolio-copy { display: grid; gap: 2px; min-width: 0; }
+.gov-history-portfolio-title {
+  font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em;
+  text-transform: uppercase; color: var(--muted);
+}
+.gov-history-portfolio-minister {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.15rem; line-height: 1.2; overflow-wrap: break-word;
+}
+.gov-history-portfolio-party { font-weight: 700; overflow-wrap: break-word; }
+.gov-history-portfolio-vacant { color: var(--muted); font-weight: 700; }
+.gov-history-portfolio-detail { color: var(--muted); overflow-wrap: break-word; }
+@media (max-width: 640px) {
+  .gov-history-card { padding: var(--s-mid); }
+  .gov-history-status { top: var(--s-mid); right: var(--s-mid); }
+  .gov-history-title { padding-right: 96px; padding-top: 0; }
+  .gov-history-terms, .gov-history-cabinet { grid-template-columns: 1fr; }
+  .gov-history-term {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--s-mid); padding: var(--s-mid);
+  }
+  .gov-history-term .template-avatar { width: 64px; height: 64px; }
+  .gov-history-term-name { font-size: 1.25rem; }
+}
+@media (max-width: 480px) {
+  .gov-history-plaque { grid-template-columns: minmax(0, 1fr); }
+}
+
+.gov-history-portfolio .template-avatar { border: 1px solid var(--line-soft); }
+.polling-delete-group {
+  margin-top: var(--s3); padding-top: var(--s2);
+  border-top: 1px solid var(--line-soft);
+}
+.polling-delete-group-btn {
+  min-height: 44px; max-width: 100%; white-space: normal;
+  overflow-wrap: break-word; text-align: left;
+}
+.polling-delete-group .delete-confirm { margin-top: 0; }
+.polling-delete-group .form-actions .btn { min-height: 44px; }

@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=146">
+  <link rel="stylesheet" href="app.css?v=147">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -274,6 +274,17 @@
             <span class="stat-label">First used</span>
           </div>
         </div>
+        <button type="button" id="governmentCardMain" class="leader-card government-main-card" hidden>
+          <span class="leader-badge" aria-hidden="true">MNN</span>
+          <span class="leader-identity">
+            <span class="leader-visuals" id="governmentMainVisuals" aria-hidden="true"></span>
+            <span class="leader-copy">
+              <span class="leader-label">Current government</span>
+              <span class="leader-name" id="governmentMainName"></span>
+              <span class="leader-detail" id="governmentMainDetail"></span>
+            </span>
+          </span>
+        </button>
         <button type="button" id="leaderCard" class="leader-card" hidden>
           <span class="leader-badge" aria-hidden="true">MNN</span>
           <span class="leader-identity">
@@ -286,17 +297,6 @@
           </span>
         </button>
         <div id="leadersMulti" class="leaders-multi" aria-label="Current elected officials" hidden></div>
-        <button type="button" id="governmentCardMain" class="leader-card government-main-card" hidden>
-          <span class="leader-badge" aria-hidden="true">MNN</span>
-          <span class="leader-identity">
-            <span class="leader-visuals" id="governmentMainVisuals" aria-hidden="true"></span>
-            <span class="leader-copy">
-              <span class="leader-label">Current government</span>
-              <span class="leader-name" id="governmentMainName"></span>
-              <span class="leader-detail" id="governmentMainDetail"></span>
-            </span>
-          </span>
-        </button>
       </div>
 
       <button type="button" id="manageIslandersCard" class="nav-card">
@@ -842,7 +842,7 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="core.js?v=20"></script>
-<script src="app.js?v=126"></script>
+<script src="core.js?v=21"></script>
+<script src="app.js?v=127"></script>
 </body>
 </html>
