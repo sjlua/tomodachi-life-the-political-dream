@@ -250,18 +250,15 @@
     return null;
   }
 
-  /* Text ink on a party colour: dark ink on light colours, white on
-     dark ones, using the same luminance crossover as the main site. */
+  /* Text ink on a party colour: whichever of dark ink and white
+     actually contrasts more. A fixed luminance crossover picked
+     dark ink on saturated reds where white passes AA and dark
+     ink does not. */
   function inkOn(colour) {
-    var c = (colour || '').replace('#', '');
-    if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2];
-    var r = parseInt(c.substr(0, 2), 16) / 255;
-    var g = parseInt(c.substr(2, 2), 16) / 255;
-    var b = parseInt(c.substr(4, 2), 16) / 255;
-    if (isNaN(r) || isNaN(g) || isNaN(b)) return '#1c1c1c';
-    function lin(v) { return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
-    var lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-    return lum > 0.179 ? '#1c1c1c' : '#ffffff';
+    if (typeof colour !== 'string' ||
+        !/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour)) return '#1c1c1c';
+    return contrastRatio(colour, '#1c1c1c') >= contrastRatio(colour, '#ffffff')
+      ? '#1c1c1c' : '#ffffff';
   }
 
   /* WCAG contrast between two hex colours, for the party-colour

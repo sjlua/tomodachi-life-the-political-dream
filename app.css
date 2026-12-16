@@ -4256,3 +4256,48 @@ textarea,
   .credit-link { min-height: 44px; display: inline-flex; align-items: center; }
   .art-picker-dialog-close { width: 44px; height: 44px; min-height: 44px; }
 }
+
+/* Dark mode audit: party identity is an accent on the theme card,
+   never a full exact-colour fill. A white party card in dark mode
+   (or a black one in light mode) paired with Pico paragraph colour
+   made the ministry President text pale on white. Text inherits
+   the theme ink; the chart-safe party colour carries the accent. */
+.leader-card,
+.leader-mini-card,
+.ministry-president {
+  background: var(--card);
+  color: var(--ink);
+  border-top: 8px solid var(--chart-colour, var(--line-soft));
+}
+:root[data-theme="dark"] .leader-card,
+:root[data-theme="dark"] .leader-mini-card,
+:root[data-theme="dark"] .ministry-president {
+  border-top-color: var(--chart-colour-dark, var(--line-soft));
+}
+.leader-card p,
+.leader-mini-card p,
+.ministry-president p,
+.ministry-president-title,
+.ministry-president-name,
+.ministry-president-party,
+.ministry-coalition-line {
+  color: inherit;
+}
+.sidebar-logo-title { color: var(--green-ink); }
+.mnn-article-results-title {
+  border-bottom-color: #1565c0;
+  color: #1565c0;
+}
+:root[data-theme="dark"] .mnn-article-results-title {
+  border-bottom-color: #90caf9;
+  color: #90caf9;
+}
+.gov-formation-party-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gov-formation-party-copy .party-slogan,
+.gov-formation-party-copy .party-policy {
+  overflow-wrap: anywhere;
+}

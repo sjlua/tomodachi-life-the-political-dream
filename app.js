@@ -312,6 +312,31 @@
   /* A single-office election needs at least 2 candidates and has
      no maximum. The practical limit is the islanders available,
      since each candidate must be a different islander. */
+  /* Slogan and policy for display: a snapshot that carries its
+     own text keeps it (result reports stay as counted), but an
+     empty snapshot field falls back to the election slot, then
+     to the current party record. Converted legacy governments
+     and slots copied before a party filled these in otherwise
+     hide text that is present in the save. */
+  function partyInfoWithFallback(snapshot, election) {
+    var info = {};
+    Object.keys(snapshot || {}).forEach(function (key) { info[key] = snapshot[key]; });
+    var partyId = info.partyId || (info.key && !isIndependentPartyKey(info.key) ? info.key : '');
+    var slot = null;
+    if (election && partyId) {
+      (election.parties || []).forEach(function (entry) {
+        if (entry.partyId === partyId) slot = entry;
+      });
+    }
+    var party = partyId ? partyById(partyId) : null;
+    ['slogan', 'policy'].forEach(function (field) {
+      if (!info[field] && slot && slot[field]) info[field] = slot[field];
+      if (!info[field] && party && party[field]) info[field] = party[field];
+      if (typeof info[field] !== 'string') info[field] = '';
+    });
+    return info;
+  }
+
   function isValidCandidateCount(count) {
     return Number.isInteger(count) && count >= MIN_CANDIDATE_COUNT;
   }
@@ -1252,8 +1277,8 @@
         isIndependent: false,
         leaderId: party.leaderId,
         memberIds: rankedMemberIds(party.memberIds || [], party.leaderId),
-        slogan: electionSlot ? (electionSlot.slogan || '') : (party.slogan || ''),
-        policy: electionSlot ? (electionSlot.policy || '') : (party.policy || '')
+        slogan: (electionSlot && electionSlot.slogan) || party.slogan || '',
+        policy: (electionSlot && electionSlot.policy) || party.policy || '',
       };
     }
     return {
@@ -1672,7 +1697,8 @@
       };
     });
     var governingParties = partyKeys.map(function (key) {
-      return snapshotsByKey[key] || governingSnapshotFor(key, election);
+      return partyInfoWithFallback(
+        snapshotsByKey[key] || governingSnapshotFor(key, election), election);
     });
 
     var usedPortfolioIds = Object.create(null);
@@ -2083,6 +2109,13 @@
         }
         if (typeof slot.slogan !== 'string') slot.slogan = '';
         if (typeof slot.policy !== 'string') slot.policy = '';
+        if (!election.countedAt && slot.partyId) {
+          var linkedParty = partyById(slot.partyId);
+          if (linkedParty) {
+            if (!slot.slogan && linkedParty.slogan) slot.slogan = linkedParty.slogan;
+            if (!slot.policy && linkedParty.policy) slot.policy = linkedParty.policy;
+          }
+        }
         /* A counted election keeps its winner even after that
            islander is deleted: the winner's name stays on the
            result and in history, as a former islander. The slot
@@ -3677,7 +3710,7 @@
             candidateBtn.setAttribute('aria-pressed', String(pendingTransferCandidateId === candidate.id));
             candidateBtn.appendChild(createTemplateAvatar(candidate, 'small', colour));
             var candidateName = document.createElement('span');
-            candidateName.textContent = displayName(candidate);
+            candidateName.textContent = islanderPickerLabel(candidate);
             candidateBtn.appendChild(candidateName);
             candidateBtn.addEventListener('click', function () {
               pendingTransferCandidateId = candidate.id;
@@ -5100,11 +5133,27 @@
      Before formation it says President-elect and cabinet to be
      announced; a converted government lists its ministry with
      no invented vote figures. */
+  function cabinetShareInfoLines(election) {
+    var snapshots = election && election.formation
+      ? (election.formation.governingParties || [])
+      : [presidentSlotOf(election) || {}];
+    var lines = [];
+    snapshots.forEach(function (snapshot) {
+      var party = partyInfoWithFallback(snapshot, election);
+      if (party.isIndependent || (!party.slogan && !party.policy)) return;
+      var partyName = party.name ||
+        slotPartyDisplayName(presidentSlotOf(election), election.winnerName);
+      if (party.slogan) lines.push(partyName + ': "' + party.slogan + '"');
+      if (party.policy) lines.push('Key policy: ' + party.policy);
+    });
+    return lines.slice(0, 4);
+  }
+
   function cabinetShareHeight(election) {
     var count = election && election.formation
       ? (election.formation.cabinet || []).length : 0;
     var rows = Math.ceil(count / 2);
-    return 720 + rows * 92;
+    return 720 + cabinetShareInfoLines(election).length * 28 + rows * 92;
   }
 
   function createCabinetShareSvg(election) {
@@ -5163,15 +5212,21 @@
       shareSvgText((election.winnerTitle || 'President') + ': ' + presidentName +
         ' (' + presidentPartyName + ')', 180, 356, 20, '#536174', 600, 52, 1)
     ];
+    var infoLines = cabinetShareInfoLines(election);
+    infoLines.forEach(function (line, lineIndex) {
+      parts.push(shareSvgText(line, 180, 392 + lineIndex * 28,
+        17, '#536174', 600, 72, 1));
+    });
+    var infoOffset = infoLines.length * 28;
     var result = election.countResult;
     if (result && result.formal) {
       parts.push(shareSvgText(result.formal + ' formal votes in ' + election.name,
-        180, 392, 17, '#536174', 600, 52, 1));
+        180, 392 + infoOffset, 17, '#536174', 600, 52, 1));
     } else if (election.convertedFromSeats) {
       parts.push(shareSvgText('Converted from the seat results of ' + election.name,
-        180, 392, 17, '#536174', 600, 52, 1));
+        180, 392 + infoOffset, 17, '#536174', 600, 52, 1));
     }
-    var ministryTop = 440;
+    var ministryTop = 440 + infoOffset;
     parts.push(shareSvgText('THE NEW MINISTRY', 88, ministryTop, 16, presidentColour, 800, 24, 1));
     if (!formation) {
       parts.push(shareSvgText('Cabinet to be announced', 88, ministryTop + 52, 24, '#142033', 700, 40, 1));
@@ -5529,13 +5584,14 @@
   function coalitionOptionsFor(election) {
     var options = [];
     var seen = {};
-    function add(key, label, colour, logoId, isIndependent) {
+    function add(key, label, colour, logoId, isIndependent, slogan, policy) {
       if (!key || seen[key]) return;
       seen[key] = true;
       options.push({
         key: key, label: label, colour: colour || '',
         logoId: typeof logoId === 'number' ? logoId : null,
-        isIndependent: !!isIndependent
+        isIndependent: !!isIndependent,
+        slogan: slogan || '', policy: policy || ''
       });
     }
     var presidentKey = presidentPartyKeyOf(election);
@@ -5545,10 +5601,12 @@
         slotPartyDisplayName(presidentSlot, election.winnerName),
         presidentSlot ? partyColour(presidentSlot) : '',
         presidentSlot ? presidentSlot.logoId : null,
-        isIndependentPartyKey(presidentKey));
+        isIndependentPartyKey(presidentKey),
+        presidentSlot ? partyInfoWithFallback(presidentSlot, election).slogan : '',
+        presidentSlot ? partyInfoWithFallback(presidentSlot, election).policy : '');
     }
     state.parties.forEach(function (party) {
-      add(party.id, party.name, partyColour(party), party.logoId, false);
+      add(party.id, party.name, partyColour(party), party.logoId, false, party.slogan, party.policy);
     });
     (election.parties || []).forEach(function (slot) {
       if (slot.partyId || !slot.leaderId) return;
@@ -5590,9 +5648,7 @@
   }
 
   function ministerOptionLabel(person) {
-    var party = partyForIslander(person.id);
-    return displayName(person) + ' · ' + person.type + ' · ' +
-      (party ? party.name : independentDisplayName(displayName(person)));
+    return islanderPickerLabel(person);
   }
 
   function formGovernment(election, draft) {
@@ -5691,7 +5747,11 @@
       labelText.className = 'gov-formation-party-name';
       labelText.textContent = option.label +
         (option.key === presidentKey ? ' · President\'s party' : '');
-      label.appendChild(labelText);
+      var labelCopy = document.createElement('span');
+      labelCopy.className = 'gov-formation-party-copy';
+      labelCopy.appendChild(labelText);
+      appendPartySloganPolicy(labelCopy, option);
+      label.appendChild(labelCopy);
       partiesField.appendChild(label);
     });
     wrap.appendChild(partiesField);
@@ -5950,8 +6010,9 @@
     var presidentCard = document.createElement('div');
     presidentCard.className = 'ministry-president';
     setChartColourVars(presidentCard, presidentColour);
-    presidentCard.style.background = presidentColour;
-    presidentCard.style.color = inkOn(presidentColour);
+    presidentCard.style.removeProperty('background');
+    presidentCard.style.removeProperty('color');
+    setChartColourVars(presidentCard, presidentColour);
     if (presidentPerson) {
       presidentCard.appendChild(createTemplateAvatar(presidentPerson, 'large', presidentColour));
     }
@@ -6553,14 +6614,21 @@
       : (election.winnerName || 'The President-elect') + ' was elected ' +
         (election.winnerTitle || 'President') + ' in ' + election.name +
         '. Cabinet to be announced.';
-    if (formation) {
-      var details = [];
-      (formation.governingParties || []).forEach(function (party) {
-        if (party.isIndependent) return;
-        if (party.slogan) details.push(party.name + ' under the slogan "' + party.slogan + '"');
-        if (party.policy) details.push(party.name + ' with the key policy commitment "' + party.policy + '"');
-      });
-      if (details.length) lede += ' The government campaigned with ' + details.join(', and ') + '.';
+    var campaignParties = formation
+      ? (formation.governingParties || [])
+      : [presidentSlotOf(election) || {}];
+    var details = [];
+    campaignParties.forEach(function (snapshot) {
+      var party = partyInfoWithFallback(snapshot, election);
+      if (party.isIndependent || (!party.slogan && !party.policy)) return;
+      var partyName = party.name ||
+        slotPartyDisplayName(presidentSlotOf(election), election.winnerName);
+      if (party.slogan) details.push(partyName + ' under the slogan "' + party.slogan + '"');
+      if (party.policy) details.push(partyName + ' with the key policy commitment "' + party.policy + '"');
+    });
+    if (details.length) {
+      lede += (formation ? ' The government campaigned with ' : ' The winning campaign ran ') +
+        details.join(', and ') + '.';
     }
     standfirst.textContent = lede;
     story.appendChild(standfirst);
@@ -7382,8 +7450,8 @@
           copy.appendChild(party);
           card.appendChild(visuals);
           card.appendChild(copy);
-          card.style.background = leaderColour;
-          card.style.color = inkOn(leaderColour);
+          card.style.removeProperty('background');
+          card.style.removeProperty('color');
           card.addEventListener('click', function () { showResultsPage(leader.election.id); });
           leadersMulti.appendChild(card);
         });
@@ -7402,8 +7470,9 @@
            claim their party governs. */
         $('leaderDetail').textContent = partyName;
         var leaderColour = partyColour(winParty);
-        leaderCard.style.background = leaderColour;
-        leaderCard.style.color = inkOn(leaderColour);
+        leaderCard.style.removeProperty('background');
+        leaderCard.style.removeProperty('color');
+        setChartColourVars(leaderCard, leaderColour);
         leaderCard.classList.add('has-colour');
         var leaderVisuals = $('leaderVisuals');
         leaderVisuals.innerHTML = '';
@@ -7428,8 +7497,9 @@
         var pm = government.president.holder;
         var govColour = pm ? partyColour(pm.party)
           : partyColour(government.governingParties[0]);
-        govCard.style.background = govColour;
-        govCard.style.color = inkOn(govColour);
+        govCard.style.removeProperty('background');
+        govCard.style.removeProperty('color');
+        setChartColourVars(govCard, govColour);
         var govNames = governingPartyNames(government);
         var leaderToAppoint = !pm && government.president.terms.length === 0;
         /* A government formed before a leader was required leads
@@ -10207,8 +10277,7 @@
       /* Show the party an islander already belongs to, so it is
          clear before saving. Islanders are not hidden: the save
          check still blocks picking someone from another party. */
-      var otherParty = partyForIslander(isl.id, party ? party.id : null);
-      opt.textContent = displayName(isl) + (otherParty ? ' \u00b7 ' + otherParty.name : '');
+      opt.textContent = islanderPickerLabel(isl);
       if (party && isl.id === party.leaderId) opt.selected = true;
       leaderSelect.appendChild(opt);
     });
@@ -10262,13 +10331,13 @@
         text.appendChild(personality);
         /* Show the party an islander already belongs to, so it is
            clear before saving. Islanders are not hidden. */
-        var memberParty = partyForIslander(islander.id, party ? party.id : null);
-        if (memberParty) {
-          var partyName = document.createElement('span');
-          partyName.className = 'member-check-party';
-          partyName.textContent = memberParty.name;
-          text.appendChild(partyName);
-        }
+        var memberParty = partyForIslander(islander.id);
+        var partyName = document.createElement('span');
+        partyName.className = 'member-check-party';
+        partyName.textContent = memberParty
+          ? memberParty.name
+          : independentDisplayName(displayName(islander));
+        text.appendChild(partyName);
         label.appendChild(box);
         label.appendChild(createTemplateAvatar(islander, 'small'));
         label.appendChild(text);
@@ -10542,6 +10611,16 @@
 
   /* Removing or rerunning a government election takes its
      lifecycle records and their official notes with it. */
+  /* One label shape for every islander picker: name, personality
+     and party affiliation, including members of the party being
+     edited and independents named as Independent (Name). Nobody
+     is excluded from a picker to hide an affiliation. */
+  function islanderPickerLabel(person) {
+    var party = partyForIslander(person.id);
+    return person.name + ' \u00b7 ' + person.type + ' \u00b7 ' +
+      (party ? party.name : independentDisplayName(person.name));
+  }
+
   function purgeGovernmentLifecycle(electionId) {
     var removedTransferIds = {};
     (state.governmentTransfers || []).forEach(function (transfer) {
@@ -10936,8 +11015,7 @@
         /* Show the party an islander already belongs to. The slot's
            own linked party is skipped: its members are the right
            leaders for this slot. */
-        var slotParty = partyForIslander(isl.id, party.partyId || null);
-        opt.textContent = displayName(isl) + (slotParty ? ' \u00b7 ' + slotParty.name : '');
+        opt.textContent = islanderPickerLabel(isl);
         if (isl.id === party.leaderId) opt.selected = true;
         leaderSelect.appendChild(opt);
       });
