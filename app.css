@@ -4301,3 +4301,28 @@ textarea,
 .gov-formation-party-copy .party-policy {
   overflow-wrap: anywhere;
 }
+
+/* Appointed positions and independents management. Badges use
+   white text on #5e35b1 (about 8.3:1) so Appointed reads clearly
+   in light and dark without relying on colour alone. */
+.leadership-office-head { flex-wrap: wrap; }
+.leadership-office-status.is-appointed { padding: 2px 8px; border-radius: 999px; background: #5e35b1; color: #fff; }
+.history-status-appointed { top: calc(var(--s-mid) + 26px); background: #5e35b1; }
+.appoint-official { margin: var(--s2) 0; }
+.appoint-official-form { display: grid; gap: var(--s1); max-width: 560px; }
+.appoint-official-form label { display: grid; gap: var(--s0); font-weight: 700; }
+.appoint-official-form input, .appoint-official-form select { width: 100%; min-height: 44px; }
+.appoint-official-open { min-height: 44px; }
+.independents-section { margin: var(--s2) 0; }
+.independents-title { margin-bottom: var(--s0); }
+.independents-subtitle { margin: var(--s2) 0 var(--s1); }
+.independent-row { display: flex; align-items: center; gap: var(--s-mid); flex-wrap: wrap; padding: var(--s1) 0; border-top: 1px solid var(--line-soft); }
+.independent-label { flex: 1 1 180px; min-width: 0; font-weight: 700; overflow-wrap: break-word; }
+.independent-party-select { flex: 1 1 160px; min-height: 44px; }
+.independent-assign-btn, .independent-unassign-btn { min-height: 44px; }
+.electoral-swing-list { display: grid; gap: var(--s0); }
+.electoral-swing-row { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
+.electoral-swing-label { flex: 1 1 160px; min-width: 0; font-weight: 700; overflow-wrap: break-word; }
+.electoral-swing-value { font-weight: 700; overflow-wrap: break-word; }
+.leadership-office-head { align-items: center; padding-top: 4px; }
+.leadership-office-title { line-height: 1.35; }

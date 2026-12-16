@@ -281,7 +281,7 @@
   /* Above this many candidates, a plain note warns that ranking
      everyone by hand will take a while. It never blocks anything. */
   var LARGE_FIELD_THRESHOLD = 8;
-  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], polls: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], polls: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], appointments: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
   var editingPartyLogoId = 0;
   var editingElectionId = null;
@@ -1877,6 +1877,34 @@
     /* Migrate old party logo ids before any logo validation runs, so a
        saved logo keeps the same icon and pattern under the new scheme. */
     migratePartyLogoIds();
+    /* Appointments: an official the user appointed rather than
+       elected. The party or independent affiliation is recorded
+       with the appointment, so deleting the resident or party
+       later does not rewrite the term. */
+    ensureArray(state, 'appointments', 'Appointments');
+    var appointmentIds = Object.create(null);
+    state.appointments = state.appointments.filter(function (entry) {
+      if (!isRecord(entry)) return false;
+      if (typeof entry.id !== 'string' || !entry.id || appointmentIds[entry.id]) return false;
+      appointmentIds[entry.id] = true;
+      if (typeof entry.title !== 'string' || !entry.title.trim()) return false;
+      entry.title = entry.title.trim();
+      normaliseTitleKey(entry);
+      if (typeof entry.personId !== 'string') entry.personId = '';
+      if (typeof entry.personName !== 'string' || !entry.personName.trim()) return false;
+      entry.personName = entry.personName.trim();
+      if (typeof entry.appointedAt !== 'number' || !isFinite(entry.appointedAt) || entry.appointedAt <= 0) return false;
+      if (!isRecord(entry.party)) entry.party = null;
+      if (entry.party) {
+        if (typeof entry.party.name !== 'string') entry.party.name = '';
+        if (typeof entry.party.colour !== 'string') entry.party.colour = '#757575';
+        if (!Number.isInteger(entry.party.logoId)) entry.party.logoId = 0;
+        entry.party.isIndependent = !!entry.party.isIndependent;
+        entry.party.leaderId = entry.personId;
+        if (!Array.isArray(entry.party.memberIds)) entry.party.memberIds = entry.personId ? [entry.personId] : [];
+      }
+      return true;
+    });
     ensureArray(state, 'retirements', 'Retirements');
     /* A retirement applies to one occupier (one term), not to the
        office title. It keeps the term id, the office title, the
@@ -1934,6 +1962,16 @@
       if (typeof entry.toName !== 'string') entry.toName = '';
       if (typeof entry.transferredAt !== 'number' || !isFinite(entry.transferredAt) || entry.transferredAt <= 0) return false;
       if (typeof entry.electionId !== 'string') entry.electionId = '';
+      if (typeof entry.appointmentId !== 'string') entry.appointmentId = '';
+      if (!isRecord(entry.party)) entry.party = null;
+      if (entry.party) {
+        if (typeof entry.party.name !== 'string') entry.party.name = '';
+        if (typeof entry.party.colour !== 'string') entry.party.colour = '#757575';
+        if (!Number.isInteger(entry.party.logoId)) entry.party.logoId = 0;
+        entry.party.isIndependent = !!entry.party.isIndependent;
+        entry.party.leaderId = entry.toId;
+        if (!Array.isArray(entry.party.memberIds)) entry.party.memberIds = entry.toId ? [entry.toId] : [];
+      }
       return true;
     });
 
@@ -2409,10 +2447,10 @@
         if (!titleKey) return;
         var holder = currentHolderForTitle(titleKey);
         if (!holder) return;
-        var termId = holder.transfer ? 'transfer:' + holder.transfer.id : 'election:' + holder.election.id;
+        var termId = holder.termId;
         if (migratedKeys[termId]) return;
         migratedKeys[termId] = true;
-        var title = typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim() : String(holder.election.winnerTitle || 'Mayor').trim();
+        var title = typeof entry.title === 'string' && entry.title.trim() ? entry.title.trim() : String((holder.election && holder.election.winnerTitle) || titleKey || 'Mayor').trim();
         state.retirements.push({
           termId: termId,
           title: title,
@@ -2469,6 +2507,9 @@
         return election.kind === 'office' && election.countedAt && election.winnerName &&
           titleKeyOf(election.winnerTitle) === entry.titleKey &&
           election.countedAt > entry.endedAt;
+      }) || (state.appointments || []).some(function (appointment) {
+        return appointment.titleKey === entry.titleKey &&
+          appointment.appointedAt > entry.endedAt;
       });
       return !rebuilt;
     });
@@ -2610,6 +2651,9 @@
     (state.transfers || []).forEach(function (transfer) {
       if (transfer.id) liveTermIds['transfer:' + transfer.id] = true;
     });
+    (state.appointments || []).forEach(function (appointment) {
+      liveTermIds['appointment:' + appointment.id] = true;
+    });
     buildGovernmentHistory().forEach(function (government) {
       government.president.terms.forEach(function (term) { liveTermIds[term.termId] = true; });
       government.cabinet.forEach(function (entry) {
@@ -2666,6 +2710,42 @@
   /* Retire the occupier of an office (the person), not the office
      itself. The office is vacant until the next election for that
      title, and the title stays free for future elections. */
+  function affiliationSnapshot(person) {
+    var party = partyForIslander(person.id);
+    if (party) {
+      return { id: party.id, partyId: party.id, name: party.name,
+        colour: partyColour(party), logoId: party.logoId,
+        isIndependent: false, leaderId: person.id, memberIds: [person.id] };
+    }
+    return { id: '', partyId: '', name: independentDisplayName(person.name),
+      colour: '#757575', logoId: 0, isIndependent: true,
+      leaderId: person.id, memberIds: [person.id] };
+  }
+  var appointFormOpen = false;
+  var appointFormTitle = '';
+  function appointOfficial(title, personId) {
+    title = String(title || '').trim();
+    var person = islanderById(personId);
+    if (!title) return 'Give the position a title, for example Governor or Chief Justice.';
+    if (!person) return 'Choose who to appoint.';
+    var titleKey = title.toLocaleLowerCase();
+    var existing = officesFor().filter(function (office) { return office.titleKey === titleKey; })[0];
+    if (existing && existing.holder) {
+      return existing.displayTitle + ' already has a current holder, ' +
+        existing.holder.winnerName + '. Retire them or transfer the role first.';
+    }
+    state.appointments = state.appointments || [];
+    state.appointments.push({
+      id: uid('a'), title: title, titleKey: titleKey,
+      personId: person.id, personName: person.name,
+      party: affiliationSnapshot(person), appointedAt: Date.now()
+    });
+    appointFormOpen = false;
+    appointFormTitle = '';
+    save();
+    return '';
+  }
+
   function retireOccupier(titleKey) {
     var holder = currentLeaderForTitle(titleKey);
     if (!holder) return;
@@ -2732,16 +2812,20 @@
     var candidate = islanderById(toId);
     if (!holder || !candidate) return;
     if (holder.winnerId === toId) return;
+    var offices = listOffices();
+    var office = offices.filter(function (o) { return o.titleKey === titleKey; })[0];
     state.transfers.push({
       id: uid('t'),
-      title: holder.election.winnerTitle,
+      title: holder.election ? holder.election.winnerTitle : (office ? office.title : titleKey),
       titleKey: titleKey,
       fromId: holder.winnerId,
       fromName: holder.winnerName,
       toId: candidate.id,
       toName: candidate.name,
       transferredAt: Date.now(),
-      electionId: holder.election.id
+      electionId: holder.election ? holder.election.id : '',
+      appointmentId: holder.appointment ? holder.appointment.id : '',
+      party: holder.appointed ? affiliationSnapshot(candidate) : null
     });
     pendingEndRoleTitleKey = null;
     pendingTransferTitleKey = null;
@@ -3486,24 +3570,116 @@
     renderOfficialsList();
   }
 
+  function buildAppointOfficialSection() {
+    var section = document.createElement('section');
+    section.className = 'appoint-official';
+    var heading = document.createElement('h3');
+    heading.className = 'leadership-offices-title';
+    heading.textContent = 'Appointed positions';
+    section.appendChild(heading);
+    var intro = document.createElement('p');
+    intro.className = 'field-hint';
+    intro.textContent = 'Appoint someone to a position such as Governor or Chief Justice. Appointed officials are shown separately from elected officials.';
+    section.appendChild(intro);
+    if (!appointFormOpen) {
+      var openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn btn-primary appoint-official-open';
+      openBtn.textContent = 'Appoint an official';
+      openBtn.disabled = state.islanders.length === 0;
+      openBtn.addEventListener('click', function () {
+        appointFormOpen = true;
+        renderOfficialsList();
+        var input = document.querySelector('.appoint-title-input');
+        if (input) input.focus();
+      });
+      section.appendChild(openBtn);
+      if (state.islanders.length === 0) {
+        var noPeople = document.createElement('p');
+        noPeople.className = 'field-hint';
+        noPeople.textContent = 'Add a resident before appointing an official.';
+        section.appendChild(noPeople);
+      }
+      return section;
+    }
+    var form = document.createElement('div');
+    form.className = 'appoint-official-form';
+    var titleLabel = document.createElement('label');
+    titleLabel.textContent = 'Position title';
+    var titleInput = document.createElement('input');
+    titleInput.type = 'text';
+    titleInput.className = 'appoint-title-input';
+    titleInput.placeholder = 'For example Governor or Chief Justice';
+    titleInput.value = appointFormTitle || '';
+    titleLabel.appendChild(titleInput);
+    form.appendChild(titleLabel);
+    var personLabel = document.createElement('label');
+    personLabel.textContent = 'Person';
+    var personSelect = document.createElement('select');
+    personSelect.className = 'appoint-person-select';
+    state.islanders.forEach(function (person) {
+      var option = document.createElement('option');
+      option.value = person.id;
+      option.textContent = islanderPickerLabel(person);
+      personSelect.appendChild(option);
+    });
+    personLabel.appendChild(personSelect);
+    form.appendChild(personLabel);
+    var error = document.createElement('p');
+    error.className = 'field-error appoint-official-error';
+    error.hidden = true;
+    form.appendChild(error);
+    var actions = document.createElement('div');
+    actions.className = 'form-actions';
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn-primary';
+    saveBtn.textContent = 'Appoint';
+    saveBtn.addEventListener('click', function () {
+      var message = appointOfficial(titleInput.value, personSelect.value);
+      if (message) {
+        error.textContent = message;
+        error.hidden = false;
+        return;
+      }
+      renderOfficialsPage();
+      renderMainPage();
+    });
+    var cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'btn btn-secondary';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', function () {
+      appointFormOpen = false;
+      appointFormTitle = '';
+      renderOfficialsList();
+    });
+    actions.appendChild(saveBtn);
+    actions.appendChild(cancelBtn);
+    form.appendChild(actions);
+    section.appendChild(form);
+    return section;
+  }
+
   function renderOfficialsList() {
     var container = $('officialsList');
     if (!container) return;
     container.innerHTML = '';
     container.appendChild(buildGovernmentManageSection());
+    container.appendChild(buildAppointOfficialSection());
     var offices = officesFor().filter(function (office) { return !office.ended; });
     if (offices.length === 0) {
       var hint = document.createElement('p');
       hint.className = 'field-hint';
       hint.textContent = currentGovernment()
-        ? 'No single offices yet. Single offices appear here once a single-office election has a winner title.'
-        : 'No single offices yet. Single offices appear here once an election has a winner title.';
+        ? 'No single offices yet. Single offices appear here once a single-office election has a winner title, or once you appoint an official.'
+        : 'No single offices yet. Single offices appear here once an election has a winner title, or once you appoint an official.';
       container.appendChild(hint);
       return;
     }
     var heading = document.createElement('h3');
     heading.className = 'leadership-offices-title';
-    heading.textContent = 'Single offices';
+    heading.textContent = 'Offices';
     container.appendChild(heading);
     offices.forEach(function (office) {
       /* holder is the current leader, or null when the office is
@@ -3515,7 +3691,7 @@
       var retirement = office.retirement;
       var vacant = !holder;
       var holderName = holder ? (holder.islander ? displayName(holder.islander) : holder.winnerName) : '';
-      var party = holder ? winningPartyOf(holder.election) : null;
+      var party = holder ? (holder.party || winningPartyOf(holder.election)) : null;
       var colour = party ? partyColour(party) : '';
       var candidates = office.transferCandidates;
       var row = document.createElement('div');
@@ -3536,6 +3712,12 @@
       status.className = 'leadership-office-status' + (vacant ? ' is-vacant' : ' is-active');
       status.textContent = vacant ? 'Vacant' : 'Active';
       head.appendChild(status);
+      if (office.appointed) {
+        var appointedBadge = document.createElement('span');
+        appointedBadge.className = 'leadership-office-status is-appointed appointed-badge';
+        appointedBadge.textContent = 'Appointed';
+        head.appendChild(appointedBadge);
+      }
       row.appendChild(head);
       var profile = document.createElement('div');
       profile.className = 'leadership-office-profile';
@@ -3563,6 +3745,8 @@
       detail.className = 'leadership-office-detail';
       if (holder && holder.transfer) {
         detail.textContent = 'Held by ' + holderName + ' · Transferred from ' + holder.transfer.fromName + ' on ' + formatShortDate(holder.transfer.transferredAt);
+      } else if (holder && holder.appointed) {
+        detail.textContent = 'Held by ' + holderName + ' · Appointed ' + formatShortDate(holder.startedAt);
       } else if (holder) {
         detail.textContent = 'Held by ' + holderName + ' · Elected ' + formatShortDate(holder.election.countedAt);
       } else if (retirement) {
@@ -3572,7 +3756,7 @@
       }
       row.appendChild(detail);
       if (pendingRetireTitleKey === office.titleKey) {
-        row.appendChild(confirmBlock('Retire ' + holderName + ' as ' + office.displayTitle + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until the next ' + office.displayTitle + ' election. The title can still be used for future elections. This cannot be undone.', 'Retire ' + holderName, function () { retireOccupier(office.titleKey); }, function () {
+        row.appendChild(confirmBlock('Retire ' + holderName + ' as ' + office.displayTitle + '? ' + holderName + ' will no longer be shown as the leader, and the office will be vacant until ' + (office.appointed ? 'someone is appointed or elected to it' : 'the next ' + office.displayTitle + ' election') + '. The title can still be used for future elections and appointments. This cannot be undone.', 'Retire ' + holderName, function () { retireOccupier(office.titleKey); }, function () {
           pendingRetireTitleKey = null;
           renderOfficialsList();
         }));
@@ -3580,9 +3764,9 @@
         var endRoleText;
         if (retirement) {
           var endedHolderName = retirement.holderName || (lastHolder ? lastHolder.winnerName : '');
-          endRoleText = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.displayTitle + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to the past holders.';
+          endRoleText = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. ' + endedHolderName + '\'s time as ' + office.displayTitle + ' will stay in the history, but the role will be gone. This cannot be undone. You can create a new election or appointment for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to the past holders.';
         } else {
-          endRoleText = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. Past history will not change. You can create a new election for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
+          endRoleText = 'End the ' + office.displayTitle + ' role? This permanently deletes this office. Past history will not change. You can create a new election or appointment for the ' + office.displayTitle + ' office later, but it will start fresh and will not be linked to past history. This cannot be undone.';
         }
         row.appendChild(confirmBlock(endRoleText, 'End role', function () { endRole(office.titleKey); }, function () {
           pendingEndRoleTitleKey = null;
@@ -3673,8 +3857,19 @@
           });
           rowActions.appendChild(retireActionBtn);
         } else {
-          /* A vacant office has one option: End role. It permanently
-             deletes the office; there is no undo. */
+          var appointVacantBtn = document.createElement('button');
+          appointVacantBtn.type = 'button';
+          appointVacantBtn.className = 'btn btn-secondary';
+          appointVacantBtn.textContent = 'Appoint';
+          appointVacantBtn.disabled = state.islanders.length === 0;
+          appointVacantBtn.addEventListener('click', function () {
+            appointFormOpen = true;
+            appointFormTitle = office.displayTitle;
+            renderOfficialsList();
+            var select = document.querySelector('.appoint-person-select');
+            if (select) select.focus();
+          });
+          rowActions.appendChild(appointVacantBtn);
           var endRoleActionBtn = document.createElement('button');
           endRoleActionBtn.type = 'button';
           endRoleActionBtn.className = 'btn btn-danger';
@@ -3693,7 +3888,7 @@
         if (holder && candidates.length === 0) {
           var noTransfer = document.createElement('p');
           noTransfer.className = 'field-hint transfer-hint';
-          noTransfer.textContent = party ? 'No other members in this party to transfer to.' : 'This official has no party to transfer within.';
+          noTransfer.textContent = office.appointed ? 'No other islanders to transfer to.' : (party ? 'No other members in this party to transfer to.' : 'This official has no party to transfer within.');
           row.appendChild(noTransfer);
         }
         if (pendingTransferTitleKey === office.titleKey) {
@@ -3701,7 +3896,7 @@
           picker.className = 'transfer-picker';
           var pickerTitle = document.createElement('p');
           pickerTitle.className = 'transfer-picker-title';
-          pickerTitle.textContent = 'Transfer the ' + office.displayTitle + ' office to:';
+          pickerTitle.textContent = 'Transfer the ' + (office.appointed ? 'appointed ' : '') + office.displayTitle + ' office to:';
           picker.appendChild(pickerTitle);
           candidates.forEach(function (candidate) {
             var candidateBtn = document.createElement('button');
@@ -4117,8 +4312,10 @@
   }
 
   function buildHistoryStats(wings) {
-    var terms = [];
-    wings.forEach(function (wing) { wing.terms.forEach(function (term) { terms.push(term); }); });
+    var allTerms = [];
+    wings.forEach(function (wing) { wing.terms.forEach(function (term) { allTerms.push(term); }); });
+    var terms = allTerms.filter(function (term) { return !term.appointed; });
+    var appointedTerms = allTerms.filter(function (term) { return term.appointed; });
     var totalTerms = terms.length;
     var officials = Object.create(null);
     terms.forEach(function (term) { officials[term.winnerId || term.winnerName] = true; });
@@ -4164,10 +4361,25 @@
       if (!byEndingMap[key]) byEndingMap[key] = { label: HISTORY_ENDING_LABELS[key], colour: HISTORY_ENDING_COLOURS[key], count: 0 };
       byEndingMap[key].count++;
     });
+    var appointedByPartyMap = Object.create(null);
+    appointedTerms.forEach(function (term) {
+      var name = slotPartyDisplayName(term.party, term.winnerName);
+      if (!appointedByPartyMap[name]) appointedByPartyMap[name] = { label: name, colour: term.party ? partyColour(term.party) : '#757575', count: 0 };
+      appointedByPartyMap[name].count++;
+    });
+    var longestAppointed = null;
+    appointedTerms.forEach(function (term) {
+      var end = term.endAt || now;
+      var days = Math.max(0, Math.floor((end - term.electedAt) / 86400000));
+      if (!longestAppointed || days > longestAppointed.days) longestAppointed = { name: term.winnerName, title: term.title, days: days };
+    });
     return {
       totalOfficials: Object.keys(officials).length,
       totalOffices: wings.length,
       totalTerms: totalTerms,
+      appointedTerms: appointedTerms.length,
+      appointedByParty: historySlicesFrom(appointedByPartyMap, appointedTerms.length),
+      longestAppointed: longestAppointed,
       longest: longest,
       byParty: historySlicesFrom(byPartyMap, totalTerms),
       byFamily: historySlicesFrom(byFamilyMap, totalTerms),
@@ -4630,17 +4842,18 @@
     intro.className = 'history-intro';
     var headline = document.createElement('h3');
     headline.className = 'history-headline';
-    headline.textContent = 'The Elected Officials of ' + (state.islandName || 'the island');
+    var hasAppointedTerms = allWings.some(function (wing) { return wing.terms.some(function (term) { return term.appointed; }); });
+    headline.textContent = (hasAppointedTerms ? 'The Officials of ' : 'The Elected Officials of ') + (state.islandName || 'the island');
     intro.appendChild(headline);
     var lede = document.createElement('p');
     lede.className = 'history-lede';
     if (totalTerms === 0 && governments.length === 0) {
-      lede.textContent = 'No officials have been elected yet.';
+      lede.textContent = 'No officials have been elected or appointed yet.';
     } else if (totalTerms === 0) {
       lede.textContent = governments.length + (governments.length === 1 ? ' government has' : ' governments have') +
         ' held office on ' + (state.islandName || 'the island') + '.';
     } else {
-      lede.textContent = totalOfficials + (totalOfficials === 1 ? ' official has' : ' officials have') + ' held ' + allWings.length + (allWings.length === 1 ? ' office' : ' offices') + ' on ' + (state.islandName || 'the island') + (firstElected ? ', beginning with the first election on ' + formatShortDate(firstElected) + '.' : '.') +
+      lede.textContent = totalOfficials + (totalOfficials === 1 ? ' official has' : ' officials have') + ' held ' + allWings.length + (allWings.length === 1 ? ' office' : ' offices') + ' on ' + (state.islandName || 'the island') +         (firstElected ? ', beginning on ' + formatShortDate(firstElected) + '.' : '.') +
         (governments.length
           ? ' ' + governments.length + (governments.length === 1 ? ' government is' : ' governments are') + ' recorded below.'
           : '');
@@ -4713,22 +4926,39 @@
       statTile(officeTiles, String(stats.totalOffices),
         stats.totalOffices === 1 ? 'Office' : 'Offices');
       statTile(officeTiles, String(stats.totalTerms),
-        stats.totalTerms === 1 ? 'Office term' : 'Office terms');
+        stats.totalTerms === 1 ? 'Elected office term' : 'Elected office terms');
+      statTile(officeTiles, String(stats.appointedTerms),
+        stats.appointedTerms === 1 ? 'Appointed term' : 'Appointed terms');
       if (stats.longest) {
         statTile(officeTiles, stats.longest.name,
           'Longest-serving office holder',
           stats.longest.title + ' · ' + stats.longest.days +
             (stats.longest.days === 1 ? ' day' : ' days'), true);
       }
-      statCharts([
-        historyDonutChart('Office terms by party', stats.byParty,
-          stats.totalTerms, ['office term', 'office terms']),
-        historyDonutChart('Office terms by personality family',
-          stats.byFamily, stats.totalTerms,
-          ['office term', 'office terms']),
-        historyDonutChart('How office terms ended', stats.byEnding,
-          stats.totalTerms, ['office term', 'office terms'])
-      ]);
+      var officeCharts = [];
+      if (stats.totalTerms > 0) {
+        officeCharts.push(
+          historyDonutChart('Elected office terms by party', stats.byParty,
+            stats.totalTerms, ['elected office term', 'elected office terms']),
+          historyDonutChart('Elected office terms by personality family',
+            stats.byFamily, stats.totalTerms,
+            ['elected office term', 'elected office terms']),
+          historyDonutChart('How elected office terms ended', stats.byEnding,
+            stats.totalTerms, ['elected office term', 'elected office terms']));
+      }
+      if (stats.appointedTerms > 0) {
+        officeCharts.push(historyDonutChart('Appointed terms by party',
+          stats.appointedByParty, stats.appointedTerms,
+          ['appointed term', 'appointed terms']));
+      }
+      statCharts(officeCharts);
+      if (stats.longestAppointed) {
+        var appointedTiles = statTiles();
+        statTile(appointedTiles, stats.longestAppointed.name,
+          'Longest-serving appointed official',
+          stats.longestAppointed.title + ' · ' + stats.longestAppointed.days +
+            (stats.longestAppointed.days === 1 ? ' day' : ' days'), true);
+      }
     }
 
     if (governments.length) {
@@ -4791,6 +5021,12 @@
         badge.className = 'history-status history-status-' + status.toLowerCase();
         badge.textContent = status;
         card.appendChild(badge);
+        if (term.appointed) {
+          var appointedBadge = document.createElement('span');
+          appointedBadge.className = 'history-status history-status-appointed appointed-badge';
+          appointedBadge.textContent = 'Appointed';
+          card.appendChild(appointedBadge);
+        }
         var islander = term.winnerId ? islanderById(term.winnerId) : null;
         var party = term.party;
         var colour = partyColour(party);
@@ -4826,6 +5062,7 @@
           plaque.appendChild(dd);
         }
         if (term.viaTransfer) plaqueLine('Took office', 'By transfer from ' + term.transferredFrom + ' · ' + formatShortDate(term.electedAt));
+        else if (term.appointed) plaqueLine('Appointed', formatShortDate(term.electedAt));
         else plaqueLine('Elected', formatShortDate(term.electedAt) + ' · ' + term.electionName);
         if (term.endReason === 'replaced') plaqueLine('Replaced', formatShortDate(term.endAt) + ' by ' + term.replacedBy);
         if (term.endReason === 'retired') plaqueLine('Retired', formatShortDate(term.endAt));
@@ -5221,8 +5458,10 @@
       return wrapShareText(line, 96);
     });
     var result = election.countResult;
+    var cabinetSwingLine = swingSummaryLine(electoralSwingFor(election));
     var resultText = result && result.formal
-      ? result.formal + ' formal votes in ' + election.name
+      ? result.formal + ' formal votes in ' + election.name +
+        (cabinetSwingLine ? '. ' + cabinetSwingLine : '')
       : election.convertedFromSeats
         ? 'Converted from the seat results of ' + election.name +
           '. The seat winners became the cabinet, with portfolios named ' +
@@ -5410,7 +5649,10 @@
         shareLineHeight(12);
     }
     var snapshotBottom = tcp ? 548 + tcp.namesHeight + 62 : 520;
-    var footerY = Math.max(leftBottom, snapshotBottom) + 44;
+    var swingLine = swingSummaryLine(electoralSwingFor(election));
+    var swingLines = swingLine ? wrapShareText(swingLine, 88) : [];
+    var swingY = Math.max(leftBottom, snapshotBottom) + 28;
+    var footerY = swingY + swingLines.length * shareLineHeight(15) + 36;
     return {
       result: result, winnerName: winnerName, winnerParty: winnerParty,
       winnerColour: shareSafeColour(partyColour(winnerParty)),
@@ -5421,8 +5663,99 @@
       partyLines: partyLines, partyY: partyY,
       reporterLines: reporterLines, reporterY: reporterY,
       leadersTitleY: leadersTitleY, tcp: tcp,
-      snapshotBottom: snapshotBottom, footerY: footerY,
+      snapshotBottom: snapshotBottom, swingLines: swingLines, swingY: swingY, footerY: footerY,
       height: footerY + 68
+    };
+  }
+
+  function mnnShareHeight(election) {
+    return isCabinetElection(election)
+      ? cabinetShareHeight(election)
+      : mnnShareModel(election).height;
+  }
+
+  function mnnShareModel(election) {
+    var result = election && election.countResult;
+    if (!result || !result.winner) throw new Error('Election results are not available.');
+    result = resultWithTcp(result,
+      state.islanders.map(function (voter) { return election.votes[voter.id] || []; }),
+      getCandidateIds(election));
+    var winner = islanderById(result.winner);
+    var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
+    var winnerParty = election.parties.filter(function (party) { return party.leaderId === result.winner; })[0] || null;
+    var resultRounds = Array.isArray(result.rounds) ? result.rounds : [];
+    var firstCounts = resultRounds[0] && resultRounds[0].counts ? resultRounds[0].counts : {};
+    var totalVotes = Number(result.formal) || 0;
+    var ranked = getCandidateIds(election).map(function (id) {
+      var person = islanderById(id);
+      var name = person ? person.name : 'Candidate';
+      return { id: id, name: name, nameLines: wrapShareText(name, 62),
+        votes: Number(firstCounts[id]) || 0,
+        party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
+    }).sort(function (a, b) { return b.votes - a.votes; }).slice(0, 3);
+    var islandLabel = state.islandName || 'Your island';
+    var winnerTitle = election.winnerTitle || 'Mayor';
+    var reporter = reporterForElection(election);
+    var winnerLines = wrapShareText(winnerName, 28);
+    var electedLines = wrapShareText(
+      'Elected ' + (winnerTitle ? 'as ' + winnerTitle : '') + ' of ' + islandLabel, 56);
+    var partyLines = wrapShareText(slotPartyDisplayName(winnerParty, winnerName), 56);
+    var reporterLines = reporter
+      ? wrapShareText('MNN REPORTER · ' + reporter.name, 58) : [];
+    var y = 282;
+    var winnerY = y;
+    y += winnerLines.length * shareLineHeight(38) + 14;
+    var electedY = y;
+    y += electedLines.length * shareLineHeight(19) + 8;
+    var partyY = y;
+    y += partyLines.length * shareLineHeight(18) + 14;
+    var reporterY = reporter ? y + 6 : 0;
+    if (reporter) y += reporterLines.length * shareLineHeight(14) + 16;
+    var leadersTitleY = Math.max(436, y + 18);
+    var rowY = leadersTitleY + 30;
+    ranked.forEach(function (candidate) {
+      candidate.y = rowY;
+      rowY += candidate.nameLines.length * shareLineHeight(17) + 42;
+    });
+    var leftBottom = rowY;
+    var finalists = result.tcp && Array.isArray(result.tcp.candidates) ? result.tcp.candidates : [];
+    var tcp = null;
+    if (finalists.length === 2) {
+      var tcpA = finalists[0] === result.winner ? finalists[0] : finalists[1];
+      var tcpB = tcpA === finalists[0] ? finalists[1] : finalists[0];
+      var personA = islanderById(tcpA);
+      var personB = islanderById(tcpB);
+      tcp = {
+        a: tcpA, b: tcpB,
+        votesA: Number(result.tcp.counts[tcpA]) || 0,
+        votesB: Number(result.tcp.counts[tcpB]) || 0,
+        nameALines: wrapShareText(personA ? personA.name : 'Winner', 34),
+        nameBLines: wrapShareText(personB ? personB.name : 'Runner-up', 34),
+        partyA: election.parties.filter(function (party) { return party.leaderId === tcpA; })[0],
+        partyB: election.parties.filter(function (party) { return party.leaderId === tcpB; })[0]
+      };
+      tcp.total = tcp.votesA + tcp.votesB;
+      tcp.shareA = tcp.total ? tcp.votesA / tcp.total * 100 : 50;
+      tcp.namesHeight = Math.max(tcp.nameALines.length, tcp.nameBLines.length) *
+        shareLineHeight(12);
+    }
+    var snapshotBottom = tcp ? 548 + tcp.namesHeight + 62 : 520;
+    var swingLine = swingSummaryLine(electoralSwingFor(election));
+    var swingLines = swingLine ? wrapShareText(swingLine, 88) : [];
+    var swingY = Math.max(leftBottom, snapshotBottom) + 28;
+    var footerY = swingY + swingLines.length * shareLineHeight(15) + 36;
+    return {
+      result: result, winnerName: winnerName, winnerParty: winnerParty,
+      winnerColour: shareSafeColour(partyColour(winnerParty)),
+      resultRounds: resultRounds, totalVotes: totalVotes, ranked: ranked,
+      islandLabel: islandLabel, islandLines: wrapShareText(islandLabel, 22),
+      reporter: reporter, winnerLines: winnerLines, winnerY: winnerY,
+      electedLines: electedLines, electedY: electedY,
+      partyLines: partyLines, partyY: partyY,
+      reporterLines: reporterLines, reporterY: reporterY,
+      leadersTitleY: leadersTitleY, tcp: tcp,
+      snapshotBottom: snapshotBottom, swingLines: swingLines, swingY: swingY, footerY: footerY,
+      height: footerY + 40
     };
   }
 
@@ -5503,6 +5836,9 @@
       parts.push('</g>');
       parts.push(shareSvgText(tcp.votesA + ' votes · ' + tcp.shareA.toFixed(1) + '%', 835, tcpBarY + 38, 11, '#536174', 700, 22));
       parts.push(shareSvgText(tcp.votesB + ' votes · ' + (100 - tcp.shareA).toFixed(1) + '%', 1085, tcpBarY + 38, 11, '#536174', 700, 22, 1, 'end'));
+    }
+    if (model.swingLines && model.swingLines.length) {
+      parts.push(shareSvgTextLines(model.swingLines, 88, model.swingY, 15, '#536174', 600));
     }
     parts.push(shareSvgText('Mii News Network · The Political Dream', 600, model.footerY, 13, '#68778d', 600, 42, 1, 'middle'));
     parts.push('</svg>');
@@ -6332,13 +6668,40 @@
     return summary;
   }
 
+  function formatSwing(swing) {
+    if (swing === null || swing === undefined) return '';
+    var arrow = swing > 0.05 ? '\u25b2 ' : (swing < -0.05 ? '\u25bc ' : '');
+    return arrow + (swing >= 0 ? '+' : '') + swing.toFixed(1) + ' pp';
+  }
+  function electoralSwingFor(election) {
+    return TLPLCore.electoralSwing(state, election);
+  }
+  function swingSummaryLine(swingData) {
+    if (!swingData) return '';
+    if (!swingData.comparable) return swingData.note || '';
+    var parts = swingData.rows.filter(function (row) { return row.status === 'stood'; })
+      .map(function (row) { return row.label + ' ' + formatSwing(row.swing); });
+    return 'Electoral swing since ' + swingData.previous.name + ': ' +
+      (parts.length ? parts.join(', ') : 'no party or independent stood both times') + '.';
+  }
+
   function buildVoteStatistics(options) {
     var candidates = options.candidates || [];
     var candidateIds = candidates.map(function (candidate) { return candidate.id; });
     var result = resultWithTcp(options.result, options.ballots || [], candidateIds);
     var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
     var ballots = options.ballots || [];
-    var swingFor = options.swingFor || null;
+    var swingData = options.swingData || null;
+    var swingByCandidate = {};
+    if (swingData && swingData.comparable) {
+      swingData.rows.forEach(function (row) {
+        if (row.currentShare !== null) swingByCandidate[row.candidateId] = row;
+      });
+    }
+    var swingFor = swingData && swingData.comparable ? function (id) {
+      var row = swingByCandidate[id];
+      return row ? row.swing : null;
+    } : null;
     var metaById = {};
     candidates.forEach(function (candidate) { metaById[candidate.id] = candidate; });
     function candidateMeta(id) {
@@ -6379,7 +6742,7 @@
     if (swingFor) {
       var fpHeadSwing = document.createElement('span');
       fpHeadSwing.className = 'fp-head-swing';
-      fpHeadSwing.textContent = 'Swing';
+      fpHeadSwing.textContent = 'Electoral swing';
       fpHead.appendChild(fpHeadSwing);
     }
     tableCard.appendChild(fpHead);
@@ -6440,7 +6803,7 @@
       if (swingFor) {
         var swingCol = document.createElement('div');
         swingCol.className = 'fp-swing';
-        swingCol.textContent = swing === null ? 'New' : (swing >= 0 ? '+' : '') + swing.toFixed(1) + '%';
+        swingCol.textContent = swing === null ? 'New' : formatSwing(swing);
         nums.appendChild(swingCol);
       }
       body.appendChild(nums);
@@ -6449,6 +6812,58 @@
     });
     tableCard.appendChild(fpList);
     articleResults.appendChild(tableCard);
+    if (swingData) {
+      var swingCard = document.createElement('div');
+      swingCard.className = 'results-card electoral-swing';
+      var swingTitle = document.createElement('h3');
+      swingTitle.className = 'results-card-title';
+      swingTitle.appendChild(svgIcon('chart', 'icon-small'));
+      swingTitle.appendChild(document.createTextNode(' Electoral swing'));
+      swingCard.appendChild(swingTitle);
+      var swingNote = document.createElement('p');
+      swingNote.className = 'count-detail';
+      swingNote.textContent = swingData.comparable
+        ? 'First-preference share change since ' + swingData.previous.name +
+          ' (' + formatShortDate(swingData.previous.countedAt) + '), in percentage points. This is electoral swing, not party relationship swing.'
+        : swingData.note;
+      swingCard.appendChild(swingNote);
+      if (swingData.comparable) {
+        var swingList = document.createElement('div');
+        swingList.className = 'electoral-swing-list';
+        swingData.rows.forEach(function (row) {
+          var line = document.createElement('div');
+          line.className = 'electoral-swing-row';
+          var swatch = document.createElement('span');
+          swatch.className = 'party-swatch';
+          setChartColourVars(swatch, row.colour);
+          swatch.setAttribute('aria-hidden', 'true');
+          line.appendChild(swatch);
+          var label = document.createElement('span');
+          label.className = 'electoral-swing-label';
+          label.textContent = row.label;
+          line.appendChild(label);
+          var value = document.createElement('span');
+          value.className = 'electoral-swing-value';
+          value.textContent = row.status === 'new' ? 'New'
+            : row.status === 'did-not-stand' ? 'Did not stand'
+            : formatSwing(row.swing) + ' (' + row.previousShare.toFixed(1) +
+              '% to ' + row.currentShare.toFixed(1) + '%)';
+          line.appendChild(value);
+          swingList.appendChild(line);
+        });
+        swingCard.appendChild(swingList);
+        if (swingData.tcpSwing) {
+          var tcpLine = document.createElement('p');
+          tcpLine.className = 'count-detail electoral-swing-tcp';
+          tcpLine.textContent = 'Two-candidate-preferred swing: ' +
+            swingData.tcpSwing.map(function (row) {
+              return row.label + ' ' + formatSwing(row.swing);
+            }).join(', ') + '.';
+          swingCard.appendChild(tcpLine);
+        }
+      }
+      articleResults.appendChild(swingCard);
+    }
 
     /* Two-candidate-preferred bar, when there is a final two. */
     if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
@@ -6866,7 +7281,7 @@
             ballots: Object.keys(seat.votes || {}).map(function (voterId) {
               return seat.votes[voterId] || [];
             }),
-            swingFor: null,
+            swingData: null,
             articleParent: statsParent,
             roundsParent: statsParent
           });
@@ -7102,23 +7517,9 @@
       article.appendChild(buildMinistrySection(election, renderResultsPage));
     }
     content.appendChild(article);
-    /* Swing vs the most recent earlier counted election where the
-       same Mii also ran, as on the main site. Null when they have
-       not run before. */
-    function swingFor(id) {
-      var currentShare = result.formal > 0 ? ((firstCounts[id] || 0) / result.formal * 100) : 0;
-      var earlier = state.elections.filter(function (e) {
-        return e.id !== election.id && e.countResult && e.countedAt && e.countedAt < election.countedAt;
-      }).sort(function (a, b) { return b.countedAt - a.countedAt; });
-      for (var ei = 0; ei < earlier.length; ei++) {
-        var er = earlier[ei].countResult;
-        if (!er || !er.rounds || !er.rounds[0] || !er.rounds[0].counts) continue;
-        if (!(id in er.rounds[0].counts)) continue;
-        var earlierShare = er.formal > 0 ? (er.rounds[0].counts[id] / er.formal * 100) : 0;
-        return currentShare - earlierShare;
-      }
-      return null;
-    }
+    /* Electoral swing versus the previous counted election of the
+       same type or office, matched by party or independent. */
+    var swingData = electoralSwingFor(election);
     var ordered = buildVoteStatistics({
       title: 'How the vote landed',
       result: result,
@@ -7140,7 +7541,7 @@
       ballots: state.islanders.map(function (voter) {
         return election.votes[voter.id] || [];
       }),
-      swingFor: swingFor,
+      swingData: swingData,
       articleParent: article,
       roundsParent: content
     });
@@ -7590,15 +7991,15 @@
         leadersMulti.style.setProperty('--office-count', String(currentLeaders.length));
         currentLeaders.forEach(function (leader) {
           var winner = leader.islander;
-          var winnerName = winner ? displayName(winner) : (leader.winnerName || leader.election.winnerName);
-          var winParty = winningPartyOf(leader.election);
+          var winnerName = winner ? displayName(winner) : (leader.winnerName || (leader.election ? leader.election.winnerName : ''));
+          var winParty = leader.party || winningPartyOf(leader.election);
           var leaderColour = partyColour(winParty);
           var partyName = slotPartyDisplayName(winParty, winnerName);
           var card = document.createElement('button');
           card.type = 'button';
           card.className = 'leader-mini-card';
           setChartColourVars(card, leaderColour);
-          card.setAttribute('aria-label', 'See results for ' + leader.displayTitle + ': ' + leader.election.name);
+          card.setAttribute('aria-label', leader.appointed ? 'Manage appointed ' + leader.displayTitle + ': ' + winnerName : 'See results for ' + leader.displayTitle + ': ' + leader.election.name);
           var visuals = document.createElement('span');
           visuals.className = 'leader-mini-visuals';
           visuals.setAttribute('aria-hidden', 'true');
@@ -7608,7 +8009,7 @@
           copy.className = 'leader-mini-copy';
           var office = document.createElement('span');
           office.className = 'leader-mini-office';
-          office.textContent = leader.displayTitle;
+          office.textContent = leader.displayTitle + (leader.appointed ? ' · Appointed' : '');
           var official = document.createElement('strong');
           official.className = 'leader-mini-name';
           official.textContent = winnerName;
@@ -7622,7 +8023,7 @@
           card.appendChild(copy);
           card.style.removeProperty('background');
           card.style.removeProperty('color');
-          card.addEventListener('click', function () { showResultsPage(leader.election.id); });
+          card.addEventListener('click', function () { if (leader.appointed) showOfficialsPage(); else showResultsPage(leader.election.id); });
           leadersMulti.appendChild(card);
         });
       }
@@ -7631,14 +8032,14 @@
       if (leader) {
         leaderCard.hidden = false;
         var winner = leader.islander;
-        var winnerName = winner ? displayName(winner) : (leader.winnerName || leader.election.winnerName);
+        var winnerName = winner ? displayName(winner) : (leader.winnerName || (leader.election ? leader.election.winnerName : ''));
         $('leaderName').textContent = leader.displayTitle + ' ' + winnerName;
-        var winParty = winningPartyOf(leader.election);
+        var winParty = leader.party || winningPartyOf(leader.election);
         var partyName = slotPartyDisplayName(winParty, winnerName);
         /* Party only: forming government is the government card's
            job, and a President beside a Prime Minister must not
            claim their party governs. */
-        $('leaderDetail').textContent = partyName;
+        $('leaderDetail').textContent = (leader.appointed ? 'Appointed · ' : '') + partyName;
         var leaderColour = partyColour(winParty);
         leaderCard.style.removeProperty('background');
         leaderCard.style.removeProperty('color');
@@ -7649,8 +8050,8 @@
         if (winner) leaderVisuals.appendChild(createTemplateAvatar(winner, 'regular', leaderColour));
         if (winParty) leaderVisuals.appendChild(createPartyLogo(leaderColour, winParty.logoId, 'small'));
         leaderVisuals.hidden = !winner && !winParty;
-        leaderCard.setAttribute('aria-label', 'See results for ' + leader.election.name);
-        leaderCard.onclick = function () { showResultsPage(leader.election.id); };
+        leaderCard.setAttribute('aria-label', leader.appointed ? 'Manage appointed ' + leader.displayTitle + ': ' + winnerName : 'See results for ' + leader.election.name);
+        leaderCard.onclick = function () { if (leader.appointed) showOfficialsPage(); else showResultsPage(leader.election.id); };
       } else {
         $('leaderVisuals').innerHTML = '';
         leaderCard.onclick = null;
@@ -9585,6 +9986,15 @@
     barLabels.className = 'ref-bar-labels';
     barLabels.textContent = 'Yes ' + yesPct + '% (' + tally.yes + ') · No ' + noPct + '% (' + tally.no + ')';
     area.appendChild(barLabels);
+    var refSwing = TLPLCore.referendumSwing(state, ref);
+    if (refSwing) {
+      var refSwingLine = document.createElement('p');
+      refSwingLine.className = 'count-detail referendum-swing';
+      refSwingLine.textContent = 'Electoral swing since the previous counted referendum on this question (' +
+        formatShortDate(refSwing.previous.countedAt) + '): Yes ' +
+        formatSwing(refSwing.yesSwing) + ', No ' + formatSwing(refSwing.noSwing) + '.';
+      area.appendChild(refSwingLine);
+    }
     var breakdownTitle = document.createElement('h4');
     breakdownTitle.className = 'count-rounds-title';
     breakdownTitle.textContent = 'How each party voted';
@@ -9694,7 +10104,10 @@
     officesFor().forEach(function (office) {
       if (office.ended) return;
       var holder = office.lastHolder;
-      if (holder && holder.winnerId === id && holder.election.winnerId !== id) lines.push(name + ' currently holds the ' + office.displayTitle + ' office.');
+      if (holder && holder.winnerId === id && (!holder.election || holder.election.winnerId !== id)) {
+        lines.push(name + ' currently holds the ' + office.displayTitle + ' office' +
+          (holder.appointed ? ' as an appointed official. The appointment will keep ' + name + '\'s name and party record, but ' + name + ' will no longer be an islander.' : '.'));
+      }
     });
     var government = currentGovernment();
     if (government) {
@@ -10108,6 +10521,134 @@
 
   /* ---------- Party management ---------- */
 
+  function assignIndependentToParty(personId, partyId) {
+    var person = islanderById(personId);
+    var party = partyById(partyId);
+    if (!person) return 'Choose who to assign.';
+    if (!party) return 'Choose a party.';
+    var existing = partyForIslander(personId);
+    if (existing) return person.name + ' is already in ' + (existing.name || 'a party') + '. Unassign them first.';
+    party.memberIds = party.memberIds || [];
+    if (party.memberIds.indexOf(personId) === -1) party.memberIds.push(personId);
+    save();
+    return '';
+  }
+  function unassignPartyMember(personId) {
+    var person = islanderById(personId);
+    var party = partyForIslander(personId);
+    if (!person || !party) return 'That person is not in a party.';
+    if (party.leaderId === personId) {
+      return person.name + ' leads ' + (party.name || 'this party') + '. Change the party leader first, then unassign them.';
+    }
+    party.memberIds = (party.memberIds || []).filter(function (id) { return id !== personId; });
+    save();
+    return '';
+  }
+  function buildIndependentsSection() {
+    var section = document.createElement('section');
+    section.className = 'independents-section';
+    var heading = document.createElement('h3');
+    heading.className = 'independents-title';
+    heading.textContent = 'Independents';
+    section.appendChild(heading);
+    var note = document.createElement('p');
+    note.className = 'field-hint independents-note';
+    note.textContent = 'Independent is not a separate record to delete. Assigning someone to a party removes their independent status, and unassigning a member makes them independent. Nobody is deleted here, and past results and history stay as they were.';
+    section.appendChild(note);
+    var error = document.createElement('p');
+    error.className = 'field-error independents-error';
+    error.hidden = true;
+    section.appendChild(error);
+    function showError(message) {
+      error.textContent = message;
+      error.hidden = !message;
+    }
+    var independents = state.islanders.filter(function (person) { return !partyForIslander(person.id); });
+    if (independents.length === 0) {
+      var empty = document.createElement('p');
+      empty.className = 'field-hint independents-empty';
+      empty.textContent = 'Everyone belongs to a party.';
+      section.appendChild(empty);
+    }
+    independents.forEach(function (person) {
+      var row = document.createElement('div');
+      row.className = 'independent-row';
+      row.setAttribute('data-person-id', person.id);
+      row.appendChild(createTemplateAvatar(person, 'small'));
+      var label = document.createElement('span');
+      label.className = 'independent-label';
+      label.textContent = person.name + ' \u00b7 ' + person.type + ' \u00b7 ' + independentDisplayName(person.name);
+      row.appendChild(label);
+      var select = document.createElement('select');
+      select.className = 'independent-party-select';
+      select.setAttribute('aria-label', 'Party for ' + person.name);
+      if (state.parties.length === 0) {
+        var none = document.createElement('option');
+        none.value = '';
+        none.textContent = 'No parties yet';
+        select.appendChild(none);
+      }
+      state.parties.forEach(function (party) {
+        var option = document.createElement('option');
+        option.value = party.id;
+        option.textContent = party.name || 'Unnamed party';
+        select.appendChild(option);
+      });
+      row.appendChild(select);
+      var assign = document.createElement('button');
+      assign.type = 'button';
+      assign.className = 'btn btn-secondary independent-assign-btn';
+      assign.textContent = 'Assign';
+      assign.disabled = state.parties.length === 0;
+      assign.addEventListener('click', function () {
+        var message = assignIndependentToParty(person.id, select.value);
+        if (message) { showError(message); return; }
+        renderPartyPage();
+        renderMainPage();
+      });
+      row.appendChild(assign);
+      section.appendChild(row);
+    });
+    var members = [];
+    state.parties.forEach(function (party) {
+      (party.memberIds || []).forEach(function (id) {
+        var person = islanderById(id);
+        if (person) members.push({ person: person, party: party });
+      });
+    });
+    if (members.length) {
+      var sub = document.createElement('h4');
+      sub.className = 'independents-subtitle';
+      sub.textContent = 'Party members';
+      section.appendChild(sub);
+      members.forEach(function (entry) {
+        var row = document.createElement('div');
+        row.className = 'independent-row party-member-row';
+        row.setAttribute('data-person-id', entry.person.id);
+        row.appendChild(createTemplateAvatar(entry.person, 'small'));
+        var label = document.createElement('span');
+        label.className = 'independent-label';
+        label.textContent = islanderPickerLabel(entry.person) +
+          (entry.party.leaderId === entry.person.id ? ' \u00b7 Leader' : '');
+        row.appendChild(label);
+        var unassign = document.createElement('button');
+        unassign.type = 'button';
+        unassign.className = 'btn btn-secondary independent-unassign-btn';
+        unassign.textContent = 'Unassign';
+        unassign.setAttribute('aria-label', 'Unassign ' + entry.person.name + ' from ' + (entry.party.name || 'their party'));
+        unassign.addEventListener('click', function () {
+          var message = unassignPartyMember(entry.person.id);
+          if (message) { showError(message); return; }
+          renderPartyPage();
+          renderMainPage();
+        });
+        row.appendChild(unassign);
+        section.appendChild(row);
+      });
+    }
+    return section;
+  }
+
   function renderPartyPage() {
     $('partyCountSub').textContent = state.parties.length + ' part' + (state.parties.length === 1 ? 'y' : 'ies');
     var list = $('partyList');
@@ -10247,6 +10788,7 @@
       item.appendChild(actions);
       list.appendChild(item);
     });
+    list.appendChild(buildIndependentsSection());
     placePartyForm();
   }
 
@@ -10359,8 +10901,16 @@
   }
 
   /* The ranking list in the party form: rank number, portrait,
-     name, ideology, and up/down buttons. The leader's row cannot
-     move, and rank 2 cannot move above the leader. */
+     name, ideology, and up/down buttons. Rank 1 is the leader:
+     moving a member into rank 1 makes them leader, and moving
+     the leader down hands leadership to the new rank 1. The
+     previous leader stays in the party at their new rank. */
+  function updateLeaderLikeabilityLabel() {
+    var leader = islanderById($('partyLeader').value);
+    var label = document.querySelector('label[for="partyLeaderLikeability"]');
+    if (label) label.textContent = leader
+      ? 'Leader likeability (' + leader.name + ')' : 'Leader likeability';
+  }
   function renderPartyRanking() {
     var wrap = $('partyRanking');
     wrap.innerHTML = '';
@@ -10393,20 +10943,24 @@
         var moveBtn = document.createElement('button');
         moveBtn.type = 'button';
         moveBtn.className = 'party-ranking-move party-ranking-' + direction[0];
-        /* Rank 2 cannot move above the leader. Before a leader
-           is chosen, the top rows can still be reordered. */
-        var leaderChosen = !!$('partyLeader').value;
-        moveBtn.disabled = index === 0 || (direction[1] < 0 && leaderChosen && index <= 1) ||
+        moveBtn.disabled = (direction[1] < 0 && index === 0) ||
           (direction[1] > 0 && index >= partyFormRanking.length - 1);
         moveBtn.setAttribute('aria-label', 'Move ' + person.name + ' ' + direction[0] + ' in the ranking');
         moveBtn.appendChild(svgIcon('back', direction[1] < 0 ? 'icon-up' : 'icon-down'));
         moveBtn.addEventListener('click', function () {
           var from = partyFormRanking.indexOf(id);
           var to = from + direction[1];
-          if (from <= 0 || to < 0 || to >= partyFormRanking.length) return;
-          if ($('partyLeader').value && to === 0) return;
+          if (from < 0 || to < 0 || to >= partyFormRanking.length) return;
           partyFormRanking.splice(from, 1);
           partyFormRanking.splice(to, 0, id);
+          var newLeaderId = partyFormRanking[0] || '';
+          if (newLeaderId && $('partyLeader').value !== newLeaderId) {
+            $('partyLeader').value = newLeaderId;
+            partyFormPreviousLeaderId = newLeaderId;
+            syncLeaderMember();
+            updatePartyMemberSummary();
+            updateLeaderLikeabilityLabel();
+          }
           renderPartyRanking();
           var movedRow = wrap.querySelector('.party-ranking-row[data-islander-id="' + id + '"]');
           if (movedRow) {
@@ -10458,6 +11012,7 @@
     fillIdeologyOptions($('partyIdeology'), party ? party.ideology : null, 'Choose an ideology');
     /* Leader likeability defaults to Neutral for a new party. */
     fillLikeabilityOptions($('partyLeaderLikeability'), party ? party.leaderLikeability : 0);
+    updateLeaderLikeabilityLabel();
     partyFormRanking = party ? (party.memberIds || []).slice() : [];
     var members = $('partyMembers');
     members.innerHTML = '';
@@ -10759,6 +11314,7 @@
     partyFormPreviousLeaderId = nextLeaderId;
     syncLeaderMember();
     updatePartyMemberSummary();
+    updateLeaderLikeabilityLabel();
     reconcilePartyFormRanking();
   });
   $('partyMembers').addEventListener('change', function () {

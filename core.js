@@ -388,6 +388,153 @@
     return 'Tied - no majority';
   }
 
+  /* ---------- Electoral swing ----------
+     Swing compares a counted election with the previous counted
+     election of the same type: same office title for single
+     offices, previous President and government election for
+     cabinet elections. This is electoral swing, not the party
+     relationship swing settings. Parties match by party id, then
+     by recorded name; independents match by candidate id and are
+     named Independent (Name). A converted legacy government has
+     no presidential vote, so it is never used to invent one. */
+  function swingSlotKey(slot) {
+    if (slot && slot.partyId) return 'party:' + slot.partyId;
+    if (slot && slot.name && slot.name !== 'Independent' &&
+        !/^Independent \(/.test(slot.name)) {
+      return 'party-name:' + slot.name.toLocaleLowerCase();
+    }
+    return 'independent:' + (slot ? slot.leaderId : '');
+  }
+  function swingSlotLabel(slot, state) {
+    if (!slot) return '';
+    if (!slot.partyId && (!slot.name || slot.name === 'Independent' ||
+        /^Independent \(/.test(slot.name))) {
+      var person = findById(state.islanders, slot.leaderId);
+      return 'Independent (' + (person ? person.name :
+        String(slot.name || '').replace(/^Independent \(|\)$/g, '') || 'Candidate') + ')';
+    }
+    return slot.name || 'Party';
+  }
+  function electionFirstShares(election) {
+    var result = election && election.countResult;
+    if (!result || !result.rounds || !result.rounds[0] ||
+        !result.rounds[0].counts || !(Number(result.formal) > 0)) return null;
+    var counts = result.rounds[0].counts;
+    var rows = {};
+    (election.parties || []).forEach(function (slot) {
+      if (!slot.leaderId) return;
+      rows[swingSlotKey(slot)] = {
+        key: swingSlotKey(slot), candidateId: slot.leaderId,
+        share: (Number(counts[slot.leaderId]) || 0) / Number(result.formal) * 100,
+        colour: slot.colour || '#757575'
+      };
+    });
+    return rows;
+  }
+  function previousComparableElection(state, election) {
+    var cabinet = isCabinetElection(election);
+    var earlier = (state.elections || []).filter(function (other) {
+      if (other.id === election.id || !other.countedAt ||
+          other.countedAt >= election.countedAt) return false;
+      if (cabinet) return isCabinetElection(other);
+      return !isCabinetElection(other) &&
+        titleKeyOf(other.winnerTitle) === titleKeyOf(election.winnerTitle);
+    }).sort(function (a, b) { return b.countedAt - a.countedAt; });
+    return earlier[0] || null;
+  }
+  function electoralSwing(state, election) {
+    if (!election || !election.countResult || !election.countedAt) return null;
+    var previous = previousComparableElection(state, election);
+    if (!previous) return null;
+    var currentRows = electionFirstShares(election);
+    var previousRows = electionFirstShares(previous);
+    if (!currentRows || !previousRows) {
+      return { previous: previous, comparable: false,
+        note: previous.convertedFromSeats
+          ? 'No electoral swing is shown against ' + previous.name +
+            ': it was converted from seat results, so there was no single presidential vote to compare with.'
+          : 'No comparable previous vote is recorded for electoral swing.' };
+    }
+    var labels = {};
+    (previous.parties || []).forEach(function (slot) {
+      labels[swingSlotKey(slot)] = swingSlotLabel(slot, state);
+    });
+    (election.parties || []).forEach(function (slot) {
+      labels[swingSlotKey(slot)] = swingSlotLabel(slot, state);
+    });
+    var keys = {};
+    Object.keys(currentRows).forEach(function (k) { keys[k] = true; });
+    Object.keys(previousRows).forEach(function (k) { keys[k] = true; });
+    var rows = Object.keys(keys).map(function (key) {
+      var cur = currentRows[key], prev = previousRows[key];
+      return {
+        key: key, label: labels[key] || key,
+        candidateId: cur ? cur.candidateId : prev.candidateId,
+        colour: cur ? cur.colour : prev.colour,
+        currentShare: cur ? cur.share : null,
+        previousShare: prev ? prev.share : null,
+        swing: cur && prev ? cur.share - prev.share : null,
+        status: cur && prev ? 'stood' : (cur ? 'new' : 'did-not-stand')
+      };
+    }).sort(function (a, b) {
+      return (b.currentShare || 0) - (a.currentShare || 0);
+    });
+    /* Two-candidate-preferred swing only where the same two
+       parties or independents made the final two both times. */
+    function tcpShares(e) {
+      var tcp = e.countResult && e.countResult.tcp;
+      if (!tcp || !tcp.candidates || tcp.candidates.length !== 2) return null;
+      var total = (Number(tcp.counts[tcp.candidates[0]]) || 0) +
+        (Number(tcp.counts[tcp.candidates[1]]) || 0);
+      if (!(total > 0)) return null;
+      var out = {};
+      tcp.candidates.forEach(function (id) {
+        var slot = (e.parties || []).filter(function (p) {
+          return p.leaderId === id;
+        })[0];
+        if (slot) out[swingSlotKey(slot)] =
+          (Number(tcp.counts[id]) || 0) / total * 100;
+      });
+      return Object.keys(out).length === 2 ? out : null;
+    }
+    var curTcp = tcpShares(election), prevTcp = tcpShares(previous);
+    var tcpSwing = null;
+    if (curTcp && prevTcp) {
+      var samePair = Object.keys(curTcp).every(function (k) {
+        return k in prevTcp;
+      });
+      if (samePair) {
+        tcpSwing = Object.keys(curTcp).map(function (key) {
+          return { key: key, label: labels[key] || key,
+            currentShare: curTcp[key], previousShare: prevTcp[key],
+            swing: curTcp[key] - prevTcp[key] };
+        });
+      }
+    }
+    return { previous: previous, comparable: true, rows: rows,
+      tcpSwing: tcpSwing };
+  }
+  function referendumSwing(state, referendum) {
+    if (!referendum || !referendum.result || !referendum.countedAt) return null;
+    var question = String(referendum.question || '').trim().toLocaleLowerCase();
+    var earlier = (state.referendums || []).filter(function (other) {
+      return other.id !== referendum.id && other.result && other.countedAt &&
+        other.countedAt < referendum.countedAt &&
+        String(other.question || '').trim().toLocaleLowerCase() === question;
+    }).sort(function (a, b) { return b.countedAt - a.countedAt; });
+    if (!earlier.length) return null;
+    var previous = earlier[0];
+    function yesShare(ref) {
+      var total = (Number(ref.result.yes) || 0) + (Number(ref.result.no) || 0);
+      return total > 0 ? (Number(ref.result.yes) || 0) / total * 100 : null;
+    }
+    var cur = yesShare(referendum), prev = yesShare(previous);
+    if (cur === null || prev === null) return null;
+    return { previous: previous, yesSwing: cur - prev,
+      noSwing: (100 - cur) - (100 - prev),
+      currentYesShare: cur, previousYesShare: prev };
+  }
+
   /* ---------- MNN polling ---------- */
 
   /* MNN polls a share of the electorate, chosen on a slider from
@@ -1721,6 +1868,9 @@
       return isOfficeElection(election) && election.countedAt && election.winnerName &&
         titleKeyOf(election.winnerTitle) === titleKey &&
         election.countedAt > endedAt;
+    }) || (state.appointments || []).some(function (appointment) {
+      return appointment.titleKey === titleKey &&
+        appointment.appointedAt > endedAt;
     });
     return !rebuilt;
   }
@@ -1736,6 +1886,19 @@
     return counted[0] || null;
   }
 
+  /* The latest appointment for an office title. An appointed term
+     starts when the user appoints someone in Manage officials; a
+     later counted election for the same title supersedes it, and
+     appointing over a vacant elected office fills it until then. */
+  function latestAppointmentForTitle(state, titleKey) {
+    var best = null;
+    (state.appointments || []).forEach(function (appointment) {
+      if (appointment.titleKey !== titleKey) return;
+      if (!best || appointment.appointedAt >= best.appointedAt) best = appointment;
+    });
+    return best;
+  }
+
   /* Transfers: the latest transfer for an office after a given time.
      Transfers are stored in the order they were made; when two share
      a timestamp the later entry wins. */
@@ -1745,17 +1908,22 @@
      rerunning the count with the same winner does not undo it; a
      rerun that changes the winner leaves the transfer behind. Old
      transfers without an election id fall back to the timestamp. */
-  function latestTransferForTitle(state, titleKey, election) {
+  function latestTransferForTitle(state, titleKey, election, appointment) {
     var best = null;
     var bestIndex = -1;
     (state.transfers || []).forEach(function (transfer, index) {
       if (transfer.titleKey !== titleKey) return;
-      if (!election) return;
-      var matchesElection = !!transfer.electionId && transfer.electionId === election.id &&
-        transfer.fromId === election.winnerId;
-      var afterCount = transfer.transferredAt >= (election.countedAt || 0) &&
-        (!transfer.electionId || transfer.electionId === election.id);
-      if (!matchesElection && !afterCount) return;
+      if (appointment) {
+        if (transfer.appointmentId !== appointment.id) return;
+        if (transfer.transferredAt < (appointment.appointedAt || 0)) return;
+      } else {
+        if (!election) return;
+        var matchesElection = !!transfer.electionId && transfer.electionId === election.id &&
+          transfer.fromId === election.winnerId;
+        var afterCount = transfer.transferredAt >= (election.countedAt || 0) &&
+          (!transfer.electionId || transfer.electionId === election.id);
+        if (!matchesElection && !afterCount) return;
+      }
       if (!best || transfer.transferredAt > best.transferredAt || (transfer.transferredAt === best.transferredAt && index > bestIndex)) {
         best = transfer;
         bestIndex = index;
@@ -1767,8 +1935,10 @@
   /* A transfer made after the occupier of its term retired cannot
      have happened: the office was vacant. Ignore it, matching the
      history builder. */
-  function transferBlockedByRetirement(state, transfer, election) {
-    var base = retirementFor(state, 'election:' + election.id);
+  function transferBlockedByRetirement(state, transfer, election, appointment) {
+    var base = retirementFor(state, appointment
+      ? 'appointment:' + appointment.id
+      : 'election:' + election.id);
     if (base && base.retiredAt <= transfer.transferredAt) return true;
     var retirements = state.retirements || [];
     for (var i = 0; i < retirements.length; i++) {
@@ -1779,7 +1949,7 @@
       var priorId = entry.termId.slice('transfer:'.length);
       var prior = null;
       (state.transfers || []).forEach(function (tr) { if (tr.id === priorId) prior = tr; });
-      if (prior && prior.electionId === election.id) return true;
+      if (prior && (appointment ? prior.appointmentId === appointment.id : prior.electionId === election.id)) return true;
     }
     return false;
   }
@@ -1791,26 +1961,56 @@
      be matched to it. */
   function currentHolderForTitle(state, titleKey) {
     var election = latestCountedElectionForTitle(state, titleKey);
-    if (!election) return null;
+    var appointment = latestAppointmentForTitle(state, titleKey);
+    var appointed = !!appointment &&
+      (!election || appointment.appointedAt >= (election.countedAt || 0));
+    if (!election && !appointment) return null;
+    if (appointed) {
+      var aTransfer = latestTransferForTitle(state, titleKey, null, appointment);
+      if (aTransfer && transferBlockedByRetirement(state, aTransfer, null, appointment)) aTransfer = null;
+      if (aTransfer) {
+        return {
+          election: null, appointment: appointment, appointed: true,
+          transfer: aTransfer, termId: 'transfer:' + aTransfer.id,
+          islander: findById(state.islanders, aTransfer.toId) || null,
+          winnerId: aTransfer.toId, winnerName: aTransfer.toName,
+          party: aTransfer.party || appointment.party || null,
+          startedAt: aTransfer.transferredAt
+        };
+      }
+      return {
+        election: null, appointment: appointment, appointed: true,
+        transfer: null, termId: 'appointment:' + appointment.id,
+        islander: findById(state.islanders, appointment.personId) || null,
+        winnerId: appointment.personId || '',
+        winnerName: appointment.personName,
+        party: appointment.party || null,
+        startedAt: appointment.appointedAt
+      };
+    }
     var transfer = latestTransferForTitle(state, titleKey, election);
     if (transfer && transferBlockedByRetirement(state, transfer, election)) transfer = null;
     if (transfer) {
       return {
-        election: election,
+        election: election, appointment: null, appointed: false,
         transfer: transfer,
         termId: 'transfer:' + transfer.id,
         islander: findById(state.islanders, transfer.toId) || null,
         winnerId: transfer.toId,
-        winnerName: transfer.toName
+        winnerName: transfer.toName,
+        party: winningPartyOf(election),
+        startedAt: transfer.transferredAt
       };
     }
     return {
-      election: election,
+      election: election, appointment: null, appointed: false,
       transfer: null,
       termId: 'election:' + election.id,
       islander: findById(state.islanders, election.winnerId) || null,
       winnerId: election.winnerId || '',
-      winnerName: election.winnerName
+      winnerName: election.winnerName,
+      party: winningPartyOf(election),
+      startedAt: election.countedAt
     };
   }
 
@@ -1830,7 +2030,13 @@
      party record is gone. */
   function transferCandidatesForTitle(state, titleKey) {
     var holder = currentHolderForTitle(state, titleKey);
-    if (!holder || !holder.election) return [];
+    if (!holder) return [];
+    if (holder.appointed) {
+      return state.islanders.filter(function (person) {
+        return person.id !== holder.winnerId;
+      });
+    }
+    if (!holder.election) return [];
     var party = winningPartyOf(holder.election);
     if (!party) return [];
     var memberIds = [];
@@ -1858,6 +2064,12 @@
          current leader here. */
       if (!isOfficeElection(election)) return;
       var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
+      var key = title.toLocaleLowerCase();
+      if (!byKey[key]) byKey[key] = { title: title, titleKey: key, displayTitle: officeDisplayTitle(state, key, title) };
+    });
+    (state.appointments || []).forEach(function (appointment) {
+      var title = String(appointment.title || '').trim();
+      if (!title) return;
       var key = title.toLocaleLowerCase();
       if (!byKey[key]) byKey[key] = { title: title, titleKey: key, displayTitle: officeDisplayTitle(state, key, title) };
     });
@@ -1890,34 +2102,29 @@
   /* The latest result for each office, with the most recently counted
      election taking precedence when an office has been elected more than once. */
   function getCurrentLeaders(state) {
-    var counted = state.elections.filter(function (e) { return isOfficeElection(e) && e.countedAt && e.winnerName; });
-    counted.sort(function (a, b) { return b.countedAt - a.countedAt; });
-    var seenTitles = Object.create(null);
     var leaders = [];
-    counted.forEach(function (election) {
-      var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
-      var titleKey = title.toLocaleLowerCase();
-      if (seenTitles[titleKey]) return;
-      seenTitles[titleKey] = true;
-      /* An ended office has no leader, even if an old election
-         still names a winner for it. */
-      if (isOfficeEnded(state, titleKey)) return;
-      var holder = currentHolderForTitle(state, titleKey);
+    allOfficeTitles(state).forEach(function (office) {
+      if (isOfficeEnded(state, office.titleKey)) return;
+      var holder = currentHolderForTitle(state, office.titleKey);
       if (!holder) return;
-      /* A retired occupier leaves the office vacant: no leader for
-         this title until the next election for it. */
       if (retirementFor(state, holder.termId)) return;
       leaders.push({
         election: holder.election,
+        appointment: holder.appointment || null,
+        appointed: !!holder.appointed,
         islander: holder.islander,
-        title: title,
-        displayTitle: officeDisplayTitle(state, titleKey, title),
+        title: office.title,
+        titleKey: office.titleKey,
+        displayTitle: office.displayTitle,
         winnerId: holder.winnerId,
         winnerName: holder.winnerName,
-        transfer: holder.transfer
+        transfer: holder.transfer,
+        party: holder.party || null,
+        startedAt: holder.startedAt || 0
       });
     });
-    return leaders.slice(0, 3);
+    leaders.sort(function (a, b) { return b.startedAt - a.startedAt; });
+    return leaders;
   }
 
   /* One term per counted election, grouped by office title. A term ends
@@ -1956,6 +2163,35 @@
         formalVotes: election.countResult && typeof election.countResult.formal === 'number' ? election.countResult.formal : null
       });
     });
+    (state.appointments || []).forEach(function (appointment) {
+      var title = String(appointment.title || '').trim();
+      if (!title) return;
+      var key = title.toLocaleLowerCase();
+      if (!byTitle[key]) byTitle[key] = { title: officeDisplayTitle(state, key, title), titleKey: key, terms: [] };
+      byTitle[key].terms.push({
+        termId: 'appointment:' + appointment.id,
+        title: officeDisplayTitle(state, key, title),
+        titleKey: key,
+        winnerId: appointment.personId || '',
+        winnerName: appointment.personName,
+        electionId: '',
+        appointmentId: appointment.id,
+        electionName: 'Appointed',
+        electedAt: appointment.appointedAt,
+        endAt: null,
+        endReason: null,
+        replacedBy: '',
+        transferredTo: '',
+        transferredFrom: '',
+        viaTransfer: false,
+        appointed: true,
+        party: appointment.party || null,
+        formalVotes: null
+      });
+    });
+    Object.keys(byTitle).forEach(function (key) {
+      byTitle[key].terms.sort(function (a, b) { return a.electedAt - b.electedAt; });
+    });
     /* Transfers are applied oldest first, so a chain of transfers
        splits the term in office at each step. A transfer after the
        occupier was retired, or before any election for the office,
@@ -1969,7 +2205,8 @@
          a rerun bumps that election's counted date past the
          transfer, and the timestamp alone would miss it. */
       wing.terms.forEach(function (term) {
-        if (term.electionId === transfer.electionId && !term.viaTransfer) active = term;
+        if (transfer.appointmentId && term.appointmentId === transfer.appointmentId && !term.viaTransfer) active = term;
+        else if (!transfer.appointmentId && term.electionId && term.electionId === transfer.electionId && !term.viaTransfer) active = term;
       });
       if (!active) {
         wing.terms.forEach(function (term) {
@@ -1989,7 +2226,8 @@
         titleKey: active.titleKey,
         winnerId: transfer.toId,
         winnerName: transfer.toName,
-        electionId: transfer.electionId,
+        electionId: transfer.electionId || '',
+        appointmentId: transfer.appointmentId || '',
         electionName: active.electionName,
         electedAt: transfer.transferredAt,
         endAt: null,
@@ -1998,7 +2236,8 @@
         transferredTo: '',
         transferredFrom: transfer.fromName,
         viaTransfer: true,
-        party: active.party,
+        appointed: !!active.appointed,
+        party: transfer.party || active.party,
         formalVotes: null
       });
     });
@@ -2062,6 +2301,7 @@
         holder: holder,
         lastHolder: lastHolder,
         retirement: retirement,
+        appointed: !!(holder && holder.appointed),
         vacantReason: holder ? null : (ended ? 'ended' : (retirement ? 'retired' : 'never-elected')),
         transferCandidates: holder ? transferCandidatesForTitle(state, office.titleKey) : [],
         terms: entry ? entry.wing.terms : [],
@@ -2107,6 +2347,8 @@
     referendumStanceFor: referendumStanceFor,
     tallyReferendumVotes: tallyReferendumVotes,
     referendumOutcome: referendumOutcome,
+    electoralSwing: electoralSwing,
+    referendumSwing: referendumSwing,
     referendumOutcomeLabel: referendumOutcomeLabel,
     POLL_MIN_PERCENT: POLL_MIN_PERCENT,
     POLL_MAX_PERCENT: POLL_MAX_PERCENT,
@@ -2145,6 +2387,7 @@
     retirementFor: retirementFor,
     isOfficeEnded: isOfficeEnded,
     latestCountedElectionForTitle: latestCountedElectionForTitle,
+    latestAppointmentForTitle: latestAppointmentForTitle,
     latestTransferForTitle: latestTransferForTitle,
     transferBlockedByRetirement: transferBlockedByRetirement,
     currentHolderForTitle: currentHolderForTitle,
