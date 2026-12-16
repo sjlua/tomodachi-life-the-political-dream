@@ -4382,3 +4382,89 @@ textarea,
 .electoral-swing-value { font-weight: 700; overflow-wrap: break-word; }
 .leadership-office-head { align-items: center; padding-top: 4px; }
 .leadership-office-title { line-height: 1.35; }
+
+/* History remake: MNN Archive. Portrait-led exhibits inspired by
+   museum leader pages, adapted to the MNN broadcast look. Summary
+   is a strip, breakdowns are bars, endings are one quiet line. */
+.history-intro { margin-top: var(--s2); }
+.history-headline { font-size: 1.9rem; }
+.history-stats { margin-top: var(--s3); }
+.history-stats-title {
+  font-family: inherit; font-size: 0.95rem; font-weight: 800;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: #1565c0; border-bottom: 2px solid #1565c0;
+  padding-bottom: var(--s0); margin-bottom: var(--s2);
+}
+:root[data-theme="dark"] .history-stats-title { color: #90caf9; border-bottom-color: #90caf9; }
+.history-stats-subtitle { margin: var(--s3) 0 var(--s-mid); font-size: 1.25rem; }
+.history-summary-strip {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  border: 1px solid var(--line-soft); border-radius: 12px;
+  background: var(--card); overflow: hidden;
+}
+.history-summary-item {
+  display: grid; gap: 2px; padding: var(--s-mid);
+  border-left: 1px solid var(--line-soft); min-width: 0;
+}
+.history-summary-item:first-child { border-left: 0; }
+.history-summary-value { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; line-height: 1.1; }
+.history-summary-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
+.history-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-mid); margin-top: var(--s-mid); }
+.history-highlight {
+  display: flex; align-items: center; gap: var(--s-mid); min-width: 0;
+  padding: var(--s-mid); border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--brass); border-radius: 12px; background: var(--card);
+}
+.history-highlight .template-avatar { width: 64px; height: 64px; flex: 0 0 auto; border: 2px solid var(--brass); }
+.history-highlight-copy { display: grid; gap: 2px; min-width: 0; }
+.history-highlight-label { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
+.history-highlight-name { font-family: "Fraunces", Georgia, serif; font-size: 1.3rem; line-height: 1.15; overflow-wrap: break-word; }
+.history-highlight-detail { color: var(--muted); font-weight: 700; overflow-wrap: break-word; }
+.history-charts { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-top: var(--s-mid); }
+.history-chart { text-align: left; }
+.history-chart-title { text-align: left; font-size: 1.05rem; margin-bottom: var(--s-mid); }
+.history-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-mid); }
+.history-bar-row { display: grid; gap: 6px; min-width: 0; }
+.history-bar-head { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.history-bar-head .party-logo { flex: 0 0 auto; }
+.history-bar-label { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: break-word; }
+.history-bar-value { flex: 0 0 auto; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.history-bar-track { height: 12px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
+.history-bar-fill { height: 100%; min-width: 4px; border-radius: 999px; background: var(--chart-colour, #757575); }
+:root[data-theme="dark"] .history-bar-fill { background: var(--chart-colour-dark, #9e9e9e); }
+.history-ending-line { margin: var(--s-mid) 0 0; color: var(--muted); overflow-wrap: break-word; }
+.history-wing-head { border-bottom: 2px solid #1565c0; }
+:root[data-theme="dark"] .history-wing-head { border-bottom-color: #90caf9; }
+.history-exhibits { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); justify-content: stretch; }
+.history-exhibit { text-align: left; border-radius: 12px; outline: none; box-shadow: none; display: grid; align-content: start; }
+.history-exhibit .template-avatar { width: 96px; height: 96px; margin: 0; }
+.history-exhibit-name { text-align: left; margin-top: var(--s-mid); }
+.history-exhibit-office { color: #1565c0; }
+:root[data-theme="dark"] .history-exhibit-office { color: #90caf9; }
+.history-exhibit-party { justify-content: flex-start; }
+.history-exhibit-dates { margin: var(--s0) 0 0; color: var(--muted); font-weight: 700; overflow-wrap: break-word; }
+.history-plaque-panel { background: transparent; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; padding: var(--s-mid) 0 0; }
+.gov-history-card { border-radius: 12px; outline: none; box-shadow: none; }
+.gov-history-terms { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.gov-history-term .template-avatar { width: 64px; height: 64px; }
+.gov-history-cabinet { list-style: none; padding: 0; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.gov-history-portfolio {
+  list-style: none; display: grid; gap: 2px; padding: var(--s-mid);
+  border: 1px solid var(--line-soft); border-radius: 10px; background: var(--card);
+}
+.gov-history-portfolio-title { overflow-wrap: break-word; }
+.gov-history-portfolio-chain { color: var(--muted); overflow-wrap: break-word; }
+@media (max-width: 640px) {
+  .history-summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .history-summary-item:nth-child(odd) { border-left: 0; }
+  .history-summary-item:nth-child(n+3) { border-top: 1px solid var(--line-soft); }
+  .history-exhibits, .gov-history-terms, .gov-history-cabinet, .history-charts, .history-highlights { grid-template-columns: 1fr; }
+  .history-bar-value { white-space: normal; text-align: right; }
+}
+
+.history-charts { align-items: start; }
+@media (max-width: 640px) {
+  .history-summary-strip[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .history-summary-strip[data-count="3"] .history-summary-item { border-top: 0; }
+  .history-summary-strip[data-count="3"] .history-summary-item:nth-child(2) { border-left: 1px solid var(--line-soft); }
+}

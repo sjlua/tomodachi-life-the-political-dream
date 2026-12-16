@@ -4396,7 +4396,6 @@
      a government has formed. Labels say exactly what is counted,
      so office terms and government portfolios never merge. No data is
      invented; a chart with one slice is 100%. */
-  var HISTORY_FAMILY_COLOURS = { 'Confident': '#386ec4', 'Energetic': '#dc3718', 'Easy-going': '#a35c00', 'Reserved': '#007a4d' };
   var HISTORY_ENDING_COLOURS = { current: '#0b6e00', replaced: '#1565c0', retired: '#424242', transferred: '#6a1b9a' };
   var HISTORY_ENDING_LABELS = { current: 'Currently in office', replaced: 'Replaced', retired: 'Retired', transferred: 'Transferred' };
 
@@ -4432,35 +4431,13 @@
       var end = term.endAt || now;
       var days = Math.floor((end - term.electedAt) / 86400000);
       if (days < 0) days = 0;
-      if (!longest || days > longest.days) longest = { name: term.winnerName, title: term.title, days: days };
+      if (!longest || days > longest.days) longest = { name: term.winnerName, id: term.winnerId, party: term.party, title: term.title, days: days };
     });
     var byPartyMap = Object.create(null);
     terms.forEach(function (term) {
       var name = slotPartyDisplayName(term.party, term.winnerName);
-      if (!byPartyMap[name]) byPartyMap[name] = { label: name, colour: term.party ? partyColour(term.party) : '#757575', count: 0 };
+      if (!byPartyMap[name]) byPartyMap[name] = { label: name, colour: term.party ? partyColour(term.party) : '#757575', logoId: term.party ? term.party.logoId : null, count: 0 };
       byPartyMap[name].count++;
-    });
-    /* The winner's personality family: from the islander record, or
-       from an islander with the same name if the record is gone
-       (removed, or re-added under a new id). A term whose family
-       cannot be recovered is counted as Unknown, so the chart stays
-       consistent with the total number of terms. Families with no
-       officials are left out entirely. */
-    function familyForTerm(term) {
-      var islander = term.winnerId ? islanderById(term.winnerId) : null;
-      if (islander) return islander.family || TYPE_TO_FAMILY[islander.type] || '';
-      if (term.winnerName) {
-        var byName = null;
-        state.islanders.forEach(function (isl) { if (isl.name === term.winnerName) byName = isl; });
-        if (byName) return byName.family || TYPE_TO_FAMILY[byName.type] || '';
-      }
-      return '';
-    }
-    var byFamilyMap = Object.create(null);
-    terms.forEach(function (term) {
-      var family = familyForTerm(term) || 'Unknown';
-      if (!byFamilyMap[family]) byFamilyMap[family] = { label: family, colour: HISTORY_FAMILY_COLOURS[family] || '#757575', count: 0 };
-      byFamilyMap[family].count++;
     });
     var byEndingMap = Object.create(null);
     terms.forEach(function (term) {
@@ -4471,14 +4448,14 @@
     var appointedByPartyMap = Object.create(null);
     appointedTerms.forEach(function (term) {
       var name = slotPartyDisplayName(term.party, term.winnerName);
-      if (!appointedByPartyMap[name]) appointedByPartyMap[name] = { label: name, colour: term.party ? partyColour(term.party) : '#757575', count: 0 };
+      if (!appointedByPartyMap[name]) appointedByPartyMap[name] = { label: name, colour: term.party ? partyColour(term.party) : '#757575', logoId: term.party ? term.party.logoId : null, count: 0 };
       appointedByPartyMap[name].count++;
     });
     var longestAppointed = null;
     appointedTerms.forEach(function (term) {
       var end = term.endAt || now;
       var days = Math.max(0, Math.floor((end - term.electedAt) / 86400000));
-      if (!longestAppointed || days > longestAppointed.days) longestAppointed = { name: term.winnerName, title: term.title, days: days };
+      if (!longestAppointed || days > longestAppointed.days) longestAppointed = { name: term.winnerName, id: term.winnerId, party: term.party, title: term.title, days: days };
     });
     return {
       totalOfficials: Object.keys(officials).length,
@@ -4489,7 +4466,6 @@
       longestAppointed: longestAppointed,
       longest: longest,
       byParty: historySlicesFrom(byPartyMap, totalTerms),
-      byFamily: historySlicesFrom(byFamilyMap, totalTerms),
       byEnding: historySlicesFrom(byEndingMap, totalTerms)
     };
   }
@@ -4545,6 +4521,7 @@
           portfoliosByPartyMap[label] = {
             label: label,
             colour: entry.colour || '#757575',
+            logoId: typeof entry.logoId === 'number' ? entry.logoId : null,
             count: 0
           };
         }
@@ -4562,6 +4539,8 @@
         if (!serviceByLeader[key]) {
           serviceByLeader[key] = {
             name: term.holderName,
+            id: term.holderId,
+            party: term.party,
             title: government.leaderTitle,
             days: 0
           };
@@ -4589,71 +4568,68 @@
     };
   }
 
-  /* A donut chart: a conic-gradient div with an inner card-coloured
-     disc showing the total, plus a text legend so the data is
-     readable and accessible without colour alone. */
-  function historyDonutChart(title, slices, total, unit) {
+  /* A compact horizontal bar breakdown. Party rows carry the
+     party logo; every row states its count and share in text, so
+     the bar length is never the only way to read the data. */
+  function historyBarChart(title, slices, total) {
     var figure = document.createElement('div');
-    figure.className = 'history-chart';
+    figure.className = 'history-chart history-bar-chart';
     var heading = document.createElement('h4');
     heading.className = 'history-chart-title';
     heading.textContent = title;
     figure.appendChild(heading);
-    var donut = document.createElement('div');
-    donut.className = 'history-donut';
-    donut.setAttribute('role', 'img');
-    donut.setAttribute('aria-label', title + ': ' + slices.map(function (s) { return s.label + ' ' + s.count + ' of ' + total; }).join(', ') + '.');
-    var stopsLight = [];
-    var stopsDark = [];
-    var acc = 0;
-    slices.forEach(function (s) {
-      var from = acc / total * 100;
-      acc += s.count;
-      var to = acc / total * 100;
-      var range = ' ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%';
-      stopsLight.push(chartSafeColour(s.colour, CHART_CARD_LIGHT, 4.5) + range);
-      stopsDark.push(chartSafeColour(s.colour, CHART_CARD_DARK, 4.5) + range);
-    });
-    donut.style.setProperty('--history-donut-light',
-      'conic-gradient(' + stopsLight.join(', ') + ')');
-    donut.style.setProperty('--history-donut-dark',
-      'conic-gradient(' + stopsDark.join(', ') + ')');
-    var centre = document.createElement('div');
-    centre.className = 'history-donut-centre';
-    var totalEl = document.createElement('span');
-    totalEl.className = 'history-donut-total';
-    totalEl.textContent = String(total);
-    centre.appendChild(totalEl);
-    var caption = document.createElement('span');
-    caption.className = 'history-donut-caption';
-    caption.textContent = unit ? (total === 1 ? unit[0] : unit[1]) : (total === 1 ? 'term' : 'terms');
-    if (caption.textContent.split(' ').some(function (word) {
-      return word.length > 8;
-    })) caption.classList.add('history-donut-caption-long');
-    centre.appendChild(caption);
-    donut.appendChild(centre);
-    figure.appendChild(donut);
-    var legend = document.createElement('ul');
-    legend.className = 'history-legend';
-    slices.forEach(function (s) {
+    var list = document.createElement('ul');
+    list.className = 'history-bars';
+    slices.forEach(function (slice) {
       var item = document.createElement('li');
-      var swatch = document.createElement('span');
-      swatch.className = 'history-legend-swatch';
-      setChartColourVars(swatch, s.colour);
-      swatch.setAttribute('aria-hidden', 'true');
-      item.appendChild(swatch);
+      item.className = 'history-bar-row';
+      var head = document.createElement('div');
+      head.className = 'history-bar-head';
+      if (typeof slice.logoId === 'number') {
+        head.appendChild(createPartyLogo(slice.colour, slice.logoId, 'small'));
+      } else {
+        var swatch = document.createElement('span');
+        swatch.className = 'history-legend-swatch';
+        setChartColourVars(swatch, slice.colour);
+        swatch.setAttribute('aria-hidden', 'true');
+        head.appendChild(swatch);
+      }
       var label = document.createElement('span');
-      label.className = 'history-legend-label';
-      label.textContent = s.label;
-      item.appendChild(label);
+      label.className = 'history-bar-label';
+      label.textContent = slice.label;
+      head.appendChild(label);
       var value = document.createElement('span');
-      value.className = 'history-legend-value';
-      value.textContent = s.count + ' · ' + s.pct + '%';
-      item.appendChild(value);
-      legend.appendChild(item);
+      value.className = 'history-bar-value';
+      value.textContent = slice.count + ' of ' + total + ' · ' + slice.pct + '%';
+      head.appendChild(value);
+      item.appendChild(head);
+      var track = document.createElement('div');
+      track.className = 'history-bar-track';
+      track.setAttribute('aria-hidden', 'true');
+      var fill = document.createElement('div');
+      fill.className = 'history-bar-fill';
+      setChartColourVars(fill, slice.colour);
+      fill.style.width = (total ? slice.count / total * 100 : 0) + '%';
+      track.appendChild(fill);
+      item.appendChild(track);
+      list.appendChild(item);
     });
-    figure.appendChild(legend);
+    figure.appendChild(list);
     return figure;
+  }
+
+  /* How terms ended, as one quiet line of counts instead of a
+     chart: the ending is context, not the headline. */
+  function historyEndingLine(title, slices) {
+    var line = document.createElement('p');
+    line.className = 'history-ending-line';
+    var strong = document.createElement('strong');
+    strong.textContent = title + ': ';
+    line.appendChild(strong);
+    line.appendChild(document.createTextNode(slices.map(function (slice) {
+      return slice.label + ' ' + slice.count + ' (' + slice.pct + '%)';
+    }).join(' · ')));
+    return line;
   }
 
   /* Governments in the archive: one card per formed government,
@@ -4875,7 +4851,14 @@
         } else if (last && last.endReason === 'retired') {
           ending = ' Retired ' + formatShortDate(last.endAt) + '.';
         }
-        item.textContent = entry.displayTitle + ': ' + (chain || 'Vacant') + '.' + ending;
+        var portfolioTitle = document.createElement('strong');
+        portfolioTitle.className = 'gov-history-portfolio-title';
+        portfolioTitle.textContent = entry.displayTitle;
+        item.appendChild(portfolioTitle);
+        var portfolioChain = document.createElement('span');
+        portfolioChain.className = 'gov-history-portfolio-chain';
+        portfolioChain.textContent = (chain || 'Vacant') + '.' + ending;
+        item.appendChild(portfolioChain);
         cabinetList.appendChild(item);
       });
       card.appendChild(cabinetList);
@@ -4976,10 +4959,6 @@
       return;
     }
 
-    if (governments.length) {
-      content.appendChild(buildGovernmentHistorySection(governments));
-    }
-
     var statsSection = document.createElement('section');
     statsSection.className = 'history-stats';
     var statsTitle = document.createElement('h3');
@@ -4992,30 +4971,47 @@
       subtitle.textContent = text;
       statsSection.appendChild(subtitle);
     }
-    function statTiles() {
-      var tiles = document.createElement('div');
-      tiles.className = 'history-stat-tiles';
-      statsSection.appendChild(tiles);
-      return tiles;
+    function summaryStrip(items) {
+      var strip = document.createElement('div');
+      strip.className = 'history-summary-strip';
+      strip.dataset.count = String(items.length);
+      items.forEach(function (item) {
+        var cell = document.createElement('div');
+        cell.className = 'history-summary-item';
+        var value = document.createElement('span');
+        value.className = 'history-summary-value';
+        value.textContent = item[0];
+        cell.appendChild(value);
+        var label = document.createElement('span');
+        label.className = 'history-summary-label';
+        label.textContent = item[1];
+        cell.appendChild(label);
+        strip.appendChild(cell);
+      });
+      statsSection.appendChild(strip);
     }
-    function statTile(tiles, value, label, sub, isName) {
-      var tile = document.createElement('div');
-      tile.className = 'history-stat-tile' + (isName ? ' history-stat-tile-name' : '');
-      var valueEl = document.createElement('div');
-      valueEl.className = 'history-stat-value';
-      valueEl.textContent = value;
-      tile.appendChild(valueEl);
-      var labelEl = document.createElement('div');
-      labelEl.className = 'history-stat-label';
-      labelEl.textContent = label;
-      tile.appendChild(labelEl);
-      if (sub) {
-        var subEl = document.createElement('div');
-        subEl.className = 'history-stat-sub';
-        subEl.textContent = sub;
-        tile.appendChild(subEl);
-      }
-      tiles.appendChild(tile);
+    function highlightCard(person, label) {
+      var card = document.createElement('article');
+      card.className = 'history-highlight';
+      var islander = person.id ? islanderById(person.id) : null;
+      if (islander) card.appendChild(createTemplateAvatar(islander, 'large', partyColour(person.party)));
+      var copy = document.createElement('div');
+      copy.className = 'history-highlight-copy';
+      var eyebrow = document.createElement('span');
+      eyebrow.className = 'history-highlight-label';
+      eyebrow.textContent = label;
+      copy.appendChild(eyebrow);
+      var name = document.createElement('strong');
+      name.className = 'history-highlight-name';
+      name.textContent = islander ? displayName(islander) : person.name;
+      copy.appendChild(name);
+      var detail = document.createElement('span');
+      detail.className = 'history-highlight-detail';
+      detail.textContent = person.title + ' · ' + slotPartyDisplayName(person.party, person.name) +
+        ' · ' + person.days + (person.days === 1 ? ' day' : ' days');
+      copy.appendChild(detail);
+      card.appendChild(copy);
+      return card;
     }
     function statCharts(chartList) {
       var charts = document.createElement('div');
@@ -5027,83 +5023,54 @@
     if (totalTerms > 0) {
       if (governments.length) statsSubtitle('Offices');
       var stats = buildHistoryStats(allWings);
-      var officeTiles = statTiles();
-      statTile(officeTiles, String(stats.totalOfficials),
-        stats.totalOfficials === 1 ? 'Office holder' : 'Office holders');
-      statTile(officeTiles, String(stats.totalOffices),
-        stats.totalOffices === 1 ? 'Office' : 'Offices');
-      statTile(officeTiles, String(stats.totalTerms),
-        stats.totalTerms === 1 ? 'Elected office term' : 'Elected office terms');
-      statTile(officeTiles, String(stats.appointedTerms),
-        stats.appointedTerms === 1 ? 'Appointed term' : 'Appointed terms');
-      if (stats.longest) {
-        statTile(officeTiles, stats.longest.name,
-          'Longest-serving office holder',
-          stats.longest.title + ' · ' + stats.longest.days +
-            (stats.longest.days === 1 ? ' day' : ' days'), true);
-      }
+      summaryStrip([
+        [String(stats.totalOfficials), stats.totalOfficials === 1 ? 'Office holder' : 'Office holders'],
+        [String(stats.totalOffices), stats.totalOffices === 1 ? 'Office' : 'Offices'],
+        [String(stats.totalTerms), stats.totalTerms === 1 ? 'Elected office term' : 'Elected office terms'],
+        [String(stats.appointedTerms), stats.appointedTerms === 1 ? 'Appointed term' : 'Appointed terms']
+      ]);
+      var highlights = document.createElement('div');
+      highlights.className = 'history-highlights';
+      if (stats.longest) highlights.appendChild(highlightCard(stats.longest, 'Longest-serving office holder'));
+      if (stats.longestAppointed) highlights.appendChild(highlightCard(stats.longestAppointed, 'Longest-serving appointed official'));
+      if (highlights.children.length) statsSection.appendChild(highlights);
       var officeCharts = [];
       if (stats.totalTerms > 0) {
-        officeCharts.push(
-          historyDonutChart('Elected office terms by party', stats.byParty,
-            stats.totalTerms, ['elected office term', 'elected office terms']),
-          historyDonutChart('Elected office terms by personality family',
-            stats.byFamily, stats.totalTerms,
-            ['elected office term', 'elected office terms']),
-          historyDonutChart('How elected office terms ended', stats.byEnding,
-            stats.totalTerms, ['elected office term', 'elected office terms']));
+        officeCharts.push(historyBarChart('Elected office terms by party', stats.byParty, stats.totalTerms));
       }
       if (stats.appointedTerms > 0) {
-        officeCharts.push(historyDonutChart('Appointed terms by party',
-          stats.appointedByParty, stats.appointedTerms,
-          ['appointed term', 'appointed terms']));
+        officeCharts.push(historyBarChart('Appointed terms by party', stats.appointedByParty, stats.appointedTerms));
       }
-      statCharts(officeCharts);
-      if (stats.longestAppointed) {
-        var appointedTiles = statTiles();
-        statTile(appointedTiles, stats.longestAppointed.name,
-          'Longest-serving appointed official',
-          stats.longestAppointed.title + ' · ' + stats.longestAppointed.days +
-            (stats.longestAppointed.days === 1 ? ' day' : ' days'), true);
+      if (officeCharts.length) statCharts(officeCharts);
+      if (stats.totalTerms > 0) {
+        statsSection.appendChild(historyEndingLine('How elected office terms ended', stats.byEnding));
       }
     }
 
     if (governments.length) {
       if (totalTerms > 0) statsSubtitle('Governments');
       var govStats = buildGovernmentHistoryStats(governments);
-      var govTiles = statTiles();
-      statTile(govTiles, String(govStats.totalGovernments),
-        govStats.totalGovernments === 1
-          ? 'Government formed' : 'Governments formed');
-      statTile(govTiles, String(govStats.totalLeaders),
-        govStats.totalLeaders === 1 ? 'Government leader' : 'Government leaders');
-      statTile(govTiles, String(govStats.totalLeaderTerms),
-        govStats.totalLeaderTerms === 1 ? 'Leader term' : 'Leader terms');
+      summaryStrip([
+        [String(govStats.totalGovernments), govStats.totalGovernments === 1 ? 'Government formed' : 'Governments formed'],
+        [String(govStats.totalLeaders), govStats.totalLeaders === 1 ? 'Government leader' : 'Government leaders'],
+        [String(govStats.totalLeaderTerms), govStats.totalLeaderTerms === 1 ? 'Leader term' : 'Leader terms']
+      ]);
       if (govStats.longestLeader) {
-        statTile(govTiles, govStats.longestLeader.name,
-          'Longest-serving government leader',
-          govStats.longestLeader.title + ' · ' +
-            govStats.longestLeader.days +
-            (govStats.longestLeader.days === 1 ? ' day' : ' days'), true);
-      } else {
-        statTile(govTiles, 'None yet',
-          'Longest-serving government leader',
-          governments.some(function (government) {
-            return government.isCurrent;
-          }) ? 'Leader to be appointed' : 'No leader was appointed', true);
+        var govHighlights = document.createElement('div');
+        govHighlights.className = 'history-highlights';
+        govHighlights.appendChild(highlightCard(govStats.longestLeader, 'Longest-serving government leader'));
+        statsSection.appendChild(govHighlights);
       }
       statCharts([
-        historyDonutChart('Cabinet portfolios held by party',
-          govStats.portfoliosByParty, govStats.totalPortfolios,
-          ['portfolio', 'portfolios']),
-        historyDonutChart('Alone and coalition governments',
-          govStats.byFormation, govStats.totalGovernments,
-          ['government', 'governments']),
-        historyDonutChart('How governments ended', govStats.byEnding,
-          govStats.totalGovernments, ['government', 'governments'])
+        historyBarChart('Cabinet portfolios held by party', govStats.portfoliosByParty, govStats.totalPortfolios),
+        historyBarChart('Alone and coalition governments', govStats.byFormation, govStats.totalGovernments)
       ]);
+      statsSection.appendChild(historyEndingLine('How governments ended', govStats.byEnding));
     }
     content.appendChild(statsSection);
+    if (governments.length) {
+      content.appendChild(buildGovernmentHistorySection(governments));
+    }
     if (totalTerms === 0) return;
 
     function buildHistoryWing(wing) {
@@ -5156,6 +5123,13 @@
         partyLine.appendChild(document.createTextNode(' ' +
           slotPartyDisplayName(party, term.winnerName)));
         card.appendChild(partyLine);
+        var termDates = document.createElement('p');
+        termDates.className = 'history-exhibit-dates';
+        var termDays = Math.max(0, Math.floor(((term.endAt || Date.now()) - term.electedAt) / 86400000));
+        termDates.textContent = formatShortDate(term.electedAt) + ' to ' +
+          (term.endAt ? formatShortDate(term.endAt) : 'present') + ' · ' +
+          termDays + (termDays === 1 ? ' day' : ' days');
+        card.appendChild(termDates);
         var panel = document.createElement('div');
         panel.className = 'history-plaque-panel';
         var plaque = document.createElement('dl');
