@@ -190,6 +190,57 @@
   function isCabinetElection(election) {
     return TLPLCore.isCabinetElection(election);
   }
+  /* A counted converted seat election has no presidential field:
+     its candidate slots are only the parties needed to carry the
+     converted government, so their count must never be presented
+     as the number of candidates who ran. The original seat count
+     is the accurate context. An uncounted converted election is
+     different: its slots are the real field for the new vote. */
+  function isConvertedCountedElection(election) {
+    return !!(election && election.convertedFromSeats && election.countedAt);
+  }
+  function convertedSeatCount(election) {
+    if (!election) return 0;
+    if (Array.isArray(election.convertedSeatResults) &&
+        election.convertedSeatResults.length) {
+      return election.convertedSeatResults.length;
+    }
+    if (election.formation && Array.isArray(election.formation.cabinet)) {
+      return election.formation.cabinet.length;
+    }
+    return 0;
+  }
+  function convertedElectionContext(election) {
+    var seats = convertedSeatCount(election);
+    return 'converted from seat election' +
+      (seats ? ' · ' + seats + (seats === 1 ? ' seat' : ' seats') : '');
+  }
+  /* The officials summary keeps the government and the single
+     offices distinct, so a government in office never reads as a
+     contradiction beside a bare zero office count. A government
+     also means several officials, whatever the leadership mode. */
+  function officialsTitle(government) {
+    return multiLeadershipMode || government
+      ? 'Manage officials' : 'Manage official';
+  }
+  function officialsSummary(officeCount, vacantCount, government, hasPastGovernment) {
+    var offices = officeCount === 0
+      ? 'no single offices'
+      : officeCount + (officeCount === 1 ? ' single office' : ' single offices') +
+        (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
+    if (government) {
+      return 'Government in office · ' + offices +
+        (government.president.holder ? ''
+          : (government.president.terms.length === 0
+            ? ' · leader to be appointed'
+            : ' · ' + government.leaderTitle + ' vacant'));
+    }
+    if (hasPastGovernment) {
+      return (officeCount === 0 ? 'No single offices' : offices) +
+        ' · No government in office';
+    }
+    return officeCount === 0 ? 'No single offices yet' : offices;
+  }
   /* Slogan as a quoted tagline, key policy labelled as the
      commitment, so the two never read as the same thing. */
   function appendPartySloganPolicy(container, party) {
@@ -2266,7 +2317,12 @@
          are kept exactly as recorded, and the per-seat detail
          goes with the seat system. It still renders in polling
          history beside newer cabinet polls of the same election. */
-      if (poll.kind === 'government') poll.kind = 'cabinet';
+      if (poll.kind === 'government') {
+        poll.kind = 'cabinet';
+        poll.convertedFromSeats = true;
+      } else {
+        poll.convertedFromSeats = poll.convertedFromSeats === true;
+      }
       delete poll.seats;
       delete poll.totalSeats;
       setUniqueId(poll, 'poll', pollIds);
@@ -3387,18 +3443,13 @@
   function renderOfficialsPage() {
     var offices = officesFor().filter(function (office) { return !office.ended; });
     var vacantCount = offices.filter(function (office) { return office.vacantReason === 'retired'; }).length;
-    var officialsTitle = multiLeadershipMode ? 'Manage officials' : 'Manage official';
-    $('officialsPageTitle').textContent = officialsTitle;
-    officialsPageEl.setAttribute('aria-label', officialsTitle);
     var government = currentGovernment();
-    $('officialsCountSub').textContent = offices.length + (offices.length === 1 ? ' office' : ' offices') +
-      (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '') +
-      (government
-        ? ' · Government in office' + (government.president.holder ? ''
-          : (government.president.terms.length === 0
-            ? ', leader to be appointed'
-            : ', ' + government.leaderTitle + ' vacant'))
-        : (buildGovernmentHistory().length ? ' · No government in office' : ''));
+    var title = officialsTitle(government);
+    $('officialsPageTitle').textContent = title;
+    officialsPageEl.setAttribute('aria-label', title);
+    $('officialsCountSub').textContent = officialsSummary(
+      offices.length, vacantCount, government,
+      buildGovernmentHistory().length > 0);
     renderOfficialsList();
   }
 
@@ -3411,13 +3462,15 @@
     if (offices.length === 0) {
       var hint = document.createElement('p');
       hint.className = 'field-hint';
-      hint.textContent = 'No offices yet. Offices appear here once an election has a winner title.';
+      hint.textContent = currentGovernment()
+        ? 'No single offices yet. Single offices appear here once a single-office election has a winner title.'
+        : 'No single offices yet. Single offices appear here once an election has a winner title.';
       container.appendChild(hint);
       return;
     }
     var heading = document.createElement('h3');
     heading.className = 'leadership-offices-title';
-    heading.textContent = 'Offices';
+    heading.textContent = 'Single offices';
     container.appendChild(heading);
     offices.forEach(function (office) {
       /* holder is the current leader, or null when the office is
@@ -3966,7 +4019,7 @@
   }
 
   function showOfficialsPage() {
-    document.title = 'Manage officials - The Political Dream';
+    document.title = officialsTitle(currentGovernment()) + ' - The Political Dream';
     hideAllPages();
     officialsPageEl.hidden = false;
     renderOfficialsPage();
@@ -5260,7 +5313,10 @@
   }
 
   function createLineupShareSvg(election) {
-    if (!election || !hasCompleteCandidateLineup(election)) throw new Error('The candidate lineup is incomplete.');
+    if (!election || isConvertedCountedElection(election) ||
+        !hasCompleteCandidateLineup(election)) {
+      throw new Error('The candidate lineup is incomplete.');
+    }
     var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
       var leader = islanderById(party.leaderId);
       return {
@@ -7273,11 +7329,11 @@
     var officeRecords = officesFor().filter(function (office) { return !office.ended; });
     var officeCount = officeRecords.length;
     var vacantCount = officeRecords.filter(function (office) { return office.vacantReason === 'retired'; }).length;
-    $('manageOfficialsTitle').textContent = multiLeadershipMode ? 'Manage officials' : 'Manage official';
     var currentGov = currentGovernment();
-    $('manageOfficialsSub').textContent = officeCount + (officeCount === 1 ? ' office' : ' offices') +
-      (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '') +
-      (currentGov ? ' · Government in office' : '');
+    $('manageOfficialsTitle').textContent = officialsTitle(currentGov);
+    $('manageOfficialsSub').textContent = officialsSummary(
+      officeCount, vacantCount, currentGov,
+      buildGovernmentHistory().length > 0);
     var canCreateElection = state.islanders.length > 0;
     $('addElectionBtn').disabled = !canCreateElection;
     $('electionCreateHint').hidden = canCreateElection;
@@ -7475,8 +7531,13 @@
         });
       }
       sub.textContent = government
-        ? 'President and government · ' + election.candidateCount +
-          (election.candidateCount === 1 ? ' candidate' : ' candidates') +
+        ? 'President and government · ' +
+          (isConvertedCountedElection(election)
+            ? convertedElectionContext(election)
+            : (election.convertedFromSeats
+              ? 'converted from seat election · '
+              : '') + election.candidateCount +
+              (election.candidateCount === 1 ? ' candidate' : ' candidates')) +
           ' · ' + electionDateLabel +
           (govRecord ? ' · ' + joinNames(governingPartyNames(govRecord)) : '') +
           (govRecord && govRecord.endReason === 'dissolved' ? ' · Dissolved' : '') +
@@ -7926,8 +7987,12 @@
     });
   }
 
-  function pollKindLabel(kind) {
-    if (kind === 'cabinet') return 'President and government election';
+  function pollKindLabel(kind, convertedFromSeats) {
+    if (kind === 'cabinet') {
+      return convertedFromSeats
+        ? 'President and government election, converted from seat election'
+        : 'President and government election';
+    }
     if (kind === 'referendum') return 'Referendum';
     return 'Single-office election';
   }
@@ -8184,6 +8249,7 @@
         order.push(key);
       }
       groups[key].itemName = poll.itemName;
+      groups[key].convertedFromSeats = poll.convertedFromSeats === true;
       groups[key].polls.push(poll);
     });
     return order.map(function (key) { return groups[key]; }).sort(function (a, b) {
@@ -8626,7 +8692,8 @@
     trendHead.appendChild(trendName);
     var trendMeta = document.createElement('span');
     trendMeta.className = 'polling-trend-meta';
-    trendMeta.textContent = pollKindLabel(selectedGroup.kind) + ' · ' +
+    trendMeta.textContent = pollKindLabel(
+      selectedGroup.kind, selectedGroup.convertedFromSeats) + ' · ' +
       selectedGroup.polls.length +
       (selectedGroup.polls.length === 1 ? ' saved poll' : ' saved polls');
     trendHead.appendChild(trendMeta);
@@ -8773,7 +8840,7 @@
       main.appendChild(name);
       var kind = document.createElement('span');
       kind.className = 'polling-saved-kind';
-      kind.textContent = pollKindLabel(poll.kind);
+      kind.textContent = pollKindLabel(poll.kind, poll.convertedFromSeats);
       main.appendChild(kind);
       row.appendChild(main);
       var meta = document.createElement('div');
@@ -10538,11 +10605,20 @@
   function renderCandidateSlots(election) {
     var summary = $('candidateCountSummary');
     if (summary) {
-      summary.textContent = election.candidateCount +
-        (election.candidateCount === 1 ? ' candidate' : ' candidates');
+      summary.textContent = isConvertedCountedElection(election)
+        ? 'Converted from seat election' +
+          (convertedSeatCount(election)
+            ? ' · ' + convertedSeatCount(election) +
+              (convertedSeatCount(election) === 1 ? ' seat' : ' seats')
+            : '')
+        : election.candidateCount +
+          (election.candidateCount === 1 ? ' candidate' : ' candidates');
     }
     var note = $('largeFieldNote');
-    if (note) note.hidden = election.candidateCount <= LARGE_FIELD_THRESHOLD;
+    if (note) {
+      note.hidden = isConvertedCountedElection(election) ||
+        election.candidateCount <= LARGE_FIELD_THRESHOLD;
+    }
   }
 
   function renderElectionPage() {
@@ -11055,7 +11131,8 @@
 
       list.appendChild(card);
     });
-    $('shareLineupBtn').hidden = !hasCompleteCandidateLineup(election);
+    $('shareLineupBtn').hidden = isConvertedCountedElection(election) ||
+      !hasCompleteCandidateLineup(election);
     $('shareLineupLabel').textContent = isMobileDevice() ? 'Share candidate lineup' : 'Download candidate lineup';
   }
 
