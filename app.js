@@ -81,11 +81,22 @@
   var validateFormation = TLPLCore.validateFormation;
   var orderGovernmentBallotForVoter = TLPLCore.orderGovernmentBallotForVoter;
 
-  function countPreferential(ballots, candidateIds, tieBreaks) {
+  function countPreferential(ballots, candidateIds, tieBreaks, options) {
     return TLPLCore.countPreferential(ballots, candidateIds, tieBreaks, function (id) {
       var person = islanderById(id);
       return person ? person.name : null;
-    });
+    }, options);
+  }
+  /* MNN polling resolves non-final elimination ties by lot, so a
+     small sample with several candidates on no first preferences
+     still projects a winner. A tied final two stays too close to
+     call. Real counts call countPreferential without this option
+     and still ask the user to break ties. */
+  var POLL_COUNT_OPTIONS = { eliminationTieByLot: true, randomFn: Math.random };
+  function countUsedLot(count) {
+    return !!(count && (count.notes || []).some(function (note) {
+      return note.indexOf('eliminated by lot') !== -1;
+    }));
   }
   function officeDisplayTitle(titleKey, fallbackTitle) {
     return TLPLCore.officeDisplayTitle(state, titleKey, fallbackTitle);
@@ -6577,7 +6588,7 @@
       ballots.forEach(function (ballot) {
         if (ballot.length && firstPrefs[ballot[0]] !== undefined) firstPrefs[ballot[0]] += 1;
       });
-      var count = countPreferential(ballots, candidateIds, {});
+      var count = countPreferential(ballots, candidateIds, {}, POLL_COUNT_OPTIONS);
       var candidateRows = candidateIds.map(function (id) {
         var person = islanderById(id);
         var slot = null;
@@ -6643,7 +6654,8 @@
             seatFirstPrefs[ballot[0]] += 1;
           }
         });
-        var seatCount = countPreferential(seatBallots, seatCandidateIds(seat), {});
+        var seatCount = countPreferential(
+          seatBallots, seatCandidateIds(seat), {}, POLL_COUNT_OPTIONS);
         var winner = null;
         (seat.candidates || []).forEach(function (candidate) {
           if (candidate.candidateId === seatCount.winner) winner = candidate;
@@ -7722,6 +7734,10 @@
       } else {
         projection.textContent = 'MNN projection: too close to call. The sampled preferential count is tied.';
       }
+      if (countUsedLot(lastPoll.count)) {
+        projection.textContent +=
+          ' Tied candidates were eliminated by lot in this sample.';
+      }
       body.appendChild(projection);
     } else if (lastPoll.kind === 'government') {
       var seatList = document.createElement('div');
@@ -7739,7 +7755,10 @@
           (seatPoll.winner
             ? 'Projected winner: ' + seatPoll.winner.candidateName +
               ' (' + (seatPoll.winner.partyName || 'Independent') + ').'
-            : 'Too close to call in this seat.');
+            : 'Too close to call in this seat.') +
+          (countUsedLot(seatPoll.count)
+            ? ' Tied candidates were eliminated by lot in this sample.'
+            : '');
         row.appendChild(seatName);
         row.appendChild(seatDetail);
         seatList.appendChild(row);

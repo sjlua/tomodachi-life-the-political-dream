@@ -551,9 +551,16 @@
      are tied too, the count pauses (status 'tie') and the user picks
      the loser of the round, or the winner in a final-two tie.
      tieBreaks maps a round number to { eliminate: id } or
-     { winner: id }, recorded from the user's choice. */
-  function countPreferential(ballots, candidateIds, tieBreaks, nameFor) {
+     { winner: id }, recorded from the user's choice.
+     options.eliminationTieByLot is for MNN polling only: a non-final
+     elimination tie that first preferences cannot break eliminates
+     one tied candidate by lot, using options.randomFn when given,
+     so a small sampled count does not stop on several candidates
+     with no sampled first preferences. A final-two tie still pauses
+     either way. Real counts never pass the option. */
+  function countPreferential(ballots, candidateIds, tieBreaks, nameFor, options) {
     tieBreaks = tieBreaks || {};
+    options = options || {};
     /* Display name for tie notes. Falls back to the id, exactly as
        the app did when the islander record is gone. */
     function displayId(id) {
@@ -653,6 +660,14 @@
           if (tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) {
             toEliminate = tb2.eliminate;
             notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. You eliminated ' + displayId(toEliminate) + '.');
+          } else if (options.eliminationTieByLot) {
+            var lotRandom = typeof options.randomFn === 'function'
+              ? options.randomFn : Math.random;
+            var lotIndex = Math.floor(lotRandom() * fLowest.length);
+            if (!(lotIndex >= 0)) lotIndex = 0;
+            if (lotIndex >= fLowest.length) lotIndex = fLowest.length - 1;
+            toEliminate = fLowest[lotIndex];
+            notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + displayId(toEliminate) + ' eliminated by lot.');
           } else {
             rounds.push(round);
             return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tcp: null, notes: notes, tie: { round: round.round, candidates: lowest, counts: counts, final: false } };
