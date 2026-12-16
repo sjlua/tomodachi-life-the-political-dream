@@ -4163,3 +4163,96 @@ textarea,
   .cabinet-portfolio-add { justify-self: stretch; width: 100%; }
   .gov-form-btn { width: 100%; }
 }
+
+/* ---------- Mobile rework (16 Dec 2026) ----------
+   Rendered device-emulation analysis (320 to 430px, Sean's save)
+   showed list cards squeezing title and metadata into a narrow
+   left column because winner portrait, winner name and the action
+   button held a fixed right rail in one nowrap row: the National
+   Election I text column measured 44px at 320px wide and the card
+   grew to 682px tall. On phone widths list cards stack instead:
+   title and metadata take the full width first, then the
+   winner/outcome and action sit in their own row. Desktop rows
+   are unchanged. */
+@media (max-width: 820px) {
+  .election-item-text { min-width: min(220px, 100%); }
+  .election-item-status.is-winner { max-width: 200px; }
+}
+@media (max-width: 640px) {
+  .election-item {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 10px;
+    padding: 14px 16px;
+  }
+  .election-item-text { flex: 1 1 100%; min-width: 0; }
+  .election-item-name { font-size: 1.05rem; line-height: 1.3; }
+  .election-item-sub { line-height: 1.45; }
+  .election-item-status { max-width: none; }
+  .election-item-status.is-winner { max-width: none; min-width: 0; flex: 0 1 auto; justify-content: flex-start; }
+  .election-item-actions { margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .election-item-actions .btn,
+  .election-edit-btn { min-height: 44px; }
+  .election-item.is-managing .election-item-actions { flex: 1 1 100%; }
+  .election-item.is-managing .election-item-actions .btn { min-height: 44px; height: auto; }
+
+  /* Manage cards: avatar and logo stacks shrink so the label and
+     summary keep a readable column. */
+  .nav-card { gap: 10px; padding: 14px 16px; }
+  .resident-avatar-stack .template-avatar,
+  .resident-avatar-overflow { flex-basis: 28px; width: 28px; height: 28px; font-size: 0.75rem; }
+  .resident-avatar-stack .template-avatar + .template-avatar,
+  .resident-avatar-overflow { margin-left: -8px; }
+
+  /* Resident rows: smaller portrait, full-size edit/remove targets. */
+  .resident-item { gap: 10px; padding: 12px; }
+  .resident-item .template-avatar { width: 44px; height: 44px; }
+  .resident-remove { width: 44px; height: 44px; }
+
+  /* Party rows: actions wrap under the text, reorder targets grow. */
+  .party-item { padding: 12px; }
+  .party-item-actions { justify-self: stretch; justify-content: flex-end; flex-wrap: wrap; }
+  .party-move-btn { width: 44px; height: 44px; }
+  .party-list-toolbar { flex-wrap: wrap; }
+  .party-sort-control { flex: 1 1 100%; justify-content: space-between; }
+  .party-sort-control select { flex: 1 1 auto; min-width: 0; min-height: 44px; }
+
+  /* Swing value no longer reserves a fixed 140px on phones. */
+  .swing-value { width: auto; }
+
+  /* Polling trend meta wraps instead of running past the card. */
+  .polling-trend-meta { white-space: normal; }
+
+  /* MNN masthead clock wraps as a block, not word by word. */
+  .mnn-clock { text-align: right; overflow-wrap: break-word; }
+
+  /* Results tables scroll inside their card, never past it. */
+  .results-table-wrap { max-width: 100%; }
+}
+@media (max-width: 480px) {
+  /* History plaques: label above value, no squeezed value column. */
+  .history-plaque,
+  .gov-history-plaque { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .history-plaque dt,
+  .gov-history-plaque dt { margin-top: 6px; }
+  .history-plaque dt:first-child,
+  .gov-history-plaque dt:first-child { margin-top: 0; }
+  .history-exhibit { padding: 12px; }
+  .gov-role-head { row-gap: 4px; }
+  .gov-role-tag { white-space: normal; }
+}
+@media (max-width: 360px) {
+  .nav-card > .icon { display: none; }
+  .resident-avatar-stack .template-avatar,
+  .resident-avatar-overflow { flex-basis: 24px; width: 24px; height: 24px; }
+}
+@media (max-width: 640px) {
+  .election-item-actions button { min-height: 44px; }
+  .island-flag { min-width: 44px; min-height: 44px; }
+  .history-note-row-btn { min-height: 44px; padding: 8px 10px; }
+  .sidebar a, .sidebar button { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .credit-link { min-height: 44px; display: inline-flex; align-items: center; }
+  .art-picker-dialog-close { width: 44px; height: 44px; min-height: 44px; }
+}
