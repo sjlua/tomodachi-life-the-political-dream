@@ -84,7 +84,7 @@ After a count, **See results** opens an MNN-styled results page for that electio
 - TomodachiShare Mii portraits, see below
 - Demo island to try it instantly
 - Save, load and share in plain words, no jargon
-- Mobile friendly, big buttons, hand-drawn pictures only
+- Mobile friendly, big buttons, hand-drawn pictures only. On phones, election, referendum and polling cards stack with the title and details full width, then the winner and result button underneath, so text never squeezes into a narrow column
 
 ## Layout
 
