@@ -31,6 +31,8 @@
   var relativeLuminance = TLPLCore.relativeLuminance;
   var contrastRatio = TLPLCore.contrastRatio;
   var partyColourPasses = TLPLCore.partyColourPasses;
+  var chartSafeColour = TLPLCore.chartSafeColour;
+  var SWING_INDEPENDENTS_KEY = TLPLCore.SWING_INDEPENDENTS_KEY;
   var winningPartyOf = TLPLCore.winningPartyOf;
   var referendumStanceFor = TLPLCore.referendumStanceFor;
   var tallyReferendumVotes = TLPLCore.tallyReferendumVotes;
@@ -1276,7 +1278,7 @@
         var swing = {};
         if (isRecord(entry.swing)) {
           Object.keys(entry.swing).forEach(function (targetId) {
-            if (!partyIds[targetId]) return;
+            if (!partyIds[targetId] && targetId !== SWING_INDEPENDENTS_KEY) return;
             var value = Number(entry.swing[targetId]);
             if (!isFinite(value)) return;
             swing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
@@ -1632,7 +1634,7 @@
     state.parties.forEach(function (party) {
       var swing = {};
       Object.keys(party.swing).forEach(function (targetId) {
-        if (!partyIds[targetId]) return;
+        if (!partyIds[targetId] && targetId !== SWING_INDEPENDENTS_KEY) return;
         var value = Number(party.swing[targetId]);
         if (!isFinite(value)) return;
         swing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
@@ -1742,7 +1744,7 @@
         if (!isRecord(slot.swing)) slot.swing = {};
         var slotSwing = {};
         Object.keys(slot.swing).forEach(function (targetId) {
-          if (!partyIds[targetId]) return;
+          if (!partyIds[targetId] && targetId !== SWING_INDEPENDENTS_KEY) return;
           var value = Number(slot.swing[targetId]);
           if (!isFinite(value)) return;
           slotSwing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
@@ -6849,6 +6851,29 @@
     });
   }
 
+  /* Chart-safe display colours for polling visuals. A white party
+     line is invisible on a light card and a near-black party line
+     vanishes on a dark one, so each visual carries two CSS
+     variables: the party colour adjusted to pass 4.5:1 against
+     the light card and against the dark card, hue preserved.
+     CSS picks the variable for the active theme, so toggling the
+     theme updates lines, dots, labels, bars and borders without
+     a re-render. Party identity elsewhere keeps the exact colour. */
+  var POLL_CARD_LIGHT = '#ffffff';
+  var POLL_CARD_DARK = '#24292e';
+  function setPollColourVars(element, colour) {
+    element.style.setProperty('--poll-colour',
+      chartSafeColour(colour, POLL_CARD_LIGHT, 4.5));
+    element.style.setProperty('--poll-colour-dark',
+      chartSafeColour(colour, POLL_CARD_DARK, 4.5));
+    return element;
+  }
+  function pollRowColour(row) {
+    return pollRowIsIndependent(row)
+      ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
+      : row.colour;
+  }
+
   function pollPartyLogo(row) {
     var party = row.partyId ? partyById(row.partyId) : null;
     var logoId = party ? party.logoId : defaultPartyLogoId(row.partyKey || row.partyName);
@@ -7004,20 +7029,20 @@
     });
     series.forEach(function (line) {
       if (line.points.length > 1) {
-        el('polyline', {
+        setPollColourVars(el('polyline', {
           points: line.points.map(function (point) {
             return xFor(point.index) + ',' + yFor(point.share);
           }).join(' '),
-          fill: 'none', stroke: line.colour, 'stroke-width': 2.5,
+          fill: 'none', 'stroke-width': 2.5,
           'stroke-linejoin': 'round', 'stroke-linecap': 'round',
           'class': 'polling-chart-line', 'data-party': line.name
-        }, svg);
+        }, svg), line.colour);
       }
       line.points.forEach(function (point) {
-        el('circle', {
+        setPollColourVars(el('circle', {
           cx: xFor(point.index), cy: yFor(point.share), r: 4,
-          fill: line.colour, 'class': 'polling-chart-dot', 'data-party': line.name
-        }, svg);
+          'class': 'polling-chart-dot', 'data-party': line.name
+        }, svg), line.colour);
       });
     });
     /* End labels stack apart when parties tie or sit close, so
@@ -7046,10 +7071,10 @@
       }
     }
     endLabels.forEach(function (label) {
-      el('text', {
-        x: label.x, y: label.y, fill: label.colour,
+      setPollColourVars(el('text', {
+        x: label.x, y: label.y,
         'class': 'polling-chart-endlabel', 'data-party': label.name
-      }, svg, formatPollShare(label.share));
+      }, svg, formatPollShare(label.share)), label.colour);
     });
     return svg;
   }
@@ -7201,9 +7226,7 @@
         var card = document.createElement('article');
         card.className = 'polling-lean-card';
         card.dataset.partyKey = row.partyKey || '';
-        card.style.borderTopColor = pollRowIsIndependent(row)
-          ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
-          : row.colour;
+        setPollColourVars(card, pollRowColour(row));
         var head = document.createElement('div');
         head.className = 'polling-lean-head';
         head.appendChild(pollPartyLogo(row));
@@ -7307,7 +7330,7 @@
       } else {
         var swatch = document.createElement('span');
         swatch.className = 'party-swatch polling-legend-swatch';
-        swatch.style.background = line.colour;
+        setPollColourVars(swatch, line.colour);
         swatch.setAttribute('aria-hidden', 'true');
         item.appendChild(swatch);
       }
@@ -7357,9 +7380,7 @@
         var segment = document.createElement('span');
         segment.className = 'polling-stacked-segment';
         segment.style.width = (row.projectedSeats / latestGroupPoll.totalSeats * 100) + '%';
-        segment.style.background = pollRowIsIndependent(row)
-          ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
-          : row.colour;
+        setPollColourVars(segment, pollRowColour(row));
         stacked.appendChild(segment);
       });
       seatVisual.appendChild(stacked);
@@ -7370,9 +7391,7 @@
         for (var i = 0; i < (row.projectedSeats || 0); i++) {
           var dot = document.createElement('span');
           dot.className = 'polling-seat-dot';
-          dot.style.background = pollRowIsIndependent(row)
-            ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
-            : row.colour;
+          setPollColourVars(dot, pollRowColour(row));
           dot.title = pollPartyDisplayName(row, latestGroupPoll);
           dots.appendChild(dot);
         }
@@ -7405,7 +7424,7 @@
           var segment = document.createElement('span');
           segment.className = 'polling-stacked-segment';
           segment.style.width = part[1] + '%';
-          segment.style.background = part[0];
+          setPollColourVars(segment, part[0]);
           refBar.appendChild(segment);
         });
       trendCard.appendChild(refBar);
@@ -7613,7 +7632,7 @@
     var fill = document.createElement('div');
     fill.className = 'polling-bar-fill';
     fill.style.width = Math.max(0, Math.min(100, share)) + '%';
-    if (colour) fill.style.background = colour;
+    if (colour) setPollColourVars(fill, colour);
     track.appendChild(fill);
     row.appendChild(head);
     row.appendChild(track);
@@ -9056,46 +9075,55 @@
     updatePartyMemberSummary();
     reconcilePartyFormRanking();
 
-    /* Swing: one slider per other party, -2 to +2, default neutral.
-       Only non-zero values are stored; a missing key reads as 0. */
+    /* Swing: one slider per other party, plus one general slider
+       for all independents, -2 to +2, default neutral. Only
+       non-zero values are stored; a missing key reads as 0. */
     var swingWrap = $('partySwing');
     swingWrap.innerHTML = '';
     var others = state.parties.filter(function (p) { return !party || p.id !== party.id; });
-    if (others.length === 0) {
-      swingWrap.textContent = 'Add another party to set swing.';
-    } else {
-      others.forEach(function (other) {
-        var row = document.createElement('div');
-        row.className = 'swing-row';
-        var label = document.createElement('label');
+    function swingRow(targetId, name, colour) {
+      var row = document.createElement('div');
+      row.className = 'swing-row';
+      var label = document.createElement('label');
+      if (colour) {
         var swatch = document.createElement('span');
         swatch.className = 'party-swatch';
-        swatch.style.background = partyColour(other);
+        swatch.style.background = colour;
         swatch.setAttribute('aria-hidden', 'true');
-        var labelText = document.createElement('span');
-        labelText.textContent = other.name;
         label.appendChild(swatch);
-        label.appendChild(labelText);
-        var slider = document.createElement('input');
-        slider.type = 'range';
-        slider.min = '-2';
-        slider.max = '2';
-        slider.step = '1';
-        slider.setAttribute('aria-label', 'Swing towards ' + other.name);
-        slider.dataset.targetId = other.id;
-        var current = (party && party.swing && typeof party.swing[other.id] === 'number') ? party.swing[other.id] : 0;
-        slider.value = String(current);
-        var valueLabel = document.createElement('span');
-        valueLabel.className = 'swing-value';
-        valueLabel.textContent = swingWord(current);
-        slider.addEventListener('input', function () {
-          valueLabel.textContent = swingWord(parseInt(slider.value, 10));
-        });
-        row.appendChild(label);
-        row.appendChild(slider);
-        row.appendChild(valueLabel);
-        swingWrap.appendChild(row);
+      }
+      var labelText = document.createElement('span');
+      labelText.textContent = name;
+      label.appendChild(labelText);
+      var slider = document.createElement('input');
+      slider.type = 'range';
+      slider.min = '-2';
+      slider.max = '2';
+      slider.step = '1';
+      slider.setAttribute('aria-label', 'Swing towards ' + name);
+      slider.dataset.targetId = targetId;
+      var current = (party && party.swing && typeof party.swing[targetId] === 'number') ? party.swing[targetId] : 0;
+      slider.value = String(current);
+      var valueLabel = document.createElement('span');
+      valueLabel.className = 'swing-value';
+      valueLabel.textContent = swingWord(current);
+      slider.addEventListener('input', function () {
+        valueLabel.textContent = swingWord(parseInt(slider.value, 10));
       });
+      row.appendChild(label);
+      row.appendChild(slider);
+      row.appendChild(valueLabel);
+      swingWrap.appendChild(row);
+    }
+    others.forEach(function (other) {
+      swingRow(other.id, other.name, partyColour(other));
+    });
+    swingRow(SWING_INDEPENDENTS_KEY, 'Independents (all)', null);
+    if (others.length === 0) {
+      var swingNote = document.createElement('p');
+      swingNote.className = 'field-hint';
+      swingNote.textContent = 'Add another party to set swing towards it.';
+      swingWrap.appendChild(swingNote);
     }
     $('partyFormError').hidden = true;
     $('deletePartyConfirm').hidden = true;

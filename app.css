@@ -1038,7 +1038,8 @@ body {
   overflow: hidden;
   background: color-mix(in srgb, var(--ink) 16%, var(--card));
 }
-.polling-bar-fill { height: 100%; border-radius: 7px; background: var(--green-ink); }
+.polling-bar-fill { height: 100%; border-radius: 7px; background: var(--poll-colour, var(--green-ink)); }
+:root[data-theme="dark"] .polling-bar-fill { background: var(--poll-colour-dark, var(--green-ink)); }
 .polling-seats { display: grid; gap: 0; min-width: 0; }
 .polling-seat-row {
   display: grid;
@@ -3837,7 +3838,7 @@ textarea,
 .polling-lean-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
-  border-top: 5px solid var(--line-soft);
+  border-top: 5px solid var(--poll-colour, var(--line-soft));
   border-radius: 12px;
   padding: 14px;
   display: grid;
@@ -3934,6 +3935,17 @@ textarea,
 .polling-chart-grid { stroke: var(--line-soft); stroke-width: 1; }
 .polling-chart-axis { stroke: var(--muted); stroke-width: 1.5; }
 .polling-chart-label { fill: var(--muted); font-size: 12px; }
+/* Series colours arrive as --poll-colour (light card) and
+   --poll-colour-dark (dark card), each adjusted in app.js to pass
+   4.5:1 against its card, so a white party line shows on light
+   cards and a near-black party line shows on dark cards. */
+.polling-chart-line { stroke: var(--poll-colour); }
+.polling-chart-dot { fill: var(--poll-colour); }
+.polling-chart-endlabel { fill: var(--poll-colour); }
+:root[data-theme="dark"] .polling-chart-line { stroke: var(--poll-colour-dark); }
+:root[data-theme="dark"] .polling-chart-dot { fill: var(--poll-colour-dark); }
+:root[data-theme="dark"] .polling-chart-endlabel { fill: var(--poll-colour-dark); }
+:root[data-theme="dark"] .polling-lean-card { border-top-color: var(--poll-colour-dark, var(--line-soft)); }
 .polling-chart-endlabel { font-size: 13px; font-weight: 800; }
 .polling-chart-dot { stroke: var(--card); stroke-width: 2; }
 .polling-trend-note { margin: 0; }
@@ -3953,7 +3965,8 @@ textarea,
   font-size: 0.95rem;
   min-width: 0;
 }
-.polling-legend-swatch { width: 18px; height: 18px; flex: none; border-radius: 5px; }
+.polling-legend-swatch { width: 18px; height: 18px; flex: none; border-radius: 5px; background: var(--poll-colour); border: 1px solid var(--line-input); }
+:root[data-theme="dark"] .polling-legend-swatch { background: var(--poll-colour-dark); }
 .polling-legend-name {
   font-weight: 700;
   overflow-wrap: break-word;
@@ -3978,16 +3991,19 @@ textarea,
   background: color-mix(in srgb, var(--ink) 14%, var(--card));
   min-width: 0;
 }
-.polling-stacked-segment { display: block; min-width: 0; }
+.polling-stacked-segment { display: block; min-width: 0; background: var(--poll-colour); box-shadow: inset -1px 0 0 var(--card); }
+:root[data-theme="dark"] .polling-stacked-segment { background: var(--poll-colour-dark); }
 .polling-seat-dots { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .polling-seat-dot {
   width: 22px;
   height: 22px;
   border-radius: 50%;
+  background: var(--poll-colour);
   border: 2px solid var(--card);
-  box-shadow: 0 0 0 1px var(--line-soft);
+  box-shadow: 0 0 0 1px var(--line-input);
   flex: none;
 }
+:root[data-theme="dark"] .polling-seat-dot { background: var(--poll-colour-dark); }
 .polling-seat-chips { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .polling-seat-chip {
   display: inline-flex;

@@ -74,6 +74,12 @@
   var LIKEABILITY_PARTY_WEIGHT = 0.5;
   var LIKEABILITY_OWN_WEIGHT = 0.5;
 
+  /* Reserved swing key for a party's general lean towards all
+     independent candidates. Party ids are generated with a p
+     prefix, so this key cannot collide with a real party id in
+     the swing map. A missing key reads as Neutral. */
+  var SWING_INDEPENDENTS_KEY = '__independents__';
+
   function normaliseLikeability(value) {
     if (typeof value !== 'number' || !isFinite(value)) return null;
     return Math.max(LIKEABILITY_MIN, Math.min(LIKEABILITY_MAX, Math.round(value)));
@@ -287,6 +293,63 @@
     return contrastRatio(colour, inkOn(colour)) >= 4.5;
   }
 
+  /* A chart-safe version of a party colour for lines, dots, bars
+     and end labels drawn on a card background. A white party is
+     invisible on a light card and a near-black party vanishes on
+     a dark one, so shift the colour's lightness, keeping its hue
+     and saturation, until it reaches the wanted contrast against
+     the background. Colours that already pass come back unchanged,
+     so most parties keep their exact colour in charts. */
+  function chartSafeColour(colour, background, minRatio) {
+    var target = typeof minRatio === 'number' && minRatio > 1 ? minRatio : 4.5;
+    var bg = /^#[0-9a-f]{6}$/i.test(background || '') ? background : '#ffffff';
+    if (!/^#[0-9a-f]{6}$/i.test(colour || '')) {
+      return relativeLuminance(bg) > 0.179 ? '#1c1c1c' : '#ffffff';
+    }
+    if (contrastRatio(colour, bg) >= target) return colour.toLowerCase();
+    var r = parseInt(colour.substr(1, 2), 16) / 255;
+    var g = parseInt(colour.substr(3, 2), 16) / 255;
+    var b = parseInt(colour.substr(5, 2), 16) / 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var lightness = (max + min) / 2;
+    var delta = max - min;
+    var saturation = delta === 0 ? 0
+      : delta / (1 - Math.abs(2 * lightness - 1));
+    var hue = 0;
+    if (delta !== 0) {
+      if (max === r) hue = ((g - b) / delta) % 6;
+      else if (max === g) hue = (b - r) / delta + 2;
+      else hue = (r - g) / delta + 4;
+      hue *= 60;
+      if (hue < 0) hue += 360;
+    }
+    function hslToHex(h, s, l) {
+      var c = (1 - Math.abs(2 * l - 1)) * s;
+      var x = c * (1 - Math.abs((h / 60) % 2 - 1));
+      var m = l - c / 2;
+      var parts = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0]
+        : h < 180 ? [0, c, x] : h < 240 ? [0, x, c]
+        : h < 300 ? [x, 0, c] : [c, 0, x];
+      return '#' + parts.map(function (part) {
+        var value = Math.round((part + m) * 255);
+        value = Math.max(0, Math.min(255, value));
+        return (value < 16 ? '0' : '') + value.toString(16);
+      }).join('');
+    }
+    /* Darken against a light background, lighten against a dark
+       one, stepping until the target is met. The end of the scale
+       (black or white) always passes 4.5:1 on the site's cards. */
+    var darken = relativeLuminance(bg) > 0.179;
+    var stepped = lightness;
+    for (var i = 0; i < 200; i++) {
+      stepped += darken ? -0.01 : 0.01;
+      if (stepped < 0 || stepped > 1) break;
+      var candidate = hslToHex(hue, saturation, stepped);
+      if (contrastRatio(candidate, bg) >= target) return candidate;
+    }
+    return darken ? '#000000' : '#ffffff';
+  }
+
   /* The party that won an election: the slot whose leader is the winner. */
   function winningPartyOf(election) {
     if (!election || !election.winnerId || !Array.isArray(election.parties)) return null;
@@ -457,16 +520,17 @@
 
   /* How the voter's own party leans towards the candidate's party,
      in further preferences. 0 when the voter has no party, or the
-     candidate's party has no swing set towards it. This is a nudge
-     on top of the family score, not a guarantee. */
+     candidate's party has no swing set towards it. An independent
+     candidate takes the party's general independents swing. This
+     is a nudge on top of the family score, not a guarantee. */
   function swingBonus(ownSlot, cand, election) {
     if (!ownSlot || !ownSlot.swing) return 0;
     var targetSlot = null;
     for (var i = 0; i < election.parties.length; i++) {
       if (election.parties[i].leaderId === cand.id) { targetSlot = election.parties[i]; break; }
     }
-    if (!targetSlot || !targetSlot.partyId) return 0;
-    var v = ownSlot.swing[targetSlot.partyId];
+    if (!targetSlot) return 0;
+    var v = ownSlot.swing[targetSlot.partyId || SWING_INDEPENDENTS_KEY];
     return typeof v === 'number' ? v : 0;
   }
 
@@ -1176,8 +1240,8 @@
     var scoreByCandidate = {};
     list.forEach(function (candidate) {
       var swing = 0;
-      if (own && candidate !== own && candidate.partyId) {
-        var value = swingByKey[candidate.partyId];
+      if (own && own.partyId && candidate !== own) {
+        var value = swingByKey[candidate.partyId || SWING_INDEPENDENTS_KEY];
         if (typeof value === 'number' && isFinite(value)) swing = value;
       }
       scoreByCandidate[candidate.candidateId] =
@@ -2160,6 +2224,7 @@
     relativeLuminance: relativeLuminance,
     contrastRatio: contrastRatio,
     partyColourPasses: partyColourPasses,
+    chartSafeColour: chartSafeColour,
     winningPartyOf: winningPartyOf,
     referendumStanceFor: referendumStanceFor,
     tallyReferendumVotes: tallyReferendumVotes,
@@ -2175,6 +2240,7 @@
     scoreCandidateForVoter: scoreCandidateForVoter,
     orderBallotForVoter: orderBallotForVoter,
     swingBonus: swingBonus,
+    SWING_INDEPENDENTS_KEY: SWING_INDEPENDENTS_KEY,
     GOVERNMENT_FAMILIES: GOVERNMENT_FAMILIES,
     GOVERNMENT_MIN_SEATS: GOVERNMENT_MIN_SEATS,
     GOVERNMENT_MAX_SEATS: GOVERNMENT_MAX_SEATS,
