@@ -2055,6 +2055,7 @@ body {
   #resultsContent > .mnn-signoff,
   #resultsContent > .results-rounds,
   #resultsContent > .results-reactions,
+  #resultsContent > .converted-seat-results,
   #resultsContent > .results-votes,
   #resultsContent > .danger-zone { grid-column: 1 / -1; }
   .mnn-article-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2073,7 +2074,7 @@ body {
   .mnn-clock { max-width: 45%; font-size: 0.75rem; }
   .mnn-story { padding: 16px; }
   .mnn-story-meta { flex: 0 0 100%; max-width: none; justify-content: flex-end; }
-  .mnn-story-stats { grid-template-columns: 1fr; }
+  .mnn-story-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mnn-story-stat { padding: 8px 10px; }
   .results-votes-total { display: none; }
 }
@@ -4084,14 +4085,37 @@ textarea,
 }
 .ministry-status-line { font-weight: 700; color: var(--ink); }
 .converted-seat-results { min-width: 0; }
-.converted-seat-list {
-  margin: 8px 0 0;
-  padding-left: 1.2em;
+.converted-seat-section {
+  min-width: 0;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line-soft);
+}
+.converted-seat-heading {
+  margin: 0 0 6px;
+  font-size: 1.05rem;
+  overflow-wrap: break-word;
+}
+.converted-seat-electorate { margin: 0 0 12px; }
+.converted-seat-section .vote-count-summary { margin: 0 0 12px; }
+.converted-seat-statistics {
   display: grid;
-  gap: 4px;
+  gap: 12px;
   min-width: 0;
 }
-.converted-seat-list li { overflow-wrap: break-word; min-width: 0; }
+.converted-seat-statistics .results-card { margin-bottom: 0; }
+@media (min-width: 920px) {
+  .converted-seat-statistics .mnn-article-results {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .converted-seat-statistics .mnn-article-results-title { grid-column: 1 / -1; }
+  .converted-seat-statistics .results-first-preferences.results-full {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 560px) {
+  .converted-seat-section { margin-top: 16px; padding-top: 16px; }
+}
 @media (max-width: 560px) {
   .mnn-ministry { padding: 12px; }
   .ministry-president { padding: 16px 12px; gap: 12px; }

@@ -1519,11 +1519,48 @@
         colour: winner.colour || '',
         logoId: typeof winner.logoId === 'number' ? winner.logoId : null
       });
+      /* Preserve the full original seat count so the converted
+         results page can show the same vote statistics as a
+         single-office election, without inventing a presidential
+         count. Ballots are kept for two-candidate-preferred flow. */
+      var seatVotes = {};
+      if (seat.votes && typeof seat.votes === 'object' && !Array.isArray(seat.votes)) {
+        Object.keys(seat.votes).forEach(function (voterId) {
+          if (Array.isArray(seat.votes[voterId])) {
+            seatVotes[voterId] = seat.votes[voterId].filter(function (id) {
+              return typeof id === 'string';
+            });
+          }
+        });
+      }
       seatResults.push({
         seatName: seat.name || '',
+        winnerId: winner.candidateId || seat.winnerId || '',
         winnerName: winner.candidateName || seat.winnerName || '',
         partyName: winner.partyName || 'Independent',
-        partyKey: key
+        partyKey: key,
+        families: Array.isArray(seat.families)
+          ? seat.families.filter(function (family) { return typeof family === 'string'; })
+          : [],
+        electorateSize: Object.keys(seatVotes).length ||
+          ((seat.countResult && seat.countResult.formal) || 0) +
+          ((seat.countResult && seat.countResult.informal) || 0),
+        candidates: (seat.candidates || []).map(function (candidate) {
+          return {
+            candidateId: candidate.candidateId || '',
+            candidateName: candidate.candidateName || '',
+            partyId: candidate.partyId || '',
+            partyKey: governmentPartyKey(candidate),
+            partyName: candidate.partyName || 'Independent',
+            colour: candidate.colour || '',
+            logoId: typeof candidate.logoId === 'number' ? candidate.logoId : null,
+            isIndependent: !!candidate.isIndependent ||
+              isIndependentPartyKey(governmentPartyKey(candidate))
+          };
+        }),
+        votes: seatVotes,
+        countResult: seat.countResult
+          ? JSON.parse(JSON.stringify(seat.countResult)) : null
       });
     });
     converted.parties = winnerSlots;
