@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=137">
+  <link rel="stylesheet" href="app.css?v=138">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -364,8 +364,8 @@
                 <span>Single office</span>
               </label>
               <label class="candidate-segment">
-                <input type="radio" name="newElectionKind" value="government">
-                <span>Full government</span>
+                <input type="radio" name="newElectionKind" value="cabinet">
+                <span>President and government</span>
               </label>
             </div>
             <p class="field-hint" id="newElectionKindHint">One winner takes one job, such as Mayor.</p>
@@ -406,7 +406,7 @@
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
             </button>
           </div>
-          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. If sampled candidates tie for elimination, MNN eliminates one by lot; only a tied final two is too close to call. Each poll is saved to polling history below, so sentiment can be followed over time. Before polling, refresh the candidates in the election if party rankings, membership, names, ideology, swing or leader likeability have changed in Manage parties. For a government election, use Fill seats from party rankings. That rebuilds the nominations and removes independents, so add them again if needed. For a single-office election, re-pick the parties. Swing and leader likeability edits sync on their own when a party is saved.</span>
+          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. If sampled candidates tie for elimination, MNN eliminates one by lot; only a tied final two is too close to call. Each poll is saved to polling history below, so sentiment can be followed over time. Before polling, refresh the candidates in the election if party rankings, membership, names, ideology, swing or leader likeability have changed in Manage parties: re-pick the parties in the election. Swing and leader likeability edits sync on their own when a party is saved.</span>
         </div>
         <ul id="pollingList" class="election-list"></ul>
         <div id="pollingControls" class="polling-controls" hidden>
@@ -647,38 +647,6 @@
         </button>
       </div>
 
-      <div class="election-card" id="governmentCard" hidden>
-        <div class="election-card-heading">
-          <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-crown"/></svg> Seats and candidates</h3>
-          <button type="button" class="manage-parties-pill" id="managePartiesFromGovernment">Manage parties</button>
-        </div>
-        <div class="gov-seat-count-field">
-          <p class="candidate-count-summary" id="govSeatCountValue" aria-live="polite">5 seats</p>
-          <p class="field-hint" id="govSeatCountHint">Choose 2 to 7 seats. Add a seat adds an island-wide seat. Remove a seat removes the last seat.</p>
-          <div class="gov-seat-count-actions">
-            <button type="button" class="btn btn-secondary" id="addGovSeatBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a seat</button>
-            <button type="button" class="btn btn-secondary" id="removeGovSeatBtn">Remove a seat</button>
-          </div>
-        </div>
-        <p class="field-hint">Fill seats uses the current party rankings and details from Manage parties. Seat names and voting groups stay as set.</p>
-        <div class="gov-fill-row">
-          <button type="button" class="btn btn-secondary" id="govAutoNominateBtn">Fill seats from party rankings</button>
-          <button type="button" class="info-tooltip-btn" id="govFillInfoBtn" aria-label="About filling seats from party rankings" aria-expanded="false" aria-describedby="govFillInfoTooltip">
-            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
-          </button>
-          <span class="info-tooltip gov-fill-tooltip" id="govFillInfoTooltip" role="tooltip" hidden>Fill seats re-runs nominations from each party's current member ranking in Manage parties. The leader is rank 1 and stands whenever the party contests a seat. Members are matched to seats their personality family can vote for where possible. A party with fewer members than seats contests its best-matching seats, island-wide seats take the highest-ranked remaining members, and nobody stands in two seats. Refilling replaces hand-made candidate changes and removes independents already added. It refreshes each party's name, colour, logo, leader, membership and ranking, ideology, swing and leader likeability from Manage parties. Swing and leader likeability edits also sync into uncounted seats straight away when a party is saved. Counted elections stay locked and unchanged.</span>
-        </div>
-        <div id="govAutoNominateConfirm" class="delete-confirm" hidden>
-          <p>Replace the candidates in every seat with the party rankings? Independents and hand-made changes will be lost.</p>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="govAutoNominateCancelBtn">Cancel</button>
-            <button type="button" class="btn btn-primary" id="govAutoNominateConfirmBtn">Fill seats</button>
-          </div>
-        </div>
-        <p class="field-error" id="govSetupError" hidden></p>
-        <div id="govSeatList"></div>
-      </div>
-
       <div class="election-card">
         <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-ballot"/></svg> Votes</h3>
         <div class="candidate-segmented">
@@ -876,7 +844,7 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="core.js?v=15"></script>
-<script src="app.js?v=116"></script>
+<script src="core.js?v=16"></script>
+<script src="app.js?v=117"></script>
 </body>
 </html>

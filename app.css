@@ -1040,17 +1040,6 @@ body {
 }
 .polling-bar-fill { height: 100%; border-radius: 7px; background: var(--poll-colour, var(--green-ink)); }
 :root[data-theme="dark"] .polling-bar-fill { background: var(--poll-colour-dark, var(--green-ink)); }
-.polling-seats { display: grid; gap: 0; min-width: 0; }
-.polling-seat-row {
-  display: grid;
-  gap: 2px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--line-soft);
-  min-width: 0;
-}
-.polling-seat-row:last-child { border-bottom: 0; }
-.polling-seat-name { font-weight: 700; overflow-wrap: anywhere; }
-.polling-seat-detail { color: var(--muted); overflow-wrap: anywhere; }
 .polling-projection { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .polling-again-btn { justify-self: start; min-height: 44px; background: var(--card); border-color: var(--line-input); color: var(--ink); }
 @media (max-width: 560px) {
@@ -2067,8 +2056,6 @@ body {
   #resultsContent > .results-rounds,
   #resultsContent > .results-reactions,
   #resultsContent > .results-votes,
-  #resultsContent > .gov-results-card,
-  #resultsContent > .gov-results-setup-btn,
   #resultsContent > .danger-zone { grid-column: 1 / -1; }
   .mnn-article-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mnn-article-results-title { grid-column: 1 / -1; }
@@ -3330,7 +3317,7 @@ textarea,
 .party-ranking-move .icon { width: 18px; height: 18px; vertical-align: 0; }
 .party-ranking-move:disabled { opacity: 0.35; cursor: not-allowed; }
 
-/* ---------- Government elections ---------- */
+/* ---------- President and government elections ---------- */
 .election-card[hidden] { display: none; }
 .election-kind-field { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
 .election-kind-field legend { margin-bottom: 8px; font-weight: 700; }
@@ -3341,169 +3328,6 @@ textarea,
   text-align: center;
   overflow-wrap: break-word;
 }
-.gov-seat-count-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-  min-width: 0;
-}
-.gov-seat-count-actions .btn { min-height: 44px; }
-#govAutoNominateBtn { align-self: flex-start; min-height: 44px; }
-.gov-fill-row { position: relative; display: flex; align-items: center; gap: 4px; min-width: 0; }
-.gov-fill-tooltip { top: calc(100% + 4px); width: min(420px, 100%); }
-#govSeatList { display: grid; gap: 12px; min-width: 0; }
-.gov-seat-card {
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  padding: 16px;
-  min-width: 0;
-}
-.gov-seat-title { margin: 0 0 4px; font-size: 1.05rem; overflow-wrap: break-word; }
-.gov-seat-families-field { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; border: 0; min-width: 0; }
-.gov-seat-families-field legend { padding: 0; font-weight: 700; font-size: 0.9rem; }
-.gov-seat-family-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; min-width: 0; }
-.gov-seat-family-option { display: flex; align-items: center; gap: 8px; min-height: 44px; min-width: 0; padding: 0 12px; border: 1px solid var(--line-input); border-radius: 12px; cursor: pointer; overflow-wrap: break-word; }
-.gov-seat-family-option:has(input:checked) { background: var(--cream-dark); font-weight: 700; }
-.gov-seat-family-option:has(input:focus-visible) { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
-.gov-seat-family-input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: #0b6e00; }
-.gov-seat-electorate, .gov-seat-families-error { margin: 0; }
-.gov-seat-name-field { display: grid; gap: 4px; margin: 0 0 12px; min-width: 0; }
-.gov-seat-name-field label { font-weight: 700; font-size: 0.9rem; }
-.gov-seat-name-input { width: 100%; min-height: 44px; min-width: 0; }
-.gov-seat-name-hint, .gov-seat-name-error { margin: 0; }
-.gov-candidate-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  padding: 12px 0;
-  border-top: 1px solid var(--line-soft);
-  min-width: 0;
-}
-.gov-candidate-identity {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-candidate-copy {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 140px;
-  min-width: 0;
-}
-.gov-candidate-name { font-weight: 700; overflow-wrap: anywhere; }
-.gov-candidate-party { color: var(--muted); font-size: 0.9rem; overflow-wrap: break-word; }
-.gov-candidate-controls {
-  display: flex;
-  align-items: end;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-candidate-change-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  flex: 1 1 180px;
-  min-width: 0;
-  font-weight: 700;
-  font-size: 0.9rem;
-}
-.gov-candidate-select { width: 100%; min-height: 44px; min-width: 0; }
-.gov-candidate-remove { min-height: 44px; }
-.gov-seat-add {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
-  margin-top: 12px;
-  min-width: 0;
-}
-.gov-seat-add-control {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-seat-add-control select {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 44px;
-}
-.gov-seat-add-control .btn { flex: 0 0 auto; min-height: 44px; }
-.gov-independent-control { display: grid; gap: 8px; min-width: 0; }
-.gov-independent-toggle { justify-self: start; min-height: 44px; }
-.gov-independent-toggle[hidden] { display: none; }
-.gov-independent-panel {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-independent-panel[hidden] { display: none; }
-.gov-independent-panel select {
-  flex: 1 1 180px;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 44px;
-  text-overflow: ellipsis;
-}
-.gov-independent-panel .btn { flex: 0 1 auto; min-height: 44px; }
-.gov-manual-seat { display: grid; gap: 12px; min-width: 0; }
-.gov-manual-seat-title { margin: 8px 0 0; font-size: 1.05rem; }
-.gov-manual-seat .field-hint { margin: 0; }
-.gov-result { display: grid; gap: 12px; min-width: 0; }
-.gov-parliament { display: grid; gap: 8px; min-width: 0; }
-.gov-parliament-bar {
-  display: flex;
-  height: 28px;
-  border: 1px solid var(--line-soft);
-  border-radius: var(--radius-pill);
-  overflow: hidden;
-  background: var(--cream-dark);
-}
-.gov-parliament-segment { display: block; min-width: 0; }
-.gov-parliament-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.gov-seat-dot {
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 2px solid var(--line-soft);
-  box-sizing: border-box;
-}
-.gov-majority-note { margin: 0; }
-.gov-tally-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.gov-tally-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-tally-name { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
-.gov-tally-count { font-weight: 800; white-space: nowrap; }
-.gov-governing-tag {
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: #0b6e00;
-  color: #fff;
-  font-size: 0.8rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-:root[data-theme="dark"] .gov-governing-tag { background: #8fd694; color: #10240f; }
 .gov-formation {
   display: grid;
   gap: 12px;
@@ -3514,12 +3338,9 @@ textarea,
 }
 .gov-formation-title { margin: 0; font-size: 1.1rem; }
 .gov-formation .field-hint { margin: 0; }
-.gov-formation-parties,
-.gov-formation-leader { border: 0; padding: 0; margin: 0; min-width: 0; }
-.gov-formation-parties legend,
-.gov-formation-leader legend { margin-bottom: 8px; font-weight: 700; }
-.gov-formation-party,
-.gov-formation-leader-option {
+.gov-formation-parties { border: 0; padding: 0; margin: 0; min-width: 0; }
+.gov-formation-parties legend { margin-bottom: 8px; font-weight: 700; }
+.gov-formation-party {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -3528,88 +3349,16 @@ textarea,
   min-width: 0;
   cursor: pointer;
 }
-.gov-formation-party input,
-.gov-formation-leader-option input {
+.gov-formation-party input {
   flex: 0 0 auto;
   width: 24px;
   height: 24px;
   margin: 0;
 }
-.gov-formation-party span,
-.gov-formation-leader-option span { min-width: 0; overflow-wrap: break-word; }
-.gov-formation-total { margin: 0; font-weight: 700; }
-.gov-form-government-btn { min-height: 44px; justify-self: start; }
-.gov-result-seats-title { margin: 8px 0 0; font-size: 1.1rem; }
-.gov-seat-outcome {
-  border: 1px solid var(--line-soft);
-  border-radius: 16px;
-  padding: 16px;
-  min-width: 0;
-}
-.gov-seat-outcome-title { margin: 0 0 8px; font-size: 1.05rem; overflow-wrap: break-word; }
-.gov-seat-winner {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-seat-winner-copy {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 140px;
-  min-width: 0;
-}
-.gov-seat-winner-copy strong { overflow-wrap: anywhere; }
-.gov-seat-winner-copy span { color: var(--muted); font-size: 0.9rem; overflow-wrap: break-word; }
-.gov-seat-fp-title { margin: 16px 0 8px; font-size: 1rem; }
-.gov-seat-fp-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 8px;
-}
-.gov-seat-fp-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.gov-seat-fp-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.gov-seat-fp-votes { font-weight: 800; }
-.gov-seat-count-details { margin-top: 16px; min-width: 0; }
-.gov-seat-count-details summary {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  font-weight: 700;
-  cursor: pointer;
-}
-.gov-results-headline { margin: 0 0 8px; font-weight: 700; overflow-wrap: break-word; }
-.gov-results-counted-note { margin: 0 0 12px; }
-.gov-results-setup-btn { min-height: 44px; margin: 0; justify-self: start; }
-.gov-formation-leader-needed { margin: 0; font-weight: 700; overflow-wrap: break-word; }
-@media (max-width: 560px) {
-  .gov-seat-card,
-  .gov-seat-outcome,
-  .gov-formation { padding: 12px; }
-  .gov-candidate-controls { align-items: stretch; }
-  .gov-candidate-remove { flex: 1 1 auto; }
-  .gov-seat-add-control { flex-wrap: wrap; }
-  .gov-seat-add-control .btn { flex: 1 1 auto; }
-  .gov-form-government-btn { justify-self: stretch; width: 100%; }
-  .gov-results-setup-btn { justify-self: stretch; width: 100%; }
-  .gov-seat-dot { width: 28px; height: 28px; }
-}
-
+.gov-formation-party span { min-width: 0; overflow-wrap: break-word; }
 /* ---------- Government lifecycle: manage, main card, history ---------- */
 #governmentCardMain[hidden] { display: none; }
 .government-main-card { width: 100%; text-align: left; cursor: pointer; font: inherit; }
-.gov-status-line { margin: 0 0 12px; font-weight: 700; overflow-wrap: break-word; }
-.gov-formed-card .count-winner-copy { min-width: 0; }
-.gov-formed-card .count-winner,
-.gov-formed-card .count-detail { overflow-wrap: break-word; }
 .gov-manage { display: grid; gap: var(--s2); min-width: 0; }
 .gov-manage-title { margin: 0; }
 .gov-empty { margin: 0; }
@@ -3634,7 +3383,7 @@ textarea,
 }
 .gov-manage-parties { font-weight: 800; overflow-wrap: break-word; }
 .gov-manage-summary { margin: 0; color: var(--muted); overflow-wrap: break-word; }
-.gov-manage-seats-title { margin: var(--s1) 0 0; font-size: 1rem; }
+.gov-manage-cabinet-title { margin: var(--s1) 0 0; font-size: 1rem; }
 .gov-role-row {
   display: grid;
   gap: var(--s1);
@@ -3694,11 +3443,11 @@ textarea,
   overflow-wrap: break-word;
 }
 .gov-role-hint { margin: 0; }
-.gov-seat-rename-form { display: grid; gap: var(--s1); min-width: 0; }
-.gov-seat-rename-form label { font-weight: 700; font-size: 0.9rem; }
-.gov-seat-rename-input { width: 100%; min-height: 44px; min-width: 0; }
-.gov-seat-rename-hint, .gov-seat-rename-error { margin: 0; }
-.gov-seat-rename-form .btn { min-height: 44px; }
+.gov-portfolio-rename-form { display: grid; gap: var(--s1); min-width: 0; }
+.gov-portfolio-rename-form label { font-weight: 700; font-size: 0.9rem; }
+.gov-portfolio-rename-input { width: 100%; min-height: 44px; min-width: 0; }
+.gov-portfolio-rename-hint, .gov-portfolio-rename-error { margin: 0; }
+.gov-portfolio-rename-form .btn { min-height: 44px; }
 .gov-role-row .transfer-picker { margin-top: 0; }
 .gov-transfer-candidate { min-height: 44px; min-width: 0; }
 .gov-transfer-candidate .gov-candidate-copy { min-width: 0; }
@@ -3749,7 +3498,7 @@ textarea,
 .gov-history-term-party { font-weight: 700; overflow-wrap: break-word; }
 .gov-history-plaque { margin-top: var(--s1); }
 .gov-history-vacant { margin: 0; font-weight: 700; overflow-wrap: break-word; }
-.gov-history-seats {
+.gov-history-cabinet {
   list-style: disc;
   margin: 0;
   padding: 0 0 0 1.4em;
@@ -3757,10 +3506,8 @@ textarea,
   gap: var(--s1);
   min-width: 0;
 }
-.gov-history-seat { list-style: disc; min-width: 0; padding-left: 0.15em; overflow-wrap: break-word; }
+.gov-history-portfolio { list-style: disc; min-width: 0; padding-left: 0.15em; overflow-wrap: break-word; }
 .gov-history-no-leader { font-weight: 400; color: var(--muted); font-size: 0.95rem; }
-.gov-tally-list > li,
-.gov-seat-fp-list > li,
 .history-legend > li { list-style: none; }
 @media (max-width: 560px) {
   .gov-manage-card, .gov-history-card { padding: var(--s-mid); }
@@ -3979,15 +3726,6 @@ textarea,
   flex: 1 1 auto;
 }
 .polling-legend-share { font-weight: 800; white-space: nowrap; }
-.polling-seat-projection { display: grid; gap: 8px; min-width: 0; }
-.polling-seat-projection-title {
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 700;
-  min-width: 0;
-}
 .polling-stacked-bar {
   display: flex;
   height: 18px;
@@ -3998,29 +3736,6 @@ textarea,
 }
 .polling-stacked-segment { display: block; min-width: 0; background: var(--poll-colour); box-shadow: inset -1px 0 0 var(--card); }
 :root[data-theme="dark"] .polling-stacked-segment { background: var(--poll-colour-dark); }
-.polling-seat-dots { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
-.polling-seat-dot {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--poll-colour);
-  border: 2px solid var(--card);
-  box-shadow: 0 0 0 1px var(--line-input);
-  flex: none;
-}
-:root[data-theme="dark"] .polling-seat-dot { background: var(--poll-colour-dark); }
-.polling-seat-chips { display: flex; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.polling-seat-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px 4px 4px;
-  border: 1px solid var(--line-soft);
-  border-radius: 999px;
-  font-weight: 700;
-  font-size: 0.9rem;
-  min-width: 0;
-}
 .polling-chart-data-btn {
   justify-self: start;
   min-height: 44px;
@@ -4115,65 +3830,19 @@ textarea,
   .polling-chart-endlabel { font-size: 15px; }
 }
 
-/* ---------- Government results and count reveal polish ----------
-   Visual summary first: majority line on the parliament bar,
-   initialled seat dots, tally cards, share bars per seat, and
-   selectable formation rows. Theme tokens throughout, text wraps
-   instead of cutting off, and nothing overflows at 390px. */
-.gov-results-card .mnn-reporter { margin: 0 0 12px; }
-.gov-parliament { gap: 10px; }
-.gov-parliament-bar { position: relative; height: 34px; }
-.gov-majority-marker {
-  position: absolute; top: -2px; bottom: -2px; width: 3px;
-  margin-left: -1px; background: var(--ink); border-radius: 2px;
-  box-shadow: 0 0 0 1px var(--card);
-}
-.gov-majority-marker-label {
-  margin: 0; color: var(--muted); font-size: 0.85rem; font-weight: 700;
-}
-.gov-parliament-dots { gap: 10px; }
-.gov-seat-dot {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 40px; height: 40px; font-weight: 800; font-size: 1rem;
-  line-height: 1;
-}
-.gov-tally-list {
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-}
-.gov-tally-row {
-  padding: 10px 12px; border: 1px solid var(--line-soft);
-  border-radius: 12px; background: var(--cream-dark); min-height: 44px;
-}
-.gov-tally-count { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+/* ---------- Formation and ministry polish ---------- */
 .gov-formation { background: var(--cream-dark); }
-.gov-formation-party, .gov-formation-leader-option {
+.gov-formation-party {
   padding: 8px 12px; margin-bottom: 8px;
   border: 1px solid var(--line-soft); border-radius: 12px;
   background: var(--card);
 }
-.gov-formation-party:has(input:checked),
-.gov-formation-leader-option:has(input:checked) {
+.gov-formation-party:has(input:checked) {
   border-color: var(--focus); background: var(--focus-tint); font-weight: 700;
 }
-.gov-formation-party:has(input:focus-visible),
-.gov-formation-leader-option:has(input:focus-visible) {
+.gov-formation-party:has(input:focus-visible) {
   outline: 3px solid var(--focus-ring); outline-offset: 2px;
 }
-.gov-formation-total {
-  padding: 10px 12px; border-radius: 12px; background: var(--card);
-  border: 1px solid var(--line-soft); overflow-wrap: break-word;
-}
-.gov-seat-fp-row { flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; }
-.gov-seat-fp-row.is-winner { background: var(--focus-tint); }
-.gov-seat-fp-votes { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.gov-seat-fp-track {
-  display: block; flex: 1 1 100%; height: 8px; overflow: hidden;
-  border-radius: var(--radius-pill); background: var(--cream-dark);
-}
-.gov-seat-fp-fill { display: block; height: 100%; border-radius: inherit; }
-.gov-seat-count-details summary { gap: 8px; overflow-wrap: break-word; }
-.gov-seat-winner .results-winner-tag { margin-left: auto; }
-
 /* Count reveal: one calm card, ranked bars, timer and skip in a
    single row that wraps on narrow screens. */
 #countArea:not([hidden]) {
@@ -4196,12 +3865,9 @@ textarea,
 .count-meta-row .count-timer { background: var(--card); }
 .count-meta-row #skipCountBtn { min-height: 44px; margin: 0; }
 @media (max-width: 560px) {
-  .gov-seat-dot { width: 36px; height: 36px; }
-  .gov-parliament-bar { height: 30px; }
   #countArea:not([hidden]) { padding: 12px; }
   .count-status { font-size: 1.15rem; }
   .count-meta-row #skipCountBtn { flex: 1 1 auto; }
-  .gov-seat-winner .results-winner-tag { margin-left: 0; }
 }
 
 /* ---------- Chart-safe party colours ----------
@@ -4212,11 +3878,8 @@ textarea,
    near-black party shows in dark mode. Toggling the theme swaps
    the variable, no re-render needed. */
 .count-live-fill,
-.gov-seat-fp-fill,
 .tcp-seg,
 .tcp-flow-bar > span,
-.gov-parliament-segment,
-.gov-seat-dot,
 .party-swatch,
 .voter-party-swatch,
 .history-legend-swatch,
@@ -4226,11 +3889,8 @@ textarea,
   background: var(--chart-colour, var(--green-ink));
 }
 :root[data-theme="dark"] .count-live-fill,
-:root[data-theme="dark"] .gov-seat-fp-fill,
 :root[data-theme="dark"] .tcp-seg,
 :root[data-theme="dark"] .tcp-flow-bar > span,
-:root[data-theme="dark"] .gov-parliament-segment,
-:root[data-theme="dark"] .gov-seat-dot,
 :root[data-theme="dark"] .party-swatch,
 :root[data-theme="dark"] .voter-party-swatch,
 :root[data-theme="dark"] .history-legend-swatch,
@@ -4240,11 +3900,8 @@ textarea,
   background: var(--chart-colour-dark, var(--green-ink));
 }
 .party-swatch.swing-independent-swatch { background: var(--muted); }
-.gov-parliament-segment,
 .tcp-seg,
 .tcp-flow-bar > span { box-shadow: inset -1px 0 0 var(--card); }
-.gov-seat-dot { color: var(--chart-ink, var(--ink)); }
-:root[data-theme="dark"] .gov-seat-dot { color: var(--chart-ink-dark, var(--ink)); }
 .mnn-winner-mark {
   color: var(--chart-ink, #fff);
   box-shadow: 0 0 0 2px var(--chart-colour, var(--green-ink));
@@ -4288,37 +3945,196 @@ textarea,
 /* Count progress uses the theme green, not the brand green. */
 .count-progress-fill { background: var(--green-ink); }
 
-
-/* Government top story: compact policy lines under the lede. */
-.gov-story-meta { flex-wrap: wrap; justify-content: flex-end; }
-.gov-story-appoint { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; font-weight: 700; }
-.gov-story-policy-title { margin: 16px 0 8px; font-size: 1rem; }
-.gov-story-policies {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* ---------- The new ministry ----------
+   Centrepiece of the MNN results page: the President largest,
+   then cabinet cards in a responsive grid. Party colour is a
+   chart-safe top band on each card, so a white party reads in
+   light mode and a near-black party reads in dark mode. Text
+   wraps, vacant portfolios stay small, and nothing overflows
+   at 390px. */
+.mnn-ministry {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 8px;
-}
-.gov-story-policy {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  padding: 10px 12px;
+  padding: 16px;
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  background: var(--card);
+}
+.mnn-ministry-title {
+  margin: 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.4rem;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.mnn-ministry-pending { margin: 0; color: var(--muted); overflow-wrap: break-word; }
+.ministry-president {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid var(--line-soft);
+}
+.ministry-president .template-avatar {
+  width: 96px;
+  height: 96px;
+  flex: 0 0 auto;
+}
+.ministry-president-copy { display: grid; gap: 4px; min-width: 0; }
+.ministry-president-title {
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+.ministry-president-name {
+  margin: 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 2rem;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+.ministry-president-party,
+.ministry-coalition-line {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.ministry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+.ministry-card {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 16px 12px;
+  text-align: center;
+  border: 1px solid var(--line-soft);
+  border-top: 8px solid var(--chart-colour, var(--line-soft));
+  border-radius: 14px;
+  background: var(--card);
+}
+:root[data-theme="dark"] .ministry-card {
+  border-top-color: var(--chart-colour-dark, var(--line-soft));
+}
+.ministry-card .template-avatar { width: 72px; height: 72px; }
+.ministry-portfolio {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.ministry-minister {
+  margin: 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.ministry-party {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.ministry-announced {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+.ministry-card.is-vacant {
+  justify-items: start;
+  text-align: left;
+  padding: 12px;
+  border-top-width: 4px;
+  background: var(--cream-dark);
+}
+.ministry-vacant { margin: 0; font-weight: 700; color: var(--muted); }
+.ministry-converted-note,
+.ministry-status-line {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+.ministry-status-line { font-weight: 700; color: var(--ink); }
+.converted-seat-results { min-width: 0; }
+.converted-seat-list {
+  margin: 8px 0 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.converted-seat-list li { overflow-wrap: break-word; min-width: 0; }
+@media (max-width: 560px) {
+  .mnn-ministry { padding: 12px; }
+  .ministry-president { padding: 16px 12px; gap: 12px; }
+  .ministry-president .template-avatar { width: 72px; height: 72px; }
+  .ministry-president-name { font-size: 1.6rem; }
+  .ministry-grid { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
+}
+
+/* ---------- Cabinet builder (formation screen) ---------- */
+.cabinet-builder { border: 0; padding: 0; margin: 0; min-width: 0; }
+.cabinet-builder legend { margin-bottom: 8px; font-weight: 700; }
+.cabinet-builder-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  min-width: 0;
+  padding: 12px;
+  margin-bottom: 8px;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   background: var(--card);
 }
-.gov-story-policy-copy {
-  display: flex;
-  flex-direction: column;
+.cabinet-builder-row .field { min-width: 0; margin: 0; }
+.cabinet-portfolio-input,
+.cabinet-minister-select {
+  width: 100%;
+  min-height: 44px;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
-.gov-story-policy .party-tagline,
-.gov-story-policy .party-key-policy { margin-top: 2px; }
+.cabinet-portfolio-remove { min-height: 44px; }
+.cabinet-outside-flag {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.cabinet-portfolio-add { min-height: 44px; justify-self: start; }
+.gov-formation-error p { margin: 0 0 4px; overflow-wrap: break-word; }
+.gov-form-btn { min-height: 44px; }
 @media (max-width: 560px) {
-  .gov-story-meta { justify-content: flex-start; }
+  .cabinet-builder-row { grid-template-columns: minmax(0, 1fr); }
+  .cabinet-portfolio-remove { justify-self: start; }
+  .cabinet-portfolio-add { justify-self: stretch; width: 100%; }
+  .gov-form-btn { width: 100%; }
 }

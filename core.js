@@ -3,7 +3,7 @@
    and results come out, so the same code runs in the browser
    (window.TLPLCore, loaded before app.js) and in Node unit tests
    (module.exports). Extracted from app.js behaviour-identically
-   as groundwork for government elections. */
+   as groundwork for President and government elections. */
 (function (root, factory) {
   var core = factory();
   if (typeof module !== 'undefined' && module.exports) {
@@ -60,7 +60,7 @@
      party candidate and 2 points to their own score, while a
      Very disliked leader takes the same away. That is noticeable
      next to ideology (up to 5), family affinity (4 to 1), swing
-     (one point per step) and the government bonuses, without
+     (one point per step) and the President incumbency bonus, without
      overriding absolute party loyalty. */
   var LIKEABILITY_LABELS = [
     'Very disliked',
@@ -223,7 +223,7 @@
      list into that shape, keeping the existing order of the other
      members, dropping duplicates and blanks, and putting the
      leader first even when an older save listed them later or not
-     at all. Government elections will fill seats from this order. */
+     at all. The cabinet picker lists governing party members in this order. */
   function rankedMemberIds(memberIds, leaderId) {
     var ranked = [];
     (memberIds || []).forEach(function (id) {
@@ -685,624 +685,135 @@
     return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: null, notes: notes, tie: null };
   }
 
-  /* ---------- Government elections ---------- */
+  /* ---------- President and government (cabinet) elections ----------
 
-  /* A government election fills 2 to 7 seats. A new government
-     starts with one seat for each personality family, voted on
-     only by islanders of that family, plus island-wide seats
-     voted on by everyone. Setup chooses which personality
-     families can vote for each seat, one family, a combination
-     such as Confident and Energetic, or all four, which is the
-     island-wide seat. Duplicate combinations are allowed for a
-     district-style setup. A candidate need not belong to a
-     selected family. The party or parties that together hold
-     more than half the seats form the government; there is no
-     minority government. */
-  var GOVERNMENT_FAMILIES = ['Confident', 'Energetic', 'Easy-going', 'Reserved'];
-  var GOVERNMENT_MIN_SEATS = 2;
-  var GOVERNMENT_MAX_SEATS = 7;
+     One preferential vote elects a President, exactly like a
+     single-office election. After the count the user forms the
+     government: they choose the governing parties (the President's
+     party alone, or a coalition) and build the cabinet by naming
+     portfolios and picking a minister for each. There are no seats,
+     no seat electorates and no majority maths. A formed government
+     stays in office until it is dissolved early or a newer
+     government is formed, which supersedes it. The President can
+     be transferred within their party or retired; a retired
+     minister's portfolio sits vacant until a replacement is
+     appointed. Nothing beyond the formation on the election and
+     three lifecycle record lists on state (governmentTransfers,
+     governmentRetirements, dissolvedGovernments) is stored: terms
+     are derived, the same way office terms are derived. Each
+     lifecycle record names the election and the formedAt of the
+     government it belongs to, so records from a cleared or re-run
+     government never attach to a new one. */
 
-  /* Extra points in a government seat, on top of the usual
-     candidate score (ideology up to 5, family affinity, leader
-     likeability, appeal and jitter). Standing in the seat for
-     your own family helps most,
-     holding the seat already helps just as much, and leading
-     your party helps a little. Party swing adds its usual
-     -2 to +2 on top, and party loyalty still puts a member's
-     own party candidate first whatever the score. */
-  var GOVERNMENT_BONUSES = { homeFamily: 1.5, leader: 1, incumbent: 1.5 };
+  var CABINET_MIN_PORTFOLIOS = 1;
+  var CABINET_MAX_PORTFOLIOS = 8;
+  var CABINET_DEFAULT_PORTFOLIOS = 4;
 
-  function normaliseSeatCount(value) {
-    if (typeof value !== 'number' || !isFinite(value)) return 5;
-    return Math.max(GOVERNMENT_MIN_SEATS, Math.min(GOVERNMENT_MAX_SEATS, Math.round(value)));
+  /* Portfolio name suggestions in the formation builder: a mix of
+     realistic and whimsical. Suggestions only, free text always
+     allowed. */
+  var PORTFOLIO_SUGGESTIONS = [
+    'Deputy President',
+    'Treasurer',
+    'Minister for Health',
+    'Minister for Education',
+    'Minister for Beaches',
+    'Minister for Snacks',
+    'Minister for Naps',
+    'Minister for Parties',
+    'Minister for Parks',
+    'Minister for the Library'
+  ];
+
+  /* A sitting President standing again gets this bonus in
+     generated votes, the same weight a sitting seat holder had
+     under the old seat system. Ministers get no bonus. */
+  var PRESIDENT_INCUMBENCY_BONUS = 1.5;
+
+  function isCabinetElection(election) {
+    return !!election && election.kind === 'cabinet';
   }
 
-  /* The default seat definitions for a government of the given
-     size, in display order: family seats first, then island-wide
-     seats. A government of four is the four family seats, a
-     smaller one starts with the first families, and seats past
-     four are island-wide. These are only the starting defaults:
-     setup can change any seat's electorate, so a saved election
-     keeps its own seat list rather than being rebuilt from its
-     size. Ids are stable for the defaults, so existing saves
-     keep the seat identities they were counted with. */
-  function governmentSeatDefinitions(seatCount) {
-    var total = normaliseSeatCount(seatCount);
-    var seats = GOVERNMENT_FAMILIES.slice(0, Math.min(total, GOVERNMENT_FAMILIES.length))
-      .map(function (family) {
-        return {
-          id: 'seat-' + family.toLocaleLowerCase(),
-          kind: 'family',
-          family: family,
-          families: [family],
-          name: family + ' seat'
-        };
-      });
-    for (var i = 1; i <= total - GOVERNMENT_FAMILIES.length; i++) {
-      seats.push({
-        id: 'seat-island-' + i,
-        kind: 'island',
-        family: null,
-        families: GOVERNMENT_FAMILIES.slice(),
-        name: 'Island-wide seat ' + i
-      });
-    }
-    return seats;
+  function isOfficeElection(election) {
+    /* Older saves have no kind on single-office elections. */
+    return !!election && (!election.kind || election.kind === 'office');
   }
 
-  /* Which personality families can vote for a seat, in family
-     order. A stored families list is cleaned to real families;
-     an older family seat becomes that one family and an older
-     island-wide seat becomes all four. Anything unreadable is
-     all four, voted on by everyone, and the list is never
-     empty, so a seat always has an electorate. */
-  function governmentSeatFamilies(seat) {
-    if (seat && Array.isArray(seat.families)) {
-      var selected = GOVERNMENT_FAMILIES.filter(function (family) {
-        return seat.families.indexOf(family) !== -1;
-      });
-      if (selected.length > 0) return selected;
-    }
-    if (seat && seat.kind === 'family' &&
-        GOVERNMENT_FAMILIES.indexOf(seat.family) !== -1) {
-      return [seat.family];
-    }
-    return GOVERNMENT_FAMILIES.slice();
-  }
-
-  /* A list of families in plain words: Confident, Confident
-     and Energetic, or Confident, Energetic and Easy-going. */
-  function governmentFamilyListLabel(families) {
-    var list = (families || []).slice();
-    if (list.length <= 1) return list[0] || '';
-    return list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1];
-  }
-
-  /* The default name for each seat in a list, in seat order,
-     from who can vote for it. One family gives Confident seat,
-     a combination gives Confident and Energetic seat, and all
-     four gives Island-wide seat, numbered from 1 as island-wide
-     seats have always been. The first seat with a given
-     selection keeps the plain name and extra seats with the
-     same selection are numbered from 2, so duplicate selections
-     never share a default name and the first seat keeps its
-     name when a duplicate appears. */
-  function governmentSeatDefaultNames(seats) {
-    var seen = {};
-    return (seats || []).map(function (seat) {
-      var families = governmentSeatFamilies(seat);
-      var key = families.join('|');
-      seen[key] = (seen[key] || 0) + 1;
-      if (families.length === GOVERNMENT_FAMILIES.length) {
-        return 'Island-wide seat ' + seen[key];
-      }
-      var base = governmentFamilyListLabel(families) + ' seat';
-      return seen[key] === 1 ? base : base + ' ' + seen[key];
-    });
-  }
-
-  /* The name shown for a seat in Manage government and History.
-     A seat can be renamed there after counting, which sets
-     displayName; the counted name stays in name for result
-     reports. Before any rename the two are the same. */
-  function seatDisplayName(seat) {
-    if (!seat) return '';
-    var display = typeof seat.displayName === 'string' ? seat.displayName.trim() : '';
-    if (display) return display;
-    return typeof seat.name === 'string' ? seat.name.trim() : '';
-  }
-
-  /* Who votes for a seat: islanders whose personality family
-     is selected for it. All four families selected is the
-     island-wide seat, so every islander votes. */
-  function seatElectorate(seat, islanders) {
-    var all = islanders || [];
-    var families = governmentSeatFamilies(seat);
-    if (families.length === GOVERNMENT_FAMILIES.length) return all.slice();
-    return all.filter(function (islander) {
-      return families.indexOf(islander.family) !== -1;
-    });
-  }
-
-  /* Seats needed to govern: more than half. */
-  function majoritySeats(totalSeats) {
-    if (typeof totalSeats !== 'number' || !isFinite(totalSeats) || totalSeats <= 0) return 0;
-    return Math.floor(totalSeats / 2) + 1;
-  }
-
-  /* The tally identity of a seat candidate. A party candidate
-     counts for their party, kept as partyKey so the tally still
-     holds together if the party record is later deleted. An
-     independent is a single-person party, keyed by the person. */
+  /* The governing identity of a candidate slot or a legacy seat
+     candidate. A party candidate counts for their party, kept as
+     a party key so the record still holds together if the party
+     record is later deleted. An independent is a single-person
+     party, keyed by the person, so Independent (Name) is always
+     a distinct governing entry. */
   function governmentPartyKey(candidate) {
     if (!candidate) return '';
     if (typeof candidate.partyKey === 'string' && candidate.partyKey) return candidate.partyKey;
     if (candidate.partyId) return candidate.partyId;
-    return 'independent:' + (candidate.candidateId || candidate.id || '');
+    var personId = candidate.candidateId || candidate.leaderId || candidate.id || '';
+    return personId ? 'independent:' + personId : '';
   }
 
-  function seatCandidateIds(seat) {
-    return ((seat && seat.candidates) || []).map(function (candidate) {
-      return candidate.candidateId;
-    }).filter(function (id) { return !!id; });
+  function isIndependentPartyKey(partyKey) {
+    return typeof partyKey === 'string' && partyKey.indexOf('independent:') === 0;
   }
 
-  /* People standing in more than one seat of the same government
-     election. One person, one seat. Returns the candidate ids
-     that appear twice or more. */
-  function governmentCandidateConflicts(seats) {
-    var seen = {};
-    var conflicts = [];
-    (seats || []).forEach(function (seat) {
-      seatCandidateIds(seat).forEach(function (id) {
-        if (seen[id] && conflicts.indexOf(id) === -1) conflicts.push(id);
-        seen[id] = true;
-      });
-    });
-    return conflicts;
-  }
-
-  /* Auto-nomination from party rankings. Each party contests as
-     many seats as it has ranked members, up to the number of
-     seats. Members are assigned to seats to maximise matches
-     between a member's personality family and the families
-     selected for a seat.
-     The leader stands whenever the party contests a seat and is
-     placed in their family seat where that fits the best
-     assignment. Remaining ties prefer higher-ranked members
-     standing, then higher-ranked members in matching seats,
-     then earlier seats with higher-ranked members in them.
-     Island-wide seats have no family match, so they take the
-     highest-ranked members left by that ordering. Nobody is
-     nominated twice: a member already standing for another
-     party is skipped, which can only happen in a hand-edited
-     save, since a person can only be in one party. islanders
-     supplies each member's family; without it, ranking and
-     seat order decide. seats is the election's seat list, so
-     duplicate family seats and island-wide seats are matched as
-     set up; a plain seat count is also accepted and uses the
-     default definitions for that size. Returns one entry per
-     seat, in seat order, each a list of
-     { partyId, candidateId, rank }. */
-  function governmentAutoNominations(parties, seats, islanders) {
-    var definitions = Array.isArray(seats)
-      ? seats.slice(0, GOVERNMENT_MAX_SEATS).map(function (seat, index) {
-          return {
-            id: seat && typeof seat.id === 'string' && seat.id
-              ? seat.id : 'seat-' + (index + 1),
-            families: governmentSeatFamilies(seat)
-          };
-        })
-      : governmentSeatDefinitions(seats);
-    var bySeat = definitions.map(function () { return []; });
-    var standing = {};
-    var familyById = {};
-    (islanders || []).forEach(function (islander) {
-      if (islander && islander.id) {
-        familyById[islander.id] = islander.family || TYPE_TO_FAMILY[islander.type] || null;
-      }
-    });
-
-    function bitCount(mask) {
-      var count = 0;
-      while (mask) {
-        count += mask & 1;
-        mask >>= 1;
-      }
-      return count;
-    }
-
-    /* A member matches a seat when their family is selected for
-       it and the seat is narrower than the whole island. An
-       island-wide seat matches nobody in particular, as before,
-       so it takes the highest-ranked members left. */
-    function seatMatchesFamily(definition, family) {
-      return definition.families.length < GOVERNMENT_FAMILIES.length &&
-        definition.families.indexOf(family) !== -1;
-    }
-
-    /* Compare two partial assignments for one party after the
-       same ranked members have been considered. Positive means
-       the first is better. */
-    function compareAssignments(a, b, considered) {
-      if (a.matches !== b.matches) return a.matches - b.matches;
-      for (var i = 0; i < considered; i++) {
-        var aIn = a.included.indexOf(i) !== -1;
-        var bIn = b.included.indexOf(i) !== -1;
-        if (aIn !== bIn) return aIn ? 1 : -1;
-      }
-      for (var rankIndex = 0; rankIndex < considered; rankIndex++) {
-        var aMatched = a.assignment.some(function (entry, seatIndex) {
-          return entry && entry.rankIndex === rankIndex &&
-            seatMatchesFamily(definitions[seatIndex], entry.family);
-        });
-        var bMatched = b.assignment.some(function (entry, seatIndex) {
-          return entry && entry.rankIndex === rankIndex &&
-            seatMatchesFamily(definitions[seatIndex], entry.family);
-        });
-        if (aMatched !== bMatched) return aMatched ? 1 : -1;
-      }
-      /* Then narrower electorates: a member who matches a seat
-         voted on by fewer families is preferred there over a
-         broader seat, once who stands and who matches is
-         settled. */
-      if (a.specificity !== b.specificity) return a.specificity - b.specificity;
-      for (var seatIndex = 0; seatIndex < definitions.length; seatIndex++) {
-        var aEntry = a.assignment[seatIndex];
-        var bEntry = b.assignment[seatIndex];
-        if (!!aEntry !== !!bEntry) return aEntry ? 1 : -1;
-        if (aEntry && bEntry && aEntry.rankIndex !== bEntry.rankIndex) {
-          return bEntry.rankIndex - aEntry.rankIndex;
-        }
-      }
-      return 0;
-    }
-
-    /* Exact small search: seats are at most seven, so a mask of
-       filled seats is the state while ranked members are
-       considered in order. This finds the best assignment
-       without trying every combination of a large party. */
-    function bestAssignment(party, entries) {
-      var target = Math.min(entries.length, definitions.length);
-      if (target === 0) return null;
-      var dp = new Array(1 << definitions.length).fill(null);
-      dp[0] = {
-        matches: 0,
-        specificity: 0,
-        included: [],
-        assignment: definitions.map(function () { return null; })
-      };
-      entries.forEach(function (entry, entryIndex) {
-        var next = dp.slice();
-        if (entry.candidateId === party.leaderId) {
-          next = new Array(dp.length).fill(null);
-        }
-        dp.forEach(function (state, mask) {
-          if (!state || bitCount(mask) >= target) return;
-          definitions.forEach(function (definition, seatIndex) {
-            if (mask & (1 << seatIndex)) return;
-            var assignment = state.assignment.slice();
-            assignment[seatIndex] = entry;
-            var matched = seatMatchesFamily(definition, entry.family);
-            var candidate = {
-              matches: state.matches + (matched ? 1 : 0),
-              specificity: state.specificity +
-                (matched ? GOVERNMENT_FAMILIES.length - definition.families.length : 0),
-              included: state.included.concat(entryIndex),
-              assignment: assignment
-            };
-            var nextMask = mask | (1 << seatIndex);
-            if (!next[nextMask] ||
-                compareAssignments(candidate, next[nextMask], entryIndex + 1) > 0) {
-              next[nextMask] = candidate;
-            }
-          });
-        });
-        dp = next;
-      });
-      var best = null;
-      dp.forEach(function (state, mask) {
-        if (!state || bitCount(mask) !== target) return;
-        if (!best || compareAssignments(state, best, entries.length) > 0) best = state;
-      });
-      return best;
-    }
-
-    (parties || []).forEach(function (party) {
-      if (!party || !party.id) return;
-      var entries = rankedMemberIds(party.memberIds, party.leaderId)
-        .map(function (candidateId, rankIndex) {
-          return {
-            candidateId: candidateId,
-            rank: rankIndex + 1,
-            rankIndex: rankIndex,
-            family: familyById[candidateId] || null
-          };
-        })
-        .filter(function (entry) { return !standing[entry.candidateId]; });
-      var best = bestAssignment(party, entries);
-      if (!best) return;
-      best.assignment.forEach(function (entry, seatIndex) {
-        if (!entry) return;
-        standing[entry.candidateId] = true;
-        bySeat[seatIndex].push({
-          partyId: party.id,
-          candidateId: entry.candidateId,
-          rank: entry.rank
-        });
-      });
-    });
-    return definitions.map(function (definition, index) {
-      return { seatId: definition.id, nominations: bySeat[index] };
-    });
-  }
-
-  /* The seat tally after counting: how many seats each party (or
-     independent) won, who won them, and how many seats a
-     government needs. Only counted seats with a winner add to
-     the tally. Party details come from the winning candidate's
-     snapshot, so the tally reads correctly even if the party
-     record has changed or gone. */
-  function governmentSeatTally(seats) {
-    var list = seats || [];
-    var byParty = {};
-    var order = [];
-    var countedSeats = 0;
-    list.forEach(function (seat) {
-      if (!seat || !seat.winnerId) return;
-      var winner = null;
-      (seat.candidates || []).forEach(function (candidate) {
-        if (candidate.candidateId === seat.winnerId) winner = candidate;
-      });
-      if (!winner) return;
-      countedSeats += 1;
-      var key = governmentPartyKey(winner);
-      if (!byParty[key]) {
-        byParty[key] = {
-          key: key,
-          partyId: winner.partyId || '',
-          name: winner.partyName || winner.candidateName || 'Independent',
-          colour: winner.colour || '',
-          logoId: typeof winner.logoId === 'number' ? winner.logoId : null,
-          isIndependent: !winner.partyKey || winner.partyKey.indexOf('independent:') === 0,
-          seats: 0,
-          winnerIds: [],
-          seatIds: []
-        };
-        order.push(key);
-      }
-      byParty[key].seats += 1;
-      byParty[key].winnerIds.push(seat.winnerId);
-      byParty[key].seatIds.push(seat.id);
-    });
-    var parties = order.map(function (key) { return byParty[key]; });
-    parties.sort(function (a, b) {
-      if (b.seats !== a.seats) return b.seats - a.seats;
-      return a.name.localeCompare(b.name);
-    });
-    return {
-      totalSeats: list.length,
-      countedSeats: countedSeats,
-      majority: majoritySeats(list.length),
-      byParty: byParty,
-      parties: parties
-    };
-  }
-
-  function coalitionSeatCount(tally, partyKeys) {
-    if (!tally || !tally.byParty) return 0;
-    var total = 0;
-    var seen = {};
-    (partyKeys || []).forEach(function (key) {
-      if (seen[key]) return;
-      seen[key] = true;
-      if (tally.byParty[key]) total += tally.byParty[key].seats;
-    });
-    return total;
-  }
-
-  /* Who could lead a government made of the given parties: the
-     seat winners from those parties, party leaders first. The
-     leader of the government must have won a seat. */
-  function governmentLeaderOptions(seats, partyKeys) {
-    var wanted = {};
-    (partyKeys || []).forEach(function (key) { wanted[key] = true; });
-    var options = [];
-    (seats || []).forEach(function (seat) {
-      if (!seat || !seat.winnerId) return;
-      (seat.candidates || []).forEach(function (candidate) {
-        if (candidate.candidateId !== seat.winnerId) return;
-        var key = governmentPartyKey(candidate);
-        if (!wanted[key]) return;
-        options.push({
-          candidateId: candidate.candidateId,
-          candidateName: candidate.candidateName || '',
-          partyKey: key,
-          partyName: candidate.partyName || 'Independent',
-          colour: candidate.colour || '',
-          logoId: typeof candidate.logoId === 'number' ? candidate.logoId : null,
-          isLeader: !!candidate.leaderId && candidate.leaderId === candidate.candidateId,
-          seatId: seat.id,
-          seatName: seat.name
-        });
-      });
-    });
-    options.sort(function (a, b) {
-      if (a.isLeader !== b.isLeader) return a.isLeader ? -1 : 1;
-      return a.candidateName.localeCompare(b.candidateName);
-    });
-    return options;
-  }
-
-  /* Check a proposed government: every seat counted, the
-     parties together reach a majority (no minority government)
-     and a leader is chosen. The leader must have won a seat
-     for one of those parties. opts.allowLeaderless is only
-     for reading a government formed before a leader was
-     required, so it still loads and a leader can be appointed.
-     Returns the seat count and plain-language reasons when it
-     cannot form. */
-  function validateFormation(seats, partyKeys, leaderId, opts) {
-    var tally = governmentSeatTally(seats);
-    var keys = [];
-    (partyKeys || []).forEach(function (key) {
-      if (typeof key === 'string' && key && keys.indexOf(key) === -1) keys.push(key);
-    });
+  /* Check a proposed formation before it is stored. The President
+     is the count winner; their party (or Independent (Name)) must
+     govern, coalition partners are the user's choice with no
+     majority or vote-share rule, and the cabinet holds 1 to 8
+     portfolios, each named, each with a different minister, and
+     the President holds no portfolio. A minister from outside the
+     governing parties is allowed and flagged by the caller, not
+     blocked here. Returns plain-language reasons when it cannot
+     form. */
+  function validateCabinetFormation(input) {
+    input = input || {};
     var errors = [];
-    if (tally.countedSeats < tally.totalSeats) {
-      errors.push('Every seat must be counted before a government can form.');
+    var partyKeys = [];
+    (input.partyKeys || []).forEach(function (key) {
+      if (typeof key === 'string' && key && partyKeys.indexOf(key) === -1) {
+        partyKeys.push(key);
+      }
+    });
+    if (!input.presidentId) {
+      errors.push('The President must be elected before a government can form.');
     }
-    if (keys.length === 0) {
+    if (partyKeys.length === 0) {
       errors.push('Choose at least one party to form the government.');
     }
-    keys.forEach(function (key) {
-      if (!tally.byParty[key]) errors.push('A chosen party won no seats, so it cannot be in the government.');
-    });
-    var seatsHeld = coalitionSeatCount(tally, keys);
-    if (keys.length > 0 && seatsHeld < tally.majority) {
-      errors.push('That adds up to ' + seatsHeld + ' of ' + tally.totalSeats +
-        ' seats. A government needs at least ' + tally.majority + ' seats, more than half.');
+    if (input.presidentPartyKey &&
+        partyKeys.indexOf(input.presidentPartyKey) === -1) {
+      errors.push('The President\'s party must be in the government.');
     }
-    var options = governmentLeaderOptions(seats, keys);
-    var leader = null;
-    options.forEach(function (option) {
-      if (option.candidateId === leaderId) leader = option;
-    });
-    if (!leaderId && !(opts && opts.allowLeaderless)) {
-      errors.push('Choose a leader. A government must have one.');
-    } else if (leaderId && !leader) {
-      errors.push('The leader must have won a seat for one of the governing parties.');
+    var cabinet = Array.isArray(input.cabinet) ? input.cabinet : [];
+    if (cabinet.length < CABINET_MIN_PORTFOLIOS) {
+      errors.push('Add at least one portfolio to the cabinet.');
     }
-    return {
-      ok: errors.length === 0,
-      errors: errors,
-      seatsHeld: seatsHeld,
-      majority: tally.majority,
-      totalSeats: tally.totalSeats,
-      partyKeys: keys,
-      leader: leader,
-      tally: tally
-    };
-  }
-
-  /* How much a voter favours a candidate in one government seat.
-     The usual score (ideology closeness to the party outlook, or
-     the personal outlook for an independent, plus family
-     affinity, appeal and jitter) with three seat bonuses: a
-     family-seat bonus when the candidate belongs to the seat's
-     family, a leader bonus for a party leader, and an
-     incumbency bonus for the islander who currently holds this
-     seat. Party swing is added by the caller through
-     options.swing, as in a single-office election.
-     candidate carries the snapshot fields (candidateId,
-     candidateName, family, ideology, leaderId, leaderLikeability);
-     voter is the
-     islander record. options.incumbentId names the current
-     holder of the seat, if any. */
-  function scoreGovernmentCandidateForVoter(candidate, voter, seat, options) {
-    options = options || {};
-    var person = {
-      id: candidate.candidateId || candidate.id,
-      name: candidate.candidateName || candidate.name || '',
-      family: candidate.family,
-      ideology: candidate.ideology
-    };
-    var score = scoreCandidateForVoter(person, voter, {
-      candidateIdeology: candidate.ideology,
-      leaderLikeability: candidate.partyId ? candidate.leaderLikeability : null,
-      candidateIsLeader: !!candidate.partyId && !!candidate.leaderId &&
-        candidate.leaderId === person.id,
-      randomFn: options.randomFn
-    });
-    var seatFamilies = governmentSeatFamilies(seat);
-    if (seatFamilies.length < GOVERNMENT_FAMILIES.length &&
-        seatFamilies.indexOf(candidate.family) !== -1) {
-      score += GOVERNMENT_BONUSES.homeFamily;
+    if (cabinet.length > CABINET_MAX_PORTFOLIOS) {
+      errors.push('A cabinet can have at most ' + CABINET_MAX_PORTFOLIOS + ' portfolios.');
     }
-    if (candidate.leaderId && candidate.leaderId === person.id) {
-      score += GOVERNMENT_BONUSES.leader;
-    }
-    if (options.incumbentId && options.incumbentId === person.id) {
-      score += GOVERNMENT_BONUSES.incumbent;
-    }
-    if (typeof options.swing === 'number' && isFinite(options.swing)) {
-      score += options.swing;
-    }
-    return score;
-  }
-
-  /* Order one voter's ballot for one seat. Party loyalty is
-     absolute: a member ranks their own party's candidate in
-     this seat first, and an independent ranks themself first.
-     Everyone else is ordered by score, with extra seeded jitter
-     in the lower preferences, exactly as in a single-office
-     election. candidates are snapshot entries; options carries
-     incumbentId and randomFn through to the scoring. Returns
-     candidate ids, best first. */
-  function orderGovernmentBallotForVoter(candidates, voter, seat, options) {
-    options = options || {};
-    var list = (candidates || []).filter(function (candidate) {
-      return candidate && candidate.candidateId;
-    });
-    var own = null;
-    list.forEach(function (candidate) {
-      if (own) return;
-      var members = candidate.memberIds || [];
-      if (candidate.candidateId === voter.id && (!candidate.partyId || candidate.leaderId === voter.id)) {
-        own = candidate;
-      } else if (candidate.partyId && members.indexOf(voter.id) !== -1) {
-        own = candidate;
+    var seenTitles = {};
+    var seenMinisters = {};
+    cabinet.forEach(function (entry, index) {
+      var title = entry && typeof entry.title === 'string' ? entry.title.trim() : '';
+      var ministerId = entry && typeof entry.ministerId === 'string' ? entry.ministerId : '';
+      var label = title || ('Portfolio ' + (index + 1));
+      if (!title) errors.push('Give portfolio ' + (index + 1) + ' a name.');
+      if (title && seenTitles[title.toLocaleLowerCase()]) {
+        errors.push('There are two portfolios called ' + title + '. Give each portfolio a different name.');
       }
-    });
-    var swingByKey = {};
-    if (own && own.swing) swingByKey = own.swing;
-    var scoreByCandidate = {};
-    list.forEach(function (candidate) {
-      var swing = 0;
-      if (own && own.partyId && candidate !== own) {
-        var value = swingByKey[candidate.partyId || SWING_INDEPENDENTS_KEY];
-        if (typeof value === 'number' && isFinite(value)) swing = value;
+      if (title) seenTitles[title.toLocaleLowerCase()] = true;
+      if (!ministerId) errors.push('Choose a minister for ' + label + '.');
+      if (ministerId && ministerId === input.presidentId) {
+        errors.push('The President cannot also hold a portfolio. Choose a different minister for ' + label + '.');
       }
-      scoreByCandidate[candidate.candidateId] =
-        scoreGovernmentCandidateForVoter(candidate, voter, seat, {
-          incumbentId: options.incumbentId,
-          randomFn: options.randomFn,
-          swing: swing
-        });
+      if (ministerId && seenMinisters[ministerId]) {
+        errors.push('One person can only hold one portfolio. Choose a different minister for ' + label + '.');
+      }
+      if (ministerId) seenMinisters[ministerId] = true;
     });
-    var people = list.map(function (candidate) {
-      return {
-        id: candidate.candidateId,
-        name: candidate.candidateName || candidate.name || candidate.candidateId
-      };
-    });
-    var ranked = orderBallotForVoter(people, own ? own.candidateId : null, function (person) {
-      return scoreByCandidate[person.id];
-    }, function (person) {
-      return scoreByCandidate[person.id] + seededRandom(voter.name + '|low|' + person.name) * 2;
-    });
-    return ranked.map(function (person) { return person.id; });
+    return { ok: errors.length === 0, errors: errors, partyKeys: partyKeys };
   }
-
-  /* ---------- Government lifecycle ----------
-     A formed government stays in office until it is dissolved
-     early or a newer government is formed, which supersedes it.
-     A government must have a leader (the election's winner
-     title, Prime Minister by default). The leader and each
-     seat holder can be transferred within their party, or
-     retired. Retiring is for the occupier, not the role, and
-     is permanent for that government: a retired seat stays
-     vacant until the next government election, while a
-     government whose leader retired, or an older government
-     formed before a leader was required, can appoint a member
-     of a governing party so the government can carry on.
-     Nothing here is stored beyond three record lists on state:
-     governmentTransfers, governmentRetirements and
-     dissolvedGovernments. Each record names the election and
-     the formedAt of the government it belongs to, so records
-     from a cleared or re-run government never attach to a new
-     one. Terms are derived from the formation plus the records,
-     the same way office terms are derived. */
 
   function governmentFormedAt(election) {
     var formation = election && election.formation;
@@ -1314,9 +825,10 @@
   }
 
   function isFormedGovernment(election) {
-    return !!election && election.kind === 'government' && !!election.countedAt &&
-      !!election.formation && Array.isArray(election.formation.partyIds) &&
-      election.formation.partyIds.length > 0;
+    return isCabinetElection(election) && !!election.countedAt &&
+      !!election.formation && Array.isArray(election.formation.partyKeys) &&
+      election.formation.partyKeys.length > 0 &&
+      Array.isArray(election.formation.cabinet);
   }
 
   function governmentRecordMatches(record, election) {
@@ -1330,47 +842,67 @@
 
   function governmentLeaderTitle(election) {
     var title = String((election && election.winnerTitle) || '').trim();
-    return title || 'Prime Minister';
+    return title || 'President';
   }
 
-  /* Party snapshots for one government election, keyed by party
-     key: the tally entry plus the winning candidate's member
-     list and party leader, so transfer candidates can still be
-     found after the party record is deleted. */
+  /* Party snapshots for one government, keyed by party key: the
+     governing parties as announced at formation, plus any party a
+     minister or the President belongs to, so names, colours and
+     member lists survive the party record being deleted. */
   function governmentPartySnapshots(election) {
-    var tally = governmentSeatTally(election.seats);
+    var formation = (election && election.formation) || {};
     var byKey = {};
-    tally.parties.forEach(function (party) {
-      byKey[party.key] = {
-        key: party.key,
-        partyId: party.partyId,
-        name: party.name,
-        colour: party.colour,
-        logoId: party.logoId,
-        isIndependent: party.isIndependent,
-        seats: party.seats,
-        leaderId: '',
-        memberIds: []
+    function add(snapshot) {
+      if (!snapshot || !snapshot.key || byKey[snapshot.key]) return;
+      byKey[snapshot.key] = {
+        key: snapshot.key,
+        partyId: snapshot.partyId || '',
+        name: snapshot.name || 'Independent',
+        colour: snapshot.colour || '',
+        logoId: typeof snapshot.logoId === 'number' ? snapshot.logoId : null,
+        isIndependent: !!snapshot.isIndependent || isIndependentPartyKey(snapshot.key),
+        leaderId: snapshot.leaderId || '',
+        memberIds: Array.isArray(snapshot.memberIds) ? snapshot.memberIds.slice() : [],
+        slogan: snapshot.slogan || '',
+        policy: snapshot.policy || ''
       };
-    });
-    (election.seats || []).forEach(function (seat) {
-      (seat.candidates || []).forEach(function (candidate) {
-        if (candidate.candidateId !== seat.winnerId) return;
-        var snapshot = byKey[governmentPartyKey(candidate)];
-        if (!snapshot) return;
-        if (!snapshot.leaderId && candidate.leaderId) snapshot.leaderId = candidate.leaderId;
-        (candidate.memberIds || []).forEach(function (id) {
-          if (snapshot.memberIds.indexOf(id) === -1) snapshot.memberIds.push(id);
-        });
+    }
+    (formation.governingParties || []).forEach(add);
+    (formation.cabinet || []).forEach(function (entry) {
+      add({
+        key: entry.ministerPartyKey,
+        partyId: isIndependentPartyKey(entry.ministerPartyKey) ? '' : entry.ministerPartyKey,
+        name: entry.ministerPartyName,
+        colour: entry.colour,
+        logoId: entry.logoId,
+        isIndependent: isIndependentPartyKey(entry.ministerPartyKey),
+        leaderId: isIndependentPartyKey(entry.ministerPartyKey)
+          ? entry.ministerPartyKey.slice('independent:'.length) : '',
+        memberIds: isIndependentPartyKey(entry.ministerPartyKey)
+          ? [entry.ministerPartyKey.slice('independent:'.length)] : []
       });
     });
-    return { tally: tally, byKey: byKey };
+    (election.parties || []).forEach(function (slot) {
+      add({
+        key: governmentPartyKey(slot),
+        partyId: slot.partyId || '',
+        name: slot.name || 'Independent',
+        colour: slot.colour,
+        logoId: slot.logoId,
+        isIndependent: !slot.partyId,
+        leaderId: slot.leaderId || '',
+        memberIds: slot.memberIds || [],
+        slogan: slot.slogan || '',
+        policy: slot.policy || ''
+      });
+    });
+    return byKey;
   }
 
-  function governmentPartySnapshotFor(snapshots, partyKey, fallbackName) {
-    var snapshot = snapshots.byKey[partyKey];
+  function governmentPartySnapshotFor(byKey, partyKey, fallbackName) {
+    var snapshot = byKey[partyKey];
     if (snapshot) return snapshot;
-    var independent = typeof partyKey === 'string' && partyKey.indexOf('independent:') === 0;
+    var independent = isIndependentPartyKey(partyKey);
     return {
       key: partyKey || '',
       partyId: independent ? '' : (partyKey || ''),
@@ -1378,25 +910,28 @@
       colour: '',
       logoId: null,
       isIndependent: independent,
-      seats: 0,
       leaderId: independent ? partyKey.slice('independent:'.length) : '',
-      memberIds: independent ? [partyKey.slice('independent:'.length)] : []
+      memberIds: independent ? [partyKey.slice('independent:'.length)] : [],
+      slogan: '',
+      policy: ''
     };
   }
 
-  /* One government, with its leader and seat terms worked out.
-     endInfo is { at, reason, supersededBy } when a dissolution
-     or a newer government ended it, or null while it is the
-     latest government and has not been dissolved. Events after
-     the government ended are ignored, as they cannot have
-     happened. */
+  /* One government, with its President and cabinet terms worked
+     out from the formation plus lifecycle records. endInfo is
+     { at, reason, supersededBy } when a dissolution or a newer
+     government ended it, or null while it is the latest
+     government and has not been dissolved. Events after the
+     government ended are ignored, as they cannot have happened.
+     A converted legacy government may have the President also
+     holding a portfolio (their old seat); that is preserved as
+     announced, even though a new formation cannot create it. */
   function deriveGovernment(state, election, endInfo) {
     var formation = election.formation;
     var formedAt = governmentFormedAt(election);
     var snapshots = governmentPartySnapshots(election);
-    var tally = snapshots.tally;
     var governingKeys = [];
-    formation.partyIds.forEach(function (key) {
+    formation.partyKeys.forEach(function (key) {
       if (typeof key === 'string' && key && governingKeys.indexOf(key) === -1) {
         governingKeys.push(key);
       }
@@ -1413,8 +948,8 @@
       return {
         termId: fields.termId,
         role: fields.role,
-        seatId: fields.seatId || null,
-        seatName: fields.seatName || '',
+        portfolioId: fields.portfolioId || null,
+        portfolioTitle: fields.portfolioTitle || '',
         title: fields.title || '',
         holderId: fields.holderId || '',
         holderName: person ? person.name : (fields.holderName || ''),
@@ -1433,51 +968,36 @@
       };
     }
 
-    var pmPartyKey = formation.primeMinisterPartyId || '';
-    if (!pmPartyKey) {
-      (election.seats || []).forEach(function (seat) {
-        (seat.candidates || []).forEach(function (candidate) {
-          if (candidate.candidateId === formation.primeMinisterId) {
-            pmPartyKey = governmentPartyKey(candidate);
-          }
-        });
-      });
-    }
-    var hasInitialLeader = typeof formation.primeMinisterId === 'string' &&
-      !!formation.primeMinisterId;
-    var primeMinister = {
+    var hasInitialPresident = typeof formation.presidentId === 'string' &&
+      !!formation.presidentId;
+    var president = {
       title: governmentLeaderTitle(election),
-      terms: hasInitialLeader ? [makeTerm({
-        termId: 'government-pm:' + election.id + ':' + formedAt,
-        role: 'prime-minister',
+      terms: hasInitialPresident ? [makeTerm({
+        termId: 'government-president:' + election.id + ':' + formedAt,
+        role: 'president',
         title: governmentLeaderTitle(election),
-        holderId: formation.primeMinisterId,
-        holderName: formation.primeMinisterName || '',
-        partyKey: pmPartyKey,
+        holderId: formation.presidentId,
+        holderName: formation.presidentName || '',
+        partyKey: formation.presidentPartyKey || '',
         startedAt: formedAt
       })] : [],
       holder: null,
       lastHolder: null,
-      vacant: !hasInitialLeader,
-      vacantReason: hasInitialLeader ? null : 'no-leader',
+      vacant: !hasInitialPresident,
+      vacantReason: hasInitialPresident ? null : 'no-leader',
       retirement: null
     };
-    primeMinister.holder = primeMinister.terms[0] || null;
-    primeMinister.lastHolder = primeMinister.terms[0] || null;
+    president.holder = president.terms[0] || null;
+    president.lastHolder = president.terms[0] || null;
 
-    var seats = (election.seats || []).map(function (seat) {
-      var winner = null;
-      (seat.candidates || []).forEach(function (candidate) {
-        if (candidate.candidateId === seat.winnerId) winner = candidate;
-      });
+    var cabinet = (formation.cabinet || []).map(function (entry) {
       var record = {
-        seatId: seat.id,
-        seatName: seatDisplayName(seat),
-        kind: seat.kind,
-        family: seat.family || null,
-        families: governmentSeatFamilies(seat),
-        winnerId: seat.winnerId || '',
-        winnerName: seat.winnerName || (winner ? winner.candidateName : ''),
+        portfolioId: entry.id,
+        title: entry.title || '',
+        displayTitle: entry.displayTitle || entry.title || '',
+        announcedTitle: entry.title || '',
+        ministerId: entry.ministerId || '',
+        ministerName: entry.ministerName || '',
         terms: [],
         holder: null,
         lastHolder: null,
@@ -1485,16 +1005,17 @@
         vacantReason: null,
         retirement: null
       };
-      if (seat.winnerId && winner) {
+      if (entry.ministerId) {
         var term = makeTerm({
-          termId: 'government-seat:' + election.id + ':' + formedAt + ':' + seat.id,
-          role: 'seat',
-          seatId: seat.id,
-          seatName: seatDisplayName(seat),
-          holderId: seat.winnerId,
-          holderName: record.winnerName,
-          partyKey: governmentPartyKey(winner),
-          partyName: winner.partyName,
+          termId: 'government-portfolio:' + election.id + ':' + formedAt + ':' + entry.id,
+          role: 'portfolio',
+          portfolioId: entry.id,
+          portfolioTitle: record.displayTitle,
+          title: record.displayTitle,
+          holderId: entry.ministerId,
+          holderName: entry.ministerName || '',
+          partyKey: entry.ministerPartyKey || '',
+          partyName: entry.ministerPartyName || '',
           startedAt: formedAt
         });
         record.terms.push(term);
@@ -1506,22 +1027,22 @@
       }
       return record;
     });
-    var seatById = {};
-    seats.forEach(function (seat) { seatById[seat.seatId] = seat; });
+    var portfolioById = {};
+    cabinet.forEach(function (entry) { portfolioById[entry.portfolioId] = entry; });
 
-    /* Who holds a seat right now, and who has retired from this
-       government. A retired person cannot take another role in
-       the same government, and nobody holds two seats. */
-    var seatHolderIds = {};
-    seats.forEach(function (seat) {
-      if (seat.holder) seatHolderIds[seat.holder.holderId] = seat.seatId;
+    /* Who holds a portfolio right now, and who has retired from
+       this government. A retired person cannot take another role
+       in the same government, and nobody holds two portfolios. */
+    var ministerIds = {};
+    cabinet.forEach(function (entry) {
+      if (entry.holder) ministerIds[entry.holder.holderId] = entry.portfolioId;
     });
     var retiredIds = {};
 
-    /* Transfers and retirements in the order they happened.
-       Within the same moment, a transfer is applied before a
-       retirement (so the new holder can retire straight away)
-       and an appointment after a retirement (it fills the
+    /* Transfers, appointments and retirements in the order they
+       happened. Within the same moment, a transfer is applied
+       before a retirement (so the new holder can retire straight
+       away) and an appointment after a retirement (it fills the
        vacancy the retirement left). */
     var events = [];
     (state.governmentTransfers || []).forEach(function (transfer, index) {
@@ -1547,8 +1068,10 @@
     });
 
     function roleRecordFor(record) {
-      if (record.role === 'prime-minister') return primeMinister;
-      if (record.role === 'seat' && record.seatId) return seatById[record.seatId] || null;
+      if (record.role === 'president') return president;
+      if (record.role === 'portfolio' && record.portfolioId) {
+        return portfolioById[record.portfolioId] || null;
+      }
       return null;
     }
 
@@ -1571,21 +1094,29 @@
         role.vacantReason = 'retired';
         role.retirement = record;
         retiredIds[active.holderId] = true;
-        if (role !== primeMinister) delete seatHolderIds[active.holderId];
+        if (role !== president) delete ministerIds[active.holderId];
         return;
       }
       var toId = typeof record.toId === 'string' ? record.toId : '';
       if (!toId || retiredIds[toId]) return;
       if (event.type === 'appointment') {
-        /* Only the leader role is filled by appointment, and
-           only while it has no holder, whether it is an older
-           government still to appoint one or the leader retired. */
-        if (role !== primeMinister || role.holder) return;
+        /* Appointments fill a vacant President or portfolio role,
+           and only while it has no holder. The appointee cannot
+           already hold a portfolio, and a minister cannot be the
+           President (a converted ministry where the President
+           also holds their old seat is the one exception, and it
+           arrives through the formation, not an appointment). */
+        if (role.holder) return;
+        if (ministerIds[toId]) return;
+        if (role !== president && president.holder &&
+            president.holder.holderId === toId) return;
         if (record.fromId && role.lastHolder && record.fromId !== role.lastHolder.holderId) return;
         var appointed = makeTerm({
           termId: 'government-transfer:' + record.id,
-          role: 'prime-minister',
-          title: primeMinister.title,
+          role: role === president ? 'president' : 'portfolio',
+          portfolioId: role === president ? null : role.portfolioId,
+          portfolioTitle: role === president ? '' : role.displayTitle,
+          title: role === president ? president.title : role.displayTitle,
           holderId: toId,
           holderName: record.toName || '',
           partyKey: record.partyKey || '',
@@ -1599,22 +1130,26 @@
         role.vacant = false;
         role.vacantReason = null;
         role.retirement = null;
+        if (role !== president) ministerIds[toId] = role.portfolioId;
         return;
       }
+      /* A transfer hands the Presidency to another member of the
+         President's party. Portfolios change hands by retiring
+         the minister and appointing a replacement, so a portfolio
+         transfer record never applies. */
+      if (role !== president) return;
       var current = role.holder;
       if (!current) return;
       if (record.fromId && record.fromId !== current.holderId) return;
       if (toId === current.holderId) return;
-      if (role !== primeMinister && seatHolderIds[toId]) return;
+      if (ministerIds[toId]) return;
       current.endAt = event.at;
       current.endReason = 'transferred';
       current.transferredTo = record.toName || '';
       var next = makeTerm({
         termId: 'government-transfer:' + record.id,
-        role: current.role,
-        seatId: current.seatId,
-        seatName: current.seatName,
-        title: current.title,
+        role: 'president',
+        title: president.title,
         holderId: toId,
         holderName: record.toName || '',
         partyKey: record.partyKey || current.partyKey,
@@ -1625,15 +1160,11 @@
       role.terms.push(next);
       role.holder = next;
       role.lastHolder = next;
-      if (role !== primeMinister) {
-        delete seatHolderIds[current.holderId];
-        seatHolderIds[toId] = role.seatId;
-      }
     });
 
     /* The government ending ends every term still running. */
     if (endInfo) {
-      [primeMinister].concat(seats).forEach(function (role) {
+      [president].concat(cabinet).forEach(function (role) {
         if (role.holder && !role.holder.endReason) {
           role.holder.endAt = endInfo.at;
           role.holder.endReason = endInfo.reason;
@@ -1644,16 +1175,9 @@
       });
     }
 
-    var holders = {};
-    var vacantSeats = 0;
-    var governingSeatsFilled = 0;
-    seats.forEach(function (seat) {
-      if (seat.holder) {
-        holders[seat.seatId] = seat.holder.holderId;
-        if (governingKeys.indexOf(seat.holder.partyKey) !== -1) governingSeatsFilled += 1;
-      } else {
-        vacantSeats += 1;
-      }
+    var vacantPortfolios = 0;
+    cabinet.forEach(function (entry) {
+      if (!entry.holder && !endInfo) vacantPortfolios += 1;
     });
 
     return {
@@ -1667,15 +1191,9 @@
       governingParties: governingParties,
       governingPartyKeys: governingKeys,
       isCoalition: governingKeys.length > 1,
-      seatsHeld: coalitionSeatCount(tally, governingKeys),
-      seatsFilled: governingSeatsFilled,
-      totalSeats: tally.totalSeats,
-      majority: tally.majority,
-      tally: tally,
-      primeMinister: primeMinister,
-      seats: seats,
-      holders: holders,
-      vacantSeats: vacantSeats,
+      president: president,
+      cabinet: cabinet,
+      vacantPortfolios: vacantPortfolios,
       retiredIds: Object.keys(retiredIds),
       dissolved: !!endInfo && endInfo.reason === 'dissolved',
       dissolvedAt: endInfo && endInfo.reason === 'dissolved' ? endInfo.at : null,
@@ -1686,11 +1204,16 @@
     };
   }
 
-  /* Every formed government, most recent first, with leader and
-     seat terms. A government ends when it is dissolved or when
-     a newer government is formed, whichever comes first. A
-     counted election with no government formed yet ends
-     nothing: the sitting government carries on. */
+  /* The cabinet derivation under its spec name. */
+  function cabinetFor(state, election, endInfo) {
+    return deriveGovernment(state, election, endInfo || null);
+  }
+
+  /* Every formed government, most recent first, with President
+     and cabinet terms. A government ends when it is dissolved or
+     when a newer government is formed, whichever comes first. A
+     counted election with no government formed yet ends nothing:
+     the sitting government carries on. */
   function buildGovernmentHistory(state, excludeElectionId) {
     var formed = (state.elections || []).filter(function (election) {
       return isFormedGovernment(election) && election.id !== excludeElectionId;
@@ -1735,9 +1258,7 @@
 
   /* The current government: the latest formed government, while
      it has not been dissolved. A dissolved government is not
-     current, and the government it replaced does not come back.
-     holders maps each filled seat to its current holder, after
-     transfers and retirements, for the incumbency bonus. */
+     current, and the government it replaced does not come back. */
   function currentGovernment(state, excludeElectionId) {
     var governments = buildGovernmentHistory(state, excludeElectionId);
     var latest = governments[0] || null;
@@ -1746,12 +1267,13 @@
   }
 
   /* The members of one party in a government, in ranking order:
-     the current party record when it still exists, otherwise
-     the snapshot taken at the election. An independent is a
-     single-person party. */
+     the current party record when it still exists, otherwise the
+     snapshot taken at formation. An independent is a
+     single-person party. Party ranking is kept for this ordering
+     and for the cabinet picker. */
   function governmentPartyMemberIds(state, government, partyKey) {
     if (!partyKey) return [];
-    if (partyKey.indexOf('independent:') === 0) {
+    if (isIndependentPartyKey(partyKey)) {
       return [partyKey.slice('independent:'.length)];
     }
     var record = findById(state.parties || [], partyKey);
@@ -1763,8 +1285,8 @@
       if (party.key === partyKey) snapshot = party;
     });
     if (!snapshot) {
-      government.seats.forEach(function (seat) {
-        seat.terms.forEach(function (term) {
+      government.cabinet.forEach(function (entry) {
+        entry.terms.forEach(function (term) {
           if (term.partyKey === partyKey) snapshot = term.party;
         });
       });
@@ -1772,56 +1294,340 @@
     return snapshot ? snapshot.memberIds.slice() : [];
   }
 
-  /* Who a government role can pass to. The leader passes within
-     their own party; a leaderless government appoints from
-     any governing party; a seat passes within the holder's
-     party to someone who does not already hold a seat. An
-     independent has nobody to pass to. Anyone who retired
-     from this government is out, and only current islanders
-     can take a role. Returns islander records. */
-  function governmentTransferCandidates(state, government, role, seatId) {
+  /* Who a government role can pass to. The Presidency passes
+     within the President's party to someone who does not already
+     hold a portfolio; a vacant Presidency is appointed from the
+     governing parties; a vacant portfolio can be filled by any
+     islander who is not the President and does not already hold
+     a portfolio. An independent President has nobody to pass to.
+     Anyone who retired from this government is out, and only
+     current islanders can take a role. Returns islander records,
+     governing party members in ranking order first. */
+  function governmentTransferCandidates(state, government, role, portfolioId) {
     if (!government || government.endReason) return [];
     var retired = {};
     government.retiredIds.forEach(function (id) { retired[id] = true; });
-    var seatHolderIds = {};
-    government.seats.forEach(function (seat) {
-      if (seat.holder) seatHolderIds[seat.holder.holderId] = true;
+    var ministerIds = {};
+    government.cabinet.forEach(function (entry) {
+      if (entry.holder) ministerIds[entry.holder.holderId] = true;
     });
-    var partyKeys = [];
-    var excludeIds = {};
-    var excludeSeatHolders = false;
-    if (role === 'prime-minister') {
-      var pm = government.primeMinister;
-      if (pm.holder) {
-        if (pm.holder.party.isIndependent) return [];
-        partyKeys = [pm.holder.partyKey];
-        excludeIds[pm.holder.holderId] = true;
-      } else {
-        partyKeys = government.governingPartyKeys.slice();
-      }
-    } else {
-      var seat = null;
-      government.seats.forEach(function (entry) {
-        if (entry.seatId === seatId) seat = entry;
-      });
-      if (!seat || !seat.holder || seat.holder.party.isIndependent) return [];
-      partyKeys = [seat.holder.partyKey];
-      excludeIds[seat.holder.holderId] = true;
-      excludeSeatHolders = true;
-    }
+    var presidentId = government.president.holder
+      ? government.president.holder.holderId : '';
     var candidates = [];
     var seen = {};
-    partyKeys.forEach(function (partyKey) {
-      governmentPartyMemberIds(state, government, partyKey).forEach(function (id) {
-        if (!id || seen[id] || excludeIds[id] || retired[id]) return;
-        if (excludeSeatHolders && seatHolderIds[id]) return;
-        var person = findById(state.islanders || [], id);
-        if (!person) return;
-        seen[id] = true;
-        candidates.push(person);
+    function add(id) {
+      if (!id || seen[id] || retired[id] || ministerIds[id]) return;
+      if (id === presidentId) return;
+      var person = findById(state.islanders || [], id);
+      if (!person) return;
+      seen[id] = true;
+      candidates.push(person);
+    }
+    if (role === 'president') {
+      var president = government.president;
+      if (president.holder) {
+        if (president.holder.party.isIndependent) return [];
+        governmentPartyMemberIds(state, government, president.holder.partyKey)
+          .forEach(add);
+      } else {
+        government.governingPartyKeys.forEach(function (partyKey) {
+          governmentPartyMemberIds(state, government, partyKey).forEach(add);
+        });
+      }
+      return candidates;
+    }
+    var entry = null;
+    government.cabinet.forEach(function (item) {
+      if (item.portfolioId === portfolioId) entry = item;
+    });
+    if (!entry || entry.holder) return [];
+    government.governingPartyKeys.forEach(function (partyKey) {
+      governmentPartyMemberIds(state, government, partyKey).forEach(add);
+    });
+    (state.islanders || []).slice().sort(function (a, b) {
+      return a.name.localeCompare(b.name);
+    }).forEach(function (person) { add(person.id); });
+    return candidates;
+  }
+
+  /* ---------- Legacy seat government conversion ----------
+
+     Older saves held government seat elections. On load each one
+     converts to a President and government election so no
+     government is lost when the seat system goes away:
+     - A formed government keeps its President, governing parties
+       (named independents included), counted and formed dates.
+       The seat winners become the initial cabinet, with
+       portfolios named from their seats, so West Mayor, North
+       Mayor and the rest survive as portfolios held by the same
+       people for the same parties. The President may also hold
+       their old seat as a portfolio; that mirrors the ministry
+       as it stood.
+     - A counted election with no government formed yet becomes a
+       President-elect result: the leader of the party that won
+       the most seats (first seat winner on a tie) is the
+       President-elect, and the user forms the government from
+       there. A load warning says so.
+     - An uncounted election becomes an uncounted President and
+       government election whose candidates are one per party that
+       stood (its leader where they stood, otherwise its first
+       standing candidate) plus each independent who stood. Votes
+       start fresh in Generate mode, with a load warning, because
+       per-seat ballots do not map to one presidential ballot.
+     Candidate slots for a counted conversion are the seat
+     winners, one per party, so the result page can name the
+     President and their party. No presidential votes are
+     invented: the converted result carries no count, and the
+     results page says it was converted from the seat results.
+     parties and islanders supply current party details (slogan,
+     key policy, ranking) for snapshots where they still exist. */
+  function convertLegacyGovernmentElection(election, parties, islanders) {
+    var warnings = [];
+    var seats = Array.isArray(election.seats) ? election.seats : [];
+    var partyByIdMap = {};
+    (parties || []).forEach(function (party) { partyByIdMap[party.id] = party; });
+    var islanderByIdMap = {};
+    (islanders || []).forEach(function (person) { islanderByIdMap[person.id] = person; });
+
+    function snapshotFor(candidate) {
+      var key = governmentPartyKey(candidate);
+      var linked = candidate.partyId ? partyByIdMap[candidate.partyId] : null;
+      var independent = isIndependentPartyKey(key);
+      return {
+        key: key,
+        partyId: independent ? '' : (candidate.partyId || ''),
+        name: candidate.partyName || (linked ? linked.name : 'Independent'),
+        colour: candidate.colour || (linked ? linked.colour : ''),
+        logoId: typeof candidate.logoId === 'number' ? candidate.logoId
+          : (linked && typeof linked.logoId === 'number' ? linked.logoId : null),
+        isIndependent: independent,
+        leaderId: candidate.leaderId || (linked ? linked.leaderId : ''),
+        memberIds: linked && Array.isArray(linked.memberIds) && linked.memberIds.length
+          ? rankedMemberIds(linked.memberIds, linked.leaderId)
+          : (Array.isArray(candidate.memberIds) ? candidate.memberIds.slice() : []),
+        slogan: linked ? (linked.slogan || '') : '',
+        policy: linked ? (linked.policy || '') : ''
+      };
+    }
+    function slotFor(candidate) {
+      var snapshot = snapshotFor(candidate);
+      var linked = candidate.partyId ? partyByIdMap[candidate.partyId] : null;
+      return {
+        partyId: snapshot.partyId,
+        name: snapshot.isIndependent ? '' : snapshot.name,
+        leaderId: candidate.candidateId,
+        slogan: snapshot.slogan,
+        policy: snapshot.policy,
+        memberIds: snapshot.memberIds.slice(),
+        colour: snapshot.colour,
+        logoId: snapshot.logoId,
+        swing: linked && linked.swing ? Object.assign({}, linked.swing) : {},
+        ideology: typeof candidate.ideology === 'number' ? candidate.ideology
+          : (linked ? linked.ideology : null),
+        leaderLikeability: typeof candidate.leaderLikeability === 'number'
+          ? candidate.leaderLikeability
+          : (linked && typeof linked.leaderLikeability === 'number'
+            ? linked.leaderLikeability : 0),
+        isDraft: false
+      };
+    }
+    function seatWinner(seat) {
+      var winner = null;
+      (seat.candidates || []).forEach(function (candidate) {
+        if (candidate.candidateId === seat.winnerId) winner = candidate;
+      });
+      return winner;
+    }
+
+    var allCounted = seats.length > 0 && seats.every(function (seat) {
+      return !!seat.countResult && !!seat.winnerId;
+    });
+    var formation = election.formation && Array.isArray(election.formation.partyIds) &&
+      election.formation.partyIds.length > 0 ? election.formation : null;
+    var converted = {
+      id: election.id,
+      kind: 'cabinet',
+      name: election.name,
+      createdAt: election.createdAt,
+      winnerTitle: String(election.winnerTitle || '').trim() || 'President',
+      voteMode: 'auto',
+      votes: {},
+      tieBreaks: {},
+      countResult: null,
+      countedAt: null,
+      winnerId: null,
+      winnerName: null,
+      formation: null,
+      resultStale: false,
+      convertedFromSeats: true
+    };
+
+    if (!allCounted) {
+      /* Uncounted: one candidate per party that stood, plus each
+         independent. The party leader stands where they were
+         standing in a seat; otherwise the first standing member
+         of that party is the candidate. */
+      var slots = [];
+      var seenKeys = {};
+      seats.forEach(function (seat) {
+        (seat.candidates || []).forEach(function (candidate) {
+          var key = governmentPartyKey(candidate);
+          if (!key || seenKeys[key]) return;
+          seenKeys[key] = true;
+          var chosen = candidate;
+          if (candidate.partyId && candidate.leaderId &&
+              candidate.leaderId !== candidate.candidateId) {
+            seats.forEach(function (otherSeat) {
+              (otherSeat.candidates || []).forEach(function (other) {
+                if (other.candidateId === candidate.leaderId &&
+                    other.partyId === candidate.partyId) chosen = other;
+              });
+            });
+          }
+          slots.push(slotFor(chosen));
+        });
+      });
+      converted.parties = slots;
+      converted.candidateCount = Math.max(2, slots.length);
+      warnings.push(election.name + ' was a government seat election that had not been counted. ' +
+        'It is now a President and government election with the same parties standing, and its votes start fresh.');
+      return { election: converted, warnings: warnings };
+    }
+
+    /* Counted: candidate slots are the seat winners, one per
+       party, in seat order. */
+    var winnerSlots = [];
+    var winnerKeys = {};
+    var cabinet = [];
+    var seatResults = [];
+    seats.forEach(function (seat) {
+      var winner = seatWinner(seat);
+      if (!winner) return;
+      var key = governmentPartyKey(winner);
+      if (!winnerKeys[key]) {
+        winnerKeys[key] = true;
+        winnerSlots.push(slotFor(winner));
+      }
+      cabinet.push({
+        id: seat.id,
+        title: seat.name || 'Portfolio',
+        displayTitle: seat.displayName || seat.name || 'Portfolio',
+        ministerId: winner.candidateId,
+        ministerName: winner.candidateName || seat.winnerName || '',
+        ministerPartyKey: key,
+        ministerPartyName: winner.partyName || 'Independent',
+        colour: winner.colour || '',
+        logoId: typeof winner.logoId === 'number' ? winner.logoId : null
+      });
+      seatResults.push({
+        seatName: seat.name || '',
+        winnerName: winner.candidateName || seat.winnerName || '',
+        partyName: winner.partyName || 'Independent',
+        partyKey: key
       });
     });
-    return candidates;
+    converted.parties = winnerSlots;
+    converted.candidateCount = Math.max(2, winnerSlots.length);
+    converted.countedAt = typeof election.countedAt === 'number' && election.countedAt > 0
+      ? election.countedAt : null;
+    converted.convertedSeatResults = seatResults;
+
+    if (formation) {
+      var presidentId = typeof formation.primeMinisterId === 'string'
+        ? formation.primeMinisterId : '';
+      var presidentCandidate = null;
+      seats.forEach(function (seat) {
+        (seat.candidates || []).forEach(function (candidate) {
+          if (candidate.candidateId === presidentId) presidentCandidate = candidate;
+        });
+      });
+      var governingParties = [];
+      formation.partyIds.forEach(function (key) {
+        var found = null;
+        seats.forEach(function (seat) {
+          (seat.candidates || []).forEach(function (candidate) {
+            if (!found && governmentPartyKey(candidate) === key) found = candidate;
+          });
+        });
+        if (found) governingParties.push(snapshotFor(found));
+        else if (isIndependentPartyKey(key)) {
+          var personId = key.slice('independent:'.length);
+          var person = islanderByIdMap[personId];
+          governingParties.push({
+            key: key, partyId: '', name: 'Independent', colour: '',
+            logoId: null, isIndependent: true, leaderId: personId,
+            memberIds: [personId], slogan: '', policy: '',
+            candidateName: person ? person.name : ''
+          });
+        } else if (partyByIdMap[key]) {
+          var linkedParty = partyByIdMap[key];
+          governingParties.push({
+            key: key, partyId: key, name: linkedParty.name,
+            colour: linkedParty.colour, logoId: linkedParty.logoId,
+            isIndependent: false, leaderId: linkedParty.leaderId,
+            memberIds: rankedMemberIds(linkedParty.memberIds || [], linkedParty.leaderId),
+            slogan: linkedParty.slogan || '', policy: linkedParty.policy || ''
+          });
+        }
+      });
+      converted.formation = {
+        formedAt: typeof formation.formedAt === 'number' && formation.formedAt > 0
+          ? formation.formedAt : converted.countedAt,
+        partyKeys: formation.partyIds.slice(),
+        governingParties: governingParties,
+        presidentId: presidentId,
+        presidentName: formation.primeMinisterName ||
+          (presidentCandidate ? presidentCandidate.candidateName : ''),
+        presidentPartyKey: formation.primeMinisterPartyId ||
+          (presidentCandidate ? governmentPartyKey(presidentCandidate) : ''),
+        cabinet: cabinet
+      };
+      converted.winnerId = presidentId || null;
+      converted.winnerName = converted.formation.presidentName || null;
+      return { election: converted, warnings: warnings };
+    }
+
+    /* Counted with no government formed: the party that won the
+       most seats supplies the President-elect, so the user can
+       form the government from the President-elect state. */
+    var seatsByKey = {};
+    var firstWinnerByKey = {};
+    seats.forEach(function (seat) {
+      var winner = seatWinner(seat);
+      if (!winner) return;
+      var key = governmentPartyKey(winner);
+      seatsByKey[key] = (seatsByKey[key] || 0) + 1;
+      if (!firstWinnerByKey[key]) firstWinnerByKey[key] = winner;
+    });
+    var bestKey = '';
+    var bestSeats = -1;
+    Object.keys(seatsByKey).forEach(function (key) {
+      if (seatsByKey[key] > bestSeats) {
+        bestSeats = seatsByKey[key];
+        bestKey = key;
+      }
+    });
+    var presidentElect = firstWinnerByKey[bestKey] || null;
+    /* The President-elect is their party leader where the leader
+       won a seat, otherwise the party's first seat winner. */
+    if (presidentElect && presidentElect.leaderId &&
+        presidentElect.leaderId !== presidentElect.candidateId) {
+      seats.forEach(function (seat) {
+        var winner = seatWinner(seat);
+        if (winner && winner.candidateId === presidentElect.leaderId &&
+            governmentPartyKey(winner) === bestKey) presidentElect = winner;
+      });
+    }
+    if (presidentElect) {
+      converted.winnerId = presidentElect.candidateId;
+      converted.winnerName = presidentElect.candidateName || '';
+      /* The seat winners become the suggested cabinet only once
+         the user forms the government, so they are kept as the
+         converted seat results, not as a formation. */
+      warnings.push(election.name + ' had been counted as a government seat election with no government formed. ' +
+        converted.winnerName + ' is now the President-elect. Form the government to choose the coalition and cabinet.');
+    }
+    return { election: converted, warnings: warnings };
   }
 
   /* Retirements: a retirement applies to one occupier (one term),
@@ -1860,7 +1666,7 @@
     if (ended.length === 0) return false;
     var endedAt = ended[0].endedAt;
     var rebuilt = state.elections.some(function (election) {
-      return election.kind !== 'government' && election.countedAt && election.winnerName &&
+      return isOfficeElection(election) && election.countedAt && election.winnerName &&
         titleKeyOf(election.winnerTitle) === titleKey &&
         election.countedAt > endedAt;
     });
@@ -1872,7 +1678,7 @@
      still findable here. */
   function latestCountedElectionForTitle(state, titleKey) {
     var counted = state.elections.filter(function (e) {
-      return e.kind !== 'government' && e.countedAt && e.winnerName && titleKeyOf(e.winnerTitle) === titleKey;
+      return isOfficeElection(e) && e.countedAt && e.winnerName && titleKeyOf(e.winnerTitle) === titleKey;
     });
     counted.sort(function (a, b) { return b.countedAt - a.countedAt; });
     return counted[0] || null;
@@ -1994,10 +1800,11 @@
     var byKey = Object.create(null);
     var sorted = state.elections.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     sorted.forEach(function (election) {
-      /* A government election is not an office. Its leader title
-         belongs to the government, so it never becomes an office
-         card, a history wing or a current leader here. */
-      if (election.kind === 'government') return;
+      /* A President and government election is not a single
+         office. Its President title belongs to the government, so
+         it never becomes an office card, a history wing or a
+         current leader here. */
+      if (!isOfficeElection(election)) return;
       var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
       var key = title.toLocaleLowerCase();
       if (!byKey[key]) byKey[key] = { title: title, titleKey: key, displayTitle: officeDisplayTitle(state, key, title) };
@@ -2031,7 +1838,7 @@
   /* The latest result for each office, with the most recently counted
      election taking precedence when an office has been elected more than once. */
   function getCurrentLeaders(state) {
-    var counted = state.elections.filter(function (e) { return e.kind !== 'government' && e.countedAt && e.winnerName; });
+    var counted = state.elections.filter(function (e) { return isOfficeElection(e) && e.countedAt && e.winnerName; });
     counted.sort(function (a, b) { return b.countedAt - a.countedAt; });
     var seenTitles = Object.create(null);
     var leaders = [];
@@ -2072,7 +1879,7 @@
      retirements. */
   function buildHistoryTerms(state) {
     var byTitle = Object.create(null);
-    var counted = state.elections.filter(function (e) { return e.kind !== 'government' && e.countedAt && e.winnerName; });
+    var counted = state.elections.filter(function (e) { return isOfficeElection(e) && e.countedAt && e.winnerName; });
     counted.sort(function (a, b) { return a.countedAt - b.countedAt; });
     counted.forEach(function (election) {
       var title = String(election.winnerTitle || 'Mayor').trim() || 'Mayor';
@@ -2260,34 +2067,25 @@
     orderBallotForVoter: orderBallotForVoter,
     swingBonus: swingBonus,
     SWING_INDEPENDENTS_KEY: SWING_INDEPENDENTS_KEY,
-    GOVERNMENT_FAMILIES: GOVERNMENT_FAMILIES,
-    GOVERNMENT_MIN_SEATS: GOVERNMENT_MIN_SEATS,
-    GOVERNMENT_MAX_SEATS: GOVERNMENT_MAX_SEATS,
-    GOVERNMENT_BONUSES: GOVERNMENT_BONUSES,
-    normaliseSeatCount: normaliseSeatCount,
-    governmentSeatDefinitions: governmentSeatDefinitions,
-    governmentSeatFamilies: governmentSeatFamilies,
-    governmentFamilyListLabel: governmentFamilyListLabel,
-    governmentSeatDefaultNames: governmentSeatDefaultNames,
-    seatDisplayName: seatDisplayName,
-    seatElectorate: seatElectorate,
-    majoritySeats: majoritySeats,
+    CABINET_MIN_PORTFOLIOS: CABINET_MIN_PORTFOLIOS,
+    CABINET_MAX_PORTFOLIOS: CABINET_MAX_PORTFOLIOS,
+    CABINET_DEFAULT_PORTFOLIOS: CABINET_DEFAULT_PORTFOLIOS,
+    PORTFOLIO_SUGGESTIONS: PORTFOLIO_SUGGESTIONS,
+    PRESIDENT_INCUMBENCY_BONUS: PRESIDENT_INCUMBENCY_BONUS,
+    isCabinetElection: isCabinetElection,
+    isOfficeElection: isOfficeElection,
     governmentPartyKey: governmentPartyKey,
-    seatCandidateIds: seatCandidateIds,
-    governmentCandidateConflicts: governmentCandidateConflicts,
-    governmentAutoNominations: governmentAutoNominations,
-    governmentSeatTally: governmentSeatTally,
-    coalitionSeatCount: coalitionSeatCount,
-    governmentLeaderOptions: governmentLeaderOptions,
-    validateFormation: validateFormation,
-    scoreGovernmentCandidateForVoter: scoreGovernmentCandidateForVoter,
-    orderGovernmentBallotForVoter: orderGovernmentBallotForVoter,
+    isIndependentPartyKey: isIndependentPartyKey,
+    validateCabinetFormation: validateCabinetFormation,
     governmentFormedAt: governmentFormedAt,
     isFormedGovernment: isFormedGovernment,
+    governmentLeaderTitle: governmentLeaderTitle,
+    cabinetFor: cabinetFor,
     buildGovernmentHistory: buildGovernmentHistory,
     currentGovernment: currentGovernment,
     governmentPartyMemberIds: governmentPartyMemberIds,
     governmentTransferCandidates: governmentTransferCandidates,
+    convertLegacyGovernmentElection: convertLegacyGovernmentElection,
     isFormalBallot: isFormalBallot,
     countPreferential: countPreferential,
     titleKeyOf: titleKeyOf,
