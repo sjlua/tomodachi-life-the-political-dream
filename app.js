@@ -9085,13 +9085,11 @@
       var row = document.createElement('div');
       row.className = 'swing-row';
       var label = document.createElement('label');
-      if (colour) {
-        var swatch = document.createElement('span');
-        swatch.className = 'party-swatch';
-        swatch.style.background = colour;
-        swatch.setAttribute('aria-hidden', 'true');
-        label.appendChild(swatch);
-      }
+      var swatch = document.createElement('span');
+      swatch.className = colour ? 'party-swatch' : 'party-swatch swing-independent-swatch';
+      if (colour) swatch.style.background = colour;
+      swatch.setAttribute('aria-hidden', 'true');
+      label.appendChild(swatch);
       var labelText = document.createElement('span');
       labelText.textContent = name;
       label.appendChild(labelText);

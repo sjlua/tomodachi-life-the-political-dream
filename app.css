@@ -2142,6 +2142,7 @@ body {
   border-radius: 50%;
   border: 1px solid var(--line-soft);
 }
+.swing-independent-swatch { background: var(--muted); }
 .party-item-text { grid-area: text; min-width: 0; }
 .party-item-name { font-weight: 700; }
 .party-item-sub { color: var(--muted); font-size: 0.9rem; }
