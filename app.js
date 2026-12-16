@@ -104,6 +104,55 @@
       return note.indexOf('eliminated by lot') !== -1;
     }));
   }
+  /* Older counted results stopped distributing preferences when
+     a candidate reached a majority, so they can hold no
+     two-candidate-preferred result. Reconstruct it for display
+     from the stored ballots, without touching the recorded
+     winner, rounds, notes, or counted date. The reconstruction
+     is only trusted when the ballots still produce the recorded
+     formal total, first preferences, and winner; otherwise the
+     caller shows a plain unavailable note instead of figures
+     that may not belong to the recorded count. */
+  function resultWithTcp(result, ballots, candidateIds) {
+    if (!result || (result.tcp && result.tcp.candidates &&
+        result.tcp.candidates.length === 2)) return result;
+    if (!candidateIds || candidateIds.length < 2 ||
+        !(Number(result.formal) > 0)) return result;
+    var unavailable = Object.assign({}, result, { tcpUnavailable: true });
+    var formalBallots = (ballots || []).filter(function (ballot) {
+      return isFormalBallot(ballot, candidateIds);
+    });
+    if (formalBallots.length !== Number(result.formal)) return unavailable;
+    var recordedFirst = result.rounds && result.rounds[0] &&
+      result.rounds[0].counts;
+    if (recordedFirst) {
+      var firstPrefs = {};
+      candidateIds.forEach(function (id) { firstPrefs[id] = 0; });
+      formalBallots.forEach(function (ballot) { firstPrefs[ballot[0]] += 1; });
+      var matches = candidateIds.every(function (id) {
+        return (recordedFirst[id] || 0) === firstPrefs[id];
+      });
+      if (!matches) return unavailable;
+    }
+    var recount = countPreferential(formalBallots, candidateIds, {},
+      lotCountOptions(formalBallots, candidateIds));
+    if (recount.tcp && recount.winner === result.winner) {
+      return Object.assign({}, result, {
+        tcp: recount.tcp, tcpComputed: true, tcpUnavailable: false
+      });
+    }
+    if (recount.status === 'tie' && recount.tie && recount.tie.final &&
+        recount.tie.candidates.indexOf(result.winner) !== -1) {
+      return Object.assign({}, result, {
+        tcp: {
+          candidates: recount.tie.candidates.slice(),
+          counts: Object.assign({}, recount.tie.counts)
+        },
+        tcpComputed: true, tcpUnavailable: false
+      });
+    }
+    return unavailable;
+  }
   function officeDisplayTitle(titleKey, fallbackTitle) {
     return TLPLCore.officeDisplayTitle(state, titleKey, fallbackTitle);
   }
@@ -4173,6 +4222,9 @@
     var caption = document.createElement('span');
     caption.className = 'history-donut-caption';
     caption.textContent = unit ? (total === 1 ? unit[0] : unit[1]) : (total === 1 ? 'term' : 'terms');
+    if (caption.textContent.split(' ').some(function (word) {
+      return word.length > 8;
+    })) caption.classList.add('history-donut-caption-long');
     centre.appendChild(caption);
     donut.appendChild(centre);
     figure.appendChild(donut);
@@ -5111,6 +5163,9 @@
     }
     var result = election && election.countResult;
     if (!result || !result.winner) throw new Error('Election results are not available.');
+    result = resultWithTcp(result,
+      state.islanders.map(function (voter) { return election.votes[voter.id] || []; }),
+      getCandidateIds(election));
     var winner = islanderById(result.winner);
     var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
     var winnerParty = election.parties.filter(function (party) { return party.leaderId === result.winner; })[0] || null;
@@ -5991,9 +6046,9 @@
   }
 
   function buildVoteStatistics(options) {
-    var result = options.result;
     var candidates = options.candidates || [];
     var candidateIds = candidates.map(function (candidate) { return candidate.id; });
+    var result = resultWithTcp(options.result, options.ballots || [], candidateIds);
     var firstCounts = (result.rounds[0] && result.rounds[0].counts) || {};
     var ballots = options.ballots || [];
     var swingFor = options.swingFor || null;
@@ -6164,6 +6219,12 @@
         tcpCandidates.appendChild(candidateLabel);
       });
       tcpCard.appendChild(tcpCandidates);
+      if (result.tcpComputed) {
+        var tcpNote = document.createElement('p');
+        tcpNote.className = 'count-detail';
+        tcpNote.textContent = 'Calculated from the stored ballots. Preference distribution continued after the majority was reached.';
+        tcpCard.appendChild(tcpNote);
+      }
       var firstPreferenceFlow = Object.create(null);
       candidateIds.forEach(function (id) {
         firstPreferenceFlow[id] = { a: 0, b: 0, total: 0 };
@@ -6249,6 +6310,19 @@
         tcpCard.appendChild(flowList);
       }
       articleResults.insertBefore(tcpCard, tableCard);
+    } else if (candidateIds.length >= 2 && Number(result.formal) > 0) {
+      var tcpUnavailableCard = document.createElement('div');
+      tcpUnavailableCard.className = 'results-card results-tcp';
+      var tcpUnavailableTitle = document.createElement('h3');
+      tcpUnavailableTitle.className = 'results-card-title';
+      tcpUnavailableTitle.appendChild(svgIcon('vote', 'icon-small'));
+      tcpUnavailableTitle.appendChild(document.createTextNode(' Two-candidate preferred'));
+      tcpUnavailableCard.appendChild(tcpUnavailableTitle);
+      var tcpUnavailableNote = document.createElement('p');
+      tcpUnavailableNote.className = 'count-detail';
+      tcpUnavailableNote.textContent = 'Two-candidate-preferred figures are unavailable because the stored ballots do not reproduce this recorded count.';
+      tcpUnavailableCard.appendChild(tcpUnavailableNote);
+      articleResults.insertBefore(tcpUnavailableCard, tableCard);
     }
     options.articleParent.appendChild(articleResults);
 
@@ -6593,6 +6667,9 @@
     staleBanner.hidden = !election.resultStale;
     content.appendChild(staleBanner);
     var candidateIds = getCandidateIds(election);
+    result = resultWithTcp(result,
+      state.islanders.map(function (voter) { return election.votes[voter.id] || []; }),
+      candidateIds);
     var reporter = reporterForElection(election);
     var winner = islanderById(result.winner);
     var winParty = winningPartyOf(election);
@@ -11713,7 +11790,14 @@
           round.remaining.length === 2) {
         $('countStatus').textContent = 'Revealing first preferences\u2026';
       } else {
-        $('countStatus').textContent = 'Round ' + round.round + ' vote totals';
+        var majoritySeen = countState.steps.slice(0, countState.shownRound)
+          .some(function (earlier) { return !!earlier.round.majority; });
+        $('countStatus').textContent = 'Round ' + round.round + ' vote totals' +
+          (round.majority
+            ? ' \u00b7 Majority reached, distributing preferences for two-candidate preferred'
+            : (majoritySeen
+              ? ' \u00b7 Two-candidate-preferred distribution'
+              : ''));
         chart.appendChild(renderCountRound(round, countState.election));
       }
       countState.nextRoundAt = now + countState.roundInterval;

@@ -553,8 +553,14 @@
      given, and the note names the tied candidates and who went.
      The app sets the option for real counts and MNN polling alike,
      so the user is only asked to decide a final-two tie, which
-     pauses the count (status 'tie') either way. tieBreaks maps a
-     round number to { winner: id } for that final choice. Older
+     pauses the count (status 'tie') either way. A majority winner
+     is decided as soon as they pass half the formal votes, but
+     distribution continues until a final two remains so the
+     two-candidate-preferred result is always recorded; ties in
+     those extra rounds are decided by lot, and a tied final two
+     after a majority does not overturn the winner or ask the
+     user to choose. tieBreaks maps a round number to
+     { winner: id } for that final choice. Older
      saves may hold { eliminate: id } choices for non-final rounds
      from before the lot rule; with the lot option set they are
      ignored on a recount, while results already counted stay as
@@ -577,6 +583,7 @@
       return { status: 'no-ballots', rounds: [], formal: 0, informal: ballots.length, winner: null, tcp: null, notes: notes, tie: null };
     }
     var majorityWinner = null;
+    var majorityRound = null;
     var firstPrefs = null;
     while (remaining.length > 0) {
       var counts = {};
@@ -593,16 +600,17 @@
       remaining.forEach(function (id) {
         if (counts[id] > total / 2) winnerId = id;
       });
-      if (winnerId && !majorityWinner) { majorityWinner = winnerId; round.majority = winnerId; }
-      /* A strict majority decides the election on the spot: the
-         leader's votes can only grow as others are eliminated, so
-         there is nothing left to count. Stopping here also avoids
-         a meaningless tie-break over candidates who cannot win. */
-      if (winnerId && remaining.length > 2) {
-        round.winner = winnerId;
-        rounds.push(round);
-        return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: winnerId, tcp: null, notes: notes, tie: null };
+      if (winnerId && !majorityWinner) {
+        majorityWinner = winnerId;
+        majorityRound = round.round;
+        round.majority = winnerId;
       }
+      /* A strict majority decides the winner on the spot: their
+         votes can only grow as others are eliminated. Distribution
+         still continues to a final two so every counted election
+         with at least two candidates records a
+         two-candidate-preferred result. The majority round stays
+         marked, and the winner never changes in the extra rounds. */
       if (remaining.length === 1) {
         round.winner = remaining[0];
         rounds.push(round);
@@ -612,6 +620,16 @@
       if (remaining.length === 2) {
         var a = remaining[0], b = remaining[1];
         if (counts[a] === counts[b]) {
+          if (majorityWinner) {
+            notes.push('The two-candidate-preferred count tied at ' + counts[a] +
+              ' votes each. ' + displayId(majorityWinner) +
+              ' had already reached a majority in round ' + majorityRound +
+              ', so the winner was already decided.');
+            round.winner = majorityWinner;
+            round.eliminated = majorityWinner === a ? b : a;
+            rounds.push(round);
+            return { status: 'done', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: majorityWinner, tcp: { candidates: [a, b], counts: counts }, notes: notes, tie: null };
+          }
           var fa = firstPrefs[a] || 0, fb = firstPrefs[b] || 0;
           if (fa !== fb) {
             var fpWinner = fa > fb ? a : b;
@@ -659,7 +677,7 @@
           notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + displayId(toEliminate) + ' eliminated on first preferences (' + fMin + ' against ' + Math.max.apply(null, lowest.map(function (id) { return firstPrefs[id] || 0; })) + ').');
         } else {
           var tb2 = tieBreaks[String(round.round)] || {};
-          if (options.eliminationTieByLot) {
+          if (options.eliminationTieByLot || majorityWinner) {
             var lotRandom = typeof options.randomFn === 'function'
               ? options.randomFn : Math.random;
             var lotIndex = Math.floor(lotRandom() * fLowest.length);

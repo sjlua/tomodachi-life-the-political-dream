@@ -2992,10 +2992,11 @@ textarea,
 .history-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
 .history-chart { min-width: 0; padding: var(--s2); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
 .history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 var(--s0); text-align: center; overflow-wrap: break-word; }
-.history-donut { width: 140px; height: 140px; margin: var(--s-mid) auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
-.history-donut-centre { width: 84px; height: 84px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
-.history-donut-total { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.4rem; font-weight: 700; line-height: 1; color: var(--ink); }
-.history-donut-caption { margin-top: var(--s0); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.history-donut { width: min(140px, 58vw); aspect-ratio: 1; margin: var(--s-mid) auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
+.history-donut-centre { width: 62%; height: 62%; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
+.history-donut-total { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.3rem; font-weight: 700; line-height: 1; color: var(--ink); }
+.history-donut-caption { margin-top: var(--s0); max-width: 100%; font-size: 0.56rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.035em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
+.history-donut-caption-long { font-size: 0.5rem; letter-spacing: 0.02em; }
 .history-legend { list-style: none; margin: var(--s-mid) 0 0; padding: 0; display: grid; gap: var(--s0); font-size: 0.9rem; }
 .history-legend li { display: flex; align-items: baseline; gap: var(--s1); }
 .history-legend-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; align-self: center; }
