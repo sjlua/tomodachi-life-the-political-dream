@@ -3433,6 +3433,7 @@ textarea,
 .gov-seat-add-control .btn { flex: 0 0 auto; min-height: 44px; }
 .gov-independent-control { display: grid; gap: 8px; min-width: 0; }
 .gov-independent-toggle { justify-self: start; min-height: 44px; }
+.gov-independent-toggle[hidden] { display: none; }
 .gov-independent-panel {
   display: flex;
   align-items: stretch;
@@ -3444,9 +3445,11 @@ textarea,
 .gov-independent-panel select {
   flex: 1 1 180px;
   min-width: 0;
+  max-width: 100%;
   min-height: 44px;
+  text-overflow: ellipsis;
 }
-.gov-independent-panel .btn { flex: 0 0 auto; min-height: 44px; }
+.gov-independent-panel .btn { flex: 0 1 auto; min-height: 44px; }
 .gov-manual-seat { display: grid; gap: 12px; min-width: 0; }
 .gov-manual-seat-title { margin: 8px 0 0; font-size: 1.05rem; }
 .gov-manual-seat .field-hint { margin: 0; }

@@ -10177,12 +10177,16 @@
           cancelIndyBtn.textContent = 'Cancel';
           function closeIndependentPanel(returnFocus) {
             indyPanel.hidden = true;
+            toggleIndyBtn.hidden = false;
             toggleIndyBtn.setAttribute('aria-expanded', 'false');
             if (returnFocus) toggleIndyBtn.focus();
           }
           toggleIndyBtn.addEventListener('click', function () {
             if (indyPanel.hidden) {
+              /* The picker replaces the toggle while open, so the
+                 two never show at once. */
               indyPanel.hidden = false;
+              toggleIndyBtn.hidden = true;
               toggleIndyBtn.setAttribute('aria-expanded', 'true');
               indySelect.focus();
             } else {
