@@ -781,7 +781,7 @@ body {
 .election-item.is-managing .election-item-actions .btn { min-height: 40px; height: 40px; padding: 0 12px; }
 .election-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
 .election-item-name { font-weight: 700; overflow-wrap: anywhere; }
-.election-item-sub { color: var(--muted); font-size: 0.9rem; }
+.election-item-sub { color: var(--muted); font-size: 0.9rem; overflow-wrap: break-word; }
 .election-item-status { flex: 0 0 auto; color: var(--muted); font-size: 0.9rem; }
 .election-item-status.is-winner {
   display: flex;
@@ -2994,15 +2994,16 @@ textarea,
    12px, all from the site spacing scale. */
 .history-stats { margin-top: var(--s3); }
 .history-stats-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.15rem; margin: 0 0 var(--s-mid); }
+.history-stats-subtitle { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.05rem; margin: var(--s2) 0 var(--s-mid); overflow-wrap: break-word; }
 .history-stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-mid); }
 .history-stat-tile { padding: var(--s-mid); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); text-align: center; }
 .history-stat-value { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.15; overflow-wrap: break-word; }
 .history-stat-tile-name .history-stat-value { font-size: 1.2rem; }
-.history-stat-label { margin-top: var(--s0); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.history-stat-label { overflow-wrap: break-word; margin-top: var(--s0); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .history-stat-sub { margin-top: var(--s0); font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
 .history-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
-.history-chart { padding: var(--s2); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
-.history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 var(--s0); text-align: center; }
+.history-chart { min-width: 0; padding: var(--s2); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
+.history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 var(--s0); text-align: center; overflow-wrap: break-word; }
 .history-donut { width: 140px; height: 140px; margin: var(--s-mid) auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
 .history-donut-centre { width: 84px; height: 84px; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .history-donut-total { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.4rem; font-weight: 700; line-height: 1; color: var(--ink); }
