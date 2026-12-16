@@ -539,6 +539,7 @@
 
     var fallback = document.createElement('span');
     fallback.className = 'template-avatar-fallback';
+    fallback.style.color = inkOn('#' + background);
     fallback.setAttribute('aria-hidden', 'true');
     fallback.textContent = name.trim().charAt(0).toUpperCase() || '?';
     avatar.appendChild(image);
@@ -792,17 +793,40 @@
     return '#' + hex(mix(r)) + hex(mix(g)) + hex(mix(b));
   }
 
+  /* Chart-safe display colours for party-colour bars, segments,
+     dots, swatches, bands and winner accents. A white party fill
+     is invisible on a light card or track and a near-black party
+     vanishes on a dark one, so each visual carries CSS variables:
+     the party colour adjusted to pass 4.5:1 against the light
+     card and against the dark card, hue preserved, plus the ink
+     to write on each adjusted colour. CSS picks the variable for
+     the active theme, so toggling the theme updates every visual
+     without a re-render. The polling variable names are set too,
+     as aliases for the polling chart rules. Party identity
+     surfaces that carry their own contrasting emblem or ink,
+     such as party logos and full-colour leader cards, keep the
+     exact colour. */
+  var CHART_CARD_LIGHT = '#ffffff';
+  var CHART_CARD_DARK = '#24292e';
+  function setChartColourVars(element, colour) {
+    var light = chartSafeColour(colour, CHART_CARD_LIGHT, 4.5);
+    var dark = chartSafeColour(colour, CHART_CARD_DARK, 4.5);
+    element.style.setProperty('--chart-colour', light);
+    element.style.setProperty('--chart-colour-dark', dark);
+    element.style.setProperty('--chart-ink', inkOn(light));
+    element.style.setProperty('--chart-ink-dark', inkOn(dark));
+    element.style.setProperty('--poll-colour', light);
+    element.style.setProperty('--poll-colour-dark', dark);
+    return element;
+  }
+
   function refreshTintedSurfaces() {
-    Array.prototype.forEach.call(document.querySelectorAll('.fp-bar[data-party-colour], .party-card[data-party-colour]'), function (el) {
+    Array.prototype.forEach.call(document.querySelectorAll('.party-card[data-party-colour]'), function (el) {
       var colour = el.dataset.partyColour;
-      if (el.classList.contains('fp-bar')) {
-        el.style.background = tintColour(colour, 0.85);
-      } else {
-        var toggle = el.querySelector('.party-card-toggle');
-        el.style.background = toggle && toggle.getAttribute('aria-expanded') === 'true'
-          ? ''
-          : tintColour(colour, 0.85);
-      }
+      var toggle = el.querySelector('.party-card-toggle');
+      el.style.background = toggle && toggle.getAttribute('aria-expanded') === 'true'
+        ? ''
+        : tintColour(colour, 0.85);
     });
   }
 
@@ -2562,7 +2586,7 @@
     row.setAttribute('data-role', role);
     if (!isLeader) row.setAttribute('data-seat-id', seat.seatId);
     var colour = holder ? partyColour(holder.party) : '';
-    if (holder && colour) row.style.setProperty('--office-colour', colour);
+    if (holder && colour) setChartColourVars(row, colour);
 
     var head = document.createElement('div');
     head.className = 'gov-role-head';
@@ -2940,7 +2964,7 @@
       ? government.primeMinister.holder.party
       : government.governingParties[0];
     if (leadParty && leadParty.colour) {
-      card.style.setProperty('--office-colour', leadParty.colour);
+      setChartColourVars(card, leadParty.colour);
     }
     var band = document.createElement('div');
     band.className = 'leadership-office-band';
@@ -3062,7 +3086,7 @@
       var row = document.createElement('div');
       row.className = 'leadership-office' + (vacant ? ' is-vacant' : '');
       row.setAttribute('data-title-key', office.titleKey);
-      if (!vacant && colour) row.style.setProperty('--office-colour', colour);
+      if (!vacant && colour) setChartColourVars(row, colour);
       var band = document.createElement('div');
       band.className = 'leadership-office-band';
       band.setAttribute('aria-hidden', 'true');
@@ -3763,15 +3787,21 @@
     donut.className = 'history-donut';
     donut.setAttribute('role', 'img');
     donut.setAttribute('aria-label', title + ': ' + slices.map(function (s) { return s.label + ' ' + s.count + ' of ' + total; }).join(', ') + '.');
-    var stops = [];
+    var stopsLight = [];
+    var stopsDark = [];
     var acc = 0;
     slices.forEach(function (s) {
       var from = acc / total * 100;
       acc += s.count;
       var to = acc / total * 100;
-      stops.push(s.colour + ' ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%');
+      var range = ' ' + from.toFixed(2) + '% ' + to.toFixed(2) + '%';
+      stopsLight.push(chartSafeColour(s.colour, CHART_CARD_LIGHT, 4.5) + range);
+      stopsDark.push(chartSafeColour(s.colour, CHART_CARD_DARK, 4.5) + range);
     });
-    donut.style.background = 'conic-gradient(' + stops.join(', ') + ')';
+    donut.style.setProperty('--history-donut-light',
+      'conic-gradient(' + stopsLight.join(', ') + ')');
+    donut.style.setProperty('--history-donut-dark',
+      'conic-gradient(' + stopsDark.join(', ') + ')');
     var centre = document.createElement('div');
     centre.className = 'history-donut-centre';
     var totalEl = document.createElement('span');
@@ -3790,7 +3820,7 @@
       var item = document.createElement('li');
       var swatch = document.createElement('span');
       swatch.className = 'history-legend-swatch';
-      swatch.style.background = s.colour;
+      setChartColourVars(swatch, s.colour);
       swatch.setAttribute('aria-hidden', 'true');
       item.appendChild(swatch);
       var label = document.createElement('span');
@@ -4207,7 +4237,7 @@
         partyLine.className = 'history-exhibit-party';
         var swatch = document.createElement('span');
         swatch.className = 'party-swatch';
-        swatch.style.background = colour;
+        setChartColourVars(swatch, colour);
         swatch.setAttribute('aria-hidden', 'true');
         partyLine.appendChild(swatch);
         partyLine.appendChild(document.createTextNode(' ' + (party && party.name ? party.name : 'Independent')));
@@ -4438,8 +4468,13 @@
     return new XMLSerializer().serializeToString(svg);
   }
 
+  /* Share images sit on a white card, so bars, stripes and party
+     text use the chart-safe colour for white. Party logos keep
+     the exact colour, as their emblem carries contrasting ink. */
   function shareSafeColour(colour) {
-    return /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
+    return chartSafeColour(
+      /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0],
+      CHART_CARD_LIGHT, 4.5);
   }
 
   /* The MNN reporter for a counted result. The reporter is chosen
@@ -4553,7 +4588,7 @@
     var islandLabel = state.islandName || 'Your island';
     var winnerTitle = election.winnerTitle || 'Mayor';
     var reporter = reporterForElection(election);
-    var winnerLogo = winnerParty ? shareSvgAsset(createPartyLogo(winnerColour, winnerParty.logoId), 88, 215, 72, 72) : '';
+    var winnerLogo = winnerParty ? shareSvgAsset(createPartyLogo(partyColour(winnerParty), winnerParty.logoId), 88, 215, 72, 72) : '';
     var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1070, 20, 86, 58);
     var parts = [
       '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720">',
@@ -4576,7 +4611,7 @@
       shareSvgText('Elected ' + (winnerTitle ? 'as ' + winnerTitle : '') + ' of ' + islandLabel, 180, 350, 19, '#536174', 600, 48, 1),
       shareSvgText(winnerPartyName, 180, 377, 18, winnerColour, 700, 36, 1),
       reporter ? '<circle cx="98" cy="407" r="15" fill="' + shareSafeColour(partyColour(winnerParty)) + '"/>' : '',
-      reporter ? shareSvgText(reporter.name.trim().charAt(0).toUpperCase(), 98, 413, 16, '#ffffff', 800, 1, 1, 'middle') : '',
+      reporter ? shareSvgText(reporter.name.trim().charAt(0).toUpperCase(), 98, 413, 16, inkOn(shareSafeColour(partyColour(winnerParty))), 800, 1, 1, 'middle') : '',
       reporter ? shareSvgText('MNN REPORTER · ' + reporter.name, 122, 413, 14, '#536174', 700, 42, 1) : '',
       shareSvgText('FIRST-PREFERENCE LEADERS', 88, 436, 14, '#536174', 800, 28, 1),
       '<rect x="805" y="210" width="310" height="428" rx="20" fill="#f3f6fb"/>',
@@ -4637,7 +4672,8 @@
         number: index + 1,
         name: leader ? leader.name : 'Candidate',
         partyName: party.name || 'Party ' + (index + 1),
-        colour: shareSafeColour(partyColour(party)),
+        colour: partyColour(party),
+        safeColour: shareSafeColour(partyColour(party)),
         logoId: party.logoId
       };
     });
@@ -4676,9 +4712,9 @@
       var y = cardTop + row * (rowHeight + rowGap);
       var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 22, y + 39, 66, 66);
       parts.push('<rect x="' + x + '" y="' + y + '" width="532" height="' + rowHeight + '" rx="22" fill="#ffffff"/>');
-      parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.colour + '"/>');
+      parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.safeColour + '"/>');
       parts.push(logo);
-      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 108, y + 34, 12, candidate.colour, 800, 18, 1));
+      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 108, y + 34, 12, candidate.safeColour, 800, 18, 1));
       parts.push(shareSvgText(candidate.name, x + 108, y + 69, 25, '#172033', 800, 26, 2));
       parts.push(shareSvgText(candidate.partyName, x + 108, y + 119, 16, '#58677d', 700, 36, 1));
     });
@@ -4798,6 +4834,227 @@
      counted government election is locked, so there is no vote
      editing here; regenerating from the election page is the
      way to run it again. */
+
+  /* Government top story, mirroring the single-office results
+     page: headline, lede, compact slogan and key policy lines
+     for the governing or leading parties, reporter byline and
+     count stats, before the parliament visual and formation. */
+  function buildGovernmentStory(election, tally) {
+    function displayNameFor(party) {
+      if (!party) return '';
+      if (!party.isIndependent) return party.name;
+      var winnerName = '';
+      election.seats.forEach(function (seat) {
+        if (party.winnerIds.indexOf(seat.winnerId) !== -1) {
+          winnerName = seat.winnerName || winnerName;
+        }
+      });
+      return winnerName ? 'Independent (' + winnerName + ')' : 'Independent';
+    }
+    function detailsFor(party) {
+      var saved = party && party.partyId ? partyById(party.partyId) : null;
+      var snapshot = null;
+      election.seats.forEach(function (seat) {
+        seat.candidates.forEach(function (candidate) {
+          if (governmentPartyKey(candidate) === party.key &&
+              (candidate.slogan || candidate.policy)) snapshot = candidate;
+        });
+      });
+      return {
+        slogan: (saved && saved.slogan) || (snapshot && snapshot.slogan) || '',
+        policy: (saved && saved.policy) || (snapshot && snapshot.policy) || ''
+      };
+    }
+    var formed = !!election.formation;
+    var governing = formed
+      ? election.formation.partyIds.map(function (key) {
+          return tally.byParty[key];
+        }).filter(Boolean)
+      : [];
+    var majorityParty = tally.parties.length &&
+      tally.parties[0].seats >= tally.majority ? tally.parties[0] : null;
+    var leadSeats = tally.parties.length ? tally.parties[0].seats : 0;
+    var leaders = tally.parties.filter(function (party) {
+      return party.seats === leadSeats;
+    });
+    var focus = formed ? governing
+      : (majorityParty ? [majorityParty] : leaders);
+    var focusNames = focus.map(displayNameFor);
+    var focusSeats = focus.reduce(function (sum, party) {
+      return sum + party.seats;
+    }, 0);
+    var leadColour = focus.length && focus[0].colour
+      ? focus[0].colour : DEFAULT_PARTY_COLOURS[0];
+    var leaderName = formed ? election.formation.primeMinisterName : '';
+    var leader = formed && election.formation.primeMinisterId
+      ? islanderById(election.formation.primeMinisterId) : null;
+
+    var article = document.createElement('article');
+    article.className = 'mnn-article gov-story-article';
+    var story = document.createElement('div');
+    story.className = 'mnn-story gov-story';
+    setChartColourVars(story, leadColour);
+    var heading = document.createElement('div');
+    heading.className = 'mnn-story-heading';
+    var mark = document.createElement('span');
+    mark.className = 'mnn-winner-mark';
+    setChartColourVars(mark, leadColour);
+    mark.appendChild(svgIcon('crown'));
+    heading.appendChild(mark);
+    if (leader) heading.appendChild(createTemplateAvatar(leader, 'large', leadColour));
+    var headingCopy = document.createElement('div');
+    headingCopy.className = 'mnn-story-heading-copy';
+    var headline = document.createElement('h3');
+    headline.className = 'mnn-headline gov-story-headline';
+    var headlineLead = document.createElement('span');
+    headlineLead.className = 'mnn-headline-winner';
+    var headlineRest = '';
+    if (formed) {
+      headlineLead.textContent = joinNames(focusNames);
+      headlineRest = (focus.length === 1 ? ' forms' : ' form') + ' government';
+    } else if (majorityParty) {
+      headlineLead.textContent = displayNameFor(majorityParty);
+      headlineRest = ' wins a majority';
+    } else if (leaders.length > 1) {
+      headlineLead.textContent = joinNames(focusNames);
+      headlineRest = ' tie for the lead';
+    } else {
+      headlineLead.textContent = 'No party';
+      headlineRest = ' wins a majority';
+    }
+    headline.appendChild(headlineLead);
+    headline.appendChild(document.createTextNode(headlineRest));
+    headingCopy.appendChild(headline);
+    heading.appendChild(headingCopy);
+    var meta = document.createElement('p');
+    meta.className = 'mnn-story-meta gov-story-meta';
+    focus.forEach(function (party) {
+      var swatch = document.createElement('span');
+      swatch.className = 'party-swatch';
+      setChartColourVars(swatch, party.colour || DEFAULT_PARTY_COLOURS[0]);
+      swatch.setAttribute('aria-hidden', 'true');
+      meta.appendChild(swatch);
+      var metaName = document.createElement('span');
+      metaName.textContent = displayNameFor(party);
+      meta.appendChild(metaName);
+    });
+    heading.appendChild(meta);
+    story.appendChild(heading);
+
+    var seatWord = function (count) {
+      return count + (count === 1 ? ' seat' : ' seats');
+    };
+    var lede = '';
+    if (formed) {
+      lede = joinNames(focusNames) +
+        (focus.length === 1 ? ' will govern ' : ' will govern together on ') +
+        (state.islandName || 'the island') + ' with ' + seatWord(focusSeats) +
+        ' of ' + tally.totalSeats + '.';
+      if (leaderName) {
+        lede += ' ' + leaderName + ' is ' + election.winnerTitle + '.';
+      }
+    } else if (majorityParty) {
+      lede = displayNameFor(majorityParty) + ' has won ' +
+        seatWord(majorityParty.seats) + ' of ' + tally.totalSeats +
+        ', enough to form government on its own. No government has ' +
+        'been formed yet; the formation below chooses its ' +
+        election.winnerTitle + '.';
+    } else {
+      lede = 'Every seat is counted and no party has a majority. ' +
+        joinNames(focusNames) + (leaders.length === 1 ? ' leads' : ' lead') +
+        ' with ' + seatWord(leadSeats) + ' of ' + tally.totalSeats +
+        ', so a coalition reaching ' + tally.majority +
+        ' seats is needed to form government.';
+    }
+    var statusLine = formed ? governmentStatusLine(election) : '';
+    if (statusLine && leaderName) lede += ' ' + statusLine;
+    var standfirst = document.createElement('p');
+    standfirst.className = 'mnn-standfirst gov-story-lede';
+    standfirst.textContent = lede;
+    story.appendChild(standfirst);
+    if (formed && !leaderName) {
+      var appoint = document.createElement('p');
+      appoint.className = 'gov-story-appoint';
+      appoint.textContent = statusLine || 'Leader to be appointed.';
+      story.appendChild(appoint);
+    }
+
+    var policyParties = focus.filter(function (party) {
+      var details = detailsFor(party);
+      return details.slogan || details.policy;
+    });
+    if (policyParties.length) {
+      var policyTitle = document.createElement('h4');
+      policyTitle.className = 'gov-story-policy-title';
+      policyTitle.textContent = formed
+        ? 'What the government will do'
+        : (majorityParty
+            ? 'What the leading party will do'
+            : 'What the leading parties campaigned on');
+      story.appendChild(policyTitle);
+      var policyList = document.createElement('ul');
+      policyList.className = 'gov-story-policies';
+      policyParties.forEach(function (party) {
+        var details = detailsFor(party);
+        var item = document.createElement('li');
+        item.className = 'gov-story-policy';
+        var swatch = document.createElement('span');
+        swatch.className = 'party-swatch';
+        setChartColourVars(swatch, party.colour || DEFAULT_PARTY_COLOURS[0]);
+        swatch.setAttribute('aria-hidden', 'true');
+        item.appendChild(swatch);
+        if (!party.isIndependent && party.logoId !== null) {
+          item.appendChild(createPartyLogo(party.colour, party.logoId, 'small'));
+        }
+        var copy = document.createElement('span');
+        copy.className = 'gov-story-policy-copy';
+        var partyName = document.createElement('strong');
+        partyName.textContent = displayNameFor(party);
+        copy.appendChild(partyName);
+        if (details.slogan) {
+          var tagline = document.createElement('span');
+          tagline.className = 'party-tagline';
+          tagline.textContent = '"' + details.slogan + '"';
+          copy.appendChild(tagline);
+        }
+        if (details.policy) {
+          var policyLine = document.createElement('span');
+          policyLine.className = 'party-key-policy';
+          var policyLabel = document.createElement('span');
+          policyLabel.className = 'party-key-policy-label';
+          policyLabel.textContent = 'Key policy: ';
+          policyLine.appendChild(policyLabel);
+          policyLine.appendChild(document.createTextNode(details.policy));
+          copy.appendChild(policyLine);
+        }
+        item.appendChild(copy);
+        policyList.appendChild(item);
+      });
+      story.appendChild(policyList);
+    }
+
+    var byline = reporterByline(election);
+    if (byline) story.appendChild(byline);
+    var stats = document.createElement('div');
+    stats.className = 'mnn-story-stats gov-story-stats';
+    [
+      { icon: 'ballot', value: tally.countedSeats, label: 'seats counted' },
+      { icon: 'users', value: tally.majority, label: 'needed for a majority' },
+      { icon: 'list', value: tally.parties.length, label: 'parties with seats' }
+    ].forEach(function (stat) {
+      var item = document.createElement('div');
+      item.className = 'mnn-story-stat';
+      item.appendChild(svgIcon(stat.icon, 'icon-small'));
+      var text = document.createElement('span');
+      text.textContent = stat.value + ' ' + stat.label;
+      item.appendChild(text);
+      stats.appendChild(item);
+    });
+    story.appendChild(stats);
+    article.appendChild(story);
+    return article;
+  }
+
   function renderGovernmentResultsPage(election, content) {
     if (!election.countedAt) {
       var none = document.createElement('p');
@@ -4815,35 +5072,24 @@
     var tally = governmentSeatTally(election.seats);
     content.appendChild(pollResultHeader('Official government result',
       formatShortDate(election.countedAt)));
+    content.appendChild(buildGovernmentStory(election, tally));
     var card = document.createElement('div');
     card.className = 'results-card gov-results-card';
     var title = document.createElement('h3');
     title.className = 'results-card-title';
     title.appendChild(svgIcon('crown', 'icon-small'));
-    title.appendChild(document.createTextNode(' Government election result'));
+    title.appendChild(document.createTextNode(' Parliament and formation'));
     card.appendChild(title);
-    /* One government summary only: the formed panel inside the
-       result below. A headline here as well repeated the same
-       parties, seats and appoint line two more times. The only
-       headline kept is the not formed yet prompt. */
-    if (!election.formation) {
-      var headline = document.createElement('p');
-      headline.className = 'gov-results-headline';
-      headline.textContent = 'Every seat is counted. No government has been formed yet.';
-      card.appendChild(headline);
-    }
     var countedNote = document.createElement('p');
     countedNote.className = 'field-hint gov-results-counted-note';
     countedNote.textContent = 'Counted ' + formatShortDate(election.countedAt) +
       ' · ' + tally.totalSeats + ' seats · ' + tally.majority +
       ' needed for a majority';
     card.appendChild(countedNote);
-    var govByline = reporterByline(election);
-    if (govByline) card.appendChild(govByline);
     card.appendChild(buildGovernmentResult(election, function () {
       renderResultsPage();
       renderMainPage();
-    }));
+    }, { hideFormedSummary: true }));
     content.appendChild(card);
 
     var setupBtn = document.createElement('button');
@@ -4945,12 +5191,12 @@
     article.className = 'mnn-article';
     var story = document.createElement('div');
     story.className = 'mnn-story';
-    story.style.setProperty('--winner-colour', winColour);
+    setChartColourVars(story, winColour);
     var storyHeading = document.createElement('div');
     storyHeading.className = 'mnn-story-heading';
     var winnerMark = document.createElement('span');
     winnerMark.className = 'mnn-winner-mark';
-    winnerMark.style.background = winColour;
+    setChartColourVars(winnerMark, winColour);
     winnerMark.appendChild(svgIcon('trophy'));
     storyHeading.appendChild(winnerMark);
     if (winner) storyHeading.appendChild(createTemplateAvatar(winner, 'large', winColour));
@@ -4974,7 +5220,7 @@
     storyMeta.className = 'mnn-story-meta';
     var sw2 = document.createElement('span');
     sw2.className = 'party-swatch';
-    sw2.style.background = winColour;
+    setChartColourVars(sw2, winColour);
     sw2.setAttribute('aria-hidden', 'true');
     storyMeta.appendChild(sw2);
     var winPartyName2 = winSlot && winSlot.name ? winSlot.name : '';
@@ -5088,8 +5334,7 @@
       bar.className = 'fp-bar';
       bar.dataset.partyColour = colour;
       bar.style.width = Math.max(share, 0) + '%';
-      bar.style.background = tintColour(colour, 0.85);
-      bar.style.borderLeftColor = colour;
+      setChartColourVars(bar, colour);
       row.appendChild(bar);
       var body = document.createElement('div');
       body.className = 'fp-body';
@@ -5158,12 +5403,12 @@
       var segA = document.createElement('div');
       segA.className = 'tcp-seg';
       segA.style.width = pa + '%';
-      segA.style.background = partyColour(slotA);
+      setChartColourVars(segA, partyColour(slotA));
       bar.appendChild(segA);
       var segB = document.createElement('div');
       segB.className = 'tcp-seg';
       segB.style.width = (100 - pa) + '%';
-      segB.style.background = partyColour(slotB);
+      setChartColourVars(segB, partyColour(slotB));
       bar.appendChild(segB);
       tcpCard.appendChild(bar);
       var candA = islanderById(a);
@@ -5221,7 +5466,7 @@
         ].forEach(function (candidate) {
           var legendItem = document.createElement('span');
           var swatch = document.createElement('i');
-          swatch.style.backgroundColor = partyColour(candidate.party);
+          setChartColourVars(swatch, partyColour(candidate.party));
           swatch.setAttribute('aria-hidden', 'true');
           legendItem.appendChild(swatch);
           legendItem.appendChild(document.createTextNode(candidate.name));
@@ -5245,7 +5490,7 @@
           var partyLabel = document.createElement('span');
           partyLabel.className = 'tcp-flow-party';
           var partySwatch = document.createElement('i');
-          partySwatch.style.backgroundColor = partyColour(firstChoiceParty);
+          setChartColourVars(partySwatch, partyColour(firstChoiceParty));
           partySwatch.setAttribute('aria-hidden', 'true');
           partyLabel.appendChild(partySwatch);
           partyLabel.appendChild(document.createTextNode(firstChoiceParty
@@ -5260,11 +5505,11 @@
           flowBar.className = 'tcp-flow-bar';
           var flowA = document.createElement('span');
           flowA.style.width = aShare + '%';
-          flowA.style.backgroundColor = partyColour(slotA);
+          setChartColourVars(flowA, partyColour(slotA));
           flowBar.appendChild(flowA);
           var flowB = document.createElement('span');
           flowB.style.width = (100 - aShare) + '%';
-          flowB.style.backgroundColor = partyColour(slotB);
+          setChartColourVars(flowB, partyColour(slotB));
           flowBar.appendChild(flowB);
           flowRow.appendChild(flowBar);
           var flowCounts = document.createElement('div');
@@ -5795,7 +6040,7 @@
           var card = document.createElement('button');
           card.type = 'button';
           card.className = 'leader-mini-card';
-          card.style.setProperty('--office-colour', leaderColour);
+          setChartColourVars(card, leaderColour);
           card.setAttribute('aria-label', 'See results for ' + leader.displayTitle + ': ' + leader.election.name);
           var visuals = document.createElement('span');
           visuals.className = 'leader-mini-visuals';
@@ -5929,9 +6174,9 @@
         (government ? ' is-government' : '');
       var winningParty = government ? null : winningPartyOf(election);
       if (government && election.formation) {
-        li.style.setProperty('--winner-colour', governmentWinnerColour(election));
+        setChartColourVars(li, governmentWinnerColour(election));
       } else if (election.winnerName && winningParty) {
-        li.style.setProperty('--winner-colour', partyColour(winningParty));
+        setChartColourVars(li, partyColour(winningParty));
       }
       li.addEventListener('click', function (event) {
         if (electionEditMode || event.target.closest('button, input, form')) return;
@@ -6878,23 +7123,6 @@
     });
   }
 
-  /* Chart-safe display colours for polling visuals. A white party
-     line is invisible on a light card and a near-black party line
-     vanishes on a dark one, so each visual carries two CSS
-     variables: the party colour adjusted to pass 4.5:1 against
-     the light card and against the dark card, hue preserved.
-     CSS picks the variable for the active theme, so toggling the
-     theme updates lines, dots, labels, bars and borders without
-     a re-render. Party identity elsewhere keeps the exact colour. */
-  var POLL_CARD_LIGHT = '#ffffff';
-  var POLL_CARD_DARK = '#24292e';
-  function setPollColourVars(element, colour) {
-    element.style.setProperty('--poll-colour',
-      chartSafeColour(colour, POLL_CARD_LIGHT, 4.5));
-    element.style.setProperty('--poll-colour-dark',
-      chartSafeColour(colour, POLL_CARD_DARK, 4.5));
-    return element;
-  }
   function pollRowColour(row) {
     return pollRowIsIndependent(row)
       ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
@@ -7056,7 +7284,7 @@
     });
     series.forEach(function (line) {
       if (line.points.length > 1) {
-        setPollColourVars(el('polyline', {
+        setChartColourVars(el('polyline', {
           points: line.points.map(function (point) {
             return xFor(point.index) + ',' + yFor(point.share);
           }).join(' '),
@@ -7066,7 +7294,7 @@
         }, svg), line.colour);
       }
       line.points.forEach(function (point) {
-        setPollColourVars(el('circle', {
+        setChartColourVars(el('circle', {
           cx: xFor(point.index), cy: yFor(point.share), r: 4,
           'class': 'polling-chart-dot', 'data-party': line.name
         }, svg), line.colour);
@@ -7098,7 +7326,7 @@
       }
     }
     endLabels.forEach(function (label) {
-      setPollColourVars(el('text', {
+      setChartColourVars(el('text', {
         x: label.x, y: label.y,
         'class': 'polling-chart-endlabel', 'data-party': label.name
       }, svg, formatPollShare(label.share)), label.colour);
@@ -7253,7 +7481,7 @@
         var card = document.createElement('article');
         card.className = 'polling-lean-card';
         card.dataset.partyKey = row.partyKey || '';
-        setPollColourVars(card, pollRowColour(row));
+        setChartColourVars(card, pollRowColour(row));
         var head = document.createElement('div');
         head.className = 'polling-lean-head';
         head.appendChild(pollPartyLogo(row));
@@ -7357,7 +7585,7 @@
       } else {
         var swatch = document.createElement('span');
         swatch.className = 'party-swatch polling-legend-swatch';
-        setPollColourVars(swatch, line.colour);
+        setChartColourVars(swatch, line.colour);
         swatch.setAttribute('aria-hidden', 'true');
         item.appendChild(swatch);
       }
@@ -7407,7 +7635,7 @@
         var segment = document.createElement('span');
         segment.className = 'polling-stacked-segment';
         segment.style.width = (row.projectedSeats / latestGroupPoll.totalSeats * 100) + '%';
-        setPollColourVars(segment, pollRowColour(row));
+        setChartColourVars(segment, pollRowColour(row));
         stacked.appendChild(segment);
       });
       seatVisual.appendChild(stacked);
@@ -7418,7 +7646,7 @@
         for (var i = 0; i < (row.projectedSeats || 0); i++) {
           var dot = document.createElement('span');
           dot.className = 'polling-seat-dot';
-          setPollColourVars(dot, pollRowColour(row));
+          setChartColourVars(dot, pollRowColour(row));
           dot.title = pollPartyDisplayName(row, latestGroupPoll);
           dots.appendChild(dot);
         }
@@ -7451,7 +7679,7 @@
           var segment = document.createElement('span');
           segment.className = 'polling-stacked-segment';
           segment.style.width = part[1] + '%';
-          setPollColourVars(segment, part[0]);
+          setChartColourVars(segment, part[0]);
           refBar.appendChild(segment);
         });
       trendCard.appendChild(refBar);
@@ -7659,7 +7887,7 @@
     var fill = document.createElement('div');
     fill.className = 'polling-bar-fill';
     fill.style.width = Math.max(0, Math.min(100, share)) + '%';
-    if (colour) setPollColourVars(fill, colour);
+    if (colour) setChartColourVars(fill, colour);
     track.appendChild(fill);
     row.appendChild(head);
     row.appendChild(track);
@@ -9121,7 +9349,7 @@
       var label = document.createElement('label');
       var swatch = document.createElement('span');
       swatch.className = colour ? 'party-swatch' : 'party-swatch swing-independent-swatch';
-      if (colour) swatch.style.background = colour;
+      if (colour) setChartColourVars(swatch, colour);
       swatch.setAttribute('aria-hidden', 'true');
       label.appendChild(swatch);
       var labelText = document.createElement('span');
@@ -10287,7 +10515,7 @@
       var segment = document.createElement('span');
       segment.className = 'gov-parliament-segment';
       segment.style.width = (tally.totalSeats ? party.seats / tally.totalSeats * 100 : 0) + '%';
-      segment.style.background = party.colour || DEFAULT_PARTY_COLOURS[0];
+      setChartColourVars(segment, party.colour || DEFAULT_PARTY_COLOURS[0]);
       bar.appendChild(segment);
     });
     if (tally.totalSeats > 0) {
@@ -10312,9 +10540,8 @@
       });
       var dot = document.createElement('span');
       dot.className = 'gov-seat-dot';
-      dot.style.background = winner ? winner.colour : 'transparent';
       if (winner) {
-        dot.style.color = inkOn(winner.colour || DEFAULT_PARTY_COLOURS[0]);
+        setChartColourVars(dot, winner.colour || DEFAULT_PARTY_COLOURS[0]);
         dot.textContent = (seat.winnerName || winner.candidateName || '?')
           .trim().charAt(0).toUpperCase();
       }
@@ -10339,7 +10566,7 @@
       item.className = 'gov-tally-row';
       var swatch = document.createElement('span');
       swatch.className = 'party-swatch';
-      swatch.style.background = party.colour || DEFAULT_PARTY_COLOURS[0];
+      setChartColourVars(swatch, party.colour || DEFAULT_PARTY_COLOURS[0]);
       swatch.setAttribute('aria-hidden', 'true');
       item.appendChild(swatch);
       if (!party.isIndependent && party.logoId !== null) {
@@ -10380,12 +10607,15 @@
      their seat winners. A government must have a leader, so
      the button stays off until the parties chosen reach a
      majority and a leader is chosen. */
-  function buildFormationUI(election, rerender) {
+  function buildFormationUI(election, rerender, options) {
     var tally = governmentSeatTally(election.seats);
     if (tally.countedSeats < tally.totalSeats) return null;
     var wrap = document.createElement('div');
     wrap.className = 'gov-formation';
     if (election.formation) {
+      /* On the results page the MNN story banner is the formed
+         summary, so the card would only repeat it. */
+      if (options && options.hideFormedSummary) return null;
       var formed = document.createElement('div');
       formed.className = 'count-winner-card gov-formed-card';
       formed.appendChild(svgIcon('crown', 'count-winner-icon'));
@@ -10487,7 +10717,7 @@
       label.appendChild(box);
       var swatch = document.createElement('span');
       swatch.className = 'party-swatch';
-      swatch.style.background = party.colour || DEFAULT_PARTY_COLOURS[0];
+      setChartColourVars(swatch, party.colour || DEFAULT_PARTY_COLOURS[0]);
       swatch.setAttribute('aria-hidden', 'true');
       label.appendChild(swatch);
       if (!party.isIndependent && party.logoId !== null) {
@@ -10772,7 +11002,7 @@
       }
       var swatch = document.createElement('span');
       swatch.className = 'party-swatch';
-      swatch.style.background = candidate.colour;
+      setChartColourVars(swatch, candidate.colour);
       swatch.setAttribute('aria-hidden', 'true');
       item.appendChild(swatch);
       var label = document.createElement('span');
@@ -10792,7 +11022,7 @@
       var fill = document.createElement('span');
       fill.className = 'gov-seat-fp-fill';
       fill.style.width = (fpTotal ? fpVotes / fpTotal * 100 : 0) + '%';
-      fill.style.background = candidate.colour;
+      setChartColourVars(fill, candidate.colour);
       track.appendChild(fill);
       item.appendChild(track);
       fpList.appendChild(item);
@@ -10878,11 +11108,11 @@
   /* The counted government result, shared by the election page
      and the results page: parliament visual, formation, then
      every seat outcome. */
-  function buildGovernmentResult(election, rerender) {
+  function buildGovernmentResult(election, rerender, options) {
     var wrap = document.createElement('div');
     wrap.className = 'gov-result';
     wrap.appendChild(buildParliamentVisual(election));
-    var formation = buildFormationUI(election, rerender);
+    var formation = buildFormationUI(election, rerender, options);
     if (formation) wrap.appendChild(formation);
     var seatsTitle = document.createElement('h4');
     seatsTitle.className = 'gov-result-seats-title';
@@ -10986,6 +11216,7 @@
          is recognisable even before it is opened. */
       var isOpen = !!expandedPartySlots[i];
       card.dataset.partyColour = partyColour(party);
+      setChartColourVars(card, card.dataset.partyColour);
       if (!isOpen) card.style.background = tintColour(card.dataset.partyColour, 0.85);
       var toggle = document.createElement('button');
       toggle.type = 'button';
@@ -11645,7 +11876,7 @@
         partyChip.className = 'voter-party-chip';
         var partySwatch = document.createElement('span');
         partySwatch.className = 'voter-party-swatch';
-        partySwatch.style.background = partyColour(party);
+        setChartColourVars(partySwatch, partyColour(party));
         partySwatch.setAttribute('aria-hidden', 'true');
         var partyName = document.createElement('span');
         partyName.textContent = party.name || 'Unnamed party';
@@ -11745,7 +11976,7 @@
       if (candidateParty) {
         var candidateSwatch = document.createElement('span');
         candidateSwatch.className = 'voter-party-swatch';
-        candidateSwatch.style.background = partyColour(candidateParty);
+        setChartColourVars(candidateSwatch, partyColour(candidateParty));
         candidateSwatch.setAttribute('aria-hidden', 'true');
         candidatePartyLabel.appendChild(candidateSwatch);
       }
@@ -12213,7 +12444,7 @@
       var fill = document.createElement('span');
       fill.className = 'count-live-fill';
       fill.style.width = percentage + '%';
-      fill.style.backgroundColor = partyColour(party);
+      setChartColourVars(fill, partyColour(party));
       track.appendChild(fill);
 
       row.appendChild(label);

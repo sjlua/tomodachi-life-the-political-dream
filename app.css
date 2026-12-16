@@ -4202,3 +4202,122 @@ textarea,
   .count-meta-row #skipCountBtn { flex: 1 1 auto; }
   .gov-seat-winner .results-winner-tag { margin-left: 0; }
 }
+
+/* ---------- Chart-safe party colours ----------
+   Party-colour bars, segments, dots, swatches, bands and winner
+   accents carry --chart-colour (safe on the light card) and
+   --chart-colour-dark (safe on the dark card), set in app.js by
+   setChartColourVars, so a white party shows in light mode and a
+   near-black party shows in dark mode. Toggling the theme swaps
+   the variable, no re-render needed. */
+.count-live-fill,
+.gov-seat-fp-fill,
+.tcp-seg,
+.tcp-flow-bar > span,
+.gov-parliament-segment,
+.gov-seat-dot,
+.party-swatch,
+.voter-party-swatch,
+.history-legend-swatch,
+.tcp-flow-legend i,
+.tcp-flow-party i,
+.mnn-winner-mark {
+  background: var(--chart-colour, var(--green-ink));
+}
+:root[data-theme="dark"] .count-live-fill,
+:root[data-theme="dark"] .gov-seat-fp-fill,
+:root[data-theme="dark"] .tcp-seg,
+:root[data-theme="dark"] .tcp-flow-bar > span,
+:root[data-theme="dark"] .gov-parliament-segment,
+:root[data-theme="dark"] .gov-seat-dot,
+:root[data-theme="dark"] .party-swatch,
+:root[data-theme="dark"] .voter-party-swatch,
+:root[data-theme="dark"] .history-legend-swatch,
+:root[data-theme="dark"] .tcp-flow-legend i,
+:root[data-theme="dark"] .tcp-flow-party i,
+:root[data-theme="dark"] .mnn-winner-mark {
+  background: var(--chart-colour-dark, var(--green-ink));
+}
+.party-swatch.swing-independent-swatch { background: var(--muted); }
+.gov-parliament-segment,
+.tcp-seg,
+.tcp-flow-bar > span { box-shadow: inset -1px 0 0 var(--card); }
+.gov-seat-dot { color: var(--chart-ink, var(--ink)); }
+:root[data-theme="dark"] .gov-seat-dot { color: var(--chart-ink-dark, var(--ink)); }
+.mnn-winner-mark {
+  color: var(--chart-ink, #fff);
+  box-shadow: 0 0 0 2px var(--chart-colour, var(--green-ink));
+}
+:root[data-theme="dark"] .mnn-winner-mark {
+  color: var(--chart-ink-dark, #fff);
+  box-shadow: 0 0 0 2px var(--chart-colour-dark, var(--green-ink));
+}
+/* Winner and office accents alias the safe colour for the theme. */
+.election-item.has-winner,
+.mnn-story { --winner-colour: var(--chart-colour, var(--green-ink)); }
+:root[data-theme="dark"] .election-item.has-winner,
+:root[data-theme="dark"] .mnn-story { --winner-colour: var(--chart-colour-dark, var(--green-ink)); }
+.leadership-office,
+.gov-manage-card,
+.gov-role-row,
+.leader-mini-card { --office-colour: var(--chart-colour, var(--line-soft)); }
+:root[data-theme="dark"] .leadership-office,
+:root[data-theme="dark"] .gov-manage-card,
+:root[data-theme="dark"] .gov-role-row,
+:root[data-theme="dark"] .leader-mini-card { --office-colour: var(--chart-colour-dark, var(--line-soft)); }
+/* First-preference result bar: safe tint extent, safe solid stripe. */
+.fp-bar {
+  background: color-mix(in srgb, var(--chart-colour, var(--green-ink)) 16%, var(--card));
+  border-left-color: var(--chart-colour, var(--green-ink));
+}
+:root[data-theme="dark"] .fp-bar {
+  background: color-mix(in srgb, var(--chart-colour-dark, var(--green-ink)) 24%, var(--card));
+  border-left-color: var(--chart-colour-dark, var(--green-ink));
+}
+/* Election party slot cards carry a safe top band. */
+.party-card { border-top: 6px solid var(--chart-colour, var(--line-soft)); }
+:root[data-theme="dark"] .party-card { border-top-color: var(--chart-colour-dark, var(--line-soft)); }
+/* History donuts: gradient stops adjusted per theme in app.js. */
+.history-donut { background: var(--history-donut-light, var(--cream-dark)); }
+:root[data-theme="dark"] .history-donut { background: var(--history-donut-dark, var(--cream-dark)); }
+.history-legend-swatch { border: 1px solid var(--line-soft); }
+/* Referendum Yes/No bar stays readable on dark cards. */
+:root[data-theme="dark"] .ref-bar-yes { background: #8fd694; }
+:root[data-theme="dark"] .ref-bar-no { background: #aeb6bf; }
+/* Count progress uses the theme green, not the brand green. */
+.count-progress-fill { background: var(--green-ink); }
+
+
+/* Government top story: compact policy lines under the lede. */
+.gov-story-meta { flex-wrap: wrap; justify-content: flex-end; }
+.gov-story-appoint { margin: 8px 0 0; color: var(--muted); font-size: 0.9rem; font-weight: 700; }
+.gov-story-policy-title { margin: 16px 0 8px; font-size: 1rem; }
+.gov-story-policies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 8px;
+}
+.gov-story-policy {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+}
+.gov-story-policy-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gov-story-policy .party-tagline,
+.gov-story-policy .party-key-policy { margin-top: 2px; }
+@media (max-width: 560px) {
+  .gov-story-meta { justify-content: flex-start; }
+}
