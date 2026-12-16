@@ -87,12 +87,30 @@
       return person ? person.name : null;
     }, options);
   }
-  /* MNN polling resolves non-final elimination ties by lot, so a
-     small sample with several candidates on no first preferences
-     still projects a winner. A tied final two stays too close to
-     call. Real counts call countPreferential without this option
-     and still ask the user to break ties. */
+  /* Non-final elimination ties that first preferences cannot break
+     are resolved by lot, in real counts and MNN polling alike, so
+     several candidates on no votes do not stop a count. The user
+     is only asked to decide a tied final two; in a poll that is
+     too close to call. Polling draws the lot fresh each time. A
+     real count seeds the lot from the ballots themselves, so
+     recounting the same votes eliminates the same candidates and
+     a final-two choice the user then makes lands on the count
+     they were shown. Older saved eliminate choices for non-final
+     rounds are ignored on a recount; counted results already
+     generated stay as recorded until a recount. */
   var POLL_COUNT_OPTIONS = { eliminationTieByLot: true, randomFn: Math.random };
+  function lotCountOptions(ballots, candidateIds) {
+    var key = 'lot|' + candidateIds.join(',') + '|' +
+      ballots.map(function (ballot) { return ballot.join('>'); }).join(';');
+    var draw = 0;
+    return {
+      eliminationTieByLot: true,
+      randomFn: function () {
+        draw += 1;
+        return seededRandom(key + '|' + draw);
+      }
+    };
+  }
   function countUsedLot(count) {
     return !!(count && (count.notes || []).some(function (note) {
       return note.indexOf('eliminated by lot') !== -1;
@@ -5578,10 +5596,8 @@
     rerunTieText.className = 'tie-break-text';
     if (resultsTie) {
       var tieVotes = resultsTie.counts[resultsTie.candidates[0]];
-      rerunTieText.textContent = (resultsTie.final
-        ? 'The rerun tied at ' + tieVotes + ' votes each in the final round. Choose the winner.'
-        : 'The rerun tied at ' + tieVotes + ' votes each in round ' + resultsTie.round + '. Choose who to eliminate.') +
-        ' Ties are broken by first preferences. If first preferences are also tied, you choose.';
+      rerunTieText.textContent =
+        'The rerun tied at ' + tieVotes + ' votes each in the final round. Choose the winner. Ties are broken by first preferences, then elimination ties are decided by lot. You only choose when the final two are tied.'
     }
     rerunTieArea.appendChild(rerunTieText);
     var rerunTieOptions = document.createElement('div');
@@ -5592,13 +5608,11 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-secondary';
-        btn.textContent = resultsTie.final
-          ? (cand ? displayName(cand) : (id === election.winnerId ? election.winnerName : id)) + ' wins'
-          : 'Eliminate ' + (cand ? displayName(cand) : id);
+        btn.textContent =
+          (cand ? displayName(cand) : (id === election.winnerId ? election.winnerName : id)) + ' wins';
         btn.addEventListener('click', function () {
           if (!election.tieBreaks) election.tieBreaks = {};
-          if (resultsTie.final) election.tieBreaks[String(resultsTie.round)] = { winner: id };
-          else election.tieBreaks[String(resultsTie.round)] = { eliminate: id };
+          election.tieBreaks[String(resultsTie.round)] = { winner: id };
           resultsTie = null;
           save();
           rerunResultsCount();
@@ -5641,7 +5655,8 @@
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
     var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
-    var result = countPreferential(ballots, candidateIds, election.tieBreaks || {});
+    var result = countPreferential(ballots, candidateIds, election.tieBreaks || {},
+      lotCountOptions(ballots, candidateIds));
     if (result.status === 'tie') {
       resultsTie = result.tie;
       renderResultsPage();
@@ -10582,10 +10597,15 @@
     return wrap;
   }
 
-  /* Count every seat. A tie in any seat pauses the whole count
-     for the user's choice, recorded on that seat, then the
-     count runs again. Nothing is stored as counted until every
-     seat has a winner. The government is then formed in the
+  /* Count every seat. Elimination ties are decided by lot during
+     each seat count; only a final-two tie in a seat pauses the
+     whole count for the user's choice, recorded on that seat, then
+     the count runs again and lands on the same lot eliminations.
+     Counting and committing are separate: the timed reveal shows
+     each seat's rounds first, lot eliminations included, and
+     nothing is stored as counted until the reveal finishes or is
+     skipped. A final-two tie reveal ends on the tie decision, not
+     a fabricated winner. The government is then formed in the
      formation step, majority party or coalition, with a leader
      chosen there. */
   function countGovernmentElection(election) {
@@ -10596,15 +10616,20 @@
       var ballots = seatElectorate(seat, state.islanders)
         .map(function (voter) { return seat.votes[voter.id]; })
         .filter(function (ballot) { return !!ballot; });
-      var result = countPreferential(ballots, candidateIds, seat.tieBreaks || {});
+      var result = countPreferential(ballots, candidateIds, seat.tieBreaks || {},
+        lotCountOptions(ballots, candidateIds));
       if (result.status === 'tie') {
-        return { status: 'tie', seat: seat, result: result };
+        return { status: 'tie', seat: seat, result: result, results: results };
       }
       if (!result.winner) {
-        return { status: 'no-ballots', seat: seat, result: result };
+        return { status: 'no-ballots', seat: seat, result: result, results: results };
       }
       results.push({ seat: seat, result: result });
     }
+    return { status: 'done', results: results };
+  }
+
+  function commitGovernmentElection(election, results) {
     results.forEach(function (entry) {
       entry.seat.countResult = entry.result;
       entry.seat.winnerId = entry.result.winner;
@@ -10622,20 +10647,18 @@
     election.winnerName = null;
     purgeGovernmentLifecycle(election.id);
     delete govFormationSelection[election.id];
-    return { status: 'done' };
   }
 
   function showGovernmentTieBreak(election, seat, result) {
     var tie = result.tie;
     if (!tie) return;
     $('countArea').hidden = true;
+    $('countBtn').disabled = false;
     var area = $('tieBreakArea');
     area.hidden = false;
     var votes = tie.counts[tie.candidates[0]];
-    $('tieBreakText').textContent = seat.name + ': ' + (tie.final
-      ? 'tied at ' + votes + ' votes each in the final round. Choose the winner.'
-      : 'tied at ' + votes + ' votes each in round ' + tie.round + '. Choose who to eliminate.') +
-      ' Ties are broken by first preferences. If first preferences are also tied, you choose.';
+    $('tieBreakText').textContent = seat.name +
+      ': tied at ' + votes + ' votes each in the final round. Choose the winner. Ties are broken by first preferences, then elimination ties are decided by lot. You only choose when the final two are tied.';
     var options = $('tieBreakOptions');
     options.innerHTML = '';
     tie.candidates.forEach(function (id) {
@@ -10643,13 +10666,10 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-secondary';
-      btn.textContent = tie.final
-        ? (cand ? cand.name : id) + ' wins the ' + seat.name
-        : 'Eliminate ' + (cand ? cand.name : id);
+      btn.textContent = (cand ? cand.name : id) + ' wins the ' + seat.name;
       btn.addEventListener('click', function () {
         if (!seat.tieBreaks) seat.tieBreaks = {};
-        if (tie.final) seat.tieBreaks[String(tie.round)] = { winner: id };
-        else seat.tieBreaks[String(tie.round)] = { eliminate: id };
+        seat.tieBreaks[String(tie.round)] = { winner: id };
         save();
         area.hidden = true;
         startGovernmentCount();
@@ -10668,19 +10688,29 @@
       return;
     }
     var outcome = countGovernmentElection(election);
-    if (outcome.status === 'tie') {
-      save();
-      showGovernmentTieBreak(election, outcome.seat, outcome.result);
-      return;
-    }
-    if (outcome.status !== 'done') {
+    if (outcome.status === 'no-ballots') {
       setDataStatus('The ' + outcome.seat.name + ' has no complete rankings yet.', true);
       return;
     }
+    var steps = [];
+    outcome.results.forEach(function (entry) {
+      entry.result.rounds.forEach(function (round) {
+        steps.push({ seat: entry.seat, round: round });
+      });
+    });
+    if (outcome.status === 'tie') {
+      outcome.result.rounds.forEach(function (round) {
+        steps.push({ seat: outcome.seat, round: round });
+      });
+    }
     $('tieBreakArea').hidden = true;
-    save();
-    renderElectionPage();
-    renderMainPage();
+    startCountReveal({
+      kind: 'government',
+      election: election,
+      outcome: outcome,
+      steps: steps,
+      duration: Math.max(8000, Math.min(60000, steps.length * 4000))
+    });
   }
 
   /* One seat outcome with a drill-down to its full count. */
@@ -12048,27 +12078,43 @@
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
     var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
-    var result = countPreferential(ballots, candidateIds, election.tieBreaks);
-    if (result.status === 'no-ballots' || !result.winner) {
-      if (result.status === 'tie') {
-        showTieBreak(election, result);
-        return;
-      }
-      return;
-    }
-    if (result.status === 'tie') {
-      showTieBreak(election, result);
-      return;
-    }
+    var result = countPreferential(ballots, candidateIds, election.tieBreaks,
+      lotCountOptions(ballots, candidateIds));
+    if (result.status === 'no-ballots') return;
+    /* A winner and a final-two tie both go through the timed
+       reveal: lot elimination rounds show in order, and a tie
+       reveal ends on the tie decision rather than a winner. */
     $('tieBreakArea').hidden = true;
-    var duration = countDurationMs(result);
-    var startedAt = Date.now();
-    var roundCount = Math.max(1, result.rounds.length);
-    var roundInterval = Math.max(700, duration / roundCount);
-    duration = Math.max(duration, roundInterval * roundCount);
-    countState = {
+    startCountReveal({
+      kind: 'office',
       election: election,
       result: result,
+      steps: result.rounds.map(function (round) {
+        return { seat: null, round: round };
+      }),
+      duration: result.status === 'tie'
+        ? Math.max(8000, Math.min(60000, result.rounds.length * 4000))
+        : countDurationMs(result)
+    });
+  }
+
+  /* The timed count reveal, shared by single-office and government
+     counts. Steps are rounds in order, seat by seat for a
+     government. The timer reveals one step at a time and cannot
+     skip ahead; Skip to the result finishes the reveal at once,
+     landing on the stored result or, for a final-two tie, the tie
+     decision. Nothing is committed before the reveal ends. */
+  function startCountReveal(reveal) {
+    var stepCount = Math.max(1, reveal.steps.length);
+    var roundInterval = Math.max(700, reveal.duration / stepCount);
+    var duration = Math.max(reveal.duration, roundInterval * stepCount);
+    var startedAt = Date.now();
+    countState = {
+      kind: reveal.kind,
+      election: reveal.election,
+      result: reveal.result || null,
+      outcome: reveal.outcome || null,
+      steps: reveal.steps,
       start: startedAt,
       endAt: startedAt + duration,
       roundInterval: roundInterval,
@@ -12089,21 +12135,21 @@
     tickCount();
   }
 
-  /* A tie the first preferences could not break. Let the user pick
-     the loser of the round (or the winner, in a final-two tie), then
-     run the count again with that choice recorded. */
+  /* A final-two tie first preferences could not break. Elimination
+     ties were decided by lot during the count, so this is the only
+     tie the user picks: the winner, recorded, then the count runs
+     again and lands on the same lot eliminations. */
   function showTieBreak(election, result) {
     var tie = result.tie;
     if (!tie) return;
     $('countArea').hidden = true;
     $('countResult').hidden = true;
+    $('countBtn').disabled = false;
     var area = $('tieBreakArea');
     area.hidden = false;
     var votes = tie.counts[tie.candidates[0]];
-    $('tieBreakText').textContent = (tie.final
-      ? 'Tied at ' + votes + ' votes each in the final round. Choose the winner.'
-      : 'Tied at ' + votes + ' votes each in round ' + tie.round + '. Choose who to eliminate.') +
-      ' Ties are broken by first preferences. If first preferences are also tied, you choose.';
+    $('tieBreakText').textContent =
+      'Tied at ' + votes + ' votes each in the final round. Choose the winner. Ties are broken by first preferences, then elimination ties are decided by lot. You only choose when the final two are tied.';
     var options = $('tieBreakOptions');
     options.innerHTML = '';
     tie.candidates.forEach(function (id) {
@@ -12111,16 +12157,10 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-secondary';
-      btn.textContent = tie.final
-        ? (cand ? cand.name : id) + ' wins'
-        : 'Eliminate ' + (cand ? cand.name : id);
+      btn.textContent = (cand ? cand.name : id) + ' wins';
       btn.addEventListener('click', function () {
         if (!election.tieBreaks) election.tieBreaks = {};
-        if (tie.final) {
-          election.tieBreaks[String(tie.round)] = { winner: id };
-        } else {
-          election.tieBreaks[String(tie.round)] = { eliminate: id };
-        }
+        election.tieBreaks[String(tie.round)] = { winner: id };
         save();
         area.hidden = true;
         startCount();
@@ -12129,16 +12169,23 @@
     });
   }
 
-  function renderCountRound(round, election) {
+  function renderCountRound(round, election, seat) {
     var chart = document.createElement('div');
     chart.className = 'count-live-bars';
     chart.setAttribute('role', 'group');
-    chart.setAttribute('aria-label', 'Round ' + round.round + ' vote totals');
+    chart.setAttribute('aria-label',
+      (seat ? seat.name + ', ' : '') + 'Round ' + round.round + ' vote totals');
     round.remaining.slice().sort(function (a, b) {
       return (round.counts[b] || 0) - (round.counts[a] || 0);
     }).forEach(function (id) {
       var candidate = islanderById(id);
-      var party = election.parties.filter(function (slot) { return slot.leaderId === id; })[0];
+      var party = seat
+        ? seat.candidates.filter(function (entry) {
+            return entry.candidateId === id;
+          })[0]
+        : election.parties.filter(function (slot) { return slot.leaderId === id; })[0];
+      var partyName = party && (party.partyName || party.name)
+        ? (party.partyName || party.name) : 'Independent';
       var votes = round.counts[id] || 0;
       var percentage = round.total ? Math.round((votes / round.total) * 100) : 0;
       var row = document.createElement('div');
@@ -12148,16 +12195,17 @@
       label.className = 'count-live-label';
       var labelName = document.createElement('span');
       labelName.className = 'count-live-name';
-      labelName.textContent = candidate ? candidate.name : id;
+      labelName.textContent = candidate ? candidate.name
+        : (party && party.candidateName ? party.candidateName : id);
       label.appendChild(labelName);
       var labelParty = document.createElement('span');
       labelParty.className = 'count-live-party';
-      labelParty.textContent = party && party.name ? party.name : 'Independent';
+      labelParty.textContent = partyName;
       label.appendChild(labelParty);
 
       var total = document.createElement('span');
       total.className = 'count-live-total';
-      total.textContent = votes + ' vote' + (votes === 1 ? '' : 's') + ' · ' + percentage + '%';
+      total.textContent = votes + ' vote' + (votes === 1 ? '' : 's') + ' \u00b7 ' + percentage + '%';
 
       var track = document.createElement('span');
       track.className = 'count-live-track';
@@ -12179,19 +12227,22 @@
   function tickCount() {
     if (!countState) return;
     var now = Date.now();
-    var roundCount = countState.result.rounds.length;
+    var stepCount = countState.steps.length;
     var elapsed = now - countState.start;
     // Reveal one round at a time so delayed timer ticks cannot skip ahead.
-    if (countState.shownRound < roundCount - 1 && now >= countState.nextRoundAt) {
+    if (countState.shownRound < stepCount - 1 && now >= countState.nextRoundAt) {
       countState.shownRound += 1;
-      var round = countState.result.rounds[countState.shownRound];
+      var step = countState.steps[countState.shownRound];
+      var round = step.round;
       var chart = $('countLiveRound');
       chart.innerHTML = '';
-      if (roundCount === 1 && round.remaining.length === 2) {
-        $('countStatus').textContent = 'Revealing first preferences…';
+      if (countState.kind === 'office' && stepCount === 1 &&
+          round.remaining.length === 2) {
+        $('countStatus').textContent = 'Revealing first preferences\u2026';
       } else {
-        $('countStatus').textContent = 'Round ' + round.round + ' vote totals';
-        chart.appendChild(renderCountRound(round, countState.election));
+        $('countStatus').textContent = (step.seat ? step.seat.name + ': ' : '') +
+          'Round ' + round.round + ' vote totals';
+        chart.appendChild(renderCountRound(round, countState.election, step.seat));
       }
       countState.nextRoundAt = now + countState.roundInterval;
     }
@@ -12203,14 +12254,35 @@
     var minutes = Math.floor(remainingSeconds / 60);
     var seconds = remainingSeconds % 60;
     $('countTimer').textContent = minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' remaining';
-    if (now >= countState.endAt && countState.shownRound >= roundCount - 1) finishCount();
+    if (now >= countState.endAt && countState.shownRound >= stepCount - 1) finishCount();
   }
 
   function finishCount() {
     if (countTimerId) { clearInterval(countTimerId); countTimerId = null; }
     if (!countState) return;
     var election = countState.election;
+    var kind = countState.kind;
     var result = countState.result;
+    var outcome = countState.outcome;
+    countState = null;
+    $('countArea').hidden = true;
+    $('countBtn').disabled = false;
+    if (kind === 'government') {
+      if (outcome.status === 'tie') {
+        save();
+        showGovernmentTieBreak(election, outcome.seat, outcome.result);
+        return;
+      }
+      commitGovernmentElection(election, outcome.results);
+      save();
+      renderElectionPage();
+      renderMainPage();
+      return;
+    }
+    if (result.status === 'tie') {
+      showTieBreak(election, result);
+      return;
+    }
     var winner = islanderById(result.winner);
     election.countResult = result;
     election.countedAt = Date.now();
@@ -12220,9 +12292,6 @@
     state.activeElectionId = election.id;
     rebuildOfficeIfEnded(election);
     save();
-    $('countArea').hidden = true;
-    $('countBtn').disabled = false;
-    countState = null;
     showCountResult(election);
     renderMainPage();
   }

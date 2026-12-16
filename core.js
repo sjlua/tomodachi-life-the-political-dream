@@ -548,16 +548,18 @@
   /* Preferential count (instant runoff). A tie for fewest votes is
      broken by first preferences: the tied candidate with the fewest
      first-preference votes is eliminated. If the first preferences
-     are tied too, the count pauses (status 'tie') and the user picks
-     the loser of the round, or the winner in a final-two tie.
-     tieBreaks maps a round number to { eliminate: id } or
-     { winner: id }, recorded from the user's choice.
-     options.eliminationTieByLot is for MNN polling only: a non-final
-     elimination tie that first preferences cannot break eliminates
-     one tied candidate by lot, using options.randomFn when given,
-     so a small sampled count does not stop on several candidates
-     with no sampled first preferences. A final-two tie still pauses
-     either way. Real counts never pass the option. */
+     are tied too and options.eliminationTieByLot is set, one tied
+     candidate is eliminated by lot, using options.randomFn when
+     given, and the note names the tied candidates and who went.
+     The app sets the option for real counts and MNN polling alike,
+     so the user is only asked to decide a final-two tie, which
+     pauses the count (status 'tie') either way. tieBreaks maps a
+     round number to { winner: id } for that final choice. Older
+     saves may hold { eliminate: id } choices for non-final rounds
+     from before the lot rule; with the lot option set they are
+     ignored on a recount, while results already counted stay as
+     recorded. Without the option the count pauses on any tie first
+     preferences cannot break, as it always did. */
   function countPreferential(ballots, candidateIds, tieBreaks, nameFor, options) {
     tieBreaks = tieBreaks || {};
     options = options || {};
@@ -657,17 +659,19 @@
           notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + displayId(toEliminate) + ' eliminated on first preferences (' + fMin + ' against ' + Math.max.apply(null, lowest.map(function (id) { return firstPrefs[id] || 0; })) + ').');
         } else {
           var tb2 = tieBreaks[String(round.round)] || {};
-          if (tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) {
-            toEliminate = tb2.eliminate;
-            notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. You eliminated ' + displayId(toEliminate) + '.');
-          } else if (options.eliminationTieByLot) {
+          if (options.eliminationTieByLot) {
             var lotRandom = typeof options.randomFn === 'function'
               ? options.randomFn : Math.random;
             var lotIndex = Math.floor(lotRandom() * fLowest.length);
             if (!(lotIndex >= 0)) lotIndex = 0;
             if (lotIndex >= fLowest.length) lotIndex = fLowest.length - 1;
             toEliminate = fLowest[lotIndex];
-            notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. ' + displayId(toEliminate) + ' eliminated by lot.');
+            notes.push('Tied at ' + min + ' votes each in round ' + round.round +
+              ': ' + fLowest.map(displayId).join(', ') + '. ' +
+              displayId(toEliminate) + ' eliminated by lot.');
+          } else if (tb2.eliminate && lowest.indexOf(tb2.eliminate) !== -1) {
+            toEliminate = tb2.eliminate;
+            notes.push('Tied at ' + min + ' votes each in round ' + round.round + '. You eliminated ' + displayId(toEliminate) + '.');
           } else {
             rounds.push(round);
             return { status: 'tie', rounds: rounds, formal: formal.length, informal: ballots.length - formal.length, winner: null, tcp: null, notes: notes, tie: { round: round.round, candidates: lowest, counts: counts, final: false } };
