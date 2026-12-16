@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=143">
+  <link rel="stylesheet" href="app.css?v=144">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -406,7 +406,7 @@
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
             </button>
           </div>
-          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. If sampled candidates tie for elimination, MNN eliminates one by lot; only a tied final two is too close to call. Each poll is saved to polling history below, so sentiment can be followed over time. Before polling, refresh the candidates in the election if party rankings, membership, names, ideology, swing or leader likeability have changed in Manage parties: re-pick the parties in the election. Swing and leader likeability edits sync on their own when a party is saved.</span>
+          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. If sampled candidates tie for elimination, MNN eliminates one by lot; only a tied final two is too close to call. Each poll is saved to polling history below, so sentiment can be followed over time. Party details in an uncounted election stay live from Manage parties, so a poll always uses the current names, leaders, rankings, membership, ideology, swing and leader likeability. Counting locks the party details as counted.</span>
         </div>
         <ul id="pollingList" class="election-list"></ul>
         <div id="pollingControls" class="polling-controls" hidden>
@@ -629,19 +629,17 @@
       </div>
 
       <div class="election-card" id="officeCandidatesCard">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Candidates</h3>
-        <p class="candidate-count-summary" id="candidateCountSummary" aria-live="polite">4 candidates</p>
-        <p class="field-hint">Add a candidate slot for each person standing. There is no maximum, but an election needs at least 2 candidates, and each candidate needs a different islander. Remove a slot from its party card below.</p>
-        <p class="field-hint large-field-note" id="largeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
-        <button type="button" class="btn btn-secondary" id="addCandidateSlotBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a candidate</button>
-      </div>
-
-      <div class="election-card" id="officePartiesCard">
-        <div class="election-card-heading">
-          <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Parties</h3>
+        <div class="election-card-heading candidates-heading">
+          <div class="candidates-heading-copy">
+            <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Candidates</h3>
+            <p class="candidate-count-summary" id="candidateCountSummary" aria-live="polite">4 candidates</p>
+          </div>
           <button type="button" class="manage-parties-pill" id="managePartiesFromElection">Manage parties</button>
         </div>
+        <p class="field-hint">Each candidate needs a different islander. At least 2 candidates, with no maximum. Remove a slot from its card.</p>
         <div id="electionPartyList"></div>
+        <p class="field-hint large-field-note" id="largeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
+        <button type="button" class="btn btn-secondary" id="addCandidateSlotBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a candidate</button>
         <button type="button" class="btn btn-secondary share-image-button" id="shareLineupBtn" hidden>
           <svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-share"/></svg> <span id="shareLineupLabel">Share candidate lineup</span>
         </button>
@@ -845,6 +843,6 @@
     </div>
   </dialog>
 <script src="core.js?v=20"></script>
-<script src="app.js?v=123"></script>
+<script src="app.js?v=124"></script>
 </body>
 </html>

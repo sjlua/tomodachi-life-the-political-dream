@@ -269,18 +269,34 @@ h2[tabindex="-1"]:focus { outline: none; }
 .candidate-count-step:disabled { opacity: 0.45; cursor: not-allowed; }
 .candidate-count-step:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
-/* Candidates card on the election page: the slot count, the
-   large-field note above 8 candidates, and the add button. The
-   note is plain information and never blocks the count. */
+/* Merged Candidates section on the election page: heading and
+   count, candidate party cards, then Add a candidate at the end
+   so setup flows downward. The large-field note above 8
+   candidates is plain information and never blocks the count. */
+.candidates-heading { flex-wrap: wrap; }
+.candidates-heading-copy {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
 .candidate-count-summary {
-  margin: 0 0 8px;
-  font-family: "Fraunces", Georgia, "Times New Roman", serif;
-  font-size: 1.4rem;
+  margin: 0;
+  color: var(--muted);
   font-weight: 700;
 }
-.large-field-note { margin-top: 8px; font-weight: 700; color: var(--ink); }
+.large-field-note { margin-top: 12px; font-weight: 700; color: var(--ink); }
 .large-field-note[hidden] { display: none; }
-#addCandidateSlotBtn { margin-top: 12px; min-height: 44px; }
+#addCandidateSlotBtn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+  min-height: 44px;
+}
 
 /* ---------- Islander form ---------- */
 .islander-form { margin-bottom: 16px; }
@@ -1302,7 +1318,7 @@ body {
 .election-card-heading .election-card-title { margin: 0; }
 .manage-parties-pill {
   flex: 0 0 auto;
-  min-height: 36px;
+  min-height: 44px;
   margin: 0;
   padding: 0 12px;
   border: 1px solid var(--line-soft);
@@ -2359,7 +2375,7 @@ body {
 }
 .member-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
 .member-check .template-avatar { width: 38px; height: 38px; }
-.member-check-copy { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; min-width: 0; min-height: 3.4em; }
+.member-check-copy { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; min-width: 0; }
 .member-check-name {
   display: -webkit-box;
   overflow: hidden;
@@ -3633,7 +3649,8 @@ textarea,
 .polling-change-icon { width: 16px; height: 16px; flex: none; }
 
 /* Item selector chips and trend chart. */
-.polling-item-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; min-width: 0; }
+.polling-history-picker { margin-bottom: 16px; }
+.polling-item-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; min-width: 0; max-height: 192px; overflow-y: auto; padding: 2px; }
 .polling-item-chip {
   display: inline-flex;
   align-items: center;
@@ -3660,7 +3677,7 @@ textarea,
   overflow-wrap: break-word;
   min-width: 0;
 }
-.polling-item-chip-meta { font-size: 0.85rem; font-weight: 600; opacity: 0.85; white-space: nowrap; }
+.polling-item-chip-meta { font-size: 0.85rem; font-weight: 600; opacity: 0.85; overflow-wrap: break-word; }
 .polling-trend-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
@@ -4313,13 +4330,6 @@ textarea,
 .appoint-official-form label { display: grid; gap: var(--s0); font-weight: 700; }
 .appoint-official-form input, .appoint-official-form select { width: 100%; min-height: 44px; }
 .appoint-official-open { min-height: 44px; }
-.independents-section { margin: var(--s2) 0; }
-.independents-title { margin-bottom: var(--s0); }
-.independents-subtitle { margin: var(--s2) 0 var(--s1); }
-.independent-row { display: flex; align-items: center; gap: var(--s-mid); flex-wrap: wrap; padding: var(--s1) 0; border-top: 1px solid var(--line-soft); }
-.independent-label { flex: 1 1 180px; min-width: 0; font-weight: 700; overflow-wrap: break-word; }
-.independent-party-select { flex: 1 1 160px; min-height: 44px; }
-.independent-assign-btn, .independent-unassign-btn { min-height: 44px; }
 .electoral-swing-list { display: grid; gap: var(--s0); }
 .electoral-swing-row { display: flex; align-items: center; gap: var(--s1); flex-wrap: wrap; }
 .electoral-swing-label { flex: 1 1 160px; min-width: 0; font-weight: 700; overflow-wrap: break-word; }
