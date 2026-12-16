@@ -9329,9 +9329,13 @@
       selectedPollHistoryKey = selectedGroup.key;
     }
 
-    /* One vote at a time: the picker sits at the top, below the
-       MNN header, and latest lean, trend, chart data and saved
-       polls below all belong to the selected vote only. */
+    /* One vote at a time: a scrollable tab rail at the top,
+       below the MNN header, switches the panel below. Each tab
+       carries only the vote name and a poll-count badge; kind,
+       latest date and deleted state sit in the selected summary
+       line, so tabs stay compact however many votes there are.
+       Latest lean, trend, chart data and saved polls in the
+       panel all belong to the selected vote only. */
     var pickerSection = document.createElement('section');
     pickerSection.id = 'pollingHistoryPicker';
     pickerSection.className = 'polling-history-section polling-history-picker';
@@ -9339,44 +9343,96 @@
     pickerTitle.className = 'polling-history-subtitle';
     pickerTitle.textContent = 'Election or referendum';
     pickerSection.appendChild(pickerTitle);
-    var chips = document.createElement('div');
-    chips.className = 'polling-item-chips';
-    chips.setAttribute('role', 'group');
-    chips.setAttribute('aria-label', 'Choose an election or referendum to show polling history for');
-    groups.forEach(function (group) {
-      var chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'polling-item-chip';
-      chip.dataset.pollHistoryKey = group.key;
-      chip.setAttribute('aria-pressed', String(group.key === selectedGroup.key));
-      if (group.key === selectedGroup.key) chip.classList.add('is-selected');
-      var chipName = document.createElement('span');
-      chipName.className = 'polling-item-chip-name';
-      chipName.textContent = group.itemName;
-      chipName.title = group.itemName;
-      chip.appendChild(chipName);
-      var chipMeta = document.createElement('span');
-      chipMeta.className = 'polling-item-chip-meta';
-      chipMeta.textContent = pollKindLabel(group.kind, group.convertedFromSeats) +
-        ' · ' + group.polls.length +
-        (group.polls.length === 1 ? ' poll' : ' polls') +
-        ' · Latest ' + formatPollDateShort(
+    var tabRail = document.createElement('div');
+    tabRail.className = 'polling-item-tabs';
+    tabRail.setAttribute('role', 'tablist');
+    tabRail.setAttribute('aria-label',
+      'Choose an election or referendum to show polling history for');
+    function selectPollHistoryGroup(group, focusTab) {
+      selectedPollHistoryKey = group.key;
+      showPollChartData = false;
+      renderPollingHistory();
+      var selectedTab = document.querySelector(
+        '.polling-item-tab[data-poll-history-key="' + group.key + '"]');
+      if (selectedTab && focusTab) selectedTab.focus();
+    }
+    groups.forEach(function (group, groupIndex) {
+      var isSelected = group.key === selectedGroup.key;
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.id = 'pollingHistoryTab' + groupIndex;
+      tab.className = 'polling-item-tab';
+      tab.dataset.pollHistoryKey = group.key;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('aria-selected', String(isSelected));
+      tab.setAttribute('aria-controls', 'pollingHistoryPanel');
+      tab.tabIndex = isSelected ? 0 : -1;
+      if (isSelected) tab.classList.add('is-selected');
+      tab.setAttribute('aria-label', group.itemName + ', ' +
+        pollKindLabel(group.kind, group.convertedFromSeats) + ', ' +
+        group.polls.length + (group.polls.length === 1 ? ' poll' : ' polls') +
+        ', latest ' + formatPollDateShort(
           group.polls[group.polls.length - 1].conductedAt) +
-        (group.itemDeleted ? ' · Deleted' : '');
-      chip.appendChild(chipMeta);
-      chip.addEventListener('click', function () {
-        selectedPollHistoryKey = group.key;
-        showPollChartData = false;
-        renderPollingHistory();
-        var selectedChip = document.querySelector(
-          '.polling-item-chip[data-poll-history-key="' + group.key + '"]');
-        if (selectedChip) selectedChip.focus();
+        (group.itemDeleted ? ', deleted' : ''));
+      var tabName = document.createElement('span');
+      tabName.className = 'polling-item-tab-name';
+      tabName.textContent = group.itemName;
+      tabName.title = group.itemName;
+      tab.appendChild(tabName);
+      var tabBadge = document.createElement('span');
+      tabBadge.className = 'polling-item-tab-badge';
+      tabBadge.setAttribute('aria-hidden', 'true');
+      tabBadge.textContent = String(group.polls.length);
+      tab.appendChild(tabBadge);
+      tab.addEventListener('click', function (event) {
+        /* Keyboard activation (detail 0) keeps focus on the tab;
+           a tap or mouse click does not leave a focus ring. */
+        selectPollHistoryGroup(group, event.detail === 0);
       });
-      chips.appendChild(chip);
+      tabRail.appendChild(tab);
     });
-
-    pickerSection.appendChild(chips);
+    /* Roving tabindex with automatic activation: arrows move and
+       select, Home and End jump to the ends, Tab leaves the rail. */
+    tabRail.addEventListener('keydown', function (event) {
+      var keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+      if (keys.indexOf(event.key) === -1) return;
+      var tabs = Array.prototype.slice.call(
+        tabRail.querySelectorAll('.polling-item-tab'));
+      var current = tabs.indexOf(document.activeElement);
+      if (current === -1) return;
+      event.preventDefault();
+      var next = event.key === 'Home' ? 0
+        : event.key === 'End' ? tabs.length - 1
+        : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) %
+          tabs.length;
+      selectPollHistoryGroup(groups[next], true);
+    });
+    pickerSection.appendChild(tabRail);
+    var selectedSummary = document.createElement('p');
+    selectedSummary.className = 'polling-item-selected-summary';
+    selectedSummary.textContent =
+      pollKindLabel(selectedGroup.kind, selectedGroup.convertedFromSeats) +
+      ' \u00b7 ' + selectedGroup.polls.length +
+      (selectedGroup.polls.length === 1 ? ' poll' : ' polls') +
+      ' \u00b7 Latest ' + formatPollDateShort(
+        selectedGroup.polls[selectedGroup.polls.length - 1].conductedAt) +
+      (selectedGroup.itemDeleted ? ' \u00b7 Deleted' : '');
+    pickerSection.appendChild(selectedSummary);
     container.appendChild(pickerSection);
+    /* Keep the selected tab visible in the rail without moving
+       the page: scroll the rail itself, centred on the tab. */
+    var selectedTabEl = tabRail.querySelector('.polling-item-tab.is-selected');
+    if (selectedTabEl) {
+      tabRail.scrollLeft = Math.max(0, selectedTabEl.offsetLeft -
+        (tabRail.clientWidth - selectedTabEl.offsetWidth) / 2);
+    }
+    var historyPanel = document.createElement('div');
+    historyPanel.id = 'pollingHistoryPanel';
+    historyPanel.className = 'polling-history-panel';
+    historyPanel.setAttribute('role', 'tabpanel');
+    historyPanel.setAttribute('aria-labelledby',
+      'pollingHistoryTab' + groups.indexOf(selectedGroup));
+    container.appendChild(historyPanel);
 
     /* Latest party lean as headline cards. Each figure is the
        party's latest recorded share, labelled with its source
@@ -9454,7 +9510,7 @@
       });
       latestSection.appendChild(cards);
     }
-    container.appendChild(latestSection);
+    historyPanel.appendChild(latestSection);
 
     /* Trend for one selected vote, switched with chips. */
     var trendSection = document.createElement('section');
@@ -9598,7 +9654,7 @@
       trendCard.appendChild(tableWrap);
     }
     trendSection.appendChild(trendCard);
-    container.appendChild(trendSection);
+    historyPanel.appendChild(trendSection);
 
     /* Saved polls, compact aggregator table rows, newest first.
        Snapshots stay even if the polled item is later deleted. */
@@ -9688,7 +9744,7 @@
       savedList.appendChild(row);
     });
     savedSection.appendChild(savedList);
-    container.appendChild(savedSection);
+    historyPanel.appendChild(savedSection);
   }
 
   function pollResultHeader(title, clockText) {

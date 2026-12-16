@@ -3590,9 +3590,9 @@ textarea,
 .polling-history-section { min-width: 0; scroll-margin-top: 16px; }
 .polling-inline-icon { width: 18px; height: 18px; flex: none; }
 @media (hover: hover) and (pointer: fine) {
-  .polling-item-chip:hover { background: var(--focus-tint, var(--card)); }
+  .polling-item-tab:hover { background: var(--focus-tint, var(--card)); }
 }
-.polling-item-chip:focus-visible,
+.polling-item-tab:focus-visible,
 .polling-delete-btn:focus-visible, .polling-chart-data-btn:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
@@ -3648,36 +3648,82 @@ textarea,
 :root[data-theme="dark"] .polling-change-chip.is-down { color: #f2b8b5; }
 .polling-change-icon { width: 16px; height: 16px; flex: none; }
 
-/* Item selector chips and trend chart. */
-.polling-history-picker { margin-bottom: 16px; }
-.polling-item-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; min-width: 0; max-height: 192px; overflow-y: auto; padding: 2px; }
-.polling-item-chip {
+/* Election tab rail and trend chart. One vote at a time: tabs
+   scroll sideways in a single row however many votes there are,
+   each tab just the vote name and a poll-count badge. Kind and
+   latest date sit in the selected summary line under the rail. */
+.polling-history-picker { margin-bottom: 4px; }
+.polling-item-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+  border-bottom: 2px solid var(--line-soft);
+  padding: 2px 2px 0;
+  min-width: 0;
+}
+.polling-item-tab {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
   min-height: 44px;
-  max-width: 100%;
-  padding: 8px 14px;
-  border: 1px solid var(--line-input);
-  border-radius: 16px;
-  background: var(--card);
-  color: var(--ink);
+  max-width: min(280px, 80vw);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  color: var(--muted);
   font-weight: 700;
   cursor: pointer;
   min-width: 0;
   text-align: left;
+  box-shadow: inset 0 -3px 0 transparent;
 }
-.polling-item-chip.is-selected {
-  background: var(--green-ink);
-  border-color: var(--green-ink);
-  color: #fff;
+.polling-item-tab.is-selected {
+  background: var(--focus-tint);
+  color: var(--ink);
+  font-weight: 800;
+  box-shadow: inset 0 -3px 0 #1565c0;
 }
-:root[data-theme="dark"] .polling-item-chip.is-selected { color: #10240f; }
-.polling-item-chip-name {
+:root[data-theme="dark"] .polling-item-tab.is-selected {
+  box-shadow: inset 0 -3px 0 #90caf9;
+}
+.polling-item-tab-name {
   overflow-wrap: break-word;
   min-width: 0;
 }
-.polling-item-chip-meta { font-size: 0.85rem; font-weight: 600; opacity: 0.85; overflow-wrap: break-word; }
+.polling-item-tab-badge {
+  flex: none;
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 12%, var(--card));
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.5;
+  text-align: center;
+}
+.polling-item-tab.is-selected .polling-item-tab-badge {
+  background: #1565c0;
+  color: #fff;
+}
+:root[data-theme="dark"] .polling-item-tab.is-selected .polling-item-tab-badge {
+  background: #90caf9;
+  color: #10243a;
+}
+.polling-item-selected-summary {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+.polling-history-panel { display: grid; gap: 20px; min-width: 0; }
 .polling-trend-card {
   background: var(--card);
   border: 1px solid var(--line-soft);
