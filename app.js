@@ -7487,6 +7487,7 @@
     content.innerHTML = '';
     if (!election) { showMainPage(); return; }
     $('resultsPageTitle').textContent = election.name + ' results';
+    updateResultsTooltip(election);
     if (isCabinetElection(election) && !election.countResult &&
         (election.formation || election.winnerName)) {
       renderConvertedCabinetResults(election, content);
@@ -11623,6 +11624,7 @@
     var raceTitle = $('raceTypeCardTitle');
     raceTitle.childNodes[raceTitle.childNodes.length - 1].textContent =
       cabinet ? ' President and government' : ' Race type';
+    updateElectionTypeTooltip(cabinet);
     var deleteElectionText = document.querySelector('#deleteElectionConfirm p');
     if (deleteElectionText) {
       deleteElectionText.textContent = cabinet
@@ -13595,6 +13597,36 @@
       }
     });
   }
+  var SINGLE_OFFICE_TOOLTIP = 'A single-office election chooses one person for one job, such as Mayor. Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.';
+  var CABINET_TOOLTIP = 'One preferential vote chooses the leader. After the count, you decide whether they govern alone or in coalition, then choose the cabinet portfolios and ministers.';
+  function updateElectionTypeTooltip(cabinet) {
+    var button = $('electionTypeInfoBtn');
+    var tooltip = $('electionTypeInfoTooltip');
+    if (!button || !tooltip) return;
+    button.setAttribute('aria-label', cabinet
+      ? 'About President and government elections'
+      : 'About single-office elections');
+    tooltip.textContent = cabinet ? CABINET_TOOLTIP : SINGLE_OFFICE_TOOLTIP;
+  }
+  function updateResultsTooltip(election) {
+    var button = $('resultsInfoBtn');
+    var tooltip = $('resultsInfoTooltip');
+    if (!button || !tooltip || !election) return;
+    var cabinet = isCabinetElection(election);
+    button.setAttribute('aria-label', cabinet
+      ? 'About President and government results'
+      : 'About single-office election results');
+    tooltip.textContent = cabinet
+      ? CABINET_TOOLTIP + ' The vote statistics below show how preferences were distributed to choose the leader.'
+      : 'Islanders ranked the candidates. The lowest candidate was eliminated and preferences were distributed until a winner was clear. The two-candidate-preferred count shows the final two after preferences.';
+  }
+  setupInfoTooltip('electionsInfoBtn', 'electionsInfoTooltip');
+  setupInfoTooltip('singleOfficeInfoBtn', 'singleOfficeInfoTooltip');
+  setupInfoTooltip('cabinetInfoBtn', 'cabinetInfoTooltip');
+  setupInfoTooltip('referendumsInfoBtn', 'referendumsInfoTooltip');
+  setupInfoTooltip('electionTypeInfoBtn', 'electionTypeInfoTooltip');
+  setupInfoTooltip('referendumPageInfoBtn', 'referendumPageInfoTooltip');
+  setupInfoTooltip('resultsInfoBtn', 'resultsInfoTooltip');
   setupInfoTooltip('pollingInfoBtn', 'pollingInfoTooltip');
   if ($('pollingShare')) {
     $('pollingShare').addEventListener('input', function () {

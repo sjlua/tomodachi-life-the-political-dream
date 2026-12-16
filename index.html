@@ -23,7 +23,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=147">
+  <link rel="stylesheet" href="app.css?v=148">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -338,8 +338,12 @@
       </button>
 
       <section class="elections-section" aria-label="Elections">
-        <div class="elections-header">
-          <h2 class="elections-title">Elections</h2>
+        <div class="elections-header info-tooltip-anchor">
+          <div class="section-title-row">
+            <h2 class="elections-title">Elections</h2>
+            <button type="button" class="info-tooltip-btn" id="electionsInfoBtn" aria-label="About elections" aria-expanded="false" aria-describedby="electionsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+          </div>
+          <span class="info-tooltip" id="electionsInfoTooltip" role="tooltip" hidden>Elections choose who holds a job or leads the government. Islanders rank candidates in order. The lowest candidate is eliminated and their votes move to each voter's next choice, until a winner is clear. Results also show the final two-candidate-preferred count.</span>
           <div class="elections-header-actions">
             <button type="button" id="editElectionsBtn" class="add-election-btn edit-elections-btn" aria-label="Manage elections" title="Manage elections" aria-pressed="false">
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-edit"/></svg>
@@ -356,18 +360,26 @@
             <label for="newElectionName">Election name</label>
             <input type="text" id="newElectionName" maxlength="60" autocomplete="off">
           </div>
-          <fieldset class="field election-kind-field">
+          <fieldset class="field election-kind-field info-tooltip-anchor">
             <legend>What kind of election?</legend>
-            <div class="candidate-segmented">
-              <label class="candidate-segment">
-                <input type="radio" name="newElectionKind" value="office" checked>
-                <span>Single office</span>
-              </label>
-              <label class="candidate-segment">
-                <input type="radio" name="newElectionKind" value="cabinet">
-                <span>President and government</span>
-              </label>
+            <div class="candidate-segmented election-kind-segmented">
+              <div class="election-kind-choice">
+                <label class="candidate-segment">
+                  <input type="radio" name="newElectionKind" value="office" checked>
+                  <span>Single office</span>
+                </label>
+                <button type="button" class="info-tooltip-btn" id="singleOfficeInfoBtn" aria-label="About single-office elections" aria-expanded="false" aria-describedby="singleOfficeInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+              </div>
+              <div class="election-kind-choice">
+                <label class="candidate-segment">
+                  <input type="radio" name="newElectionKind" value="cabinet">
+                  <span>President and government</span>
+                </label>
+                <button type="button" class="info-tooltip-btn" id="cabinetInfoBtn" aria-label="About President and government elections" aria-expanded="false" aria-describedby="cabinetInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+              </div>
             </div>
+            <span class="info-tooltip election-kind-tooltip" id="singleOfficeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, such as Mayor. Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
+            <span class="info-tooltip election-kind-tooltip" id="cabinetInfoTooltip" role="tooltip" hidden>One preferential vote chooses the leader. After the count, you decide whether they govern alone or in coalition, then choose the cabinet portfolios and ministers.</span>
             <p class="field-hint" id="newElectionKindHint">One winner takes one job, such as Mayor.</p>
           </fieldset>
           <div class="form-actions">
@@ -377,8 +389,12 @@
         </form>
       </section>
       <section class="elections-section" aria-label="Referendums">
-        <div class="elections-header">
-          <h2 class="elections-title">Referendums</h2>
+        <div class="elections-header info-tooltip-anchor">
+          <div class="section-title-row">
+            <h2 class="elections-title">Referendums</h2>
+            <button type="button" class="info-tooltip-btn" id="referendumsInfoBtn" aria-label="About referendums" aria-expanded="false" aria-describedby="referendumsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+          </div>
+          <span class="info-tooltip" id="referendumsInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party can stand for Yes, Maybe or No, which influences generated votes. A simple majority decides, a tie does not pass, and no office or leader changes.</span>
           <div class="elections-header-actions">
             <button type="button" id="addReferendumBtn" class="add-election-btn" aria-label="Add a new referendum">
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg>
@@ -616,7 +632,11 @@
       </div>
 
       <div class="election-card">
-        <h3 class="election-card-title" id="raceTypeCardTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Race type</h3>
+        <div class="election-card-title-row info-tooltip-anchor">
+          <h3 class="election-card-title" id="raceTypeCardTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Race type</h3>
+          <button type="button" class="info-tooltip-btn" id="electionTypeInfoBtn" aria-label="About this election type" aria-expanded="false" aria-describedby="electionTypeInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+          <span class="info-tooltip" id="electionTypeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, such as Mayor. Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
+        </div>
         <div class="field">
           <label for="electionNameInput">Election name</label>
           <input type="text" id="electionNameInput" maxlength="60" autocomplete="off">
@@ -717,7 +737,11 @@
       </div>
 
       <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Question</h3>
+        <div class="election-card-title-row info-tooltip-anchor">
+          <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Question</h3>
+          <button type="button" class="info-tooltip-btn" id="referendumPageInfoBtn" aria-label="About referendums" aria-expanded="false" aria-describedby="referendumPageInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+          <span class="info-tooltip" id="referendumPageInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party can stand for Yes, Maybe or No, which influences generated votes. A simple majority decides, a tie does not pass, and no office or leader changes.</span>
+        </div>
         <div class="field">
           <label for="referendumQuestionInput">What is being decided?</label>
           <input type="text" id="referendumQuestionInput" maxlength="120" autocomplete="off">
@@ -787,11 +811,13 @@
     </section>
 
     <section id="resultsPage" class="page" aria-label="Election results" hidden>
-      <div class="page-header">
+      <div class="page-header info-tooltip-anchor">
         <button type="button" id="resultsBack" class="back-btn" aria-label="Back to home">
           <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
         </button>
         <h2 class="page-title" id="resultsPageTitle" tabindex="-1">Results</h2>
+        <button type="button" class="info-tooltip-btn" id="resultsInfoBtn" aria-label="About these results" aria-expanded="false" aria-describedby="resultsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+        <span class="info-tooltip" id="resultsInfoTooltip" role="tooltip" hidden>Islanders ranked the candidates. The lowest candidate was eliminated and preferences were distributed until a winner was clear. The two-candidate-preferred count shows the final two after preferences.</span>
       </div>
       <div id="resultsContent"></div>
     </section>
@@ -843,6 +869,6 @@
     </div>
   </dialog>
 <script src="core.js?v=21"></script>
-<script src="app.js?v=127"></script>
+<script src="app.js?v=128"></script>
 </body>
 </html>

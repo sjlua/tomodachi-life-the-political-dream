@@ -915,6 +915,47 @@ body {
   overflow-wrap: break-word;
 }
 .polling-tooltip[hidden], .info-tooltip[hidden] { display: none; }
+/* Shared explanatory tooltips for elections and referendums.
+   Anchors span the full header or card width, so the tooltip
+   can use the same phone-safe width as the polling tooltip. */
+.info-tooltip-anchor { position: relative; }
+.section-title-row,
+.election-card-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.election-card-title-row { margin-bottom: 12px; }
+.election-card-title-row .election-card-title { margin: 0; min-width: 0; overflow-wrap: break-word; }
+.election-kind-choice { position: relative; flex: 1 1 0; min-width: 0; }
+.election-kind-choice .candidate-segment { height: 100%; }
+.election-kind-choice .candidate-segment span {
+  min-height: 44px;
+  height: 100%;
+  padding: 8px 44px 8px 8px;
+}
+.election-kind-choice .info-tooltip-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+.election-kind-choice:has(input:checked) .info-tooltip-btn { color: #fff; }
+.election-kind-choice:has(input:checked) .info-tooltip-btn:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 5px var(--focus-ring);
+}
+.info-tooltip-anchor > .info-tooltip {
+  max-width: calc(100vw - 32px);
+}
+.election-kind-field > .election-kind-tooltip {
+  top: calc(100% - 24px);
+}
+.page-header.info-tooltip-anchor .page-title { min-width: 0; overflow-wrap: anywhere; }
+.page-header.info-tooltip-anchor .info-tooltip-btn { flex: 0 0 auto; }
+
 .polling-item { cursor: default; color: var(--ink); }
 .polling-select-btn {
   min-height: 44px;
@@ -2940,10 +2981,9 @@ textarea,
    Spacing follows the site scale, shared with the history exhibits:
    16px card padding, 8px between stacked rows, 16px between cards.
    The band is absolutely positioned over the card's top padding so
-   the card keeps the same 16px padding on every side. On desktop
-   the card is a two-column grid: profile and detail on the left,
-   the actions grouped in a right-hand column, so the card fills
-   its width instead of leaving an empty right side. */
+   the card keeps the same 16px padding on every side. Title and
+   badges stay grouped, then profile, detail and one compact
+   bottom action row stack without stretching the card. */
 .leadership-office { position: relative; display: grid; grid-template-columns: 1fr; padding: var(--s2); overflow: hidden; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
 .leadership-office-band { position: absolute; top: 0; left: 0; right: 0; height: 8px; background: var(--office-colour, var(--line-soft)); }
 .leadership-office.is-vacant .leadership-office-band { background: var(--line-soft); }
@@ -2973,13 +3013,7 @@ textarea,
 .transfer-candidate .template-avatar { width: 36px; height: 36px; flex: 0 0 auto; }
 .transfer-candidate.is-selected { border-color: var(--green-ink); box-shadow: 0 0 0 1px var(--green-ink); }
 .transfer-confirm { display: flex; gap: var(--s1); flex-wrap: wrap; }
-@media (min-width: 769px) {
-  .leadership-office { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s2); }
-  .leadership-office-profile { grid-column: 1; grid-row: 2; }
-  .leadership-office-detail { grid-column: 1; grid-row: 3; }
-  .leadership-office-actions { grid-column: 2; grid-row: 2 / 4; align-self: center; flex-direction: column; margin-top: 0; }
-  .leadership-office-actions .btn { flex: 0 0 auto; }
-}
+
 
 /* ---------- History of officials: MNN museum gallery ---------- */
 /* The gallery is deliberately distinct from the main app: a framed
@@ -4557,3 +4591,78 @@ textarea,
 }
 .polling-delete-group .delete-confirm { margin-top: 0; }
 .polling-delete-group .form-actions .btn { min-height: 44px; }
+
+/* Manage officials office cards: title and badges stay grouped,
+   profile and detail balance across the card, and actions sit in
+   one compact bottom row at every width. */
+.leadership-office {
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: var(--s1);
+}
+.leadership-office-head {
+  justify-content: flex-start;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1);
+  padding-top: 4px;
+  min-width: 0;
+}
+.leadership-office-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.leadership-office-status {
+  padding: 3px 9px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-pill);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.leadership-office-status.is-appointed { border-color: #5e35b1; }
+.leadership-office-profile { margin-top: 0; min-width: 0; }
+.leadership-office-detail { margin-top: 0; }
+.leadership-office-actions {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-self: auto;
+  margin-top: var(--s0);
+}
+.leadership-office-actions .btn {
+  flex: 1 1 104px;
+  min-height: 44px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+@media (min-width: 641px) {
+  .leadership-office-actions .btn { flex: 0 1 144px; }
+}
+.appoint-official {
+  display: grid;
+  gap: var(--s-mid);
+  margin: 0;
+  padding: var(--s2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+  min-width: 0;
+}
+.appoint-official .leadership-offices-title { margin: 0; }
+.appoint-official .field-hint { margin: 0; overflow-wrap: break-word; }
+.appoint-official-open {
+  justify-self: start;
+  min-height: 44px;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.appoint-official-form { max-width: none; min-width: 0; }
+.appoint-official-form .form-actions .btn { min-height: 44px; }
+@media (max-width: 480px) {
+  .leadership-office { padding: var(--s-mid); }
+  .leadership-office-profile .template-avatar { width: 48px; height: 48px; }
+  .appoint-official { padding: var(--s-mid); }
+  .appoint-official-open { justify-self: stretch; }
+}
