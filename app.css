@@ -353,7 +353,7 @@ h2[tabindex="-1"]:focus { outline: none; }
 .template-avatar-small { width: 42px; height: 42px; }
 .template-avatar-large { width: 56px; height: 56px; }
 .resident-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
-.resident-item-name { font-weight: 700; overflow-wrap: anywhere; }
+.resident-item-name { font-weight: 700; overflow-wrap: break-word; }
 /* Subheading, colour-coded with the islander's personality family. */
 .resident-item-sub { color: var(--muted); font-size: 0.9rem; }
 .resident-item[data-family="Confident"] .resident-item-sub { color: var(--family-confident); }
@@ -796,7 +796,7 @@ body {
 .election-item.is-managing .election-item-actions { flex-wrap: wrap; }
 .election-item.is-managing .election-item-actions .btn { min-height: 40px; height: 40px; padding: 0 12px; }
 .election-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
-.election-item-name { font-weight: 700; overflow-wrap: anywhere; }
+.election-item-name { font-weight: 700; overflow-wrap: break-word; }
 .election-item-sub { color: var(--muted); font-size: 0.9rem; overflow-wrap: break-word; }
 .election-item-status { flex: 0 0 auto; color: var(--muted); font-size: 0.9rem; }
 .election-item-status.is-winner {
@@ -807,7 +807,7 @@ body {
   color: var(--winner-colour, var(--green-ink));
   font-weight: 700;
 }
-.election-item-winner-name { min-width: 0; overflow-wrap: anywhere; }
+.election-item-winner-name { min-width: 0; overflow-wrap: break-word; }
 .election-item-status.is-winner .template-avatar { width: 36px; height: 36px; }
 .election-item.has-winner {
   background:
@@ -841,7 +841,7 @@ body {
 .ref-stance-party,
 .ref-manual-voter { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .ref-stance-name,
-.ref-manual-name { font-weight: 700; overflow-wrap: anywhere; }
+.ref-manual-name { font-weight: 700; overflow-wrap: break-word; }
 .ref-stance-count { color: var(--muted); font-size: 0.9rem; }
 .ref-stance-segmented { max-width: 360px; }
 .ref-vote-segmented { max-width: 240px; }
@@ -1087,7 +1087,7 @@ body {
   gap: 12px;
   min-width: 0;
 }
-.polling-share-name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+.polling-share-name { font-weight: 700; overflow-wrap: break-word; min-width: 0; }
 .polling-share-value { color: var(--muted); font-size: 0.9rem; text-align: right; }
 .polling-bar {
   height: 14px;
@@ -1412,7 +1412,31 @@ body {
   cursor: pointer;
 }
 .party-card-title { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; margin: 0; font-size: 1rem; font-weight: 700; text-align: left; }
-.party-card-title-text { min-width: 0; overflow-wrap: anywhere; }
+/* Slot, candidate and party each get their own line, wrapping at
+   word boundaries. One shared line squeezed between the portrait
+   and the Remove button broke names mid-word on a phone
+   ("Narciss / a of the / Traditio / n"). */
+.party-card-title-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: break-word; }
+.party-card-slot-label { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.party-card-candidate-name { font-size: 1.05rem; line-height: 1.25; }
+.party-card-party-name { font-size: 0.95rem; font-weight: 600; line-height: 1.3; }
+@media (max-width: 640px) {
+  /* The toggle takes the full card width and Remove sits in its
+     own row under it, right aligned, so the title column keeps
+     the width the logo, portrait and chevron leave it. */
+  .party-card-header { flex-direction: column; align-items: stretch; }
+  .party-card-header .party-slot-remove { align-self: flex-end; }
+}
+@media (max-width: 400px) {
+  /* Narrow phones: even without Remove beside it, the logo,
+     portrait and chevron leave the title too little width for a
+     long name, so the title drops to its own full-width row
+     under the visuals. */
+  .party-card-toggle { align-items: flex-start; }
+  .party-card-title { flex-wrap: wrap; row-gap: 8px; }
+  .party-card-title-text { flex: 1 1 100%; }
+  .party-card-toggle .icon { margin-top: 9px; }
+}
 .party-card-toggle .icon { flex: 0 0 24px; width: 24px; height: 24px; }
 .party-card-body { margin-top: 12px; }
 .party-card-body:not([hidden]) {
@@ -1540,7 +1564,7 @@ body {
 .voter-candidate-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .voter-candidate-info .template-avatar { width: 36px; height: 36px; }
 .voter-candidate-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.voter-candidate-name { overflow-wrap: anywhere; font-weight: 700; }
+.voter-candidate-name { overflow-wrap: break-word; font-weight: 700; }
 .voter-candidate-party { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.85rem; }
 .voter-drag-handle { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); cursor: grab; }
 .voter-drag-handle .icon { width: 18px; height: 18px; }
@@ -2722,8 +2746,8 @@ body {
 .leader-mini-visuals .party-logo { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border: 1px solid var(--card); border-radius: 5px; }
 .leader-mini-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .leader-mini-office { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-.leader-mini-name { overflow-wrap: anywhere; font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 0.95rem; font-weight: 700; line-height: 1.15; }
-.leader-mini-party { overflow-wrap: anywhere; font-size: 0.75rem; font-weight: 700; }
+.leader-mini-name { overflow-wrap: break-word; font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 0.95rem; font-weight: 700; line-height: 1.15; }
+.leader-mini-party { overflow-wrap: break-word; font-size: 0.75rem; font-weight: 700; }
 .leader-identity { gap: 14px; }
 .leader-visuals { flex-basis: 53px; width: 53px; height: 53px; }
 .leader-visuals .template-avatar { width: 44px; height: 44px; }

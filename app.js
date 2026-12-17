@@ -11696,20 +11696,39 @@
       var toggleTitle = document.createElement('span');
       toggleTitle.className = 'party-card-title';
       var leader = party.leaderId ? islanderById(party.leaderId) : null;
-      /* Collapsed: the leader and their party, so the slot reads
-         like "Party 1 · Melinda of the Elite Party". */
-      var title = 'Party ' + (i + 1);
-      if (leader) {
-        title += ' · ' + leader.name;
-        if (party.name) title += ' of the ' + party.name;
-      } else if (party.name) {
-        title += ' · ' + party.name;
-      }
+      /* Collapsed: the slot, the leader and their party on their
+         own lines, so the header reads "Party 1 / Melinda / of the
+         Elite Party" instead of one line squeezed between the
+         portrait and the Remove button, where names broke
+         mid-word on a phone. */
       if (party.partyId || party.name || party.leaderId) toggleTitle.appendChild(createPartyLogo(party.colour, party.logoId, 'small'));
       if (leader) toggleTitle.appendChild(createTemplateAvatar(leader, 'small', partyColour(party)));
       var titleText = document.createElement('span');
       titleText.className = 'party-card-title-text';
-      titleText.textContent = title;
+      var slotLabel = document.createElement('span');
+      slotLabel.className = 'party-card-slot-label';
+      slotLabel.textContent = 'Party ' + (i + 1);
+      titleText.appendChild(slotLabel);
+      if (leader) {
+        var candidateName = document.createElement('span');
+        candidateName.className = 'party-card-candidate-name';
+        candidateName.textContent = leader.name;
+        titleText.appendChild(document.createTextNode(' '));
+        titleText.appendChild(candidateName);
+        if (party.name) {
+          var partyName = document.createElement('span');
+          partyName.className = 'party-card-party-name';
+          partyName.textContent = 'of the ' + party.name;
+          titleText.appendChild(document.createTextNode(' '));
+          titleText.appendChild(partyName);
+        }
+      } else if (party.name) {
+        var onlyPartyName = document.createElement('span');
+        onlyPartyName.className = 'party-card-candidate-name';
+        onlyPartyName.textContent = party.name;
+        titleText.appendChild(document.createTextNode(' '));
+        titleText.appendChild(onlyPartyName);
+      }
       toggleTitle.appendChild(titleText);
       toggle.appendChild(toggleTitle);
       var chevron = svgIcon('back', isOpen ? 'icon-up' : 'icon-down');
@@ -11718,10 +11737,12 @@
         if (expandedPartySlots[i]) delete expandedPartySlots[i]; else expandedPartySlots[i] = true;
         renderParties();
       });
-      /* The header row holds the collapse toggle and the slot
-         remove button side by side, so a slot can be removed
-         without opening its card. At the minimum of 2 candidates
-         every remove button is disabled. */
+      /* The header holds the collapse toggle and the slot remove
+         button, so a slot can be removed without opening its
+         card. They sit side by side on wider screens; on a phone
+         the remove button drops to its own row under the toggle
+         so it cannot squeeze the candidate title. At the minimum
+         of 2 candidates every remove button is disabled. */
       var cardHeader = document.createElement('div');
       cardHeader.className = 'party-card-header';
       cardHeader.appendChild(toggle);
