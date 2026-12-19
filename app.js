@@ -7372,7 +7372,7 @@
       voteCol.appendChild(pct);
       var count = document.createElement('div');
       count.className = 'fp-count';
-      count.textContent = String(votes);
+      count.textContent = ' · ' + votes + (votes === 1 ? ' vote' : ' votes');
       voteCol.appendChild(count);
       nums.appendChild(voteCol);
       if (swingFor) {
@@ -10164,6 +10164,49 @@
     return projected ? 'Projected winner: ' + projected : 'Too close to call';
   }
 
+
+  function pollSavedTime(ts) {
+    return new Date(ts).toLocaleTimeString('en-AU', {
+      hour: 'numeric', minute: '2-digit'
+    });
+  }
+  function pollSavedDay(ts) {
+    return new Date(ts).toLocaleDateString('en-AU', {
+      weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+    });
+  }
+  /* Saved polls sit inside one selected vote, so each row only
+     carries what the chart points cannot: the sample share and
+     the projected winner or outcome. The first-preference leader
+     is a small second line only when it differs. */
+  function pollSavedOutcome(poll) {
+    if (poll.kind === 'referendum') {
+      return { label: pollLeadingText(poll), logoRow: null,
+        colour: poll.yesShare > poll.noShare ? '#0b6e00'
+          : (poll.noShare > poll.yesShare ? '#c0392b' : '#8a8f98'),
+        detail: '' };
+    }
+    var leader = pollFirstPreferenceLeader(poll);
+    var projected = pollProjectedWinnerLabel(poll);
+    var winnerRow = null;
+    (poll.candidates || []).forEach(function (row) {
+      if (poll.projectedWinnerId && row.candidateId === poll.projectedWinnerId) winnerRow = row;
+    });
+    if (!winnerRow && projected) {
+      (poll.partyShares || []).forEach(function (row) {
+        if (pollPartyDisplayName(row, poll) === projected) winnerRow = row;
+      });
+    }
+    var detail = '';
+    if (projected && leader &&
+        pollPartyDisplayName(leader, poll) !== projected) {
+      detail = 'First preferences: ' + pollPartyDisplayName(leader, poll) +
+        ' ' + formatPollShare(leader.share);
+    }
+    return { label: pollLeadingText(poll),
+      logoRow: winnerRow || leader, colour: null, detail: detail };
+  }
+
   /* The graph and lean cards show first preferences. The
      projected winner comes from the preferential count, so it
      can differ from the party leading first preferences. */
@@ -11038,7 +11081,7 @@
       graphStack.appendChild(tcpSection);
     }
 
-    /* Saved polls, compact aggregator table rows, newest first.
+    /* Saved polls, compact timeline grouped by day, newest first.
        Snapshots stay even if the polled item is later deleted. */
     var savedSection = document.createElement('section');
     savedSection.id = 'pollingSavedSection';
@@ -11079,49 +11122,62 @@
     savedList.id = 'pollingSavedList';
     savedList.className = 'polling-saved-list';
     savedList.hidden = !savedOpen;
+    var savedDay = '';
     selectedGroup.polls.slice().reverse().forEach(function (poll) {
+      var day = pollSavedDay(poll.conductedAt);
+      if (day !== savedDay) {
+        savedDay = day;
+        var dayHeading = document.createElement('h4');
+        dayHeading.className = 'polling-saved-day';
+        dayHeading.textContent = day;
+        savedList.appendChild(dayHeading);
+      }
       var row = document.createElement('div');
       row.className = 'polling-saved-row';
-      var main = document.createElement('div');
-      main.className = 'polling-saved-main';
-      var name = document.createElement('span');
-      name.className = 'polling-saved-name';
-      name.textContent = poll.itemName;
-      name.title = poll.itemName;
-      main.appendChild(name);
-      var kind = document.createElement('span');
-      kind.className = 'polling-saved-kind';
-      kind.textContent = pollKindLabel(poll.kind, poll.convertedFromSeats);
-      main.appendChild(kind);
-      row.appendChild(main);
-      var meta = document.createElement('div');
-      meta.className = 'polling-saved-meta';
-      var date = document.createElement('span');
-      date.className = 'polling-saved-meta-item';
-      date.appendChild(svgIcon('calendar', 'polling-inline-icon'));
-      var dateText = document.createElement('span');
-      dateText.textContent = formatPollDateShort(poll.conductedAt);
-      dateText.title = formatPollDateTime(poll.conductedAt);
-      date.appendChild(dateText);
-      meta.appendChild(date);
+      var time = document.createElement('time');
+      time.className = 'polling-saved-time';
+      time.dateTime = new Date(poll.conductedAt).toISOString();
+      time.textContent = pollSavedTime(poll.conductedAt);
+      time.title = formatPollDateTime(poll.conductedAt);
+      row.appendChild(time);
+      var outcome = pollSavedOutcome(poll);
+      var outcomeBox = document.createElement('div');
+      outcomeBox.className = 'polling-saved-outcome';
+      if (outcome.logoRow) {
+        outcomeBox.appendChild(pollPartyLogo(outcome.logoRow));
+      } else if (outcome.colour) {
+        var dot = document.createElement('span');
+        dot.className = 'polling-saved-dot';
+        setChartColourVars(dot, outcome.colour);
+        dot.setAttribute('aria-hidden', 'true');
+        outcomeBox.appendChild(dot);
+      }
+      var outcomeCopy = document.createElement('div');
+      outcomeCopy.className = 'polling-saved-outcome-copy';
+      var outcomeLabel = document.createElement('span');
+      outcomeLabel.className = 'polling-saved-outcome-label';
+      outcomeLabel.textContent = outcome.label;
+      outcomeLabel.title = poll.outcomeText || outcome.label;
+      outcomeCopy.appendChild(outcomeLabel);
+      if (outcome.detail || poll.convertedFromSeats) {
+        var outcomeDetail = document.createElement('span');
+        outcomeDetail.className = 'polling-saved-outcome-detail';
+        outcomeDetail.textContent = outcome.detail +
+          (outcome.detail && poll.convertedFromSeats ? ' · ' : '') +
+          (poll.convertedFromSeats ? 'Converted from seat election' : '');
+        outcomeCopy.appendChild(outcomeDetail);
+      }
+      outcomeBox.appendChild(outcomeCopy);
+      row.appendChild(outcomeBox);
       var sample = document.createElement('span');
-      sample.className = 'polling-saved-meta-item';
+      sample.className = 'polling-saved-sample';
       sample.appendChild(svgIcon('users', 'polling-inline-icon'));
       var sampleText = document.createElement('span');
       sampleText.textContent = poll.percent + '% · ' + poll.sampleSize;
-      sampleText.title = poll.percent + '% polled, ' + poll.sampleSize +
-        ' of ' + poll.electorateSize + ' islanders';
       sample.appendChild(sampleText);
-      meta.appendChild(sample);
-      var leading = document.createElement('span');
-      leading.className = 'polling-saved-meta-item polling-saved-leading';
-      leading.appendChild(svgIcon('trophy', 'polling-inline-icon'));
-      var leadingText = document.createElement('span');
-      leadingText.textContent = pollLeadingText(poll);
-      leadingText.title = poll.outcomeText || pollLeadingText(poll);
-      leading.appendChild(leadingText);
-      meta.appendChild(leading);
-      row.appendChild(meta);
+      sample.title = poll.percent + '% polled, ' + poll.sampleSize +
+        ' of ' + poll.electorateSize + ' islanders';
+      row.appendChild(sample);
       if (pendingDeletePollId === poll.id) {
         row.appendChild(confirmBlock(
           'Delete this saved poll of ' + poll.itemName + '? This cannot be undone.',
@@ -11143,7 +11199,9 @@
         var deleteBtn = document.createElement('button');
         deleteBtn.type = 'button';
         deleteBtn.className = 'polling-delete-btn';
-        deleteBtn.setAttribute('aria-label', 'Delete saved poll of ' + poll.itemName);
+        deleteBtn.setAttribute('aria-label',
+          'Delete saved poll of ' + poll.itemName + ' from ' +
+          formatPollDateTime(poll.conductedAt));
         deleteBtn.title = 'Delete saved poll';
         deleteBtn.appendChild(svgIcon('trash', 'polling-delete-icon'));
         deleteBtn.addEventListener('click', function () {

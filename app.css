@@ -1882,15 +1882,15 @@ body {
 .fp-head {
   display: flex;
   justify-content: flex-end;
-  gap: 16px;
-  padding: 0 14px 6px;
+  gap: 12px;
+  padding: 0 12px 4px;
   font-weight: 800;
   font-size: 0.95rem;
 }
 .fp-head-candidate { flex: 1 1 auto; text-align: left; }
-.fp-head-vote { min-width: 64px; text-align: right; }
-.fp-head-swing { min-width: 64px; text-align: right; }
-.fp-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 100%; }
+.fp-head-vote { min-width: 104px; text-align: right; }
+.fp-head-swing { min-width: 76px; text-align: right; }
+.fp-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; min-width: 0; max-width: 100%; }
 .fp-row {
   position: relative;
   overflow: hidden;
@@ -1913,36 +1913,48 @@ body {
   min-width: 0;
   max-width: 100%;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 8px 12px;
+  min-height: 56px;
 }
 .fp-names { flex: 1 1 auto; min-width: 0; }
-.fp-body > .template-avatar { width: 42px; height: 42px; }
+.fp-body > .template-avatar { width: 36px; height: 36px; flex: none; }
 /* Break at word boundaries, not mid-word. `overflow-wrap: anywhere`
    split party names like "Progress" into "Progres / s Party" and
    "Traditional" into "Traditio / nal" on a phone. `break-word` still
    breaks a single over-long word as a fallback, but prefers the space. */
-.fp-candidate { font-weight: 800; font-size: 1.05rem; overflow-wrap: break-word; }
-.fp-party { color: var(--muted); font-size: 0.95rem; overflow-wrap: break-word; }
-.fp-nums { flex: 0 0 auto; display: flex; align-items: flex-start; gap: 16px; }
-.fp-vote { min-width: 64px; text-align: right; }
-.fp-pct { font-weight: 800; font-size: 1.05rem; }
-.fp-count { color: var(--muted); font-size: 0.9rem; }
-.fp-swing { min-width: 64px; text-align: right; font-weight: 800; font-size: 1.05rem; }
+.fp-candidate { font-weight: 800; font-size: 1rem; line-height: 1.15; overflow-wrap: break-word; }
+.fp-party { color: var(--muted); font-size: 0.88rem; line-height: 1.15; overflow-wrap: break-word; }
+.fp-nums { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; }
+.fp-vote { min-width: 104px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fp-pct { display: inline; font-weight: 800; font-size: 1rem; }
+.fp-count { display: inline; color: var(--muted); font-size: 0.85rem; font-weight: 600; }
+.fp-swing {
+  min-width: 76px;
+  padding: 2px 8px;
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  background: var(--card);
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 800;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
 /* First preferences read large on a phone, so scale them down
    slightly below 768px: smaller type, tighter padding and gaps. */
 @media (max-width: 768px) {
   .fp-head { font-size: 0.9rem; gap: 8px; }
-  .fp-head-vote, .fp-head-swing { min-width: 56px; }
-  .fp-body { padding: 10px 14px; gap: 10px; }
-  .fp-body > .template-avatar { width: 36px; height: 36px; }
+  .fp-head-vote { min-width: 96px; } .fp-head-swing { min-width: 70px; }
+  .fp-body { padding: 8px 10px; gap: 8px; min-height: 52px; }
+  .fp-body > .template-avatar { width: 32px; height: 32px; }
   .fp-candidate { font-size: 0.95rem; }
   .fp-party { font-size: 0.9rem; }
   .fp-nums { gap: 8px; }
-  .fp-vote, .fp-swing { min-width: 56px; }
+  .fp-vote { min-width: 96px; } .fp-swing { min-width: 70px; }
   .fp-pct { font-size: 0.95rem; }
   .fp-count { font-size: 0.85rem; }
-  .fp-swing { font-size: 0.95rem; }
+  .fp-swing { font-size: 0.82rem; }
   .fp-row .results-winner-tag { font-size: 0.7rem; padding: 2px 7px; }
 }
 
@@ -1951,9 +1963,8 @@ body {
    instead of squeezing it, and the two-candidate candidates stack. */
 @media (max-width: 640px) {
   .fp-head { display: none; }
-  .fp-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
-  .fp-body > .template-avatar { grid-row: 1 / span 2; }
-  .fp-nums { grid-column: 2; justify-content: flex-end; }
+  .fp-body { padding: 8px 10px; gap: 8px; min-height: 52px; }
+  .fp-nums { flex-direction: column; align-items: flex-end; gap: 3px; }
   .fp-vote, .fp-swing { min-width: 0; }
   .tcp-candidates { grid-template-columns: minmax(0, 1fr); }
   .tcp-candidate:nth-child(2) { justify-self: start; }
@@ -1965,9 +1976,8 @@ body {
 }
 @container (max-width: 480px) {
   .fp-head { display: none; }
-  .fp-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
-  .fp-body > .template-avatar { grid-row: 1 / span 2; }
-  .fp-nums { grid-column: 2; justify-content: flex-end; }
+  .fp-body { padding: 8px 10px; gap: 8px; min-height: 52px; }
+  .fp-nums { flex-direction: column; align-items: flex-end; gap: 3px; }
   .fp-vote, .fp-swing { min-width: 0; }
   .tcp-candidates { grid-template-columns: minmax(0, 1fr); }
   .tcp-candidate:nth-child(2) { justify-self: start; }
@@ -3959,7 +3969,9 @@ textarea,
 }
 .polling-chart-table thead th { color: var(--muted); }
 
-/* Compact saved-poll rows. */
+/* Saved polls: compact timeline grouped by day. Rows carry only
+   time, projected winner or outcome, and sample share, since the
+   chart points already give date, sample and shares. */
 .polling-saved-list {
   display: grid;
   gap: 0;
@@ -3969,44 +3981,69 @@ textarea,
   padding: 4px 14px;
   min-width: 0;
 }
+.polling-saved-day {
+  margin: 0;
+  padding: 12px 0 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.polling-saved-day:first-child { padding-top: 8px; }
 .polling-saved-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) auto 44px;
   align-items: center;
   gap: 12px;
-  padding: 10px 0;
+  padding: 6px 0;
   border-bottom: 1px solid var(--line-soft);
   min-width: 0;
-  flex-wrap: wrap;
 }
 .polling-saved-row:last-child { border-bottom: 0; }
-.polling-saved-main { display: grid; gap: 1px; min-width: 0; flex: 1 1 180px; }
-.polling-saved-name {
+.polling-saved-time {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.polling-saved-outcome {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.polling-saved-outcome .party-logo { flex: none; }
+.polling-saved-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 9px;
+  border-radius: 50%;
+  background: var(--chart-colour, var(--green-ink));
+}
+:root[data-theme="dark"] .polling-saved-dot { background: var(--chart-colour-dark, var(--green-ink)); }
+.polling-saved-outcome-copy { display: grid; gap: 1px; min-width: 0; }
+.polling-saved-outcome-label {
   font-weight: 700;
   overflow-wrap: break-word;
   min-width: 0;
 }
-.polling-saved-kind { color: var(--muted); font-size: 0.85rem; }
-.polling-saved-meta {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  min-width: 0;
+.polling-saved-outcome-detail {
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: break-word;
 }
-.polling-saved-meta-item {
+.polling-saved-sample {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   color: var(--muted);
   font-size: 0.92rem;
-  font-weight: 600;
+  font-weight: 700;
   white-space: nowrap;
-  min-width: 0;
-}
-.polling-saved-leading { color: var(--ink); }
-.polling-saved-leading span {
-  overflow-wrap: break-word;
-  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 .polling-delete-btn {
   display: inline-flex;
@@ -4016,7 +4053,6 @@ textarea,
   height: 44px;
   min-height: 44px;
   flex: none;
-  margin-left: auto;
   border: 1px solid var(--line-input);
   border-radius: 10px;
   background: var(--card);
@@ -4024,12 +4060,20 @@ textarea,
   cursor: pointer;
 }
 .polling-delete-icon { width: 20px; height: 20px; }
-.polling-saved-row .delete-confirm { flex: 1 1 100%; min-width: 0; }
+.polling-saved-row .delete-confirm { grid-column: 1 / -1; min-width: 0; }
+@media (max-width: 640px) {
+  .polling-saved-row {
+    grid-template-columns: 72px minmax(0, 1fr) 44px;
+    gap: 8px;
+  }
+  .polling-saved-sample { grid-column: 2; }
+  .polling-delete-btn { grid-row: 1 / span 2; grid-column: 3; }
+  .polling-saved-row .delete-confirm { grid-column: 1 / -1; }
+}
 @media (max-width: 560px) {
   .polling-history-clear-btn { justify-self: stretch; }
   .polling-lean-cards { grid-template-columns: minmax(0, 1fr); }
   .polling-chart-data-btn { justify-self: stretch; }
-  .polling-saved-meta { gap: 10px; }
   .polling-chart-label { font-size: 14px; }
   .polling-chart-endlabel { font-size: 15px; }
 }
@@ -5846,9 +5890,8 @@ textarea,
 .results-table-wrap table { min-width: 560px; }
 @container (max-width: 640px) {
   .fp-head { display: none; }
-  .fp-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
-  .fp-body > .template-avatar { grid-row: 1 / span 2; }
-  .fp-nums { grid-column: 2; justify-content: flex-end; }
+  .fp-body { padding: 8px 10px; gap: 8px; min-height: 52px; }
+  .fp-nums { flex-direction: column; align-items: flex-end; gap: 3px; }
   .fp-vote, .fp-swing { min-width: 0; }
 }
 
