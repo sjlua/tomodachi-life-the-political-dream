@@ -8746,6 +8746,12 @@
     return (rounded % 1 === 0 ? String(Math.round(rounded)) : rounded.toFixed(1)) + '%';
   }
 
+  /* Point tooltips always show one decimal place, so a stored
+     42% reads as the exact recorded 42.0%. */
+  function formatPollShareExact(share) {
+    return (Math.round((Number(share) || 0) * 10) / 10).toFixed(1) + '%';
+  }
+
   function formatPollPoints(points) {
     var rounded = Math.round(Math.abs(points) * 10) / 10;
     return (rounded % 1 === 0 ? String(Math.round(rounded)) : rounded.toFixed(1)) +
@@ -9226,6 +9232,7 @@
         'class': 'polling-chart-label'
       }, svg, formatPollDateShort(group.polls[index].conductedAt));
     });
+    var pointButtons = [];
     series.forEach(function (line) {
       /* Join only neighbouring polls. A party absent from a poll
          has no point there, and the line must not imply a share
@@ -9259,8 +9266,12 @@
           'data-party': point.name || line.name
         }, svg), point.colour || line.colour);
         el('title', {}, dot, (point.name || line.name) + ': ' +
-          formatPollShare(point.share) + ' on ' +
+          formatPollShareExact(point.share) + ' on ' +
           formatPollDateShort(point.poll.conductedAt));
+        pointButtons.push({
+          line: line, point: point,
+          x: xFor(point.index), y: yFor(point.share)
+        });
       });
     });
     /* End labels stack apart when parties tie or sit close, so
@@ -9294,7 +9305,136 @@
         'class': 'polling-chart-endlabel', 'data-party': label.name
       }, svg, formatPollShare(label.share)), label.colour);
     });
-    return svg;
+
+    /* Hover, tap and keyboard focus on a point show its exact
+       recorded share. Transparent 44px buttons sit over the SVG
+       dots, so every point, including a removed party's early
+       points, is reachable without cluttering the chart. */
+    var wrap = document.createElement('div');
+    wrap.className = 'polling-trend-chart-wrap';
+    wrap.appendChild(svg);
+    var tooltip = document.createElement('div');
+    tooltip.className = 'polling-point-tooltip';
+    tooltip.setAttribute('role', 'tooltip');
+    tooltip.hidden = true;
+    wrap.appendChild(tooltip);
+    var pinnedButton = null;
+    var activeButton = null;
+    var focusedButton = null;
+    function pointLabel(entry) {
+      var point = entry.point;
+      var label = point.name || entry.line.name;
+      if (point.row && point.row.candidateName &&
+          !pollRowIsIndependent(point.row)) {
+        label += ' (' + point.row.candidateName + ')';
+      }
+      return label;
+    }
+    function pointDetail(entry) {
+      var poll = entry.point.poll;
+      return pointLabel(entry) + ': ' +
+        formatPollShareExact(entry.point.share) + ', ' +
+        formatPollDateTime(poll.conductedAt) + ', sample ' +
+        poll.sampleSize + ' of ' + poll.electorateSize +
+        ' islanders (' + poll.percent + '% polled), ' +
+        poll.itemName + '.';
+    }
+    function hideTooltip() {
+      tooltip.hidden = true;
+      pinnedButton = null;
+      activeButton = null;
+      wrap.querySelectorAll('.polling-chart-point-btn.is-active')
+        .forEach(function (button) { button.classList.remove('is-active'); });
+    }
+    function showTooltip(button, entry) {
+      wrap.querySelectorAll('.polling-chart-point-btn.is-active')
+        .forEach(function (other) { other.classList.remove('is-active'); });
+      button.classList.add('is-active');
+      activeButton = button;
+      tooltip.textContent = '';
+      var heading = document.createElement('strong');
+      heading.className = 'polling-point-tooltip-heading';
+      heading.textContent = pointLabel(entry) + ' · ' +
+        formatPollShareExact(entry.point.share);
+      tooltip.appendChild(heading);
+      var meta = document.createElement('span');
+      meta.className = 'polling-point-tooltip-meta';
+      meta.textContent = formatPollDateTime(entry.point.poll.conductedAt) +
+        ' · Sample ' + entry.point.poll.sampleSize + ' of ' +
+        entry.point.poll.electorateSize + ' islanders (' +
+        entry.point.poll.percent + '% polled)';
+      tooltip.appendChild(meta);
+      var item = document.createElement('span');
+      item.className = 'polling-point-tooltip-meta';
+      item.textContent = entry.point.poll.itemName;
+      tooltip.appendChild(item);
+      tooltip.hidden = false;
+      /* Keep the tooltip inside the chart card, and therefore
+         inside the viewport, at phone and desktop widths. */
+      var wrapWidth = wrap.clientWidth || width;
+      var wrapHeight = wrap.clientHeight || height;
+      var tipWidth = tooltip.offsetWidth || 220;
+      var tipHeight = tooltip.offsetHeight || 84;
+      var pointX = entry.x / width * wrapWidth;
+      var pointY = entry.y / height * wrapHeight;
+      var left = Math.max(8, Math.min(pointX - tipWidth / 2,
+        wrapWidth - tipWidth - 8));
+      var top = pointY - tipHeight - 14;
+      if (top < 8) top = Math.min(pointY + 14,
+        Math.max(8, wrapHeight - tipHeight - 8));
+      tooltip.style.left = left + 'px';
+      tooltip.style.top = top + 'px';
+    }
+    pointButtons.forEach(function (entry) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'polling-chart-point-btn';
+      button.dataset.party = entry.point.name || entry.line.name;
+      button.style.left = (entry.x / width * 100) + '%';
+      button.style.top = (entry.y / height * 100) + '%';
+      setChartColourVars(button, entry.point.colour || entry.line.colour);
+      button.setAttribute('aria-label', pointDetail(entry));
+      button.addEventListener('mouseenter', function () {
+        /* Keyboard focus wins over a parked mouse when focusing
+           scrolls the chart under the pointer. */
+        if (focusedButton && focusedButton !== button) return;
+        showTooltip(button, entry);
+      });
+      button.addEventListener('mouseleave', function () {
+        if (activeButton === button && pinnedButton !== button &&
+            document.activeElement !== button) hideTooltip();
+      });
+      button.addEventListener('focus', function () {
+        focusedButton = button;
+        showTooltip(button, entry);
+      });
+      button.addEventListener('blur', function () {
+        if (focusedButton === button) focusedButton = null;
+        if (activeButton === button && pinnedButton !== button) hideTooltip();
+      });
+      button.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (pinnedButton === button && !tooltip.hidden) {
+          hideTooltip();
+        } else {
+          pinnedButton = button;
+          showTooltip(button, entry);
+        }
+      });
+      button.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') {
+          hideTooltip();
+          button.blur();
+        }
+      });
+      wrap.appendChild(button);
+    });
+    wrap.addEventListener('click', function () { hideTooltip(); });
+    document.addEventListener('click', function (event) {
+      if (!wrap.isConnected) return;
+      if (!wrap.contains(event.target)) hideTooltip();
+    });
+    return wrap;
   }
 
   function pollLeadingText(poll) {
