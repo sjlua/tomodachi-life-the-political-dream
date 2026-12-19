@@ -866,6 +866,16 @@ body {
 .ref-breakdown-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ref-breakdown-party { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
 .ref-breakdown-votes { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+/* Ideology stance rows reuse the party stance shape; the badge
+   label wraps at word boundaries and keeps no top margin in a
+   row. The breakdown stance note sits beside the badge. */
+.ref-ideology-stance-row .ideology-badge,
+.ref-ideology-breakdown-row .ideology-badge { margin-top: 0; overflow-wrap: break-word; }
+.ref-breakdown-stance { color: var(--muted); font-size: 0.9rem; font-weight: 400; overflow-wrap: break-word; }
+.ref-ideology-breakdown-row .ref-breakdown-party { flex-wrap: wrap; }
+/* The .btn display rule overrides the hidden attribute, which
+   left the Count button visible on a counted referendum. */
+.btn[hidden] { display: none; }
 
 /* ---------- MNN Polling ---------- */
 /* The description is a tooltip beside the heading, not a

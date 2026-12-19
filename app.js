@@ -35,6 +35,8 @@
   var SWING_INDEPENDENTS_KEY = TLPLCore.SWING_INDEPENDENTS_KEY;
   var winningPartyOf = TLPLCore.winningPartyOf;
   var referendumStanceFor = TLPLCore.referendumStanceFor;
+  var referendumIdeologyStanceFor = TLPLCore.referendumIdeologyStanceFor;
+  var referendumYesChance = TLPLCore.referendumYesChance;
   var tallyReferendumVotes = TLPLCore.tallyReferendumVotes;
   var referendumOutcome = TLPLCore.referendumOutcome;
   var referendumOutcomeLabel = TLPLCore.referendumOutcomeLabel;
@@ -1331,8 +1333,9 @@
   /* ---------- Referendums ---------- */
 
   /* A referendum is a Yes/No vote on a question, just for the
-     record. Each party takes a stance (Yes, Maybe or No); Maybe
-     means the party has not taken a position. The result never
+     record. Each party and each ideology group takes a stance
+     (Yes, Maybe or No); Maybe means no position has been taken.
+     The result never
      creates, changes or ends an office, a leader, a transfer or a
      retirement, and never appears in the History of officials. */
   function createReferendum(question) {
@@ -1342,6 +1345,7 @@
       createdAt: Date.now(),
       countedAt: null,
       stances: {},
+      ideologyStances: {},
       voteMode: 'auto',
       votes: {},
       result: null
@@ -1406,9 +1410,11 @@
        party is against it. */
     var demoReferendum = createReferendum('Should Demo Island build a new beach?');
     demoReferendum.stances = { 'demo-p1': 'yes', 'demo-p2': 'yes', 'demo-p3': 'maybe', 'demo-p4': 'no' };
+    demoReferendum.ideologyStances = { '-2': 'yes', '-1': 'yes', '0': 'maybe', '1': 'no', '2': 'no' };
     demoReferendum.votes = generateReferendumVotes(demoReferendum);
     demoReferendum.result = tallyReferendumVotes(demoReferendum);
     demoReferendum.countedAt = Date.now();
+    demoReferendum.ideologyBreakdown = referendumIdeologyBreakdown(demoReferendum);
     state.referendums = [demoReferendum];
     /* A demo President and government election, already counted
        and formed, so the ministry announcement is visible
@@ -2369,8 +2375,11 @@
     }
 
     /* Referendums: a Yes/No vote on a question, just for the
-       record. Stances name a real party and are Yes, No or Maybe;
-       anything else is Maybe. Votes name a real islander and are
+       record. Party stances name a real party and ideology
+       stances name one of the five ideology points; both are Yes,
+       No or Maybe, anything else is Maybe, and older saves with
+       no ideology stances load as all Maybe. Votes name a real
+       islander and are
        Yes or No. A counted referendum keeps its result, recomputed
        from the votes that remain so the tally always matches. */
     var referendumIds = Object.create(null);
@@ -2395,6 +2404,15 @@
         cleanStances[partyId] = stance === 'yes' || stance === 'no' ? stance : 'maybe';
       });
       ref.stances = cleanStances;
+      if (!isRecord(ref.ideologyStances)) ref.ideologyStances = {};
+      var cleanIdeologyStances = {};
+      Object.keys(ref.ideologyStances).forEach(function (key) {
+        var ideology = normaliseIdeology(Number(key));
+        if (ideology === null || String(ideology) !== key) return;
+        var stance = ref.ideologyStances[key];
+        cleanIdeologyStances[key] = stance === 'yes' || stance === 'no' ? stance : 'maybe';
+      });
+      ref.ideologyStances = cleanIdeologyStances;
       if (!isRecord(ref.votes)) ref.votes = {};
       var cleanVotes = {};
       Object.keys(ref.votes).forEach(function (voterId) {
@@ -2405,9 +2423,29 @@
       if (isRecord(ref.result) && isFinite(ref.result.yes) && isFinite(ref.result.no)) {
         ref.result = tallyReferendumVotes(ref);
         if (!ref.countedAt) ref.countedAt = Date.now();
+        /* The ideology breakdown as counted, so later ideology
+           edits do not rewrite a counted result. Older counted
+           referendums have none and derive it when shown. */
+        if (Array.isArray(ref.ideologyBreakdown)) {
+          ref.ideologyBreakdown = ref.ideologyBreakdown.filter(function (row) {
+            return isRecord(row) && normaliseIdeology(row.ideology) !== null &&
+              isFinite(row.yes) && isFinite(row.no);
+          }).map(function (row) {
+            return {
+              ideology: normaliseIdeology(row.ideology),
+              stance: row.stance === 'yes' || row.stance === 'no' ? row.stance : 'maybe',
+              yes: Math.max(0, Math.round(row.yes)),
+              no: Math.max(0, Math.round(row.no))
+            };
+          });
+          if (ref.ideologyBreakdown.length === 0) delete ref.ideologyBreakdown;
+        } else {
+          delete ref.ideologyBreakdown;
+        }
       } else {
         ref.result = null;
         ref.countedAt = null;
+        delete ref.ideologyBreakdown;
       }
     });
 
@@ -4131,21 +4169,25 @@
     return votes;
   }
 
-  /* Generate every voter's Yes/No from their party's stance, with
-     a little randomness so results can vary between generations.
-     A member of a Yes party votes Yes about 80% of the time, a
-     member of a No party votes No about 80%, and a member of a
-     Maybe party, or an islander with no party, splits about
-     evenly, leaning a little one way or the other per person. */
+  /* Generate every voter's Yes/No from their party stance and
+     their own ideology stance, with a little randomness so
+     results can vary between generations. Party loyalty is the
+     strong force (a Yes party member votes Yes 70 to 90% of the
+     time depending on their outlook, a No party member mirrors
+     it), while undecided voters in a Maybe party or with no
+     party are swayed by ideology: about 70% Yes when their
+     outlook stands for Yes, 30% when it stands for No, and about
+     evenly with a small per-person lean when it is Maybe. The
+     weights live in core referendumYesChance. Polling samples
+     through this same model. */
   function generateReferendumVotes(ref, voters) {
     var votes = {};
     (voters || state.islanders).forEach(function (voter) {
       var party = partyForIslander(voter.id);
       var stance = party ? referendumStanceFor(ref, party.id) : 'maybe';
-      var yesChance = stance === 'yes' ? 0.8 : (stance === 'no' ? 0.2 : 0.5);
-      if (stance === 'maybe') {
-        yesChance += (seededRandom(voter.name + '|ref') - 0.5) * 0.2;
-      }
+      var ideologyStance = referendumIdeologyStanceFor(ref, voter.ideology);
+      var lean = (seededRandom(voter.name + '|ref') - 0.5) * 0.2;
+      var yesChance = referendumYesChance(stance, ideologyStance, lean);
       votes[voter.id] = Math.random() < yesChance ? 'yes' : 'no';
     });
     return votes;
@@ -11002,6 +11044,7 @@
     $('referendumQuestionInput').value = ref.question;
     $('referendumQuestionInput').disabled = !!ref.result;
     renderReferendumStances();
+    renderReferendumIdeologyStances();
     renderReferendumVoteMode();
     renderReferendumCountArea();
   }
@@ -11070,6 +11113,70 @@
     });
   }
 
+  /* One Yes / Maybe / No stance picker per ideology point, so an
+     outlook can sway the undecided voters who hold it. The count
+     beside each label is how many islanders hold that outlook.
+     Counted referendums are locked, so the pickers are disabled
+     once there is a result and the counted stances stay as
+     recorded. */
+  function renderReferendumIdeologyStances() {
+    var ref = getEditingReferendum();
+    if (!ref) return;
+    var list = $('referendumIdeologyStanceList');
+    if (!list) return;
+    list.innerHTML = '';
+    var counted = !!ref.result;
+    if (!ref.ideologyStances || typeof ref.ideologyStances !== 'object') ref.ideologyStances = {};
+    IDEOLOGY_LABELS.forEach(function (label, index) {
+      var ideology = index - 2;
+      var row = document.createElement('div');
+      row.className = 'ref-stance-row ref-ideology-stance-row';
+      var labelEl = document.createElement('div');
+      labelEl.className = 'ref-stance-party';
+      labelEl.appendChild(ideologyBadge(ideology));
+      var holders = state.islanders.filter(function (isl) {
+        return normaliseIdeology(isl.ideology) === ideology;
+      }).length;
+      var count = document.createElement('span');
+      count.className = 'ref-stance-count';
+      count.textContent = holders + (holders === 1 ? ' islander' : ' islanders');
+      labelEl.appendChild(count);
+      row.appendChild(labelEl);
+      var segmented = document.createElement('div');
+      segmented.className = 'candidate-segmented ref-stance-segmented';
+      segmented.setAttribute('role', 'group');
+      segmented.setAttribute('aria-label', label + ' stance');
+      ['yes', 'maybe', 'no'].forEach(function (value) {
+        var segLabel = document.createElement('label');
+        segLabel.className = 'candidate-segment';
+        var input = document.createElement('input');
+        input.type = 'radio';
+        input.name = 'refIdeologyStance-' + ideology;
+        input.value = value;
+        input.checked = referendumIdeologyStanceFor(ref, ideology) === value;
+        input.disabled = counted;
+        input.setAttribute('aria-label', label + ' stance: ' +
+          (value === 'yes' ? 'Yes' : (value === 'no' ? 'No' : 'Maybe')));
+        input.addEventListener('change', function () {
+          ref.ideologyStances[String(ideology)] = value;
+          /* Ideology stances shape the generated votes, so an
+             auto-mode referendum is regenerated to match. */
+          if (ref.voteMode === 'auto') ref.votes = generateReferendumVotes(ref);
+          save();
+          renderReferendumVoteMode();
+          renderReferendumCountArea();
+        });
+        var span = document.createElement('span');
+        span.textContent = value === 'yes' ? 'Yes' : (value === 'no' ? 'No' : 'Maybe');
+        segLabel.appendChild(input);
+        segLabel.appendChild(span);
+        segmented.appendChild(segLabel);
+      });
+      row.appendChild(segmented);
+      list.appendChild(row);
+    });
+  }
+
   function renderReferendumVoteMode() {
     var ref = getEditingReferendum();
     if (!ref) return;
@@ -11100,7 +11207,7 @@
       return;
     }
     if (ref.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated from each party\'s stance, with a little randomness so results can vary. Yes parties mostly vote Yes, No parties mostly vote No, and Maybe parties split about evenly.';
+      hint.textContent = 'Votes are generated from party and ideology stances, with a little randomness so results can vary. Party members mostly follow their party, while undecided voters in Maybe parties or with no party lean the way their ideology stands.';
       var votes = Object.keys(ref.votes).length;
       summary.textContent = votes > 0 ? votes + ' vote' + (votes === 1 ? '' : 's') + ' generated.' : '';
       manual.hidden = true;
@@ -11197,8 +11304,35 @@
     if (tally.yes + tally.no === 0) return;
     ref.result = tally;
     ref.countedAt = Date.now();
+    ref.ideologyBreakdown = referendumIdeologyBreakdown(ref);
     save();
     renderReferendumPage();
+  }
+
+  /* How each ideology group voted, from the recorded votes and
+     each voter's current outlook. Counted referendums store this
+     as a snapshot, so editing an islander's ideology later does
+     not rewrite the counted breakdown. Groups with no votes cast
+     are left out. */
+  function referendumIdeologyBreakdown(ref) {
+    var rows = [];
+    IDEOLOGY_LABELS.forEach(function (label, index) {
+      var ideology = index - 2;
+      var yes = 0, no = 0;
+      state.islanders.forEach(function (isl) {
+        if (normaliseIdeology(isl.ideology) !== ideology) return;
+        if (ref.votes[isl.id] === 'yes') yes++;
+        else if (ref.votes[isl.id] === 'no') no++;
+      });
+      if (yes + no === 0) return;
+      rows.push({
+        ideology: ideology,
+        stance: referendumIdeologyStanceFor(ref, ideology),
+        yes: yes,
+        no: no
+      });
+    });
+    return rows;
   }
 
   /* The result, just for the record: the outcome, a Yes/No bar,
@@ -11289,6 +11423,23 @@
       breakdown.appendChild(refBreakdownRow('Independent', null, null, indYes, indNo));
     }
     area.appendChild(breakdown);
+    var ideologyRows = Array.isArray(ref.ideologyBreakdown) && ref.ideologyBreakdown.length > 0
+      ? ref.ideologyBreakdown : referendumIdeologyBreakdown(ref);
+    if (ideologyRows.length > 0) {
+      var ideologyTitle = document.createElement('h4');
+      ideologyTitle.className = 'count-rounds-title';
+      ideologyTitle.textContent = 'How each ideology voted';
+      area.appendChild(ideologyTitle);
+      var ideologyBreakdown = document.createElement('div');
+      ideologyBreakdown.className = 'ref-breakdown ref-ideology-breakdown';
+      ideologyRows.forEach(function (rowData) {
+        var stanceLabel = rowData.stance === 'yes' ? 'Yes'
+          : (rowData.stance === 'no' ? 'No' : 'Maybe');
+        ideologyBreakdown.appendChild(refIdeologyBreakdownRow(
+          rowData.ideology, stanceLabel, rowData.yes, rowData.no));
+      });
+      area.appendChild(ideologyBreakdown);
+    }
   }
 
   function refBreakdownRow(name, colour, logoId, yes, no) {
@@ -11300,6 +11451,24 @@
     var nameEl = document.createElement('span');
     nameEl.textContent = name;
     label.appendChild(nameEl);
+    row.appendChild(label);
+    var counts = document.createElement('span');
+    counts.className = 'ref-breakdown-votes';
+    counts.textContent = 'Yes ' + yes + ' · No ' + no;
+    row.appendChild(counts);
+    return row;
+  }
+
+  function refIdeologyBreakdownRow(ideology, stanceLabel, yes, no) {
+    var row = document.createElement('div');
+    row.className = 'ref-breakdown-row ref-ideology-breakdown-row';
+    var label = document.createElement('span');
+    label.className = 'ref-breakdown-party';
+    label.appendChild(ideologyBadge(ideology));
+    var stance = document.createElement('span');
+    stance.className = 'ref-breakdown-stance';
+    stance.textContent = 'stance ' + stanceLabel;
+    label.appendChild(stance);
     row.appendChild(label);
     var counts = document.createElement('span');
     counts.className = 'ref-breakdown-votes';
@@ -11418,6 +11587,7 @@
         if (p.leaderId === id) removedCandidateFrom.push(election);
       });
     });
+    var removedIslander = islanderById(id);
     state.islanders = state.islanders.filter(function (isl) { return isl.id !== id; });
     /* Clean up any party that used them as a leader or a member. */
     state.parties.forEach(function (party) {
@@ -11441,8 +11611,24 @@
        referendum keeps its result, recomputed from the votes that
        remain. */
     state.referendums.forEach(function (ref) {
+      var removedVote = ref.votes ? ref.votes[id] : null;
       if (ref.votes) delete ref.votes[id];
-      if (ref.result) ref.result = tallyReferendumVotes(ref);
+      if (ref.result) {
+        ref.result = tallyReferendumVotes(ref);
+        /* Keep the counted ideology breakdown in step with the
+           recomputed tally when a voter is removed. */
+        if (Array.isArray(ref.ideologyBreakdown) && removedIslander &&
+            (removedVote === 'yes' || removedVote === 'no')) {
+          var removedIdeology = normaliseIdeology(removedIslander.ideology);
+          ref.ideologyBreakdown.forEach(function (row) {
+            if (row.ideology === removedIdeology && row[removedVote] > 0) row[removedVote]--;
+          });
+          ref.ideologyBreakdown = ref.ideologyBreakdown.filter(function (row) {
+            return row.yes + row.no > 0;
+          });
+          if (ref.ideologyBreakdown.length === 0) delete ref.ideologyBreakdown;
+        }
+      }
     });
     /* Repair the votes of elections that lost a candidate. A counted
        election whose winner was removed keeps its result; any other
@@ -14861,6 +15047,7 @@
   setupInfoTooltip('referendumsInfoBtn', 'referendumsInfoTooltip');
   setupInfoTooltip('electionTypeInfoBtn', 'electionTypeInfoTooltip');
   setupInfoTooltip('referendumPageInfoBtn', 'referendumPageInfoTooltip');
+  setupInfoTooltip('referendumIdeologyInfoBtn', 'referendumIdeologyInfoTooltip');
   setupInfoTooltip('resultsInfoBtn', 'resultsInfoTooltip');
   setupInfoTooltip('pollingInfoBtn', 'pollingInfoTooltip');
   if ($('pollingShare')) {
@@ -14944,6 +15131,7 @@
         ref.votes = generateReferendumVotes(ref);
         ref.result = null;
         ref.countedAt = null;
+        delete ref.ideologyBreakdown;
       }
       if (ref.voteMode === 'manual' && Object.keys(ref.votes).length === 0) {
         ref.votes = generateReferendumVotes(ref);
@@ -14971,6 +15159,7 @@
     ref.votes = generateReferendumVotes(ref);
     ref.result = null;
     ref.countedAt = null;
+    delete ref.ideologyBreakdown;
     save();
     renderReferendumPage();
   });

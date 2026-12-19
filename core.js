@@ -363,6 +363,44 @@
     return stance === 'yes' || stance === 'no' ? stance : 'maybe';
   }
 
+  /* An ideology group's stance on a referendum question, keyed by
+     the ideology value as a string ("-2" to "2"). Anything unset
+     or unreadable is Maybe: that outlook has not taken a position,
+     so its islanders are the undecided voters. */
+  function referendumIdeologyStanceFor(ref, ideology) {
+    var clean = normaliseIdeology(ideology);
+    if (clean === null || !ref.ideologyStances) return 'maybe';
+    var stance = ref.ideologyStances[String(clean)];
+    return stance === 'yes' || stance === 'no' ? stance : 'maybe';
+  }
+
+  /* The chance a generated referendum vote is Yes, from the
+     voter's party stance and their own ideology stance.
+     Party loyalty is the strong force: a Yes party member votes
+     Yes 80% of the time, 90% when their ideology also stands for
+     Yes, and still 70% when their ideology stands for No, so an
+     opposing outlook only adds a small defection chance. A No
+     party mirrors that. Undecided voters, meaning Maybe party
+     members and independents, are swayed by ideology instead:
+     70% Yes when their outlook stands for Yes, 30% when it stands
+     for No, and about even when it is Maybe, with a small
+     per-person lean of up to 10 points either way. */
+  function referendumYesChance(partyStance, ideologyStance, lean) {
+    var party = partyStance === 'yes' || partyStance === 'no' ? partyStance : 'maybe';
+    var ideology = ideologyStance === 'yes' || ideologyStance === 'no' ? ideologyStance : 'maybe';
+    if (party === 'yes') {
+      return ideology === 'yes' ? 0.9 : (ideology === 'no' ? 0.7 : 0.8);
+    }
+    if (party === 'no') {
+      return ideology === 'no' ? 0.1 : (ideology === 'yes' ? 0.3 : 0.2);
+    }
+    if (ideology === 'yes') return 0.7;
+    if (ideology === 'no') return 0.3;
+    var offset = typeof lean === 'number' && isFinite(lean)
+      ? Math.max(-0.1, Math.min(0.1, lean)) : 0;
+    return 0.5 + offset;
+  }
+
   /* Count the recorded Yes/No votes. The tally is the stored
      result, so it always matches the votes. */
   function tallyReferendumVotes(ref) {
@@ -2350,6 +2388,8 @@
     chartSafeColour: chartSafeColour,
     winningPartyOf: winningPartyOf,
     referendumStanceFor: referendumStanceFor,
+    referendumIdeologyStanceFor: referendumIdeologyStanceFor,
+    referendumYesChance: referendumYesChance,
     tallyReferendumVotes: tallyReferendumVotes,
     referendumOutcome: referendumOutcome,
     electoralSwing: electoralSwing,
