@@ -5521,3 +5521,68 @@ textarea,
   .gov-role-actions .btn, .gov-manage-actions .btn { flex: 1 1 120px; }
   .gov-manage-actions .btn { flex: 1 1 100%; }
 }
+
+/* Consistent setup-card spacing (19 Dec 2026). One scale for
+   every election and referendum setup card: the card gap alone
+   sets the rhythm, so titles, hints, summaries, buttons and
+   result blocks carry no extra margins of their own, and empty
+   placeholders (a cleared count summary, an unused hint) take
+   no space at all instead of stacking gaps above the outcome
+   banner. Breakdown rows share one grid so party and ideology
+   rows line up: label, stance and counts keep stable columns
+   and the stance note never wraps on its own. */
+.election-card { gap: var(--s-mid); }
+.election-card > * { margin-block: 0; }
+.election-card > :empty { display: none; }
+.election-card-title,
+.election-card-title-row,
+.election-card-heading { margin: 0; }
+.election-card .count-summary { margin: 0; }
+.election-card .count-result:not([hidden]) { margin-top: 0; gap: var(--s-mid); }
+.election-card .count-results-btn,
+.election-card .share-image-button { margin-top: 0; }
+.count-winner-card { gap: var(--s-mid); padding: var(--s2); }
+.count-winner-copy { display: grid; gap: var(--s0); }
+.count-winner-kicker,
+.count-winner-question,
+.count-winner,
+.count-detail { margin: 0; }
+.count-result .mnn-reporter { margin-top: 0; }
+.count-rounds-title { margin: 0; }
+.ref-breakdown { gap: var(--s1); }
+.ref-breakdown-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s-mid);
+  min-height: 32px;
+}
+.ref-breakdown-party { min-width: 0; }
+.ref-breakdown-party > span:last-child { overflow-wrap: break-word; }
+.ref-breakdown-votes { text-align: right; font-variant-numeric: tabular-nums; }
+.ref-ideology-breakdown-row .ref-breakdown-party {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--s1);
+  flex-wrap: nowrap;
+}
+.ref-ideology-breakdown-row .ideology-badge {
+  margin-top: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.ref-breakdown-stance { white-space: nowrap; }
+@media (max-width: 480px) {
+  .ref-ideology-breakdown-row .ref-breakdown-party {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--s0);
+    justify-items: start;
+  }
+}
+.ref-stance-row,
+.ref-manual-row { gap: var(--s1); padding: var(--s-mid) 0; }
+.ref-stance-row:first-child,
+.ref-manual-row:first-child { padding-top: 0; }
+.ref-stance-row:last-child,
+.ref-manual-row:last-child { padding-bottom: 0; }
