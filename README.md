@@ -59,7 +59,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 - Choose what share of islanders MNN polls, from 10% to 70%. More than 70% would give away the result, so that is the cap.
 - Every poll is saved, so sentiment can be followed over time. Removing or renaming a party never rewrites earlier polls.
-- Polling history shows latest party lean, a first-preference graph, and a two-candidate-preferred graph below it. The projected winner can differ from the first-preference leader, and the page names both.
+- Polling history starts with a latest-poll summary, then latest lean and one graph at a time. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean.
 - Hover, tap or keyboard-focus any graph point for the exact percentage, date and sample size.
 
 ### History and policy tracking
@@ -80,9 +80,9 @@ Ties for last place are broken by first preferences, then by lot, with the count
 
 *The ministry announcement, including Independent (Priya) as Treasurer.*
 
-![MNN Polling history graphs showing first-preference sentiment over time with the two-candidate-preferred graph below](docs/images/polling-graphs.svg)
+![MNN Polling history graph showing first-preference sentiment over time](docs/images/polling-graphs.svg)
 
-*MNN Polling history: first preferences on top, two-candidate-preferred below.*
+*MNN Polling history: switch between first preferences and two-candidate-preferred.*
 
 ![History term timeline showing governments and offices](docs/images/history-timeline.svg)
 
