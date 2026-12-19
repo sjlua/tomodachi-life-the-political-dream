@@ -4979,12 +4979,14 @@
      means editing a note inside it does not collapse it. */
   var historyArchivedOpen = false;
 
-  /* Term timeline for History: governments, office terms and
-     counted referendums on one horizontal axis, oldest first.
-     Government entries come before office entries in the data
-     order, and each row is a button that expands its detail
-     below the chart. The chart scrolls sideways inside its
-     card on phones, so the page itself never overflows. */
+  /* Term timeline for History: governments and office terms
+     (the leaders) on one horizontal axis, oldest first, with
+     counted referendums on their own timeline underneath,
+     collapsed by default. Government entries come before
+     office entries in the data order, and each row is a
+     button that expands its detail below its chart. Charts
+     scroll sideways inside their card on phones, so the
+     page itself never overflows. */
   function historyPolicyText(electionId) {
     if (!electionId) return '';
     var election = electionById(electionId);
@@ -4998,13 +5000,18 @@
   }
 
   var selectedTimelineEntryId = null;
+  /* Referendum timeline starts collapsed on every load;
+     keeping the choice here means a History rerender (for
+     example correcting a policy status) does not collapse
+     it again while the user is reading it. */
+  var historyReferendumTimelineOpen = false;
   function buildHistoryTimeline(governments, allWings) {
-    var entries = [];
+    var leaderEntries = [];
     governments.slice().reverse().forEach(function (government) {
       var presidentTerm = government.president.holder ||
         government.president.lastHolder;
       var names = governingPartyNames(government);
-      entries.push({
+      leaderEntries.push({
         id: 'government:' + government.electionId,
         kind: 'Government',
         label: joinNames(names),
@@ -5027,7 +5034,7 @@
     });
     allWings.forEach(function (wing) {
       wing.terms.forEach(function (term) {
-        entries.push({
+        leaderEntries.push({
           id: 'term:' + term.termId,
           kind: term.appointed ? 'Appointed office' : 'Office',
           label: (term.winnerName || 'Vacant') + ' · ' + wing.title,
@@ -5048,6 +5055,7 @@
         });
       });
     });
+    var referendumEntries = [];
     (state.referendums || []).forEach(function (ref) {
       if (!ref.countedAt || !ref.result) return;
       var total = (Number(ref.result.yes) || 0) +
@@ -5057,7 +5065,7 @@
         ? 'Yes ' + formatPollShare(yesShare)
         : (ref.result.no > ref.result.yes
             ? 'No ' + formatPollShare(100 - yesShare) : 'Tied');
-      entries.push({
+      referendumEntries.push({
         id: 'referendum:' + ref.id,
         kind: 'Referendum',
         label: ref.question,
@@ -5069,16 +5077,137 @@
         status: outcome,
         colour: ref.result.yes > ref.result.no ? '#0b6e00' : '#b3261e',
         person: null,
-        order: 2
+        order: 0
       });
     });
-    entries = entries.filter(function (entry) {
-      return typeof entry.start === 'number' && isFinite(entry.start);
-    }).sort(function (a, b) {
-      return a.start - b.start || a.order - b.order ||
-        a.label.localeCompare(b.label);
-    });
-    if (!entries.length) return null;
+    function sortEntries(entries) {
+      return entries.filter(function (entry) {
+        return typeof entry.start === 'number' && isFinite(entry.start);
+      }).sort(function (a, b) {
+        return a.start - b.start || a.order - b.order ||
+          a.label.localeCompare(b.label);
+      });
+    }
+    leaderEntries = sortEntries(leaderEntries);
+    referendumEntries = sortEntries(referendumEntries);
+    if (!leaderEntries.length && !referendumEntries.length) return null;
+
+    /* One chart: axis, rows and the detail line below it.
+       Each timeline gets its own chart and detail, so
+       selecting a referendum never rewrites the leaders
+       detail, and the other way round. */
+    function buildTimelineChart(entries, ariaLabel) {
+      var minStart = Math.min.apply(null, entries.map(function (e) {
+        return e.start;
+      }));
+      var maxEnd = Math.max.apply(null, entries.map(function (e) {
+        return Math.max(e.end, e.start);
+      }).concat([Date.now()]));
+      if (maxEnd - minStart < 86400000) maxEnd = minStart + 86400000;
+      var span = maxEnd - minStart;
+      function percentAt(time) {
+        return Math.max(0, Math.min(100, (time - minStart) / span * 100));
+      }
+      var wrap = document.createElement('div');
+      wrap.className = 'history-timeline-chart-wrap';
+      var scroll = document.createElement('div');
+      scroll.className = 'history-timeline-scroll';
+      scroll.setAttribute('tabindex', '0');
+      scroll.setAttribute('role', 'region');
+      scroll.setAttribute('aria-label', ariaLabel);
+      var chart = document.createElement('div');
+      chart.className = 'history-timeline-chart';
+      var axis = document.createElement('div');
+      axis.className = 'history-timeline-axis';
+      [minStart, minStart + span / 2, maxEnd].forEach(function (time, index) {
+        var tick = document.createElement('span');
+        tick.className = 'history-timeline-tick tick-' + index;
+        tick.style.left = percentAt(time) + '%';
+        tick.textContent = formatShortDate(time);
+        axis.appendChild(tick);
+      });
+      chart.appendChild(axis);
+
+      var detail = document.createElement('div');
+      detail.className = 'history-timeline-detail';
+      detail.setAttribute('aria-live', 'polite');
+      function showDetail(entry) {
+        selectedTimelineEntryId = entry.id;
+        chart.querySelectorAll('.history-timeline-row').forEach(function (row) {
+          var selected = row.dataset.entryId === entry.id;
+          row.classList.toggle('is-selected', selected);
+          row.setAttribute('aria-pressed', String(selected));
+        });
+        detail.innerHTML = '';
+        var heading = document.createElement('strong');
+        heading.textContent = entry.kind + ': ' + entry.label;
+        detail.appendChild(heading);
+        var meta = document.createElement('span');
+        meta.textContent = entry.detail + ' · ' +
+          formatShortDate(entry.start) +
+          (entry.end > entry.start
+            ? ' to ' + (entry.current ? 'present' : formatShortDate(entry.end))
+            : '') +
+          (entry.kind === 'Referendum' ? '' : ' · ' + entry.status);
+        detail.appendChild(meta);
+        if (entry.policy) {
+          var policyLine = document.createElement('span');
+          policyLine.className = 'history-timeline-policy';
+          policyLine.textContent = entry.policy;
+          detail.appendChild(policyLine);
+        }
+      }
+
+      entries.forEach(function (entry) {
+        var row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'history-timeline-row';
+        row.dataset.entryId = entry.id;
+        row.dataset.kind = entry.kind;
+        row.setAttribute('aria-pressed', 'false');
+        row.setAttribute('aria-label', entry.kind + ': ' + entry.label +
+          ', ' + entry.detail + ', from ' + formatShortDate(entry.start) +
+          (entry.current ? ', current' : '') + ', ' + entry.status);
+        setChartColourVars(row, entry.colour);
+        var label = document.createElement('span');
+        label.className = 'history-timeline-label';
+        if (entry.person) {
+          label.appendChild(createTemplateAvatar(
+            entry.person, 'small', entry.colour));
+        }
+        var labelText = document.createElement('span');
+        labelText.className = 'history-timeline-label-text';
+        labelText.textContent = entry.label;
+        labelText.title = entry.kind + ': ' + entry.label;
+        label.appendChild(labelText);
+        row.appendChild(label);
+        var track = document.createElement('span');
+        track.className = 'history-timeline-track';
+        var bar = document.createElement('span');
+        bar.className = 'history-timeline-bar' +
+          (entry.end <= entry.start ? ' is-point' : '');
+        bar.style.left = percentAt(entry.start) + '%';
+        bar.style.width = entry.end > entry.start
+          ? Math.max(1.5, percentAt(entry.end) - percentAt(entry.start)) + '%'
+          : '12px';
+        track.appendChild(bar);
+        row.appendChild(track);
+        var status = document.createElement('span');
+        status.className = 'history-timeline-status';
+        status.textContent = entry.status;
+        row.appendChild(status);
+        row.addEventListener('click', function () { showDetail(entry); });
+        chart.appendChild(row);
+      });
+      scroll.appendChild(chart);
+      wrap.appendChild(scroll);
+      wrap.appendChild(detail);
+      var initial = entries.filter(function (entry) {
+        return entry.id === selectedTimelineEntryId;
+      })[0] || entries[entries.length - 1];
+      showDetail(initial);
+      return wrap;
+    }
 
     var section = document.createElement('section');
     section.className = 'history-timeline-section';
@@ -5088,117 +5217,56 @@
     section.appendChild(title);
     var note = document.createElement('p');
     note.className = 'field-hint';
-    note.textContent = 'Governments, offices and referendums on one timeline. Select an entry for its dates and detail.';
+    note.textContent = 'Governments and offices on one timeline. Select an entry for its dates and detail.';
     section.appendChild(note);
-
-    var minStart = Math.min.apply(null, entries.map(function (e) {
-      return e.start;
-    }));
-    var maxEnd = Math.max.apply(null, entries.map(function (e) {
-      return Math.max(e.end, e.start);
-    }).concat([Date.now()]));
-    if (maxEnd - minStart < 86400000) maxEnd = minStart + 86400000;
-    var span = maxEnd - minStart;
-    function percentAt(time) {
-      return Math.max(0, Math.min(100, (time - minStart) / span * 100));
+    if (leaderEntries.length) {
+      var leaders = buildTimelineChart(leaderEntries,
+        'Term timeline, scrolls sideways');
+      leaders.classList.add('history-leader-timeline');
+      section.appendChild(leaders);
+    } else {
+      var leadersEmpty = document.createElement('p');
+      leadersEmpty.className = 'field-hint history-timeline-empty';
+      leadersEmpty.textContent = 'No leaders recorded yet.';
+      section.appendChild(leadersEmpty);
     }
 
-    var scroll = document.createElement('div');
-    scroll.className = 'history-timeline-scroll';
-    scroll.setAttribute('tabindex', '0');
-    scroll.setAttribute('role', 'region');
-    scroll.setAttribute('aria-label', 'Term timeline, scrolls sideways');
-    var chart = document.createElement('div');
-    chart.className = 'history-timeline-chart';
-    var axis = document.createElement('div');
-    axis.className = 'history-timeline-axis';
-    [minStart, minStart + span / 2, maxEnd].forEach(function (time, index) {
-      var tick = document.createElement('span');
-      tick.className = 'history-timeline-tick tick-' + index;
-      tick.style.left = percentAt(time) + '%';
-      tick.textContent = formatShortDate(time);
-      axis.appendChild(tick);
-    });
-    chart.appendChild(axis);
-
-    var detail = document.createElement('div');
-    detail.className = 'history-timeline-detail';
-    detail.setAttribute('aria-live', 'polite');
-    function showDetail(entry) {
-      selectedTimelineEntryId = entry.id;
-      chart.querySelectorAll('.history-timeline-row').forEach(function (row) {
-        var selected = row.dataset.entryId === entry.id;
-        row.classList.toggle('is-selected', selected);
-        row.setAttribute('aria-pressed', String(selected));
+    if (referendumEntries.length) {
+      var refSection = document.createElement('div');
+      refSection.className = 'history-referendum-timeline';
+      var refToggle = document.createElement('button');
+      refToggle.type = 'button';
+      refToggle.className =
+        'btn btn-secondary history-referendum-timeline-toggle';
+      refToggle.textContent = 'Referendum timeline (' +
+        referendumEntries.length + ')';
+      refToggle.setAttribute('aria-expanded',
+        String(historyReferendumTimelineOpen));
+      refToggle.setAttribute('aria-controls',
+        'historyReferendumTimelinePanel');
+      var refPanel = document.createElement('div');
+      refPanel.id = 'historyReferendumTimelinePanel';
+      refPanel.className = 'history-referendum-timeline-panel';
+      refPanel.hidden = !historyReferendumTimelineOpen;
+      var refNote = document.createElement('p');
+      refNote.className = 'field-hint';
+      refNote.textContent =
+        'Counted referendums. Select one for its outcome and date.';
+      refPanel.appendChild(refNote);
+      var refChart = buildTimelineChart(referendumEntries,
+        'Referendum timeline, scrolls sideways');
+      refChart.classList.add('history-referendum-timeline-chart');
+      refPanel.appendChild(refChart);
+      refToggle.addEventListener('click', function () {
+        historyReferendumTimelineOpen = !historyReferendumTimelineOpen;
+        refPanel.hidden = !historyReferendumTimelineOpen;
+        refToggle.setAttribute('aria-expanded',
+          String(historyReferendumTimelineOpen));
       });
-      detail.innerHTML = '';
-      var heading = document.createElement('strong');
-      heading.textContent = entry.kind + ': ' + entry.label;
-      detail.appendChild(heading);
-      var meta = document.createElement('span');
-      meta.textContent = entry.detail + ' · ' +
-        formatShortDate(entry.start) +
-        (entry.end > entry.start
-          ? ' to ' + (entry.current ? 'present' : formatShortDate(entry.end))
-          : '') +
-        (entry.kind === 'Referendum' ? '' : ' · ' + entry.status);
-      detail.appendChild(meta);
-      if (entry.policy) {
-        var policyLine = document.createElement('span');
-        policyLine.className = 'history-timeline-policy';
-        policyLine.textContent = entry.policy;
-        detail.appendChild(policyLine);
-      }
+      refSection.appendChild(refToggle);
+      refSection.appendChild(refPanel);
+      section.appendChild(refSection);
     }
-
-    entries.forEach(function (entry) {
-      var row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'history-timeline-row';
-      row.dataset.entryId = entry.id;
-      row.dataset.kind = entry.kind;
-      row.setAttribute('aria-pressed', 'false');
-      row.setAttribute('aria-label', entry.kind + ': ' + entry.label +
-        ', ' + entry.detail + ', from ' + formatShortDate(entry.start) +
-        (entry.current ? ', current' : '') + ', ' + entry.status);
-      setChartColourVars(row, entry.colour);
-      var label = document.createElement('span');
-      label.className = 'history-timeline-label';
-      if (entry.person) {
-        label.appendChild(createTemplateAvatar(
-          entry.person, 'small', entry.colour));
-      }
-      var labelText = document.createElement('span');
-      labelText.className = 'history-timeline-label-text';
-      labelText.textContent = entry.label;
-      labelText.title = entry.kind + ': ' + entry.label;
-      label.appendChild(labelText);
-      row.appendChild(label);
-      var track = document.createElement('span');
-      track.className = 'history-timeline-track';
-      var bar = document.createElement('span');
-      bar.className = 'history-timeline-bar' +
-        (entry.end <= entry.start ? ' is-point' : '');
-      bar.style.left = percentAt(entry.start) + '%';
-      bar.style.width = entry.end > entry.start
-        ? Math.max(1.5, percentAt(entry.end) - percentAt(entry.start)) + '%'
-        : '12px';
-      track.appendChild(bar);
-      row.appendChild(track);
-      var status = document.createElement('span');
-      status.className = 'history-timeline-status';
-      status.textContent = entry.status;
-      row.appendChild(status);
-      row.addEventListener('click', function () { showDetail(entry); });
-      chart.appendChild(row);
-    });
-    scroll.appendChild(chart);
-    section.appendChild(scroll);
-    section.appendChild(detail);
-    var initial = entries.filter(function (entry) {
-      return entry.id === selectedTimelineEntryId;
-    })[0] || entries[entries.length - 1];
-    showDetail(initial);
     return section;
   }
 

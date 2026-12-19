@@ -4845,6 +4845,15 @@ textarea,
 }
 
 .history-timeline-section { margin-top: var(--s3); display: grid; gap: 10px; min-width: 0; }
+.history-timeline-chart-wrap { display: grid; gap: 10px; min-width: 0; }
+.history-referendum-timeline { display: grid; gap: 10px; min-width: 0; }
+.history-referendum-timeline-toggle {
+  min-height: 44px; max-width: 100%; justify-self: start;
+  overflow-wrap: break-word;
+}
+.history-referendum-timeline-panel { display: grid; gap: 10px; min-width: 0; }
+.history-referendum-timeline-panel[hidden] { display: none; }
+.history-timeline-empty { margin: 0; }
 .history-timeline-scroll {
   overflow-x: auto; min-width: 0; border: 1px solid var(--line-soft);
   border-radius: 12px; background: var(--card); padding: 16px;
