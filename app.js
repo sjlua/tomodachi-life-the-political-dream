@@ -7585,6 +7585,10 @@
       roundsBody.appendChild(tr);
     });
     roundsTable.appendChild(roundsBody);
+    var roundsHint = document.createElement('p');
+    roundsHint.className = 'results-table-hint';
+    roundsHint.textContent = 'Scroll sideways to see every candidate.';
+    roundsCard.appendChild(roundsHint);
     var roundsWrap = document.createElement('div');
     roundsWrap.className = 'results-table-wrap';
     roundsWrap.setAttribute('tabindex', '0');

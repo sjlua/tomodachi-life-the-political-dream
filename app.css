@@ -857,9 +857,9 @@ body {
   .ref-vote-segmented { flex: 0 1 240px; }
 }
 /* The Yes/No result bar: green for Yes, slate for No. */
-.ref-bar { display: flex; height: 16px; border-radius: 8px; overflow: hidden; background: var(--cream-dark); }
-.ref-bar-yes { background: #0b6e00; }
-.ref-bar-no { background: #5b6470; }
+.ref-bar { display: flex; width: 100%; max-width: 100%; min-width: 0; height: 16px; border-radius: 8px; overflow: hidden; background: var(--cream-dark); }
+.ref-bar-yes { background: #0b6e00; min-width: 0; flex-shrink: 1; }
+.ref-bar-no { background: #5b6470; min-width: 0; flex-shrink: 1; }
 .ref-bar-labels { margin: 0; color: var(--muted); font-size: 0.9rem; }
 /* How each party voted: one row per party with its Yes/No split. */
 .ref-breakdown { display: flex; flex-direction: column; gap: 8px; }
@@ -1702,8 +1702,8 @@ body {
 }
 
 /* ---------- Results page: MNN broadcast ---------- */
-#resultsContent { display: grid; gap: 12px; }
-#resultsContent > * { min-width: 0; }
+#resultsContent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; width: 100%; max-width: 100%; min-width: 0; }
+#resultsContent > * { min-width: 0; max-width: 100%; }
 #resultsContent > .results-card { margin-bottom: 0; }
 #resultsContent > .danger-zone { margin-top: 0; }
 .mnn-broadcast-header { display: flex; flex-direction: column; }
@@ -1755,8 +1755,9 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.mnn-article { display: grid; gap: 12px; min-width: 0; }
-.mnn-article-results { display: grid; gap: 12px; min-width: 0; }
+.mnn-article { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; max-width: 100%; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.mnn-article-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; max-width: 100%; }
+.mnn-article > *, .mnn-article-results > * { min-width: 0; max-width: 100%; }
 .mnn-article-results-title {
   margin: 4px 0 0;
   padding-bottom: 8px;
@@ -1797,7 +1798,7 @@ body {
   font-size: clamp(1.7rem, 4vw, 2.9rem);
   font-weight: 700;
   line-height: 1.08;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .mnn-headline-winner { color: var(--winner-colour); }
 .mnn-standfirst { margin: 16px 0 0; font-size: 1rem; line-height: 1.55; }
@@ -1879,10 +1880,12 @@ body {
 .fp-head-candidate { flex: 1 1 auto; text-align: left; }
 .fp-head-vote { min-width: 64px; text-align: right; }
 .fp-head-swing { min-width: 64px; text-align: right; }
-.fp-list { display: grid; gap: 8px; }
+.fp-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; max-width: 100%; }
 .fp-row {
   position: relative;
   overflow: hidden;
+  min-width: 0;
+  max-width: 100%;
   border-radius: 12px;
   background: var(--row-grey);
 }
@@ -1897,6 +1900,8 @@ body {
 .fp-body {
   position: relative;
   display: flex;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
@@ -1929,6 +1934,33 @@ body {
   .fp-count { font-size: 0.85rem; }
   .fp-swing { font-size: 0.95rem; }
   .fp-row .results-winner-tag { font-size: 0.7rem; padding: 2px 7px; }
+}
+
+/* Results page on phones: every card, bar and row stays inside the
+   viewport. First-preference numbers move under the candidate name
+   instead of squeezing it, and the two-candidate candidates stack. */
+@media (max-width: 640px) {
+  .fp-head { display: none; }
+  .fp-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
+  .fp-body > .template-avatar { grid-row: 1 / span 2; }
+  .fp-nums { grid-column: 2; justify-content: flex-end; }
+  .fp-vote, .fp-swing { min-width: 0; }
+  .tcp-candidates { grid-template-columns: minmax(0, 1fr); }
+  .tcp-candidate:nth-child(2) { justify-self: start; }
+  .mnn-story { padding: 16px; }
+  .mnn-story-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ministry-president { flex-wrap: wrap; }
+  .ministry-president .template-avatar { width: 72px; height: 72px; }
+  .ministry-president-name { font-size: 1.6rem; }
+}
+@container (max-width: 480px) {
+  .fp-head { display: none; }
+  .fp-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
+  .fp-body > .template-avatar { grid-row: 1 / span 2; }
+  .fp-nums { grid-column: 2; justify-content: flex-end; }
+  .fp-vote, .fp-swing { min-width: 0; }
+  .tcp-candidates { grid-template-columns: minmax(0, 1fr); }
+  .tcp-candidate:nth-child(2) { justify-self: start; }
 }
 
 
@@ -2010,6 +2042,10 @@ body {
   border-radius: 16px;
   padding: 16px;
   margin-bottom: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  container-type: inline-size;
 }
 .results-card-title { margin: 0 0 12px; font-size: 1.15rem; }
 /* A collapsed-border table ignores the wrapper's rounded corners, so
@@ -2029,9 +2065,14 @@ body {
    sideways inside the card instead of being cut off at its edge.
    The wrapper is rounded like the cards, so the blue header corners
    match the corner radii everywhere else. */
-.results-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; }
-.results-table-wrap .results-table { min-width: 560px; }
-.results-table th, .results-table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line-soft); overflow-wrap: anywhere; }
+.results-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 12px; min-width: 0; max-width: 100%; overscroll-behavior-x: contain; }
+.results-table-wrap .results-table { width: max-content; min-width: 100%; }
+.results-table th, .results-table td { padding: 8px 10px; text-align: left; border-bottom: 1px solid var(--line-soft); overflow-wrap: break-word; word-break: normal; min-width: 88px; }
+.results-table th:first-child, .results-table td:first-child { min-width: 64px; position: sticky; left: 0; z-index: 1; background: var(--card); }
+.results-table th:first-child { background: #1565c0; z-index: 2; }
+.results-table th:last-child, .results-table td:last-child { min-width: 120px; }
+.results-table-hint { display: none; margin: 0 0 8px; color: var(--muted); font-size: 0.85rem; }
+@media (max-width: 640px) { .results-table-hint { display: block; } }
 .results-table tr:last-child th, .results-table tr:last-child td { border-bottom: 0; }
 .results-table th.num, .results-table td.num { text-align: right; }
 .results-winner-tag {
@@ -2050,19 +2091,22 @@ body {
 }
 .tcp-bar {
   display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: 16px;
   border-radius: var(--radius-pill);
   overflow: hidden;
   border: 1px solid var(--line-soft);
 }
-.tcp-seg { height: 100%; }
+.tcp-seg { height: 100%; min-width: 0; flex-shrink: 1; }
 .tcp-candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .tcp-candidate { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tcp-candidate:nth-child(2) { justify-self: end; }
 .tcp-candidate .template-avatar { width: 38px; height: 38px; }
 .tcp-candidate-copy { display: flex; flex-direction: column; min-width: 0; font-size: 0.85rem; }
 .tcp-candidate-copy strong,
-.tcp-candidate-copy span { overflow-wrap: anywhere; }
+.tcp-candidate-copy span { overflow-wrap: break-word; }
 .tcp-candidate-copy span { color: var(--muted); }
 .tcp-flow-title { margin: 16px 0 6px; font-size: 0.9rem; }
 .tcp-flow-legend,
@@ -2074,12 +2118,12 @@ body {
 .tcp-flow-row { display: grid; gap: 4px; min-width: 0; }
 .tcp-flow-heading { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; align-items: baseline; gap: 8px; font-size: 0.78rem; }
 .tcp-flow-counts { display: flex; justify-content: space-between; gap: 8px; font-size: 0.78rem; }
-.tcp-flow-heading strong { min-width: 0; overflow-wrap: anywhere; }
+.tcp-flow-heading strong { min-width: 0; overflow-wrap: break-word; }
 .tcp-flow-heading > span,
 .tcp-flow-counts { color: var(--muted); }
-.tcp-flow-party { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+.tcp-flow-party { display: inline-flex; align-items: center; gap: 4px; min-width: 0; overflow-wrap: break-word; color: var(--muted); }
 .tcp-flow-party i { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; }
-.tcp-flow-bar { display: flex; height: 9px; overflow: hidden; border-radius: var(--radius-pill); background: var(--line-soft); }
+.tcp-flow-bar { display: flex; width: 100%; max-width: 100%; min-width: 0; height: 9px; overflow: hidden; border-radius: var(--radius-pill); background: var(--line-soft); }
 .tcp-flow-bar > span { min-width: 0; }
 .results-votes-toggle {
   display: flex;
@@ -4239,9 +4283,12 @@ textarea,
 .converted-seat-section .vote-count-summary { margin: 0 0 12px; }
 .converted-seat-statistics {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   min-width: 0;
+  max-width: 100%;
 }
+.converted-seat-statistics > * { min-width: 0; max-width: 100%; }
 .converted-seat-statistics .results-card { margin-bottom: 0; }
 @media (min-width: 920px) {
   .converted-seat-statistics .mnn-article-results {
@@ -4825,12 +4872,32 @@ textarea,
 :root[data-theme="dark"] .policy-tracker { border-top-color: var(--poll-colour-dark); }
 .policy-tracker-policy { overflow-wrap: break-word; margin: 0; }
 .policy-tracker-note { margin: 0; overflow-wrap: break-word; }
-.policy-tracker-controls { display: flex; flex-wrap: wrap; gap: 8px; }
-.policy-status-btn {
-  min-height: 44px; padding: 8px 14px; border-radius: 999px;
+.policy-tracker-controls {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px; min-width: 0; max-width: 100%;
+}
+.policy-tracker-controls > .policy-status-btn {
+  min-height: 44px; height: 100%; margin: 0; padding: 8px 10px;
+  border-radius: 12px;
   border: 2px solid var(--line-input); background: var(--card);
   color: var(--ink); font-weight: 700; cursor: pointer;
-  overflow-wrap: break-word;
+  overflow-wrap: break-word; min-width: 0; width: 100%;
+}
+/* Pico joins buttons inside role=group with square inner corners and
+   pill outer corners. These are separate status choices in a grid,
+   so every button keeps the same radius on all four corners. */
+.policy-tracker-controls[role="group"] > .policy-status-btn:first-child,
+.policy-tracker-controls[role="group"] > .policy-status-btn:last-child,
+.policy-tracker-controls[role="group"] > .policy-status-btn:not(:first-child):not(:last-child) {
+  border-radius: 12px;
+}
+@container (min-width: 520px) {
+  .policy-tracker-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 720px) {
+  .history-policy-tracker .policy-tracker-controls {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 .policy-status-btn.is-selected {
   background: var(--poll-colour); border-color: var(--poll-colour);
@@ -4953,3 +5020,10 @@ textarea,
 }
 .history-timeline-policy { overflow-wrap: break-word; }
 .gov-history-card .history-policy-tracker { margin-top: 0; }
+
+/* Narrow results cards stack the final two, whatever the viewport.
+   This sits at the end so it wins over the base two-column rule. */
+@container (max-width: 480px) {
+  .results-card .tcp-candidates { grid-template-columns: minmax(0, 1fr); }
+  .results-card .tcp-candidate:nth-child(2) { justify-self: start; }
+}
