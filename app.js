@@ -4700,6 +4700,20 @@
     return formatShortDate(term.endAt);
   }
 
+  /* Tracked policy for an ended government or office term, for
+     History. Current terms keep their tracker on the results
+     page only, so History does not duplicate it early. The
+     snapshot and status belong to the election, so they survive
+     party edits, party deletion and save/load, and the status
+     can be corrected from History. */
+  function buildHistoryPolicy(electionId, context) {
+    if (!electionId) return null;
+    var election = electionById(electionId);
+    if (!election) return null;
+    return buildPolicyTracker(election,
+      { history: true, context: context });
+  }
+
   function buildGovernmentHistorySection(governments) {
     var section = document.createElement('section');
     section.className = 'history-governments';
@@ -4872,6 +4886,15 @@
         pmList.appendChild(vacant);
       }
       card.appendChild(pmList);
+      if (!government.isCurrent) {
+        var govPolicy = buildHistoryPolicy(government.electionId,
+          government.endReason === 'dissolved'
+            ? 'This government was dissolved on ' +
+              formatShortDate(government.endAt) + '.'
+            : 'This government was replaced on ' +
+              formatShortDate(government.endAt) + '.');
+        if (govPolicy) card.appendChild(govPolicy);
+      }
 
       var cabinetTitle = document.createElement('h5');
       cabinetTitle.className = 'gov-history-subtitle';
@@ -4962,6 +4985,18 @@
      order, and each row is a button that expands its detail
      below the chart. The chart scrolls sideways inside its
      card on phones, so the page itself never overflows. */
+  function historyPolicyText(electionId) {
+    if (!electionId) return '';
+    var election = electionById(electionId);
+    if (!election) return '';
+    var trackerState = policyTrackerState(election);
+    if (!trackerState) return '';
+    return 'Tracked policy (' +
+      policyStatusLabel(trackerState.status) + '): ' +
+      trackerState.snapshot.partyName + ' key policy: ' +
+      trackerState.snapshot.policy;
+  }
+
   var selectedTimelineEntryId = null;
   function buildHistoryTimeline(governments, allWings) {
     var entries = [];
@@ -4985,6 +5020,8 @@
           : DEFAULT_PARTY_COLOURS[0],
         person: presidentTerm && presidentTerm.holderId
           ? islanderById(presidentTerm.holderId) : null,
+        policy: government.endAt
+          ? historyPolicyText(government.electionId) : '',
         order: 0
       });
     });
@@ -5005,6 +5042,8 @@
                 : (term.endReason === 'replaced' ? 'Replaced' : 'Current'))),
           colour: partyColour(term.party),
           person: term.winnerId ? islanderById(term.winnerId) : null,
+          policy: term.endReason && term.endReason !== 'transferred'
+            ? historyPolicyText(term.electionId) : '',
           order: 1
         });
       });
@@ -5104,6 +5143,12 @@
           : '') +
         (entry.kind === 'Referendum' ? '' : ' · ' + entry.status);
       detail.appendChild(meta);
+      if (entry.policy) {
+        var policyLine = document.createElement('span');
+        policyLine.className = 'history-timeline-policy';
+        policyLine.textContent = entry.policy;
+        detail.appendChild(policyLine);
+      }
     }
 
     entries.forEach(function (entry) {
@@ -5485,6 +5530,16 @@
         plaque.appendChild(noteDd);
         panel.appendChild(plaque);
         card.appendChild(panel);
+        if (term.endReason && term.endReason !== 'transferred') {
+          var termPolicy = buildHistoryPolicy(term.electionId,
+            term.endReason === 'retired'
+              ? 'This term ended when ' + term.winnerName +
+                ' retired on ' + formatShortDate(term.endAt) + '.'
+              : 'This term ended on ' + formatShortDate(term.endAt) +
+                (term.replacedBy ? ', replaced by ' + term.replacedBy : '') +
+                '.');
+          if (termPolicy) card.appendChild(termPolicy);
+        }
         if (pendingNoteTermId === term.termId) {
           var editor = document.createElement('div');
           editor.className = 'history-note-editor';
@@ -7560,19 +7615,34 @@
       recorded: !!matches
     };
   }
-  function buildPolicyTracker(election) {
+  /* Options: history true renders the ended-term version for
+     History, with a status badge and correction controls that
+     rerender History; context names how the term ended. */
+  function buildPolicyTracker(election, options) {
+    options = options || {};
     var trackerState = policyTrackerState(election);
     if (!trackerState) return null;
     var snapshot = trackerState.snapshot;
     var card = document.createElement('section');
-    card.className = 'results-card policy-tracker';
+    card.className = (options.history
+      ? 'history-policy-tracker' : 'results-card') + ' policy-tracker';
     card.dataset.electionId = election.id;
     setChartColourVars(card, snapshot.colour);
-    var title = document.createElement('h3');
-    title.className = 'results-card-title';
+    var title = document.createElement(options.history ? 'h5' : 'h3');
+    title.className = options.history
+      ? 'gov-history-subtitle history-policy-title' : 'results-card-title';
     title.appendChild(svgIcon('book', 'icon-small'));
-    title.appendChild(document.createTextNode(' Policy tracker'));
+    title.appendChild(document.createTextNode(
+      options.history ? ' Tracked policy' : ' Policy tracker'));
     card.appendChild(title);
+    if (options.history) {
+      var badge = document.createElement('span');
+      badge.className = 'policy-status-badge policy-status-' +
+        trackerState.status;
+      badge.dataset.status = trackerState.status;
+      badge.textContent = policyStatusLabel(trackerState.status);
+      card.appendChild(badge);
+    }
     var policyLine = document.createElement('p');
     policyLine.className = 'policy-tracker-policy';
     var policyLabel = document.createElement('span');
@@ -7583,11 +7653,18 @@
     card.appendChild(policyLine);
     var note = document.createElement('p');
     note.className = 'field-hint policy-tracker-note';
-    note.textContent = 'This tracker is for ' + election.name +
-      ' only, using the policy as counted in this election.' +
-      (trackerState.updatedAt
-        ? ' Last updated ' + formatShortDate(trackerState.updatedAt) + '.'
-        : '');
+    note.textContent = options.history
+      ? (options.context ? options.context + ' ' : '') +
+        'Policy from ' + election.name + ', as counted in that election. ' +
+        'Correct the final status here if it needs changing.' +
+        (trackerState.updatedAt
+          ? ' Last updated ' + formatShortDate(trackerState.updatedAt) + '.'
+          : '')
+      : 'This tracker is for ' + election.name +
+        ' only, using the policy as counted in this election.' +
+        (trackerState.updatedAt
+          ? ' Last updated ' + formatShortDate(trackerState.updatedAt) + '.'
+          : '');
     card.appendChild(note);
     var controls = document.createElement('div');
     controls.className = 'policy-tracker-controls';
@@ -7613,9 +7690,11 @@
           updatedAt: Date.now()
         };
         save();
-        renderResultsPage();
+        if (options.history) renderHistoryPage();
+        else renderResultsPage();
         var selected = document.querySelector(
-          '.policy-tracker .policy-status-btn.is-selected');
+          '.policy-tracker[data-election-id="' + election.id +
+          '"] .policy-status-btn.is-selected');
         if (selected) selected.focus();
       });
       controls.appendChild(button);
@@ -9088,6 +9167,7 @@
     renderPollResult();
     renderPollingHistoryEntry();
     renderPollingHistory();
+    renderPollingLeaderVisualiser();
   }
 
   /* The main page carries one Polling history entry, styled
@@ -11638,12 +11718,13 @@
 
   /* ---------- Party management ---------- */
 
-  /* Leader likeability and swing visualiser, below the party
-     list. It puts each leader's likeability beside the party's
-     latest recorded polling share and its swing settings, so a
-     pattern can be spotted at a glance. It shows association
-     only: polling also moves with ideology, membership, swing
-     and the sample, so a liked leader beside a high share does
+  /* Leader likeability views, split at Sean's request: the
+     general party opinions graph (leader likeability against
+     latest recorded polling share) stays in Manage parties,
+     while the per-party leader likeability and swing cards live
+     in the MNN Polling section. Both show association only:
+     polling also moves with ideology, membership, swing and
+     the sample, so a liked leader beside a high share does
      not prove the leader caused it. */
   function latestPollShareForParty(partyId) {
     var entries = [];
@@ -11670,21 +11751,8 @@
     return { latest: latest, previous: previous };
   }
 
-  function renderPartyVisualiser() {
-    var container = $('partyVisualiser');
-    if (!container) return;
-    container.innerHTML = '';
-    if (!state.parties.length) return;
-    var heading = document.createElement('h3');
-    heading.className = 'party-visualiser-title';
-    heading.textContent = 'Leader likeability and swing';
-    container.appendChild(heading);
-    var note = document.createElement('p');
-    note.className = 'field-hint party-visualiser-note';
-    note.textContent = 'Each party with its leader rating, latest recorded polling share, and swing toward other parties. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share.';
-    container.appendChild(note);
-
-    var partyData = state.parties.map(function (party) {
+  function partyVisualiserData() {
+    return state.parties.map(function (party) {
       return {
         party: party,
         leader: islanderById(party.leaderId),
@@ -11692,6 +11760,31 @@
         poll: latestPollShareForParty(party.id)
       };
     });
+  }
+
+  function visualiserHeading(container, title, noteText) {
+    var heading = document.createElement('h3');
+    heading.className = 'party-visualiser-title';
+    heading.textContent = title;
+    container.appendChild(heading);
+    var note = document.createElement('p');
+    note.className = 'field-hint party-visualiser-note';
+    note.textContent = noteText;
+    container.appendChild(note);
+  }
+
+  /* General party opinions graph, in Manage parties where it
+     has always been: leader likeability against latest
+     recorded polling share. The per-party cards are in the
+     polling section, not duplicated here. */
+  function renderPartyVisualiser() {
+    var container = $('partyVisualiser');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!state.parties.length) return;
+    visualiserHeading(container, 'Leader likeability and polling',
+      'General party opinions at a glance: each leader rating beside the party latest recorded polling share. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share. Per-party leader and swing cards are in MNN Polling.');
+    var partyData = partyVisualiserData();
 
     /* Scatter: likeability across, latest share up. Parties with
        no recorded polling are left off the plot and named below
@@ -11799,17 +11892,28 @@
     var unplotted = partyData.filter(function (entry) {
       return !entry.leader || !entry.poll;
     });
-    if (unplotted.length && plotted.length) {
+    if (unplotted.length) {
       var unplottedNote = document.createElement('p');
       unplottedNote.className = 'field-hint';
-      unplottedNote.textContent = 'Not on the plot: ' +
+      unplottedNote.textContent = (plotted.length ? 'Not on the plot: ' : 'No party can be plotted yet: ') +
         unplotted.map(function (entry) {
           return entry.party.name +
             (!entry.leader ? ' (no leader)' : ' (no polling recorded)');
         }).join(', ') + '.';
       container.appendChild(unplottedNote);
     }
+  }
 
+  /* Per-party leader likeability and swing cards, in the MNN
+     Polling section on the main page. */
+  function renderPollingLeaderVisualiser() {
+    var container = $('pollingLeaderVisualiser');
+    if (!container) return;
+    container.innerHTML = '';
+    if (!state.parties.length) return;
+    visualiserHeading(container, 'Leader likeability and swing',
+      'Each party with its leader rating, latest recorded polling share, and swing toward other parties. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share.');
+    var partyData = partyVisualiserData();
     var cards = document.createElement('div');
     cards.className = 'party-visualiser-cards';
     partyData.forEach(function (entry) {

@@ -4887,3 +4887,43 @@ textarea,
   overflow-wrap: break-word; min-width: 0;
 }
 .history-timeline-detail span { color: var(--muted); }
+
+/* Leader cards in MNN Polling; tracked policies in History for
+   ended governments and office terms. */
+.polling-leader-visualiser { margin: 20px 0 4px; }
+.history-policy-tracker {
+  display: grid; gap: 8px; min-width: 0; margin-top: 12px;
+  background: var(--card); border: 1px solid var(--line-soft);
+  border-top: 4px solid var(--poll-colour);
+  border-radius: 12px; padding: 14px;
+}
+:root[data-theme="dark"] .history-policy-tracker {
+  border-top-color: var(--poll-colour-dark);
+}
+.history-policy-title {
+  display: flex; align-items: center; gap: 6px; margin: 0;
+  overflow-wrap: break-word;
+}
+.policy-status-badge {
+  justify-self: start; padding: 4px 10px; border-radius: 999px;
+  font-size: 0.85rem; font-weight: 800; overflow-wrap: break-word;
+  border: 2px solid var(--poll-colour); color: var(--ink);
+  background: var(--card);
+}
+:root[data-theme="dark"] .policy-status-badge {
+  border-color: var(--poll-colour-dark);
+}
+.policy-status-badge.policy-status-delivered {
+  background: #0b6e00; border-color: #0b6e00; color: #ffffff;
+}
+.policy-status-badge.policy-status-broken {
+  background: #b3261e; border-color: #b3261e; color: #ffffff;
+}
+:root[data-theme="dark"] .policy-status-badge.policy-status-delivered {
+  background: #14532d; border-color: #7ee787; color: #ffffff;
+}
+:root[data-theme="dark"] .policy-status-badge.policy-status-broken {
+  background: #7f1d1d; border-color: #ff8a80; color: #ffffff;
+}
+.history-timeline-policy { overflow-wrap: break-word; }
+.gov-history-card .history-policy-tracker { margin-top: 0; }
