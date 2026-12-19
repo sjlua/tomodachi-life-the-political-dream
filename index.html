@@ -33,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=162">
+  <link rel="stylesheet" href="app.css?v=163">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -701,6 +701,7 @@
       </div>
 
       <div class="election-card">
+        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-chart"/></svg> Results</h3>
         <div id="countedElectionWarning" class="counted-warning" hidden>
           <p>This election has already been counted. Changing the parties, votes or candidate slots will clear the result.</p>
         </div>
@@ -801,6 +802,7 @@
       </div>
 
       <div class="election-card">
+        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-chart"/></svg> Results</h3>
         <p class="count-summary" id="referendumCountSummary"></p>
         <button type="button" class="btn btn-primary" id="countReferendumBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-play"/></svg> Count the votes</button>
         <div id="referendumCountResult" class="count-result" hidden></div>
@@ -889,7 +891,7 @@
     </div>
   </dialog>
 <script src="core.js?v=22"></script>
-<script src="app.js?v=142"></script>
+<script src="app.js?v=143"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
