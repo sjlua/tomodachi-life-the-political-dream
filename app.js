@@ -702,10 +702,20 @@
     var micahUrl = 'https://api.dicebear.com/11.x/micah/svg?seed=resident-' + (hash >>> 0).toString(36) + '&backgroundColor=' + background;
     var shareMii = person && person.miiShareUrl ? parseTomodachiShareMiiUrl(person.miiShareUrl) : null;
     var usingShareMii = !!shareMii;
+    if (usingShareMii) {
+      /* Linked TomodachiShare images bring their own background,
+         so the party or family colour cannot sit behind the
+         portrait. A story-style ring carries it instead, in the
+         same colour the generated background would have used,
+         chart-safe in light and dark. */
+      avatar.classList.add('template-avatar-external');
+      setChartColourVars(avatar, '#' + background);
+    }
     image.src = shareMii ? shareMii.imageUrl : micahUrl;
     image.addEventListener('error', function () {
       if (usingShareMii) {
         usingShareMii = false;
+        avatar.classList.remove('template-avatar-external');
         image.src = micahUrl;
         return;
       }

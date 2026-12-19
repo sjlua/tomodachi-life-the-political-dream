@@ -6002,3 +6002,33 @@ textarea,
   .polling-trend-card { padding: 20px; }
   .polling-history-panel { gap: 16px; }
 }
+
+/* Linked TomodachiShare portraits: story-style colour ring.
+   The external image background cannot be replaced, so party
+   colour (party contexts) or personality family colour
+   (islander contexts) rides in a ring around the circular
+   crop, with a transparent gap between image and ring.
+   Generated portraits keep their coloured background and no
+   ring. Thickness scales with the avatar size class. */
+.template-avatar-external {
+  outline: 3px solid var(--chart-colour, var(--green-ink));
+  outline-offset: 2px;
+}
+:root[data-theme="dark"] .template-avatar-external {
+  outline-color: var(--chart-colour-dark, var(--green-ink));
+}
+.template-avatar-small.template-avatar-external { outline-width: 2px; }
+.template-avatar-large.template-avatar-external {
+  outline-width: 4px;
+  outline-offset: 3px;
+}
+/* Surfaces that already frame portraits drop their own border
+   for linked images, so the colour ring is the only ring. */
+.history-exhibit .template-avatar-external,
+.history-highlight .template-avatar-external,
+.gov-history-term .template-avatar-external,
+.gov-history-portfolio .template-avatar-external,
+.resident-avatar-stack .template-avatar-external {
+  border-color: transparent;
+  box-shadow: none;
+}
