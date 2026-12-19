@@ -64,7 +64,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 ### History and policy tracking
 
-- History is an MNN Archive of every government and office term, with portraits, party breakdowns, longest-serving highlights and a term timeline covering governments, offices and referendums.
+- History is an MNN Archive of every government and office term, with portraits, party breakdowns, longest-serving highlights, a term timeline of governments and offices, and a separate referendum timeline underneath, collapsed by default.
 - Each counted result tracks the winning party's key policy as counted in that election: Not started, In progress, Delivered or Broken.
 - Once a government or office term ends, its tracked policy and final status also appear in History.
 
@@ -84,7 +84,7 @@ Ties for last place are broken by first preferences, then by lot, with the count
 
 *MNN Polling history: first preferences on top, two-candidate-preferred below.*
 
-![History term timeline showing governments, offices and referendums on one axis](docs/images/history-timeline.svg)
+![History term timeline showing governments and offices](docs/images/history-timeline.svg)
 
 *The History term timeline.*
 
