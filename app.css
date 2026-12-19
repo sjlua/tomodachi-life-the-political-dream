@@ -5468,3 +5468,56 @@ textarea,
     backdrop-filter: none;
   }
 }
+
+/* Referendum result title and condensed Manage officials
+   (19 Dec 2026). The question headlines the result segment;
+   officials are compact rows, cabinet and offices in a
+   two-column grid on wide screens, one column on phones,
+   actions side by side instead of full-width stacks. */
+.count-winner-question {
+  margin: 2px 0 4px;
+  font-size: 1.15rem;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+.sidebar-credits-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gov-manage { gap: var(--s-mid); }
+.gov-manage-card { gap: var(--s1); padding: var(--s-mid); }
+.gov-manage-summary { font-size: 0.9rem; }
+.gov-manage-cabinet-title { margin: var(--s0) 0 0; }
+.gov-cabinet-grid, .officials-grid {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .gov-cabinet-grid, .officials-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.gov-role-row { gap: var(--s0); padding: var(--s-mid); align-content: start; }
+.gov-role-profile { gap: var(--s1); }
+.gov-role-profile .template-avatar { width: 44px; height: 44px; }
+.gov-role-holder { font-size: 1.05rem; }
+.gov-role-party { margin-top: 2px; font-size: 0.85rem; }
+.gov-role-detail { font-size: 0.8rem; }
+.gov-role-actions .btn, .gov-manage-actions .btn {
+  flex: 1 1 120px;
+  padding: var(--s0) var(--s-mid);
+  font-size: 0.9rem;
+}
+.gov-manage-actions .btn { flex: 0 1 220px; }
+.leadership-office { padding: var(--s-mid); row-gap: var(--s0); align-content: start; }
+.leadership-office-profile { gap: var(--s1); }
+.leadership-office-profile .template-avatar { width: 44px; height: 44px; }
+.leadership-office-holder { font-size: 1.05rem; }
+.leadership-office-party { margin-top: 2px; font-size: 0.85rem; }
+.leadership-office-detail { font-size: 0.8rem; }
+.leadership-office-actions { margin-top: var(--s0); }
+.leadership-office-actions .btn { flex: 1 1 104px; }
+.appoint-official { padding: var(--s-mid); gap: var(--s1); }
+@media (max-width: 560px) {
+  .gov-role-actions .btn, .gov-manage-actions .btn { flex: 1 1 120px; }
+  .gov-manage-actions .btn { flex: 1 1 100%; }
+}

@@ -412,7 +412,7 @@
     return { yes: yes, no: no };
   }
 
-  /* A motion needs a strict majority of Yes to pass. A tie is not
+  /* Yes needs more than 50% to pass. Exactly 50% is not enough, and a tie is not
      a win for either side. */
   function referendumOutcome(tally) {
     if (tally.yes > tally.no) return 'yes';

@@ -3293,7 +3293,7 @@
         : holder.viaTransfer
           ? 'Transferred from ' + holder.transferredFrom + ' on ' + formatShortDate(holder.startedAt)
           : 'In office since ' + formatShortDate(holder.startedAt);
-      detail.textContent = 'Held by ' + holder.holderName + ' · ' + how + '.';
+      detail.textContent = how + '.';
       if (isPresident) {
         var ownPortfolio = null;
         government.cabinet.forEach(function (item) {
@@ -3635,7 +3635,12 @@
     card.appendChild(head);
     var summary = document.createElement('p');
     summary.className = 'gov-manage-summary';
-    summary.textContent = governmentSummaryText(government);
+    summary.textContent = 'Cabinet of ' + government.cabinet.length +
+      (government.cabinet.length === 1 ? ' portfolio' : ' portfolios') +
+      (government.vacantPortfolios > 0
+        ? ' · ' + government.vacantPortfolios + ' vacant' : '') +
+      ' · Formed ' + formatShortDate(government.formedAt) +
+      ' · ' + government.electionName;
     card.appendChild(summary);
 
     card.appendChild(buildGovernmentRoleRow(government, 'president', null));
@@ -3643,9 +3648,12 @@
     cabinetTitle.className = 'gov-manage-cabinet-title';
     cabinetTitle.textContent = 'Cabinet';
     card.appendChild(cabinetTitle);
+    var cabinetGrid = document.createElement('div');
+    cabinetGrid.className = 'gov-cabinet-grid';
     government.cabinet.forEach(function (entry) {
-      card.appendChild(buildGovernmentRoleRow(government, 'portfolio', entry));
+      cabinetGrid.appendChild(buildGovernmentRoleRow(government, 'portfolio', entry));
     });
+    card.appendChild(cabinetGrid);
 
     if (pendingGovAction && pendingGovAction.type === 'dissolve') {
       card.appendChild(confirmBlock(
@@ -3808,6 +3816,9 @@
     heading.className = 'leadership-offices-title';
     heading.textContent = 'Offices';
     container.appendChild(heading);
+    var officesGrid = document.createElement('div');
+    officesGrid.className = 'officials-grid';
+    container.appendChild(officesGrid);
     offices.forEach(function (office) {
       /* holder is the current leader, or null when the office is
          vacant. lastHolder is the latest occupier regardless, so a
@@ -3871,11 +3882,11 @@
       var detail = document.createElement('p');
       detail.className = 'leadership-office-detail';
       if (holder && holder.transfer) {
-        detail.textContent = 'Held by ' + holderName + ' · Transferred from ' + holder.transfer.fromName + ' on ' + formatShortDate(holder.transfer.transferredAt);
+        detail.textContent = 'Transferred from ' + holder.transfer.fromName + ' on ' + formatShortDate(holder.transfer.transferredAt);
       } else if (holder && holder.appointed) {
-        detail.textContent = 'Held by ' + holderName + ' · Appointed ' + formatShortDate(holder.startedAt);
+        detail.textContent = 'Appointed ' + formatShortDate(holder.startedAt);
       } else if (holder) {
-        detail.textContent = 'Held by ' + holderName + ' · Elected ' + formatShortDate(holder.election.countedAt);
+        detail.textContent = 'Elected ' + formatShortDate(holder.election.countedAt);
       } else if (retirement) {
         detail.textContent = 'Last held by ' + (retirement.holderName || (lastHolder ? lastHolder.winnerName : '')) + ' · Vacant since ' + formatShortDate(retirement.retiredAt);
       } else {
@@ -4076,7 +4087,7 @@
           row.appendChild(picker);
         }
       }
-      container.appendChild(row);
+      officesGrid.appendChild(row);
     });
     container.appendChild(buildAppointOfficialSection());
   }
@@ -11649,7 +11660,7 @@
       countBtn.hidden = false;
       countBtn.disabled = votes === 0;
       summary.textContent = votes > 0
-        ? votes + ' vote' + (votes === 1 ? '' : 's') + ' recorded. A strict majority of Yes is needed for the motion to pass.'
+        ? votes + ' vote' + (votes === 1 ? '' : 's') + ' recorded. Yes needs more than 50% to pass. Exactly 50% is not enough.'
         : 'No votes yet. Generate or set the votes first.';
     }
   }
@@ -11713,6 +11724,10 @@
     kicker.className = 'count-winner-kicker';
     kicker.textContent = 'Referendum complete';
     copy.appendChild(kicker);
+    var questionTitle = document.createElement('h3');
+    questionTitle.className = 'count-winner-question';
+    questionTitle.textContent = ref.question || 'Referendum';
+    copy.appendChild(questionTitle);
     var headline = document.createElement('p');
     headline.className = 'count-winner';
     headline.textContent = referendumOutcomeLabel(outcome);
@@ -11721,7 +11736,7 @@
     detail.className = 'count-detail';
     detail.textContent = (outcome === 'yes'
       ? 'The motion passes.'
-      : (outcome === 'no' ? 'The motion does not pass.' : 'The motion needs a strict majority of Yes to pass.')) +
+      : (outcome === 'no' ? 'The motion does not pass.' : 'Yes needs more than 50% to pass. Exactly 50% is not enough.')) +
       ' ' + tally.yes + ' Yes, ' + tally.no + ' No · ' + formatShortDate(ref.countedAt);
     copy.appendChild(detail);
     card.appendChild(copy);

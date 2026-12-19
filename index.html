@@ -33,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=161">
+  <link rel="stylesheet" href="app.css?v=162">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -156,7 +156,6 @@
     <section class="sidebar-credits" aria-label="Credits">
       <nav class="sidebar-credits-links" aria-label="Sean Lua on the web">
         <a class="credit-link" href="https://github.com/sjlua" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-github"/></svg> GitHub</a>
-        <a class="credit-link" href="https://sjlua.dev" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-globe"/></svg> Portfolio</a>
         <a class="credit-link" href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-threads"/></svg> Threads</a>
       </nav>
       <p class="sidebar-credits-title">Made by Sean for Tomodachi Life fans.</p>
@@ -404,7 +403,7 @@
             <h2 class="elections-title">Referendums</h2>
             <button type="button" class="info-tooltip-btn" id="referendumsInfoBtn" aria-label="About referendums" aria-expanded="false" aria-describedby="referendumsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
           </div>
-          <span class="info-tooltip" id="referendumsInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party and each ideology group can stand for Yes, Maybe or No. Party members mostly follow their party, while undecided voters lean the way their ideology stands. A simple majority decides, a tie does not pass, and no office or leader changes.</span>
+          <span class="info-tooltip" id="referendumsInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party and each ideology group can stand for Yes, Maybe or No. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Yes needs more than 50% to pass, so exactly 50% does not pass, and no office or leader changes.</span>
           <div class="elections-header-actions">
             <button type="button" id="addReferendumBtn" class="add-election-btn" aria-label="Add a new referendum">
               <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg>
@@ -751,7 +750,7 @@
         <div class="election-card-title-row info-tooltip-anchor">
           <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Question</h3>
           <button type="button" class="info-tooltip-btn" id="referendumPageInfoBtn" aria-label="About referendums" aria-expanded="false" aria-describedby="referendumPageInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          <span class="info-tooltip" id="referendumPageInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party and each ideology group can stand for Yes, Maybe or No. Party members mostly follow their party, while undecided voters lean the way their ideology stands. A simple majority decides, a tie does not pass, and no office or leader changes.</span>
+          <span class="info-tooltip" id="referendumPageInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party and each ideology group can stand for Yes, Maybe or No. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Yes needs more than 50% to pass, so exactly 50% does not pass, and no office or leader changes.</span>
         </div>
         <div class="field">
           <label for="referendumQuestionInput">What is being decided?</label>
@@ -890,7 +889,7 @@
     </div>
   </dialog>
 <script src="core.js?v=22"></script>
-<script src="app.js?v=141"></script>
+<script src="app.js?v=142"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
