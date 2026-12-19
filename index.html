@@ -6,6 +6,14 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24292e">
 <title>The Political Dream</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" sizes="32x32" href="icons/favicon-32.svg">
+<link rel="icon" type="image/png" sizes="192x192" href="logo.png">
+<link rel="apple-touch-icon" sizes="192x192" href="logo.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Political Dream">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="description" content="Create parties, shape votes and run preferential elections for your Tomodachi Life: Living the Dream islanders.">
 <script>
     /* Appearance: resolve Light / Dark / System before first paint so
@@ -881,5 +889,12 @@
   </dialog>
 <script src="core.js?v=22"></script>
 <script src="app.js?v=141"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () { /* install is optional */ });
+    });
+  }
+</script>
 </body>
 </html>
