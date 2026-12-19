@@ -10248,6 +10248,15 @@
       selectedGroup = groups[0];
       selectedPollHistoryKey = selectedGroup.key;
     }
+    /* Picker order sections elections above referendums. Groups
+       arrive latest poll first, so each section keeps that order;
+       the default selection above still follows the most recent
+       poll overall, whichever section it sits in. */
+    var pickerGroups = groups.filter(function (group) {
+      return group.kind !== 'referendum';
+    }).concat(groups.filter(function (group) {
+      return group.kind === 'referendum';
+    }));
 
     /* One vote at a time: a scrollable tab rail at the top,
        below the MNN header, switches the panel below. Each tab
@@ -10348,8 +10357,46 @@
         '.polling-item-tab[data-poll-history-key="' + group.key + '"]');
       if (selectedTab && focusTab) selectedTab.focus();
     }
-    groups.forEach(function (group, groupIndex) {
+    var pickerSectionLists = {};
+    function pickerListFor(group) {
+      var sectionKey = group.kind === 'referendum'
+        ? 'referendums' : 'elections';
+      if (!pickerSectionLists[sectionKey]) {
+        var section = document.createElement('section');
+        section.className = 'polling-picker-section';
+        section.dataset.pickerSection = sectionKey;
+        var heading = document.createElement('h4');
+        heading.id = 'pollingPickerSection' +
+          (sectionKey === 'referendums' ? 'Referendums' : 'Elections');
+        heading.className = 'polling-picker-section-title';
+        heading.textContent = sectionKey === 'referendums'
+          ? 'Referendums' : 'Elections';
+        section.appendChild(heading);
+        var list = document.createElement('ul');
+        list.className = 'polling-picker-section-list';
+        list.setAttribute('aria-labelledby', heading.id);
+        section.appendChild(list);
+        pickerOptions.appendChild(section);
+        pickerSectionLists[sectionKey] = list;
+      }
+      return pickerSectionLists[sectionKey];
+    }
+    var tabSectionSeen = {};
+    pickerGroups.forEach(function (group, groupIndex) {
       var isSelected = group.key === selectedGroup.key;
+      var tabSectionKey = group.kind === 'referendum'
+        ? 'referendums' : 'elections';
+      if (!tabSectionSeen[tabSectionKey]) {
+        tabSectionSeen[tabSectionKey] = true;
+        var tabGroupLabel = document.createElement('span');
+        tabGroupLabel.className = 'polling-item-tab-group-label';
+        tabGroupLabel.dataset.pickerSection = tabSectionKey;
+        tabGroupLabel.setAttribute('role', 'presentation');
+        tabGroupLabel.setAttribute('aria-hidden', 'true');
+        tabGroupLabel.textContent = tabSectionKey === 'referendums'
+          ? 'Referendums' : 'Elections';
+        tabRail.appendChild(tabGroupLabel);
+      }
       var tab = document.createElement('button');
       tab.type = 'button';
       tab.id = 'pollingHistoryTab' + groupIndex;
@@ -10414,7 +10461,10 @@
         closePollingPicker(false);
         selectPollHistoryGroup(group, 'picker');
       });
-      pickerOptions.appendChild(option);
+      var optionItem = document.createElement('li');
+      optionItem.className = 'polling-picker-option-item';
+      optionItem.appendChild(option);
+      pickerListFor(group).appendChild(optionItem);
     });
     /* Roving tabindex with automatic activation: arrows move and
        select, Home and End jump to the ends, Tab leaves the rail. */
@@ -10430,7 +10480,7 @@
         : event.key === 'End' ? tabs.length - 1
         : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) %
           tabs.length;
-      selectPollHistoryGroup(groups[next], true);
+      selectPollHistoryGroup(pickerGroups[next], true);
     });
     pickerSection.appendChild(tabRail);
     var selectedSummary = document.createElement('p');
@@ -10456,7 +10506,7 @@
     historyPanel.className = 'polling-history-panel';
     historyPanel.setAttribute('role', 'tabpanel');
     historyPanel.setAttribute('aria-labelledby',
-      'pollingHistoryTab' + groups.indexOf(selectedGroup));
+      'pollingHistoryTab' + pickerGroups.indexOf(selectedGroup));
     container.appendChild(historyPanel);
 
     /* Summary first: the answer from the latest poll, before

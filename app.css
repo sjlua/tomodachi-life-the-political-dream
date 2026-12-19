@@ -5226,7 +5226,37 @@ textarea,
   line-height: 1;
   cursor: pointer;
 }
-.polling-picker-options { display: grid; gap: 8px; min-width: 0; }
+.polling-picker-options { display: grid; gap: 16px; min-width: 0; }
+.polling-picker-section { display: grid; gap: 8px; min-width: 0; }
+.polling-picker-section-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.polling-picker-section-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.polling-picker-option-item { min-width: 0; margin: 0; padding: 0; }
+.polling-item-tab-group-label {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 8px 4px 8px 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .polling-picker-option {
   display: flex;
   align-items: center;
