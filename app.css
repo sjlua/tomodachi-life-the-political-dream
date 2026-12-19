@@ -3940,6 +3940,9 @@ textarea,
 .polling-chart-data-btn {
   justify-self: start;
   min-height: 44px;
+  margin: 0;
+  cursor: pointer;
+  touch-action: manipulation;
   background: var(--card);
   border-color: var(--line-input);
   color: var(--ink);
@@ -4824,7 +4827,8 @@ textarea,
   overflow: hidden; display: block;
 }
 .party-visualiser-bar-fill {
-  display: block; height: 100%; background: var(--poll-colour);
+  display: block; height: 100%; border-radius: 7px;
+  background: var(--poll-colour);
 }
 :root[data-theme="dark"] .party-visualiser-bar-fill { background: var(--poll-colour-dark); }
 .party-visualiser-source { margin: 0; overflow-wrap: break-word; }
@@ -4847,12 +4851,19 @@ textarea,
   content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px;
   width: 2px; background: var(--muted);
 }
+/* Diverging fill: square where it meets the flat centre
+   divider, rounded only at the outer end, matching the track
+   ends. A pill rounded at the divider looked detached. */
 .party-visualiser-swing-fill {
-  position: absolute; top: 0; height: 100%; border-radius: 6px;
+  position: absolute; top: 0; height: 100%;
   display: block;
 }
-.party-visualiser-swing-fill.is-against { background: #b3261e; }
-.party-visualiser-swing-fill.is-favourable { background: #0b6e00; }
+.party-visualiser-swing-fill.is-against {
+  background: #b3261e; border-radius: 6px 0 0 6px;
+}
+.party-visualiser-swing-fill.is-favourable {
+  background: #0b6e00; border-radius: 0 6px 6px 0;
+}
 :root[data-theme="dark"] .party-visualiser-swing-fill.is-against { background: #ff8a80; }
 :root[data-theme="dark"] .party-visualiser-swing-fill.is-favourable { background: #7ee787; }
 .party-visualiser-swing-value { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }

@@ -10754,8 +10754,8 @@
         graphSegmented.appendChild(graphButton);
       });
       graphControls.appendChild(graphSegmented);
+      historyPanel.appendChild(graphControls);
     }
-    historyPanel.appendChild(graphControls);
     /* Both graph sections share one grid cell so switching
        reserves the taller section height and the page below
        does not jump. */
@@ -10816,29 +10816,51 @@
       trendCard.appendChild(refBar);
     }
 
-    /* Accessible figures behind a toggle, aggregator table style. */
-    var dataToggle = document.createElement('button');
-    dataToggle.type = 'button';
-    dataToggle.className = 'btn btn-secondary polling-chart-data-btn';
-    dataToggle.setAttribute('aria-expanded', String(showPollChartData));
-    dataToggle.textContent = showPollChartData ? 'Hide chart data' : 'Show chart data';
-    dataToggle.addEventListener('click', function () {
-      /* In place, like the graph toggle: no re-render, no
-         refocus, so the scroll position stays put. Both chart
-         data tables are rendered and simply shown or hidden. */
-      showPollChartData = !showPollChartData;
-      dataToggle.setAttribute('aria-expanded', String(showPollChartData));
-      dataToggle.textContent = showPollChartData
-        ? 'Hide chart data' : 'Show chart data';
+    /* Accessible figures behind a toggle inside each graph
+       card, directly above its table. The old single toggle sat
+       above the Sentiment over time heading while its table
+       expanded below the graph and legend, out of sight, so a
+       tap looked like it did nothing. Each card now carries its
+       own toggle; both share one open state, so switching graph
+       keeps the figures open on the newly shown graph. */
+    function syncChartDataToggles() {
       Array.prototype.slice.call(
-        document.querySelectorAll('.polling-chart-table-wrap')
+        historyPanel.querySelectorAll('.polling-chart-data-btn')
+      ).forEach(function (toggle) {
+        toggle.setAttribute('aria-expanded', String(showPollChartData));
+        toggle.textContent = showPollChartData
+          ? 'Hide chart data' : 'Show chart data';
+      });
+      Array.prototype.slice.call(
+        historyPanel.querySelectorAll('.polling-chart-table-wrap')
       ).forEach(function (wrap) {
         wrap.hidden = !showPollChartData;
       });
-    });
-    graphControls.appendChild(dataToggle);
+    }
+    function makeChartDataToggle(tableId) {
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'btn btn-secondary polling-chart-data-btn';
+      toggle.setAttribute('aria-expanded', String(showPollChartData));
+      toggle.setAttribute('aria-controls', tableId);
+      toggle.textContent = showPollChartData
+        ? 'Hide chart data' : 'Show chart data';
+      toggle.addEventListener('click', function () {
+        /* In place: no re-render, no refocus, focus stays on the
+           clicked toggle and the table expands directly below
+           it, so the result of the tap is in view. */
+        showPollChartData = !showPollChartData;
+        syncChartDataToggles();
+      });
+      return toggle;
+    }
+    var firstChartDataId = selectedGroup.kind === 'referendum'
+      ? 'pollingReferendumChartData'
+      : 'pollingFirstPreferenceChartData';
+    trendCard.appendChild(makeChartDataToggle(firstChartDataId));
     {
       var tableWrap = document.createElement('div');
+      tableWrap.id = firstChartDataId;
       tableWrap.className = 'polling-chart-table-wrap';
       tableWrap.hidden = !showPollChartData;
       var table = document.createElement('table');
@@ -10947,8 +10969,11 @@
         tcpCard.appendChild(tcpNote);
         tcpCard.appendChild(pollChartLegend(tcpSeries,
           'Not in latest final two'));
+        tcpCard.appendChild(makeChartDataToggle(
+          'pollingTwoCandidateChartData'));
         {
           var tcpTableWrap = document.createElement('div');
+          tcpTableWrap.id = 'pollingTwoCandidateChartData';
           tcpTableWrap.className = 'polling-chart-table-wrap';
           tcpTableWrap.hidden = !showPollChartData;
           var tcpTable = document.createElement('table');
