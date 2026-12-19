@@ -3770,6 +3770,7 @@ textarea,
 .polling-item-tabs {
   display: flex;
   flex-wrap: nowrap;
+  align-items: stretch;
   gap: 4px;
   overflow-x: auto;
   overflow-y: hidden;
@@ -3784,7 +3785,8 @@ textarea,
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
-  min-height: 44px;
+  height: 56px;
+  min-height: 56px;
   max-width: min(280px, 80vw);
   padding: 8px 12px;
   border: 0;
@@ -3807,7 +3809,12 @@ textarea,
   box-shadow: inset 0 -3px 0 #90caf9;
 }
 .polling-item-tab-name {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   overflow-wrap: break-word;
+  line-height: 1.25;
   min-width: 0;
 }
 .polling-item-tab-badge {
@@ -5079,6 +5086,7 @@ textarea,
 .polling-graph-controls {
   display: flex;
   align-items: center;
+  min-height: 48px;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
@@ -5163,6 +5171,21 @@ textarea,
 }
 .polling-saved-list[hidden],
 .polling-history-section[hidden] { display: none; }
+/* Both graph sections share one grid cell, so the panel keeps
+   the taller height whichever graph is showing and switching
+   First preferences / Two-candidate preferred does not move
+   the page below. The inactive section is visibility hidden,
+   which also removes it from keyboard and screen reader order. */
+.polling-graph-stack { display: grid; min-width: 0; }
+.polling-graph-stack > .polling-history-section {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.polling-graph-stack > .polling-history-section[hidden] {
+  display: block;
+  visibility: hidden;
+}
+.polling-chart-table-wrap[hidden] { display: none; }
 .polling-danger-zone {
   display: grid;
   gap: 12px;
@@ -5248,8 +5271,10 @@ textarea,
 .polling-item-tab-group-label {
   display: inline-flex;
   align-items: center;
+  align-self: stretch;
   flex: 0 0 auto;
-  min-height: 44px;
+  height: 56px;
+  min-height: 56px;
   padding: 8px 4px 8px 8px;
   color: var(--muted);
   font-size: 0.8rem;

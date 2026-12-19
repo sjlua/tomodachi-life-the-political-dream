@@ -10716,17 +10716,41 @@
           String(pollingHistoryGraphMode === choice[0]));
         graphButton.textContent = choice[1];
         graphButton.addEventListener('click', function () {
+          /* Switch in place: a full re-render plus refocus made
+             the page jump, because the two graph sections have
+             different legend and note heights. The sections sit
+             stacked in one grid cell (see .polling-graph-stack),
+             so the panel keeps the taller height either way and
+             nothing below moves. Focus stays on this button. */
+          if (pollingHistoryGraphMode === choice[0]) return;
           pollingHistoryGraphMode = choice[0];
-          renderPollingHistory();
-          var nextButton = document.querySelector(
-            '.polling-graph-segment[data-graph-mode="' + choice[0] + '"]');
-          if (nextButton) nextButton.focus();
+          Array.prototype.slice.call(
+            graphSegmented.querySelectorAll('.polling-graph-segment')
+          ).forEach(function (segment) {
+            var active = segment.dataset.graphMode === choice[0];
+            segment.classList.toggle('is-selected', active);
+            segment.setAttribute('aria-pressed', String(active));
+          });
+          var trendEl = document.getElementById('pollingTrendSection');
+          if (trendEl) {
+            trendEl.hidden = choice[0] === 'two-candidate-preferred';
+          }
+          var tcpEl = document.getElementById('pollingTcpSection');
+          if (tcpEl) {
+            tcpEl.hidden = choice[0] !== 'two-candidate-preferred';
+          }
         });
         graphSegmented.appendChild(graphButton);
       });
       graphControls.appendChild(graphSegmented);
     }
     historyPanel.appendChild(graphControls);
+    /* Both graph sections share one grid cell so switching
+       reserves the taller section height and the page below
+       does not jump. */
+    var graphStack = document.createElement('div');
+    graphStack.className = 'polling-graph-stack';
+    historyPanel.appendChild(graphStack);
     trendSection.hidden = selectedGroup.kind !== 'referendum' &&
       pollingHistoryGraphMode === 'two-candidate-preferred';
     var trendCard = document.createElement('div');
@@ -10788,15 +10812,24 @@
     dataToggle.setAttribute('aria-expanded', String(showPollChartData));
     dataToggle.textContent = showPollChartData ? 'Hide chart data' : 'Show chart data';
     dataToggle.addEventListener('click', function () {
+      /* In place, like the graph toggle: no re-render, no
+         refocus, so the scroll position stays put. Both chart
+         data tables are rendered and simply shown or hidden. */
       showPollChartData = !showPollChartData;
-      renderPollingHistory();
-      var nextToggle = document.querySelector('.polling-chart-data-btn');
-      if (nextToggle) nextToggle.focus();
+      dataToggle.setAttribute('aria-expanded', String(showPollChartData));
+      dataToggle.textContent = showPollChartData
+        ? 'Hide chart data' : 'Show chart data';
+      Array.prototype.slice.call(
+        document.querySelectorAll('.polling-chart-table-wrap')
+      ).forEach(function (wrap) {
+        wrap.hidden = !showPollChartData;
+      });
     });
     graphControls.appendChild(dataToggle);
-    if (showPollChartData && pollingHistoryGraphMode === 'first-preferences') {
+    {
       var tableWrap = document.createElement('div');
       tableWrap.className = 'polling-chart-table-wrap';
+      tableWrap.hidden = !showPollChartData;
       var table = document.createElement('table');
       table.className = 'polling-chart-table';
       var caption = document.createElement('caption');
@@ -10848,7 +10881,7 @@
       trendCard.appendChild(tableWrap);
     }
     trendSection.appendChild(trendCard);
-    historyPanel.appendChild(trendSection);
+    graphStack.appendChild(trendSection);
 
     /* Two-candidate-preferred trend below the first-preference
        graph. Each point is a party that reached the final two in
@@ -10903,9 +10936,10 @@
         tcpCard.appendChild(tcpNote);
         tcpCard.appendChild(pollChartLegend(tcpSeries,
           'Not in latest final two'));
-        if (showPollChartData && pollingHistoryGraphMode === 'two-candidate-preferred') {
+        {
           var tcpTableWrap = document.createElement('div');
           tcpTableWrap.className = 'polling-chart-table-wrap';
+          tcpTableWrap.hidden = !showPollChartData;
           var tcpTable = document.createElement('table');
           tcpTable.className = 'polling-chart-table';
           var tcpCaption = document.createElement('caption');
@@ -10955,7 +10989,7 @@
         }
       }
       tcpSection.appendChild(tcpCard);
-      historyPanel.appendChild(tcpSection);
+      graphStack.appendChild(tcpSection);
     }
 
     /* Saved polls, compact aggregator table rows, newest first.
@@ -10977,10 +11011,22 @@
       ' (' + selectedGroup.polls.length + ')';
     savedToggle.addEventListener('click', function () {
       showSavedPolls = !savedOpen;
-      if (!showSavedPolls) pendingDeletePollId = null;
-      renderPollingHistory();
-      var nextToggle = document.querySelector('.polling-saved-toggle');
-      if (nextToggle) nextToggle.focus();
+      if (!showSavedPolls && pendingDeletePollId) {
+        /* Closing over a pending delete confirmation re-renders
+           so the confirmation is cleared, not just hidden. */
+        pendingDeletePollId = null;
+        renderPollingHistory();
+        var nextToggle = document.querySelector('.polling-saved-toggle');
+        if (nextToggle) nextToggle.focus();
+        return;
+      }
+      savedOpen = showSavedPolls;
+      savedToggle.setAttribute('aria-expanded', String(savedOpen));
+      savedToggle.textContent = (savedOpen
+        ? 'Hide saved polls' : 'Show saved polls') +
+        ' (' + selectedGroup.polls.length + ')';
+      var list = document.getElementById('pollingSavedList');
+      if (list) list.hidden = !savedOpen;
     });
     savedSection.appendChild(savedToggle);
     var savedList = document.createElement('div');
