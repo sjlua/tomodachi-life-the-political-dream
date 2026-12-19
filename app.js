@@ -323,6 +323,8 @@
   var pendingDeletePollGroupKey = null;
   var selectedPollHistoryKey = null;
   var showPollChartData = false;
+  var pollingHistoryGraphMode = 'first-preferences';
+  var showSavedPolls = false;
   var editingPartyId = null;
   var addingFamily = null;
   var editingResidentId = null;
@@ -10223,39 +10225,7 @@
       : polls.length + (polls.length === 1 ? ' saved poll' : ' saved polls') +
         ' · Latest ' + formatPollDateTime(polls[0].conductedAt);
     header.appendChild(summary);
-    if (polls.length > 0 && !pendingClearPolls) {
-      var clearBtn = document.createElement('button');
-      clearBtn.type = 'button';
-      clearBtn.className = 'btn btn-secondary polling-history-clear-btn';
-      clearBtn.textContent = 'Clear polling history';
-      clearBtn.addEventListener('click', function () {
-        pendingClearPolls = true;
-        pendingDeletePollId = null;
-        pendingDeletePollGroupKey = null;
-        renderPollingHistory();
-      });
-      header.appendChild(clearBtn);
-    }
     container.appendChild(header);
-    if (pendingClearPolls) {
-      container.appendChild(confirmBlock(
-        'Clear all saved MNN polls? Sentiment history will be lost. This cannot be undone.',
-        'Clear polling history',
-        function () {
-          state.polls = [];
-          pendingClearPolls = false;
-          pendingDeletePollId = null;
-          pendingDeletePollGroupKey = null;
-          selectedPollHistoryKey = null;
-          if (lastPoll) lastPoll.savedToHistory = false;
-          save();
-          renderPolling();
-        },
-        function () {
-          pendingClearPolls = false;
-          renderPollingHistory();
-        }));
-    }
     if (polls.length === 0) {
       var empty = document.createElement('div');
       empty.className = 'polling-history-empty-state';
@@ -10293,6 +10263,69 @@
     pickerTitle.className = 'polling-history-subtitle';
     pickerTitle.textContent = 'Election or referendum';
     pickerSection.appendChild(pickerTitle);
+    var pickerButton = document.createElement('button');
+    pickerButton.type = 'button';
+    pickerButton.className = 'polling-picker-button';
+    pickerButton.setAttribute('aria-haspopup', 'dialog');
+    pickerButton.setAttribute('aria-controls', 'pollingPickerDialog');
+    var pickerButtonText = document.createElement('span');
+    pickerButtonText.className = 'polling-picker-button-text';
+    pickerButtonText.textContent = selectedGroup.itemName;
+    pickerButton.appendChild(pickerButtonText);
+    var pickerButtonMeta = document.createElement('span');
+    pickerButtonMeta.className = 'polling-picker-button-meta';
+    pickerButtonMeta.textContent = selectedGroup.polls.length +
+      (selectedGroup.polls.length === 1 ? ' poll' : ' polls') +
+      ' · Latest ' + formatPollDateShort(
+        selectedGroup.polls[selectedGroup.polls.length - 1].conductedAt);
+    pickerButton.appendChild(pickerButtonMeta);
+    pickerButton.appendChild(svgIcon('back', 'icon-down polling-picker-chevron'));
+    pickerSection.appendChild(pickerButton);
+    var pickerDialog = document.createElement('dialog');
+    pickerDialog.id = 'pollingPickerDialog';
+    pickerDialog.className = 'polling-picker-dialog';
+    pickerDialog.setAttribute('aria-labelledby', 'pollingPickerDialogTitle');
+    var pickerDialogContent = document.createElement('div');
+    pickerDialogContent.className = 'polling-picker-dialog-content';
+    var pickerDialogHead = document.createElement('div');
+    pickerDialogHead.className = 'polling-picker-dialog-head';
+    var pickerDialogTitle = document.createElement('h3');
+    pickerDialogTitle.id = 'pollingPickerDialogTitle';
+    pickerDialogTitle.textContent = 'Choose a vote';
+    pickerDialogHead.appendChild(pickerDialogTitle);
+    var pickerDialogClose = document.createElement('button');
+    pickerDialogClose.type = 'button';
+    pickerDialogClose.className = 'polling-picker-dialog-close';
+    pickerDialogClose.setAttribute('aria-label', 'Close vote picker');
+    pickerDialogClose.textContent = '\u00d7';
+    pickerDialogHead.appendChild(pickerDialogClose);
+    pickerDialogContent.appendChild(pickerDialogHead);
+    var pickerOptions = document.createElement('div');
+    pickerOptions.className = 'polling-picker-options';
+    pickerDialogContent.appendChild(pickerOptions);
+    pickerDialog.appendChild(pickerDialogContent);
+    pickerSection.appendChild(pickerDialog);
+    function closePollingPicker(returnFocus) {
+      if (pickerDialog.open && pickerDialog.close) pickerDialog.close();
+      else pickerDialog.removeAttribute('open');
+      if (returnFocus) pickerButton.focus();
+    }
+    pickerDialogClose.addEventListener('click', function () {
+      closePollingPicker(true);
+    });
+    pickerDialog.addEventListener('click', function (event) {
+      if (event.target === pickerDialog) closePollingPicker(true);
+    });
+    pickerDialog.addEventListener('close', function () {
+      if (pickerButton.isConnected) pickerButton.focus();
+    });
+    pickerButton.addEventListener('click', function () {
+      if (pickerDialog.showModal) pickerDialog.showModal();
+      else pickerDialog.setAttribute('open', '');
+      var currentOption = pickerOptions.querySelector('[aria-current="true"]') ||
+        pickerOptions.querySelector('.polling-picker-option');
+      if (currentOption) currentOption.focus();
+    });
     var tabRail = document.createElement('div');
     tabRail.className = 'polling-item-tabs';
     tabRail.setAttribute('role', 'tablist');
@@ -10301,7 +10334,16 @@
     function selectPollHistoryGroup(group, focusTab) {
       selectedPollHistoryKey = group.key;
       showPollChartData = false;
+      showSavedPolls = false;
+      if (group.kind === 'referendum') {
+        pollingHistoryGraphMode = 'first-preferences';
+      }
       renderPollingHistory();
+      if (focusTab === 'picker') {
+        var nextPicker = document.querySelector('.polling-picker-button');
+        if (nextPicker) nextPicker.focus();
+        return;
+      }
       var selectedTab = document.querySelector(
         '.polling-item-tab[data-poll-history-key="' + group.key + '"]');
       if (selectedTab && focusTab) selectedTab.focus();
@@ -10340,6 +10382,39 @@
         selectPollHistoryGroup(group, event.detail === 0);
       });
       tabRail.appendChild(tab);
+      var option = document.createElement('button');
+      option.type = 'button';
+      option.className = 'polling-picker-option' +
+        (isSelected ? ' is-selected' : '');
+      option.dataset.pollHistoryKey = group.key;
+      if (isSelected) option.setAttribute('aria-current', 'true');
+      var optionMain = document.createElement('span');
+      optionMain.className = 'polling-picker-option-main';
+      var optionName = document.createElement('span');
+      optionName.className = 'polling-picker-option-name';
+      optionName.textContent = group.itemName;
+      optionMain.appendChild(optionName);
+      var optionMeta = document.createElement('span');
+      optionMeta.className = 'polling-picker-option-meta';
+      optionMeta.textContent =
+        pollKindLabel(group.kind, group.convertedFromSeats) + ' · ' +
+        group.polls.length + (group.polls.length === 1 ? ' poll' : ' polls') +
+        ' · Latest ' + formatPollDateShort(
+          group.polls[group.polls.length - 1].conductedAt) +
+        (group.itemDeleted ? ' · Deleted' : '');
+      optionMain.appendChild(optionMeta);
+      option.appendChild(optionMain);
+      if (isSelected) {
+        var optionMark = document.createElement('span');
+        optionMark.className = 'polling-picker-option-mark';
+        optionMark.textContent = 'Selected';
+        option.appendChild(optionMark);
+      }
+      option.addEventListener('click', function () {
+        closePollingPicker(false);
+        selectPollHistoryGroup(group, 'picker');
+      });
+      pickerOptions.appendChild(option);
     });
     /* Roving tabindex with automatic activation: arrows move and
        select, Home and End jump to the ends, Tab leaves the rail. */
@@ -10384,6 +10459,58 @@
       'pollingHistoryTab' + groups.indexOf(selectedGroup));
     container.appendChild(historyPanel);
 
+    /* Summary first: the answer from the latest poll, before
+       lean cards and graphs. Referendums summarise Yes and No;
+       elections separate projected winner from first-preference
+       leader because preferences can change the order. */
+    var latestSelectedPoll =
+      selectedGroup.polls[selectedGroup.polls.length - 1];
+    var summaryCard = document.createElement('section');
+    summaryCard.className = 'polling-summary-card';
+    summaryCard.setAttribute('aria-label', 'Latest poll summary');
+    var summaryTitle = document.createElement('h3');
+    summaryTitle.className = 'polling-summary-title';
+    summaryTitle.textContent = 'Latest poll';
+    summaryCard.appendChild(summaryTitle);
+    var summaryGrid = document.createElement('dl');
+    summaryGrid.className = 'polling-summary-grid';
+    function addPollingSummary(label, value) {
+      var item = document.createElement('div');
+      item.className = 'polling-summary-item';
+      var term = document.createElement('dt');
+      term.textContent = label;
+      var detail = document.createElement('dd');
+      detail.textContent = value;
+      item.appendChild(term);
+      item.appendChild(detail);
+      summaryGrid.appendChild(item);
+    }
+    if (selectedGroup.kind === 'referendum') {
+      addPollingSummary('Projected outcome',
+        latestSelectedPoll.yesShare === latestSelectedPoll.noShare
+          ? 'Tied'
+          : (latestSelectedPoll.yesShare > latestSelectedPoll.noShare
+              ? 'Yes' : 'No'));
+      addPollingSummary('Latest lean',
+        'Yes ' + formatPollShare(latestSelectedPoll.yesShare) +
+        ' · No ' + formatPollShare(latestSelectedPoll.noShare));
+    } else {
+      addPollingSummary('Projected winner',
+        pollProjectedWinnerLabel(latestSelectedPoll) || 'Too close to call');
+      var summaryLeader = pollFirstPreferenceLeader(latestSelectedPoll);
+      addPollingSummary('First-preference leader', summaryLeader
+        ? pollPartyDisplayName(summaryLeader, latestSelectedPoll) + ' ' +
+          formatPollShare(summaryLeader.share)
+        : 'Not recorded');
+    }
+    addPollingSummary('Latest poll date',
+      formatPollDateTime(latestSelectedPoll.conductedAt));
+    addPollingSummary('Sample', latestSelectedPoll.sampleSize + ' of ' +
+      latestSelectedPoll.electorateSize + ' islanders (' +
+      latestSelectedPoll.percent + '% polled)');
+    summaryCard.appendChild(summaryGrid);
+    historyPanel.appendChild(summaryCard);
+
     /* Latest party lean as headline cards. Each figure is the
        party's latest recorded share, labelled with its source
        vote; shares are never averaged across electorates. */
@@ -10399,7 +10526,8 @@
     latestSection.className = 'polling-history-section';
     var latestTitle = document.createElement('h3');
     latestTitle.className = 'polling-history-subtitle';
-    latestTitle.textContent = 'Latest party lean';
+    latestTitle.textContent = selectedGroup.kind === 'referendum'
+      ? 'Latest Yes and No lean' : 'Latest party lean';
     latestSection.appendChild(latestTitle);
     if (selectedGroup.kind !== 'referendum') {
       var latestPoll = selectedGroup.polls[selectedGroup.polls.length - 1];
@@ -10410,12 +10538,46 @@
       latestSection.appendChild(leanNote);
     }
     var partyKeys = Object.keys(partyEntries);
-    if (partyKeys.length === 0) {
+    if (selectedGroup.kind === 'referendum') {
+      var referendumLean = document.createElement('div');
+      referendumLean.className = 'polling-referendum-lean';
+      var previousReferendumPoll =
+        selectedGroup.polls[selectedGroup.polls.length - 2] || null;
+      [
+        { name: 'Yes', share: latestSelectedPoll.yesShare,
+          previous: previousReferendumPoll
+            ? previousReferendumPoll.yesShare : null, colour: '#0b6e00' },
+        { name: 'No', share: latestSelectedPoll.noShare,
+          previous: previousReferendumPoll
+            ? previousReferendumPoll.noShare : null, colour: '#b3261e' }
+      ].forEach(function (side) {
+        var row = document.createElement('div');
+        row.className = 'polling-referendum-lean-row';
+        var sideName = document.createElement('span');
+        sideName.className = 'polling-referendum-lean-name';
+        sideName.textContent = side.name;
+        row.appendChild(sideName);
+        var track = document.createElement('span');
+        track.className = 'polling-referendum-lean-track';
+        track.setAttribute('aria-hidden', 'true');
+        var fill = document.createElement('span');
+        fill.className = 'polling-referendum-lean-fill';
+        fill.style.width = Math.max(0, Math.min(100, side.share)) + '%';
+        setChartColourVars(fill, side.colour);
+        track.appendChild(fill);
+        row.appendChild(track);
+        var sideShare = document.createElement('span');
+        sideShare.className = 'polling-referendum-lean-share';
+        sideShare.textContent = formatPollShare(side.share);
+        row.appendChild(sideShare);
+        row.appendChild(pollChangeChip(side.share, side.previous));
+        referendumLean.appendChild(row);
+      });
+      latestSection.appendChild(referendumLean);
+    } else if (partyKeys.length === 0) {
       var noParties = document.createElement('p');
       noParties.className = 'field-hint';
-      noParties.textContent = selectedGroup.kind === 'referendum'
-        ? 'Referendum sentiment for this vote is in the trend below.'
-        : 'No party shares recorded for this vote yet.';
+      noParties.textContent = 'No party shares recorded for this vote yet.';
       latestSection.appendChild(noParties);
     } else {
       var cards = document.createElement('div');
@@ -10484,6 +10646,39 @@
     trendTitle.className = 'polling-history-subtitle';
     trendTitle.textContent = 'Sentiment over time';
     trendSection.appendChild(trendTitle);
+    var graphControls = document.createElement('div');
+    graphControls.className = 'polling-graph-controls';
+    if (selectedGroup.kind !== 'referendum') {
+      var graphSegmented = document.createElement('div');
+      graphSegmented.className = 'polling-graph-segmented';
+      graphSegmented.setAttribute('role', 'group');
+      graphSegmented.setAttribute('aria-label', 'Graph type');
+      [
+        ['first-preferences', 'First preferences'],
+        ['two-candidate-preferred', 'Two-candidate preferred']
+      ].forEach(function (choice) {
+        var graphButton = document.createElement('button');
+        graphButton.type = 'button';
+        graphButton.className = 'polling-graph-segment' +
+          (pollingHistoryGraphMode === choice[0] ? ' is-selected' : '');
+        graphButton.dataset.graphMode = choice[0];
+        graphButton.setAttribute('aria-pressed',
+          String(pollingHistoryGraphMode === choice[0]));
+        graphButton.textContent = choice[1];
+        graphButton.addEventListener('click', function () {
+          pollingHistoryGraphMode = choice[0];
+          renderPollingHistory();
+          var nextButton = document.querySelector(
+            '.polling-graph-segment[data-graph-mode="' + choice[0] + '"]');
+          if (nextButton) nextButton.focus();
+        });
+        graphSegmented.appendChild(graphButton);
+      });
+      graphControls.appendChild(graphSegmented);
+    }
+    historyPanel.appendChild(graphControls);
+    trendSection.hidden = selectedGroup.kind !== 'referendum' &&
+      pollingHistoryGraphMode === 'two-candidate-preferred';
     var trendCard = document.createElement('div');
     trendCard.className = 'polling-trend-card';
     var trendHead = document.createElement('div');
@@ -10545,9 +10740,11 @@
     dataToggle.addEventListener('click', function () {
       showPollChartData = !showPollChartData;
       renderPollingHistory();
+      var nextToggle = document.querySelector('.polling-chart-data-btn');
+      if (nextToggle) nextToggle.focus();
     });
-    trendCard.appendChild(dataToggle);
-    if (showPollChartData) {
+    graphControls.appendChild(dataToggle);
+    if (showPollChartData && pollingHistoryGraphMode === 'first-preferences') {
       var tableWrap = document.createElement('div');
       tableWrap.className = 'polling-chart-table-wrap';
       var table = document.createElement('table');
@@ -10617,6 +10814,8 @@
       tcpTitle.className = 'polling-history-subtitle';
       tcpTitle.textContent = 'Two-candidate-preferred';
       tcpSection.appendChild(tcpTitle);
+      tcpSection.hidden =
+        pollingHistoryGraphMode !== 'two-candidate-preferred';
       var tcpCard = document.createElement('div');
       tcpCard.className = 'polling-trend-card polling-tcp-card';
       var tcpSeries = pollSeriesForGroup(selectedGroup, 'tcpShares');
@@ -10654,7 +10853,7 @@
         tcpCard.appendChild(tcpNote);
         tcpCard.appendChild(pollChartLegend(tcpSeries,
           'Not in latest final two'));
-        if (showPollChartData) {
+        if (showPollChartData && pollingHistoryGraphMode === 'two-candidate-preferred') {
           var tcpTableWrap = document.createElement('div');
           tcpTableWrap.className = 'polling-chart-table-wrap';
           var tcpTable = document.createElement('table');
@@ -10718,8 +10917,26 @@
     savedTitle.className = 'polling-history-subtitle';
     savedTitle.textContent = 'Saved polls';
     savedSection.appendChild(savedTitle);
+    var savedOpen = showSavedPolls || !!pendingDeletePollId;
+    var savedToggle = document.createElement('button');
+    savedToggle.type = 'button';
+    savedToggle.className = 'btn btn-secondary polling-saved-toggle';
+    savedToggle.setAttribute('aria-expanded', String(savedOpen));
+    savedToggle.setAttribute('aria-controls', 'pollingSavedList');
+    savedToggle.textContent = (savedOpen ? 'Hide saved polls' : 'Show saved polls') +
+      ' (' + selectedGroup.polls.length + ')';
+    savedToggle.addEventListener('click', function () {
+      showSavedPolls = !savedOpen;
+      if (!showSavedPolls) pendingDeletePollId = null;
+      renderPollingHistory();
+      var nextToggle = document.querySelector('.polling-saved-toggle');
+      if (nextToggle) nextToggle.focus();
+    });
+    savedSection.appendChild(savedToggle);
     var savedList = document.createElement('div');
+    savedList.id = 'pollingSavedList';
     savedList.className = 'polling-saved-list';
+    savedList.hidden = !savedOpen;
     selectedGroup.polls.slice().reverse().forEach(function (poll) {
       var row = document.createElement('div');
       row.className = 'polling-saved-row';
@@ -10803,7 +11020,16 @@
     /* Delete every saved poll for the selected vote only, at
        the bottom of its panel. Other votes keep their polling. */
     var deleteGroupSection = document.createElement('section');
-    deleteGroupSection.className = 'polling-history-section polling-delete-group';
+    deleteGroupSection.className =
+      'polling-history-section polling-delete-group polling-danger-zone';
+    var dangerTitle = document.createElement('h3');
+    dangerTitle.className = 'polling-history-subtitle';
+    dangerTitle.textContent = 'Danger zone';
+    deleteGroupSection.appendChild(dangerTitle);
+    var dangerNote = document.createElement('p');
+    dangerNote.className = 'field-hint polling-danger-note';
+    dangerNote.textContent = 'Deleting polling removes saved snapshots only. It does not change elections, referendums or results.';
+    deleteGroupSection.appendChild(dangerNote);
     if (pendingDeletePollGroupKey === selectedGroup.key) {
       deleteGroupSection.appendChild(confirmBlock(
         'Delete all ' + selectedGroup.polls.length +
@@ -10850,6 +11076,43 @@
         if (confirmBtn) confirmBtn.focus();
       });
       deleteGroupSection.appendChild(deleteGroupBtn);
+    }
+    if (pendingClearPolls) {
+      deleteGroupSection.appendChild(confirmBlock(
+        'Clear all saved MNN polls? Sentiment history will be lost. This cannot be undone.',
+        'Clear polling history',
+        function () {
+          state.polls = [];
+          pendingClearPolls = false;
+          pendingDeletePollId = null;
+          pendingDeletePollGroupKey = null;
+          selectedPollHistoryKey = null;
+          showSavedPolls = false;
+          if (lastPoll) lastPoll.savedToHistory = false;
+          save();
+          renderPolling();
+        },
+        function () {
+          pendingClearPolls = false;
+          renderPollingHistory();
+          var clearButton = document.querySelector('.polling-history-clear-btn');
+          if (clearButton) clearButton.focus();
+        }));
+    } else {
+      var clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'btn btn-secondary polling-history-clear-btn';
+      clearBtn.textContent = 'Clear polling history';
+      clearBtn.addEventListener('click', function () {
+        pendingClearPolls = true;
+        pendingDeletePollId = null;
+        pendingDeletePollGroupKey = null;
+        renderPollingHistory();
+        var cancelButton = document.querySelector(
+          '.polling-danger-zone .delete-confirm .btn-secondary');
+        if (cancelButton) cancelButton.focus();
+      });
+      deleteGroupSection.appendChild(clearBtn);
     }
     historyPanel.appendChild(deleteGroupSection);
   }
