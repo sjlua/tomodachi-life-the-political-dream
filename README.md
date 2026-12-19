@@ -80,13 +80,13 @@ Ties for last place are broken by first preferences, then by lot, with the count
 
 *The ministry announcement, including Independent (Priya) as Treasurer.*
 
-![MNN Polling history graph showing first-preference sentiment over time](docs/images/polling-graphs.svg)
+![MNN Polling history showing the latest poll summary, party lean, first-preference graph and compact Saved Polls timeline](docs/images/polling-graphs.svg)
 
-*MNN Polling history: switch between first preferences and two-candidate-preferred.*
+*MNN Polling history: switch between first preferences and two-candidate-preferred, with Saved Polls as a compact day timeline.*
 
-![History term timeline showing governments and offices](docs/images/history-timeline.svg)
+![History term timeline headlining Maya as President, with the governing parties underneath](docs/images/history-timeline.svg)
 
-*The History term timeline.*
+*The History term timeline, headlining the President with governing parties underneath.*
 
 ![Manage parties leader likeability and swing cards](docs/images/manage-parties.svg)
 
