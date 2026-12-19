@@ -159,7 +159,7 @@
         <a class="credit-link" href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-threads"/></svg> Threads</a>
       </nav>
       <p class="sidebar-credits-title">Made by Sean for Tomodachi Life fans.</p>
-      <p class="sidebar-credits-note">TPD is a fan-made project and is not affiliated with Nintendo.</p>
+      <p class="sidebar-credits-note">TPD is a fan-made project and is not affiliated with Nintendo. This website is not affiliated with TomodachiShare.</p>
     </section>
   </aside>
 
@@ -895,7 +895,7 @@
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* install is optional */ });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { /* install is optional */ });
     });
   }
 </script>
