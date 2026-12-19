@@ -9167,7 +9167,6 @@
     renderPollResult();
     renderPollingHistoryEntry();
     renderPollingHistory();
-    renderPollingLeaderVisualiser();
   }
 
   /* The main page carries one Polling history entry, styled
@@ -11773,141 +11772,11 @@
     container.appendChild(note);
   }
 
-  /* General party opinions graph, in Manage parties where it
-     has always been: leader likeability against latest
-     recorded polling share. The per-party cards are in the
-     polling section, not duplicated here. */
+  /* Per-party leader likeability and swing cards, in Manage
+     parties below the party list. No scatter graph, and no
+     duplicate in the polling section. */
   function renderPartyVisualiser() {
     var container = $('partyVisualiser');
-    if (!container) return;
-    container.innerHTML = '';
-    if (!state.parties.length) return;
-    visualiserHeading(container, 'Leader likeability and polling',
-      'General party opinions at a glance: each leader rating beside the party latest recorded polling share. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share. Per-party leader and swing cards are in MNN Polling.');
-    var partyData = partyVisualiserData();
-
-    /* Scatter: likeability across, latest share up. Parties with
-       no recorded polling are left off the plot and named below
-       it, rather than plotted at zero. */
-    var plotted = partyData.filter(function (entry) {
-      return entry.leader && entry.poll;
-    });
-    if (plotted.length) {
-      var ns = 'http://www.w3.org/2000/svg';
-      var width = 560, height = 240;
-      var left = 52, right = 48, top = 30, bottom = 44;
-      var plotW = width - left - right;
-      var plotH = height - top - bottom;
-      var maxShare = 20;
-      plotted.forEach(function (entry) {
-        if (entry.poll.latest.row.share > maxShare) {
-          maxShare = entry.poll.latest.row.share;
-        }
-      });
-      maxShare = Math.min(100, Math.ceil(maxShare / 10) * 10);
-      var svg = document.createElementNS(ns, 'svg');
-      svg.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
-      svg.setAttribute('class', 'party-visualiser-scatter');
-      svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label',
-        'Scatter plot of leader likeability against latest recorded polling share. ' +
-        plotted.map(function (entry) {
-          return entry.party.name + ', leader ' +
-            likeabilityLabel(entry.likeability) + ', latest share ' +
-            formatPollShare(entry.poll.latest.row.share);
-        }).join('. ') + '.');
-      function svgEl(tag, attrs, text) {
-        var node = document.createElementNS(ns, tag);
-        Object.keys(attrs).forEach(function (key) {
-          node.setAttribute(key, attrs[key]);
-        });
-        if (text !== undefined) node.textContent = text;
-        svg.appendChild(node);
-        return node;
-      }
-      for (var tick = 0; tick <= maxShare; tick += 10) {
-        var tickY = top + plotH * (1 - tick / maxShare);
-        svgEl('line', {
-          x1: left, x2: left + plotW, y1: tickY, y2: tickY,
-          'class': tick === 0 ? 'polling-chart-axis' : 'polling-chart-grid'
-        });
-        svgEl('text', {
-          x: left - 8, y: tickY + 4, 'text-anchor': 'end',
-          'class': 'polling-chart-label'
-        }, tick + '%');
-      }
-      LIKEABILITY_LABELS.forEach(function (label, index) {
-        var x = left + plotW * index / 4;
-        svgEl('line', {
-          x1: x, x2: x, y1: top, y2: top + plotH,
-          'class': 'polling-chart-grid'
-        });
-        svgEl('text', {
-          x: x, y: height - 24,
-          'text-anchor': index === 0 ? 'start'
-            : (index === LIKEABILITY_LABELS.length - 1 ? 'end' : 'middle'),
-          'class': 'polling-chart-label party-visualiser-axis-label'
-        }, label);
-      });
-      svgEl('text', {
-        x: left + plotW / 2, y: height - 6, 'text-anchor': 'middle',
-        'class': 'polling-chart-label'
-      }, 'Leader likeability');
-      var seenAt = {};
-      plotted.forEach(function (entry) {
-        var key = entry.likeability + ':' +
-          Math.round(entry.poll.latest.row.share);
-        var offset = seenAt[key] || 0;
-        seenAt[key] = offset + 1;
-        var cx = left + plotW * (entry.likeability + 2) / 4 +
-          (offset % 3 - 1) * 14;
-        var cy = top + plotH *
-          (1 - entry.poll.latest.row.share / maxShare) -
-          Math.floor(offset / 3) * 14;
-        var dot = svgEl('circle', {
-          cx: cx, cy: cy, r: 9,
-          'class': 'party-visualiser-dot',
-          'data-party': entry.party.name
-        });
-        setChartColourVars(dot, partyColour(entry.party));
-        var title = document.createElementNS(ns, 'title');
-        title.textContent = entry.party.name + ' · ' +
-          displayName(entry.leader) + ' (' +
-          likeabilityLabel(entry.likeability) + ') · latest share ' +
-          formatPollShareExact(entry.poll.latest.row.share) + ' in ' +
-          entry.poll.latest.poll.itemName;
-        dot.appendChild(title);
-        svgEl('text', {
-          x: Math.max(56, Math.min(width - 56, cx)),
-          y: cy < top + 18 ? cy + 24 : cy - 14,
-          'text-anchor': 'middle',
-          'class': 'party-visualiser-dot-label'
-        }, entry.party.name);
-      });
-      var scatterCard = document.createElement('div');
-      scatterCard.className = 'party-visualiser-scatter-card';
-      scatterCard.appendChild(svg);
-      container.appendChild(scatterCard);
-    }
-    var unplotted = partyData.filter(function (entry) {
-      return !entry.leader || !entry.poll;
-    });
-    if (unplotted.length) {
-      var unplottedNote = document.createElement('p');
-      unplottedNote.className = 'field-hint';
-      unplottedNote.textContent = (plotted.length ? 'Not on the plot: ' : 'No party can be plotted yet: ') +
-        unplotted.map(function (entry) {
-          return entry.party.name +
-            (!entry.leader ? ' (no leader)' : ' (no polling recorded)');
-        }).join(', ') + '.';
-      container.appendChild(unplottedNote);
-    }
-  }
-
-  /* Per-party leader likeability and swing cards, in the MNN
-     Polling section on the main page. */
-  function renderPollingLeaderVisualiser() {
-    var container = $('pollingLeaderVisualiser');
     if (!container) return;
     container.innerHTML = '';
     if (!state.parties.length) return;

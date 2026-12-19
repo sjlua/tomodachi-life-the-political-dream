@@ -4708,7 +4708,7 @@ textarea,
   .appoint-official-open { justify-self: stretch; }
 }
 
-/* Leader likeability and swing visualiser (Manage parties),
+/* Leader likeability and swing cards (Manage parties),
    policy tracker (results), term timeline (History). Party
    colours arrive as --poll-colour / --poll-colour-dark, adjusted
    to pass 4.5:1 on the card in each theme. */
@@ -4718,15 +4718,6 @@ textarea,
   font-size: 1.25rem; margin: 0; overflow-wrap: break-word;
 }
 .party-visualiser-note { margin: 0; overflow-wrap: break-word; }
-.party-visualiser-scatter-card {
-  background: var(--card); border: 1px solid var(--line-soft);
-  border-radius: 12px; padding: 16px; min-width: 0;
-}
-.party-visualiser-scatter { width: 100%; height: auto; display: block; }
-.party-visualiser-dot { fill: var(--poll-colour); stroke: var(--card); stroke-width: 2; }
-:root[data-theme="dark"] .party-visualiser-dot { fill: var(--poll-colour-dark); }
-.party-visualiser-dot-label { fill: var(--ink); font-size: 11px; font-weight: 700; }
-.party-visualiser-axis-label { font-size: 10px; }
 .party-visualiser-cards {
   display: grid; gap: 12px; min-width: 0;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
@@ -4736,14 +4727,15 @@ textarea,
   border-top: 4px solid var(--poll-colour);
   border-radius: 12px; padding: 16px; display: grid; gap: 10px;
   min-width: 0; align-content: start;
+  container-type: inline-size;
 }
 :root[data-theme="dark"] .party-visualiser-card { border-top-color: var(--poll-colour-dark); }
 .party-visualiser-head {
   display: flex; align-items: center; gap: 10px; min-width: 0;
 }
 .party-visualiser-head-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
-.party-visualiser-head-copy strong { overflow-wrap: break-word; }
-.party-visualiser-leader { color: var(--muted); overflow-wrap: break-word; }
+.party-visualiser-head-copy strong { overflow-wrap: break-word; word-break: normal; }
+.party-visualiser-leader { color: var(--muted); overflow-wrap: break-word; word-break: normal; }
 .party-visualiser-row {
   display: flex; align-items: center; gap: 10px; min-width: 0;
   flex-wrap: wrap;
@@ -4776,9 +4768,12 @@ textarea,
 .party-visualiser-swing-list { display: grid; gap: 6px; min-width: 0; }
 .party-visualiser-swing-row {
   display: grid; gap: 8px; align-items: center; min-width: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) auto;
+  grid-template-columns: minmax(120px, 1fr) minmax(100px, 1.1fr) auto;
 }
-.party-visualiser-swing-name { overflow-wrap: break-word; min-width: 0; }
+.party-visualiser-swing-name {
+  overflow-wrap: break-word; word-break: normal; hyphens: none;
+  min-width: 0;
+}
 .party-visualiser-swing-track {
   position: relative; height: 12px; border-radius: 6px; display: block;
   background: color-mix(in srgb, var(--ink) 12%, var(--card));
@@ -4797,10 +4792,33 @@ textarea,
 :root[data-theme="dark"] .party-visualiser-swing-fill.is-against { background: #ff8a80; }
 :root[data-theme="dark"] .party-visualiser-swing-fill.is-favourable { background: #7ee787; }
 .party-visualiser-swing-value { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
-@media (max-width: 480px) {
-  .party-visualiser-swing-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .party-visualiser-swing-track { grid-column: 1 / -1; order: 3; }
+/* Narrow cards stack each swing row: party name full width,
+   then the bar and its value label on one row. Keyed to card
+   width, so a narrow card in a wide window stacks too, and
+   names wrap at word boundaries instead of breaking mid-word
+   in a squeezed column. The media query is the fallback for
+   browsers without container queries. */
+@container (max-width: 520px) {
+  .party-visualiser-swing-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .party-visualiser-swing-name { grid-column: 1 / -1; grid-row: 1; }
+  .party-visualiser-swing-track { grid-column: 1; grid-row: 2; }
+  .party-visualiser-swing-value { grid-column: 2; grid-row: 2; }
   .party-visualiser-row-label { min-width: 0; }
+  .party-visualiser-bar { flex-basis: 90px; min-width: 64px; }
+}
+@media (max-width: 640px) {
+  .party-visualiser-swing-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 4px;
+  }
+  .party-visualiser-swing-name { grid-column: 1 / -1; grid-row: 1; }
+  .party-visualiser-swing-track { grid-column: 1; grid-row: 2; }
+  .party-visualiser-swing-value { grid-column: 2; grid-row: 2; }
+  .party-visualiser-row-label { min-width: 0; }
+  .party-visualiser-bar { flex-basis: 90px; min-width: 64px; }
 }
 
 .policy-tracker { border-top: 4px solid var(--poll-colour); }
@@ -4888,9 +4906,8 @@ textarea,
 }
 .history-timeline-detail span { color: var(--muted); }
 
-/* Leader cards in MNN Polling; tracked policies in History for
-   ended governments and office terms. */
-.polling-leader-visualiser { margin: 20px 0 4px; }
+/* Tracked policies in History for ended governments and
+   office terms. */
 .history-policy-tracker {
   display: grid; gap: 8px; min-width: 0; margin-top: 12px;
   background: var(--card); border: 1px solid var(--line-soft);
