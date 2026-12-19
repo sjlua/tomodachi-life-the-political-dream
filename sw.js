@@ -1,7 +1,7 @@
 /* The Political Dream service worker.
    Network first for everything, so the live site never goes stale.
    The cache is only a fallback when the network is unavailable. */
-var CACHE_NAME = 'political-dream-v1';
+var CACHE_NAME = 'political-dream-v2';
 
 self.addEventListener('install', function () {
   self.skipWaiting();
