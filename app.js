@@ -5073,29 +5073,73 @@
   function buildHistoryTimeline(governments, allWings) {
     var leaderEntries = [];
     governments.slice().reverse().forEach(function (government) {
-      var presidentTerm = government.president.holder ||
-        government.president.lastHolder;
-      var names = governingPartyNames(government);
-      leaderEntries.push({
-        id: 'government:' + government.electionId,
-        kind: 'Government',
-        label: joinNames(names),
-        detail: government.leaderTitle + ': ' +
-          (presidentTerm ? presidentTerm.holderName : 'to be appointed') +
-          ' · ' + government.electionName,
-        start: government.formedAt,
-        end: government.endAt || Date.now(),
-        current: !government.endAt,
-        status: government.endReason === 'dissolved' ? 'Dissolved'
-          : (government.endReason === 'superseded' ? 'Replaced' : 'Current'),
-        colour: presidentTerm ? partyColour(presidentTerm.party)
-          : DEFAULT_PARTY_COLOURS[0],
-        person: presidentTerm && presidentTerm.holderId
-          ? islanderById(presidentTerm.holderId) : null,
-        policy: government.endAt
-          ? historyPolicyText(government.electionId) : '',
-        order: 0
+      var governingNames = joinNames(governingPartyNames(government));
+      var governmentEnd = government.endAt || Date.now();
+      var segments = [];
+      var cursor = government.formedAt;
+      function governmentEndStatus() {
+        return government.endReason === 'dissolved' ? 'Dissolved'
+          : (government.endReason === 'superseded' ? 'Replaced' : 'Current');
+      }
+      function pushVacantSegment(start, end, status) {
+        if (!(end > start)) return;
+        segments.push({
+          id: 'government:' + government.electionId + ':vacant:' + start,
+          kind: 'Government',
+          label: government.leaderTitle +
+            (start === government.formedAt &&
+              !government.president.terms.some(function (term) {
+                return term.startedAt <= start;
+              }) ? ' to be appointed' : ' vacant'),
+          sublabel: governingNames,
+          detail: governingNames + ' · ' + government.electionName,
+          start: start,
+          end: end,
+          current: !government.endAt && end >= governmentEnd,
+          status: status,
+          colour: partyColour(government.governingParties[0]),
+          person: null,
+          policy: '',
+          order: 0
+        });
+      }
+      government.president.terms.forEach(function (term) {
+        if (term.startedAt > cursor) {
+          pushVacantSegment(cursor, term.startedAt, 'Vacant');
+        }
+        var termEnd = term.endAt || governmentEnd;
+        segments.push({
+          id: 'government:' + government.electionId + ':' + term.termId,
+          kind: 'Government',
+          label: term.holderName + ' · ' + government.leaderTitle,
+          sublabel: governingNames,
+          detail: governingNames + ' · ' + government.electionName +
+            (term.viaTransfer ? ' · Took office by transfer'
+              : (term.viaAppointment ? ' · Took office by appointment' : '')),
+          start: term.startedAt,
+          end: termEnd,
+          current: !term.endAt && !government.endAt,
+          status: term.endReason === 'retired' ? 'Retired'
+            : (term.endReason === 'transferred' ? 'Transferred'
+              : (term.endReason === 'dissolved' ||
+                  term.endReason === 'superseded'
+                  ? governmentEndStatus() : 'Current')),
+          colour: partyColour(term.party),
+          person: term.holderId ? islanderById(term.holderId) : null,
+          policy: '',
+          order: 0
+        });
+        cursor = Math.max(cursor, termEnd);
       });
+      if (cursor < governmentEnd || !segments.length) {
+        pushVacantSegment(cursor, governmentEnd,
+          government.endAt ? governmentEndStatus() : 'Vacant');
+      }
+      if (government.endAt && segments.length) {
+        segments[segments.length - 1].policy =
+          historyPolicyText(government.electionId);
+      }
+      leaderEntries = leaderEntries.concat(segments);
     });
     allWings.forEach(function (wing) {
       wing.terms.forEach(function (term) {
@@ -5242,8 +5286,18 @@
         }
         var labelText = document.createElement('span');
         labelText.className = 'history-timeline-label-text';
-        labelText.textContent = entry.label;
-        labelText.title = entry.kind + ': ' + entry.label;
+        var labelMain = document.createElement('span');
+        labelMain.className = 'history-timeline-label-main';
+        labelMain.textContent = entry.label;
+        labelText.appendChild(labelMain);
+        if (entry.sublabel) {
+          var labelSub = document.createElement('span');
+          labelSub.className = 'history-timeline-label-sub';
+          labelSub.textContent = entry.sublabel;
+          labelText.appendChild(labelSub);
+        }
+        labelText.title = entry.kind + ': ' + entry.label +
+          (entry.sublabel ? ', ' + entry.sublabel : '');
         label.appendChild(labelText);
         row.appendChild(label);
         var track = document.createElement('span');
