@@ -1222,6 +1222,7 @@
       partyLeaderId: party.leaderId,
       candidateExplicit: false,
       partyDeleted: false,
+      deletedPartyId: '',
       slogan: party.slogan || '',
       policy: party.policy || '',
       memberIds: (party.memberIds || []).slice(),
@@ -2169,6 +2170,7 @@
           /* The Manage parties record is gone. Keep the last party
              details on the slot and say so in the card. */
           slot.partyDeleted = true;
+          slot.deletedPartyId = slot.partyId;
           slot.partyId = '';
         }
         if (slot.partyId && usedPartyIds[slot.partyId]) slot.partyId = '';
@@ -2212,6 +2214,8 @@
             slot.leaderId !== explicitParty.leaderId);
         }
         if (typeof slot.partyDeleted !== 'boolean') slot.partyDeleted = false;
+        if (typeof slot.deletedPartyId !== 'string') slot.deletedPartyId = '';
+        if (slot.partyId) slot.deletedPartyId = '';
         if (typeof slot.partyLeaderId !== 'string') {
           var leaderParty = slot.partyId ? partyById(slot.partyId) : null;
           slot.partyLeaderId = leaderParty ? leaderParty.leaderId : slot.leaderId;
@@ -2408,6 +2412,8 @@
           candidateName: pollText(row.candidateName),
           isIndependent: row.isIndependent === true,
           colour: validColour(row.colour) ? row.colour : DEFAULT_PARTY_COLOURS[0],
+          logoId: Number.isInteger(row.logoId) && row.logoId >= 0 &&
+            row.logoId < PARTY_LOGO_COUNT ? row.logoId : null,
           firstPrefs: pollNumber(row.firstPrefs),
           share: pollNumber(row.share)
         };
@@ -2465,6 +2471,8 @@
             partyName: pollText(candidate.partyName) || 'Independent',
             isIndependent: candidate.isIndependent === true,
             colour: validColour(candidate.colour) ? candidate.colour : DEFAULT_PARTY_COLOURS[0],
+            logoId: Number.isInteger(candidate.logoId) && candidate.logoId >= 0 &&
+              candidate.logoId < PARTY_LOGO_COUNT ? candidate.logoId : null,
             firstPrefs: pollNumber(candidate.firstPrefs),
             share: pollNumber(candidate.share)
           };
@@ -4234,7 +4242,7 @@
     set('ideology', normaliseIdeology(party.ideology), true);
     var likeability = normaliseLikeability(party.leaderLikeability);
     set('leaderLikeability', likeability === null ? 0 : likeability, true);
-    if (slot.partyDeleted) { slot.partyDeleted = false; result.changed = true; }
+    if (slot.partyDeleted) { slot.partyDeleted = false; slot.deletedPartyId = ''; result.changed = true; }
     if (slot.isDraft) { slot.isDraft = false; result.changed = true; }
     if (!slot.candidateExplicit && party.leaderId &&
         slot.leaderId !== party.leaderId) {
@@ -4267,6 +4275,7 @@
       if (!party) {
         if (!slot.partyDeleted) {
           slot.partyDeleted = true;
+          slot.deletedPartyId = slot.partyId;
           slot.partyId = '';
           slot.candidateExplicit = true;
           changed = true;
@@ -8851,12 +8860,13 @@
           partyKey: key,
           partyId: row.partyId || '',
           partyName: row.partyName || 'Independent',
-          candidateId: independent ? (row.candidateId || '') : '',
-          candidateName: independent ? (row.candidateName || '') : '',
+          candidateId: row.candidateId || '',
+          candidateName: row.candidateName || '',
           isIndependent: independent,
           colour: independent
             ? pollIndependentColour(row.candidateId || key, row.colour)
             : (row.colour || DEFAULT_PARTY_COLOURS[0]),
+          logoId: Number.isInteger(row.logoId) ? row.logoId : null,
           firstPrefs: 0,
           share: 0
         };
@@ -8915,17 +8925,21 @@
         (election.parties || []).forEach(function (party) {
           if (party.leaderId === id) slot = party;
         });
+        var slotPartyId = slot ? (slot.partyId || slot.deletedPartyId || '') : '';
+        var namedParty = !!(slot && slot.name && slot.name !== 'Independent');
+        var independent = !slotPartyId && !namedParty;
         return {
           candidateId: id,
           candidateName: person ? displayName(person) : id,
-          partyId: slot && slot.partyId ? slot.partyId : '',
-          partyKey: slot && slot.partyId
-            ? slot.partyId : 'independent:' + id,
-          partyName: slot && slot.name ? slot.name : 'Independent',
-          isIndependent: !(slot && slot.partyId),
-          colour: slot && slot.partyId
-            ? partyColour(slot)
-            : pollIndependentColour(id, partyColour(slot)),
+          partyId: slotPartyId,
+          partyKey: slotPartyId ||
+            (namedParty ? 'named-party:' + id : 'independent:' + id),
+          partyName: namedParty ? slot.name : 'Independent',
+          isIndependent: independent,
+          colour: independent
+            ? pollIndependentColour(id, partyColour(slot))
+            : partyColour(slot),
+          logoId: slot && Number.isInteger(slot.logoId) ? slot.logoId : null,
           firstPrefs: firstPrefs[id] || 0,
           share: pollShareValue(firstPrefs[id] || 0, sample.length)
         };
@@ -9051,7 +9065,8 @@
 
   function pollPartyLogo(row) {
     var party = row.partyId ? partyById(row.partyId) : null;
-    var logoId = party ? party.logoId : defaultPartyLogoId(row.partyKey || row.partyName);
+    var logoId = Number.isInteger(row.logoId) ? row.logoId
+      : (party ? party.logoId : defaultPartyLogoId(row.partyKey || row.partyName));
     var colour = pollRowIsIndependent(row)
       ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
       : row.colour;
@@ -9123,7 +9138,11 @@
         if (!row) return;
         latestRow = row;
         latestPoll = poll;
-        points.push({ index: index, share: row.share, poll: poll, row: row });
+        points.push({
+          index: index, share: row.share, poll: poll, row: row,
+          name: pollPartyDisplayName(row, poll),
+          colour: pollRowColour(row)
+        });
       });
       return {
         key: partyKey,
@@ -9136,6 +9155,8 @@
               : latestRow.colour)
           : DEFAULT_PARTY_COLOURS[0],
         logoRow: latestRow,
+        inLatestPoll: !!latestPoll &&
+          latestPoll === group.polls[group.polls.length - 1],
         points: points
       };
     }).sort(function (a, b) {
@@ -9178,7 +9199,10 @@
       role: 'img',
       'aria-label': 'Trend chart for ' + group.itemName + '. ' + series.map(function (line) {
         var latest = line.points[line.points.length - 1];
-        return line.name + ' latest ' + (latest ? formatPollShare(latest.share) : 'no polls');
+        return line.name + (line.inLatestPoll === false
+          ? ' last recorded ' : ' latest ') +
+          (latest ? formatPollShare(latest.share) : 'no polls') +
+          (line.inLatestPoll === false ? ', not in latest poll' : '');
       }).join(', ') + '. Full figures are in the chart data table.'
     });
     var tickStep = maxShare <= 60 ? 10 : 20;
@@ -9203,21 +9227,40 @@
       }, svg, formatPollDateShort(group.polls[index].conductedAt));
     });
     series.forEach(function (line) {
-      if (line.points.length > 1) {
+      /* Join only neighbouring polls. A party absent from a poll
+         has no point there, and the line must not imply a share
+         across the gap. Each segment and dot keeps the colour
+         recorded in its own poll snapshot. */
+      var segment = [];
+      function drawSegment() {
+        if (segment.length < 2) return;
         setChartColourVars(el('polyline', {
-          points: line.points.map(function (point) {
+          points: segment.map(function (point) {
             return xFor(point.index) + ',' + yFor(point.share);
           }).join(' '),
           fill: 'none', 'stroke-width': 2.5,
           'stroke-linejoin': 'round', 'stroke-linecap': 'round',
           'class': 'polling-chart-line', 'data-party': line.name
-        }, svg), line.colour);
+        }, svg), segment[0].colour || line.colour);
       }
       line.points.forEach(function (point) {
-        setChartColourVars(el('circle', {
+        if (segment.length &&
+            point.index !== segment[segment.length - 1].index + 1) {
+          drawSegment();
+          segment = [];
+        }
+        segment.push(point);
+      });
+      drawSegment();
+      line.points.forEach(function (point) {
+        var dot = setChartColourVars(el('circle', {
           cx: xFor(point.index), cy: yFor(point.share), r: 4,
-          'class': 'polling-chart-dot', 'data-party': line.name
-        }, svg), line.colour);
+          'class': 'polling-chart-dot',
+          'data-party': point.name || line.name
+        }, svg), point.colour || line.colour);
+        el('title', {}, dot, (point.name || line.name) + ': ' +
+          formatPollShare(point.share) + ' on ' +
+          formatPollDateShort(point.poll.conductedAt));
       });
     });
     /* End labels stack apart when parties tie or sit close, so
@@ -9225,7 +9268,7 @@
     var endLabels = series.map(function (line) {
       var latest = line.points[line.points.length - 1];
       return latest ? {
-        name: line.name, colour: line.colour, share: latest.share,
+        name: line.name, colour: latest.colour || line.colour, share: latest.share,
         x: xFor(latest.index) + 9, y: yFor(latest.share) + 4
       } : null;
     }).filter(function (label) { return !!label; })
@@ -9503,8 +9546,11 @@
       }).forEach(function (entry) {
         var row = entry.latest.row;
         var displayName = pollPartyDisplayName(row, entry.latest.poll);
+        var inLatestPoll = entry.latest.poll ===
+          selectedGroup.polls[selectedGroup.polls.length - 1];
         var card = document.createElement('article');
-        card.className = 'polling-lean-card';
+        card.className = 'polling-lean-card' +
+          (inLatestPoll ? '' : ' is-not-in-latest');
         card.dataset.partyKey = row.partyKey || '';
         setChartColourVars(card, pollRowColour(row));
         var head = document.createElement('div');
@@ -9527,11 +9573,14 @@
         card.appendChild(figure);
         var source = document.createElement('p');
         source.className = 'polling-lean-source';
-        source.textContent = 'in ' + entry.latest.poll.itemName + ' · ' +
-          formatPollDateShort(entry.latest.poll.conductedAt);
+        source.textContent = (inLatestPoll ? 'in ' : 'Last recorded in ') +
+          entry.latest.poll.itemName + ' · ' +
+          formatPollDateShort(entry.latest.poll.conductedAt) +
+          (inLatestPoll ? '' : ' · Not in latest poll');
         source.title = 'Latest recorded share, from ' + entry.latest.poll.itemName +
           ' on ' + formatPollDateTime(entry.latest.poll.conductedAt) +
-          '. Different votes have different electorates, so shares are not averaged across them.';
+          (inLatestPoll ? '' : '. This party was not in the latest poll.') +
+          ' Different votes have different electorates, so shares are not averaged across them.';
         card.appendChild(source);
         cards.appendChild(card);
       });
@@ -9601,6 +9650,14 @@
       item.appendChild(pollChangeChip(
         latestPoint ? latestPoint.share : 0,
         previousPoint ? previousPoint.share : null));
+      if (line.inLatestPoll === false) {
+        var legendNote = document.createElement('span');
+        legendNote.className = 'polling-legend-note';
+        legendNote.textContent = 'Not in latest poll';
+        legendNote.title = 'Last recorded on ' +
+          formatPollDateTime(latestPoint.poll.conductedAt) + '.';
+        item.appendChild(legendNote);
+      }
       legend.appendChild(item);
     });
     trendCard.appendChild(legend);
@@ -9672,6 +9729,14 @@
             if (candidate.index === index) point = candidate;
           });
           td.textContent = point ? formatPollShare(point.share) : 'Not in poll';
+          if (point) {
+            td.title = (point.name || line.name) +
+              (point.row && point.row.candidateName &&
+                !pollRowIsIndependent(point.row)
+                ? ' (' + point.row.candidateName + ')' : '') +
+              ': ' + formatPollShare(point.share) + ' on ' +
+              formatPollDateTime(poll.conductedAt);
+          }
           tr.appendChild(td);
         });
         tbody.appendChild(tr);
@@ -10996,6 +11061,7 @@
       if (electionIsCounted(election)) return;
       election.parties.forEach(function (slot) {
         if (slot.partyId === id) {
+          slot.deletedPartyId = id;
           slot.partyId = '';
           slot.partyDeleted = true;
           slot.candidateExplicit = true;
@@ -11838,6 +11904,7 @@
           party.leaderLikeability = 0;
           party.isDraft = true;
           party.partyDeleted = false;
+          party.deletedPartyId = '';
           party.candidateExplicit = false;
           party.partyLeaderId = '';
           expandedPartySlots[i] = true;
@@ -11858,6 +11925,7 @@
         party.partyId = savedParty.id;
         party.isDraft = false;
         party.partyDeleted = false;
+        party.deletedPartyId = '';
         party.candidateExplicit = false;
         party.partyLeaderId = savedParty.leaderId;
         party.name = savedParty.name;
@@ -12142,12 +12210,14 @@
         party.partyId = savedParty.id;
         party.isDraft = false;
         party.partyDeleted = false;
+        party.deletedPartyId = '';
         party.candidateExplicit = false;
         party.partyLeaderId = savedParty.leaderId;
         party.swing = Object.assign({}, savedParty.swing || {});
         party.partyLeaderId = savedParty.leaderId;
         party.candidateExplicit = false;
         party.partyDeleted = false;
+        party.deletedPartyId = '';
         syncAllElectionsFromManagedParties();
         save();
         renderParties();

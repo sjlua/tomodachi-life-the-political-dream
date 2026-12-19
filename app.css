@@ -3673,6 +3673,7 @@ textarea,
   gap: 8px;
   min-width: 0;
 }
+.polling-lean-card.is-not-in-latest { background: color-mix(in srgb, var(--muted) 8%, var(--card)); }
 .polling-lean-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .polling-lean-name {
   font-weight: 700;
@@ -3849,6 +3850,7 @@ textarea,
   flex: 1 1 auto;
 }
 .polling-legend-share { font-weight: 800; white-space: nowrap; }
+.polling-legend-note { color: var(--muted); font-size: 0.85rem; overflow-wrap: break-word; }
 .polling-stacked-bar {
   display: flex;
   height: 18px;
