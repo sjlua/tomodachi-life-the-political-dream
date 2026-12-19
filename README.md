@@ -156,4 +156,4 @@ Issues and pull requests are welcome. There is no licence file yet, so the code 
 
 Made by Sean for Tomodachi Life fans, built together with Muse. [GitHub](https://github.com/sjlua) · [sjlua.dev](https://sjlua.dev) · [Threads](https://www.threads.com/@sjlua.dev)
 
-A fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation or endorsement. No Nintendo art.
+A fan-made tool, made for fun. Tomodachi Life: Living the Dream, Mii and Nintendo Switch are trademarks of Nintendo. No affiliation or endorsement. No Nintendo art. This website is not affiliated with TomodachiShare.
