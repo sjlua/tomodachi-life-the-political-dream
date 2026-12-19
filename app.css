@@ -337,12 +337,25 @@ h2[tabindex="-1"]:focus { outline: none; }
   border-radius: 12px;
   box-shadow: none;
 }
+/* One size token per avatar context. Every context sets
+   --avatar-size only, and the box below derives width, height,
+   min/max and flex basis from it, so a linked portrait's ring
+   and gap (border plus padding, inside the box) can never make
+   the outer diameter larger than a generated portrait in the
+   same context. */
 .template-avatar {
+  --avatar-size: 52px;
   position: relative;
   display: block;
-  flex: 0 0 auto;
-  width: 52px;
-  height: 52px;
+  box-sizing: border-box;
+  flex: 0 0 var(--avatar-size);
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  min-width: var(--avatar-size);
+  max-width: var(--avatar-size);
+  min-height: var(--avatar-size);
+  max-height: var(--avatar-size);
+  aspect-ratio: 1;
   border-radius: 50%;
   overflow: hidden;
 }
@@ -350,8 +363,8 @@ h2[tabindex="-1"]:focus { outline: none; }
 .template-avatar-fallback { position: absolute; inset: 0; display: none; place-items: center; color: #282828; font-weight: 800; }
 .template-avatar-unavailable img { display: none; }
 .template-avatar-unavailable .template-avatar-fallback { display: grid; }
-.template-avatar-small { width: 42px; height: 42px; }
-.template-avatar-large { width: 56px; height: 56px; }
+.template-avatar-small { --avatar-size: 42px; }
+.template-avatar-large { --avatar-size: 56px; }
 .resident-item-text { flex: 1 1 auto; min-width: 0; text-align: left; }
 .resident-item-name { font-weight: 700; overflow-wrap: break-word; }
 /* Subheading, colour-coded with the islander's personality family. */
@@ -584,7 +597,7 @@ body {
 .leader-detail { display: block; margin: 2px 0 0; color: inherit; font-size: 0.9rem; }
 .leader-identity { display: flex; align-items: center; gap: 16px; padding-right: 60px; min-width: 0; }
 .leader-visuals { position: relative; display: block; flex: 0 0 68px; width: 68px; height: 68px; }
-.leader-visuals .template-avatar { width: 56px; height: 56px; }
+.leader-visuals .template-avatar { --avatar-size: 56px; }
 .leader-visuals .party-logo { position: absolute; right: 0; bottom: 0; border: 2px solid currentColor; border-radius: 9px; background: var(--card); }
 .leader-visuals .party-logo:only-child {
   position: static;
@@ -642,9 +655,7 @@ body {
 #managePartiesLogos[hidden] { display: none; }
 .resident-avatar-stack .template-avatar,
 .resident-avatar-overflow {
-  flex: 0 0 34px;
-  width: 34px;
-  height: 34px;
+  --avatar-size: 34px; flex: 0 0 var(--avatar-size);
   border: 2px solid var(--card);
   box-shadow: 0 0 0 1px var(--line-soft);
 }
@@ -699,9 +710,7 @@ body {
   .resident-avatar-overflow,
   .party-logo-stack .party-logo,
   .party-logo-overflow {
-    flex-basis: 30px;
-    width: 30px;
-    height: 30px;
+    --avatar-size: 30px; flex-basis: var(--avatar-size); width: var(--avatar-size); height: var(--avatar-size);
   }
 }
 
@@ -808,7 +817,7 @@ body {
   font-weight: 700;
 }
 .election-item-winner-name { min-width: 0; overflow-wrap: break-word; }
-.election-item-status.is-winner .template-avatar { width: 36px; height: 36px; }
+.election-item-status.is-winner .template-avatar { --avatar-size: 36px; }
 .election-item.has-winner {
   background:
     radial-gradient(ellipse at 92% 8%, color-mix(in srgb, var(--winner-colour, var(--green)) 18%, transparent), transparent 56%),
@@ -1572,7 +1581,7 @@ body {
   font-weight: 800;
 }
 .voter-candidate-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.voter-candidate-info .template-avatar { width: 36px; height: 36px; }
+.voter-candidate-info .template-avatar { --avatar-size: 36px; }
 .voter-candidate-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .voter-candidate-name { overflow-wrap: break-word; font-weight: 700; }
 .voter-candidate-party { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 0.85rem; }
@@ -1788,7 +1797,7 @@ body {
   margin-bottom: 0;
 }
 .mnn-story-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
-.mnn-story-heading .template-avatar { width: 52px; height: 52px; }
+.mnn-story-heading .template-avatar { --avatar-size: 52px; }
 .mnn-winner-mark {
   display: grid;
   place-items: center;
@@ -1813,7 +1822,7 @@ body {
 .mnn-headline-winner { color: var(--winner-colour); }
 .mnn-standfirst { margin: 16px 0 0; font-size: 1rem; line-height: 1.55; }
 .mnn-reporter { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.9rem; font-weight: 700; }
-.mnn-reporter .template-avatar { width: 30px; height: 30px; }
+.mnn-reporter .template-avatar { --avatar-size: 30px; }
 .mnn-story-meta {
   display: flex;
   align-items: center;
@@ -1918,7 +1927,7 @@ body {
   min-height: 56px;
 }
 .fp-names { flex: 1 1 auto; min-width: 0; }
-.fp-body > .template-avatar { width: 36px; height: 36px; flex: none; }
+.fp-body > .template-avatar { --avatar-size: 36px; flex: none; }
 /* Break at word boundaries, not mid-word. `overflow-wrap: anywhere`
    split party names like "Progress" into "Progres / s Party" and
    "Traditional" into "Traditio / nal" on a phone. `break-word` still
@@ -1947,7 +1956,7 @@ body {
   .fp-head { font-size: 0.9rem; gap: 8px; }
   .fp-head-vote { min-width: 96px; } .fp-head-swing { min-width: 70px; }
   .fp-body { padding: 8px 10px; gap: 8px; min-height: 52px; }
-  .fp-body > .template-avatar { width: 32px; height: 32px; }
+  .fp-body > .template-avatar { --avatar-size: 32px; }
   .fp-candidate { font-size: 0.95rem; }
   .fp-party { font-size: 0.9rem; }
   .fp-nums { gap: 8px; }
@@ -1971,7 +1980,7 @@ body {
   .mnn-story { padding: 16px; }
   .mnn-story-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ministry-president { flex-wrap: wrap; }
-  .ministry-president .template-avatar { width: 72px; height: 72px; }
+  .ministry-president .template-avatar { --avatar-size: 72px; }
   .ministry-president-name { font-size: 1.6rem; }
 }
 @container (max-width: 480px) {
@@ -2123,7 +2132,7 @@ body {
 .tcp-candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .tcp-candidate { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .tcp-candidate:nth-child(2) { justify-self: end; }
-.tcp-candidate .template-avatar { width: 38px; height: 38px; }
+.tcp-candidate .template-avatar { --avatar-size: 38px; }
 .tcp-candidate-copy { display: flex; flex-direction: column; min-width: 0; font-size: 0.85rem; }
 .tcp-candidate-copy strong,
 .tcp-candidate-copy span { overflow-wrap: break-word; }
@@ -2503,7 +2512,7 @@ body {
   cursor: pointer;
 }
 .member-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--green); }
-.member-check .template-avatar { width: 38px; height: 38px; }
+.member-check .template-avatar { --avatar-size: 38px; }
 .member-check-copy { display: flex; flex: 1 1 0; flex-direction: column; justify-content: center; min-width: 0; }
 .member-check-name {
   display: -webkit-box;
@@ -2806,7 +2815,7 @@ body {
   .leader-mini-card:hover { filter: brightness(1.08); }
 }
 .leader-mini-visuals { position: relative; flex: 0 0 36px; width: 36px; height: 36px; }
-.leader-mini-visuals .template-avatar { width: 34px; height: 34px; }
+.leader-mini-visuals .template-avatar { --avatar-size: 34px; }
 .leader-mini-visuals .party-logo { position: absolute; right: -3px; bottom: -3px; width: 17px; height: 17px; border: 1px solid var(--card); border-radius: 5px; }
 .leader-mini-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .leader-mini-office { font-size: 0.65rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -2814,7 +2823,7 @@ body {
 .leader-mini-party { overflow-wrap: break-word; font-size: 0.75rem; font-weight: 700; }
 .leader-identity { gap: 14px; }
 .leader-visuals { flex-basis: 53px; width: 53px; height: 53px; }
-.leader-visuals .template-avatar { width: 44px; height: 44px; }
+.leader-visuals .template-avatar { --avatar-size: 44px; }
 .leader-visuals .party-logo { width: 24px; height: 24px; border-radius: 7px; }
 .leader-badge {
   top: clamp(9px, 1.15vw, 14px);
@@ -3081,7 +3090,7 @@ textarea,
 .leadership-office-status.is-active { color: var(--green-ink); }
 .leadership-office-status.is-vacant { color: var(--muted); }
 .leadership-office-profile { display: flex; align-items: center; gap: var(--s-mid); margin-top: var(--s1); }
-.leadership-office-profile .template-avatar { width: 56px; height: 56px; flex: 0 0 auto; }
+.leadership-office-profile .template-avatar { --avatar-size: 56px; flex: 0 0 auto; }
 .leadership-office-profile-copy { min-width: 0; }
 .leadership-office-holder { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.25rem; line-height: 1.2; margin: 0; overflow-wrap: break-word; }
 .leadership-office-party { display: flex; align-items: center; gap: var(--s1); margin: var(--s0) 0 0; font-size: 0.9rem; font-weight: 700; overflow-wrap: break-word; }
@@ -3098,7 +3107,7 @@ textarea,
 .transfer-picker { grid-column: 1 / -1; margin: var(--s-mid) 0 0; display: grid; gap: var(--s1); }
 .transfer-picker-title { margin: 0; font-size: 0.85rem; font-weight: 800; }
 .transfer-candidate { display: flex; align-items: center; gap: var(--s-mid); padding: var(--s1); border: 1px solid var(--line-soft); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: break-word; }
-.transfer-candidate .template-avatar { width: 36px; height: 36px; flex: 0 0 auto; }
+.transfer-candidate .template-avatar { --avatar-size: 36px; flex: 0 0 auto; }
 .transfer-candidate.is-selected { border-color: var(--green-ink); box-shadow: 0 0 0 1px var(--green-ink); }
 .transfer-confirm { display: flex; gap: var(--s1); flex-wrap: wrap; }
 
@@ -3160,7 +3169,7 @@ textarea,
    scale, shared with the office cards: 16px card padding, 8px
    between stacked rows, 12px before the plaque panel. */
 .history-exhibit { position: relative; padding: var(--s2); border: 1px solid var(--line-soft); outline: 1px solid var(--line-soft); outline-offset: 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--brass); background: var(--card); text-align: center; }
-.history-exhibit .template-avatar { width: 88px; height: 88px; margin: 0 auto; border: 3px solid var(--brass); outline: 1px solid var(--brass); outline-offset: 3px; }
+.history-exhibit .template-avatar { --avatar-size: 88px; margin: 0 auto; border: 3px solid var(--brass); }
 .history-exhibit-name { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.5rem; line-height: 1.2; margin: var(--s1) 0 0; text-align: center; overflow-wrap: break-word; }
 .history-exhibit-office { margin: var(--s0) 0 0; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
 .history-exhibit-party { display: flex; align-items: center; justify-content: center; gap: var(--s1); margin: var(--s1) 0 0; font-weight: 700; overflow-wrap: break-word; }
@@ -3555,7 +3564,7 @@ textarea,
 .gov-role-tag.is-governing { background: #0b6e00; color: #fff; }
 :root[data-theme="dark"] .gov-role-tag.is-governing { background: #8fd694; color: #10240f; }
 .gov-role-profile { display: flex; align-items: center; gap: var(--s-mid); min-width: 0; }
-.gov-role-profile .template-avatar { width: 56px; height: 56px; flex: 0 0 auto; }
+.gov-role-profile .template-avatar { --avatar-size: 56px; flex: 0 0 auto; }
 .gov-role-copy { min-width: 0; }
 .gov-role-holder {
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
@@ -3628,7 +3637,7 @@ textarea,
   border-radius: 8px;
   background: var(--plaque-tint);
 }
-.gov-history-term .template-avatar { width: 48px; height: 48px; flex: 0 0 auto; }
+.gov-history-term .template-avatar { --avatar-size: 48px; flex: 0 0 auto; }
 .gov-history-term-copy { display: grid; gap: var(--s0); flex: 1 1 auto; min-width: 0; }
 .gov-history-term-name {
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
@@ -4227,8 +4236,7 @@ textarea,
   border: 1px solid var(--line-soft);
 }
 .ministry-president .template-avatar {
-  width: 96px;
-  height: 96px;
+  --avatar-size: 96px;
   flex: 0 0 auto;
 }
 .ministry-president-copy { display: grid; gap: 4px; min-width: 0; }
@@ -4279,7 +4287,7 @@ textarea,
 :root[data-theme="dark"] .ministry-card {
   border-top-color: var(--chart-colour-dark, var(--line-soft));
 }
-.ministry-card .template-avatar { width: 72px; height: 72px; }
+.ministry-card .template-avatar { --avatar-size: 72px; }
 .ministry-portfolio {
   margin: 0;
   font-size: 0.82rem;
@@ -4369,7 +4377,7 @@ textarea,
 @media (max-width: 560px) {
   .mnn-ministry { padding: 12px; }
   .ministry-president { padding: 16px 12px; gap: 12px; }
-  .ministry-president .template-avatar { width: 72px; height: 72px; }
+  .ministry-president .template-avatar { --avatar-size: 72px; }
   .ministry-president-name { font-size: 1.6rem; }
   .ministry-grid { grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); }
 }
@@ -4449,13 +4457,13 @@ textarea,
      summary keep a readable column. */
   .nav-card { gap: 10px; padding: 14px 16px; }
   .resident-avatar-stack .template-avatar,
-  .resident-avatar-overflow { flex-basis: 28px; width: 28px; height: 28px; font-size: 0.75rem; }
+  .resident-avatar-overflow { --avatar-size: 28px; flex-basis: var(--avatar-size); font-size: 0.75rem; }
   .resident-avatar-stack .template-avatar + .template-avatar,
   .resident-avatar-overflow { margin-left: -8px; }
 
   /* Resident rows: smaller portrait, full-size edit/remove targets. */
   .resident-item { gap: 10px; padding: 12px; }
-  .resident-item .template-avatar { width: 44px; height: 44px; }
+  .resident-item .template-avatar { --avatar-size: 44px; }
   .resident-remove { width: 44px; height: 44px; }
 
   /* Party rows: actions wrap under the text, reorder targets grow. */
@@ -4493,7 +4501,7 @@ textarea,
 @media (max-width: 360px) {
   .nav-card > .icon { display: none; }
   .resident-avatar-stack .template-avatar,
-  .resident-avatar-overflow { flex-basis: 24px; width: 24px; height: 24px; }
+  .resident-avatar-overflow { --avatar-size: 24px; flex-basis: var(--avatar-size); }
 }
 @media (max-width: 640px) {
   .election-item-actions button { min-height: 44px; }
@@ -4601,7 +4609,7 @@ textarea,
   padding: var(--s-mid); border: 1px solid var(--line-soft);
   border-left: 6px solid var(--brass); border-radius: 12px; background: var(--card);
 }
-.history-highlight .template-avatar { width: 64px; height: 64px; flex: 0 0 auto; border: 2px solid var(--brass); }
+.history-highlight .template-avatar { --avatar-size: 64px; flex: 0 0 auto; border: 2px solid var(--brass); }
 .history-highlight-copy { display: grid; gap: 2px; min-width: 0; }
 .history-highlight-label { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
 .history-highlight-name { font-family: "Fraunces", Georgia, serif; font-size: 1.3rem; line-height: 1.15; overflow-wrap: break-word; }
@@ -4623,7 +4631,7 @@ textarea,
 :root[data-theme="dark"] .history-wing-head { border-bottom-color: #90caf9; }
 .history-exhibits { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); justify-content: stretch; }
 .history-exhibit { text-align: left; border-radius: 12px; outline: none; box-shadow: none; display: grid; align-content: start; }
-.history-exhibit .template-avatar { width: 96px; height: 96px; margin: 0; }
+.history-exhibit .template-avatar { --avatar-size: 96px; margin: 0; }
 .history-exhibit-name { text-align: left; margin-top: var(--s-mid); }
 .history-exhibit-office { color: #1565c0; }
 :root[data-theme="dark"] .history-exhibit-office { color: #90caf9; }
@@ -4632,7 +4640,7 @@ textarea,
 .history-plaque-panel { background: transparent; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; padding: var(--s-mid) 0 0; }
 .gov-history-card { border-radius: 12px; outline: none; box-shadow: none; }
 .gov-history-terms { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
-.gov-history-term .template-avatar { width: 64px; height: 64px; }
+.gov-history-term .template-avatar { --avatar-size: 64px; }
 .gov-history-cabinet { list-style: none; padding: 0; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .gov-history-portfolio {
   list-style: none; display: grid; gap: 2px; padding: var(--s-mid);
@@ -4676,7 +4684,7 @@ textarea,
   border-radius: 12px;
 }
 .gov-history-term .template-avatar {
-  width: 88px; height: 88px; border: 3px solid var(--brass);
+  --avatar-size: 88px; border: 3px solid var(--brass);
 }
 .gov-history-term-copy { min-width: 0; }
 .gov-history-term-name { font-size: 1.45rem; line-height: 1.15; }
@@ -4702,7 +4710,7 @@ textarea,
   border-left-color: var(--chart-colour-dark, var(--line-soft));
 }
 .gov-history-portfolio .template-avatar {
-  width: 56px; height: 56px; flex: 0 0 auto;
+  --avatar-size: 56px; flex: 0 0 auto;
 }
 .gov-history-portfolio-copy { display: grid; gap: 2px; min-width: 0; }
 .gov-history-portfolio-title {
@@ -4725,7 +4733,7 @@ textarea,
     grid-template-columns: 64px minmax(0, 1fr);
     gap: var(--s-mid); padding: var(--s-mid);
   }
-  .gov-history-term .template-avatar { width: 64px; height: 64px; }
+  .gov-history-term .template-avatar { --avatar-size: 64px; }
   .gov-history-term-name { font-size: 1.25rem; }
 }
 @media (max-width: 480px) {
@@ -4814,7 +4822,7 @@ textarea,
 .appoint-official-form .form-actions .btn { min-height: 44px; }
 @media (max-width: 480px) {
   .leadership-office { padding: var(--s-mid); }
-  .leadership-office-profile .template-avatar { width: 48px; height: 48px; }
+  .leadership-office-profile .template-avatar { --avatar-size: 48px; }
   .appoint-official { padding: var(--s-mid); }
   .appoint-official-open { justify-self: stretch; }
 }
@@ -5553,7 +5561,7 @@ textarea,
 }
 .gov-role-row { gap: var(--s0); padding: var(--s-mid); align-content: start; }
 .gov-role-profile { gap: var(--s1); }
-.gov-role-profile .template-avatar { width: 44px; height: 44px; }
+.gov-role-profile .template-avatar { --avatar-size: 44px; }
 .gov-role-holder { font-size: 1.05rem; }
 .gov-role-party { margin-top: 2px; font-size: 0.85rem; }
 .gov-role-detail { font-size: 0.8rem; }
@@ -5565,7 +5573,7 @@ textarea,
 .gov-manage-actions .btn { flex: 0 1 220px; }
 .leadership-office { padding: var(--s-mid); row-gap: var(--s0); align-content: start; }
 .leadership-office-profile { gap: var(--s1); }
-.leadership-office-profile .template-avatar { width: 44px; height: 44px; }
+.leadership-office-profile .template-avatar { --avatar-size: 44px; }
 .leadership-office-holder { font-size: 1.05rem; }
 .leadership-office-party { margin-top: 2px; font-size: 0.85rem; }
 .leadership-office-detail { font-size: 0.8rem; }
@@ -6110,4 +6118,79 @@ textarea,
   box-sizing: border-box;
   flex: 0 0 auto;
   aspect-ratio: 1;
+}
+
+/* General avatar sizing (20 Dec 2026): ring plus profile pic
+   equals the stock image diameter in every context, not only
+   stacks. The size token above is the single source: contexts
+   set --avatar-size, and no context sets width or height on an
+   avatar directly. The external ring and its gap are border
+   and padding inside that fixed border-box, the image fills
+   the remaining circle, and nothing draws outside the box:
+   framed History portraits keep their brass frame inside the
+   same diameter instead of an outside outline, so linked and
+   generated portraits line up at one outer size with the name
+   beside them. Ring thickness follows the rendered context
+   size, not the size class the helper was called with. */
+.template-avatar-external {
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  min-width: var(--avatar-size);
+  max-width: var(--avatar-size);
+  min-height: var(--avatar-size);
+  max-height: var(--avatar-size);
+  flex-basis: var(--avatar-size);
+}
+.template-avatar-external img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.resident-avatar-overflow {
+  box-sizing: border-box;
+  width: var(--avatar-size, 34px);
+  height: var(--avatar-size, 34px);
+  min-width: var(--avatar-size, 34px);
+  max-width: var(--avatar-size, 34px);
+  min-height: var(--avatar-size, 34px);
+  max-height: var(--avatar-size, 34px);
+  aspect-ratio: 1;
+}
+/* Large rendered contexts get the large ring even when the
+   helper was called with the small or regular class. */
+.ministry-president .template-avatar-external,
+.ministry-card .template-avatar-external,
+.history-exhibit .template-avatar-external,
+.history-highlight .template-avatar-external,
+.gov-history-term .template-avatar-external {
+  --avatar-ring-width: 4px;
+  --avatar-ring-gap: 3px;
+}
+/* Compact rendered contexts keep the standard ring even when
+   the helper was called with the large class. */
+.leader-visuals .template-avatar-external,
+.gov-role-profile .template-avatar-external,
+.leadership-office-profile .template-avatar-external,
+.gov-history-portfolio .template-avatar-external,
+.resident-item .template-avatar-external {
+  --avatar-ring-width: 3px;
+  --avatar-ring-gap: 2px;
+}
+/* Framed History exhibit: the brass hairline sits inside the
+   fixed diameter (an inset ring over the image edge) instead
+   of an outline outside it, so the framed stock portrait and
+   the ringed linked portrait share one outer size. */
+.history-exhibit .template-avatar {
+  outline: none;
+}
+.history-exhibit .template-avatar::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--brass);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.history-exhibit .template-avatar-external::after {
+  content: none;
 }
