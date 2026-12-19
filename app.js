@@ -9175,7 +9175,7 @@
   function pollTrendChart(group, series) {
     var ns = 'http://www.w3.org/2000/svg';
     var width = 560, height = 220;
-    var left = 40, right = 52, top = 14, bottom = 32;
+    var left = 34, right = 48, top = 14, bottom = 32;
     var plotW = width - left - right;
     var plotH = height - top - bottom;
     var maxShare = 20;
@@ -9437,31 +9437,63 @@
     return wrap;
   }
 
+  function pollFirstPreferenceLeader(poll) {
+    var best = null;
+    (poll.partyShares || []).forEach(function (row) {
+      if (!best || row.share > best.share) best = row;
+    });
+    return best;
+  }
+
+  function pollProjectedWinnerLabel(poll) {
+    if (poll.projectedWinnerPartyName &&
+        poll.projectedWinnerPartyName !== 'Independent') {
+      return poll.projectedWinnerPartyName;
+    }
+    if (poll.projectedWinnerName) {
+      return 'Independent (' + poll.projectedWinnerName + ')';
+    }
+    return poll.projectedWinnerPartyName || '';
+  }
+
   function pollLeadingText(poll) {
     if (poll.kind === 'referendum') {
       if (poll.yesShare === poll.noShare) return 'Tied ' + formatPollShare(poll.yesShare);
-      return (poll.yesShare > poll.noShare ? 'Yes ' : 'No ') +
+      return 'Projected outcome: ' +
+        (poll.yesShare > poll.noShare ? 'Yes ' : 'No ') +
         formatPollShare(Math.max(poll.yesShare, poll.noShare));
     }
     if (poll.kind === 'cabinet' && !poll.projectedWinnerId) {
       /* A converted seat poll snapshot has no projected
-         President; its leading party share still reads. */
-      var best = null;
-      (poll.partyShares || []).forEach(function (row) {
-        if (!best || row.share > best.share) best = row;
-      });
-      return best ? pollPartyDisplayName(best, poll) + ' ahead' : 'No projection';
+         President, so name only its first-preference leader. */
+      var best = pollFirstPreferenceLeader(poll);
+      return best
+        ? 'First-preference leader: ' + pollPartyDisplayName(best, poll)
+        : 'No projection';
     }
-    if (poll.projectedWinnerPartyName &&
-        poll.projectedWinnerPartyName !== 'Independent') {
-      return poll.projectedWinnerPartyName + ' ahead';
+    var projected = pollProjectedWinnerLabel(poll);
+    return projected ? 'Projected winner: ' + projected : 'Too close to call';
+  }
+
+  /* The graph and lean cards show first preferences. The
+     projected winner comes from the preferential count, so it
+     can differ from the party leading first preferences. */
+  function pollProjectionNote(poll, groupKind) {
+    if (groupKind === 'referendum' || poll.kind === 'referendum') {
+      return 'Lines show Yes and No shares. The projected outcome is the side with more sampled votes.';
     }
-    if (poll.projectedWinnerName) {
-      return 'Independent (' + poll.projectedWinnerName + ') ahead';
+    var leader = pollFirstPreferenceLeader(poll);
+    var projected = pollProjectedWinnerLabel(poll);
+    var note = 'Lines show first preferences. The projected winner is decided after preferences are distributed.';
+    if (leader && projected &&
+        pollPartyDisplayName(leader, poll) !== projected) {
+      note += ' ' + pollPartyDisplayName(leader, poll) +
+        ' leads first preferences, but the latest projected winner is ' +
+        projected + '.';
+    } else if (projected) {
+      note += ' Latest projected winner: ' + projected + '.';
     }
-    return poll.projectedWinnerPartyName
-      ? poll.projectedWinnerPartyName + ' ahead'
-      : 'Too close to call';
+    return note;
   }
 
   function renderPollingHistory() {
@@ -9661,6 +9693,14 @@
     latestTitle.className = 'polling-history-subtitle';
     latestTitle.textContent = 'Latest party lean';
     latestSection.appendChild(latestTitle);
+    if (selectedGroup.kind !== 'referendum') {
+      var latestPoll = selectedGroup.polls[selectedGroup.polls.length - 1];
+      var leanNote = document.createElement('p');
+      leanNote.className = 'field-hint polling-lean-note';
+      leanNote.textContent = pollProjectionNote(latestPoll, selectedGroup.kind)
+        .replace('Lines show', 'Shares show');
+      latestSection.appendChild(leanNote);
+    }
     var partyKeys = Object.keys(partyEntries);
     if (partyKeys.length === 0) {
       var noParties = document.createElement('p');
@@ -9756,6 +9796,11 @@
 
     var series = pollSeriesForGroup(selectedGroup);
     trendCard.appendChild(pollTrendChart(selectedGroup, series));
+    var trendNote = document.createElement('p');
+    trendNote.className = 'field-hint polling-trend-note';
+    trendNote.textContent = pollProjectionNote(
+      selectedGroup.polls[selectedGroup.polls.length - 1], selectedGroup.kind);
+    trendCard.appendChild(trendNote);
     if (selectedGroup.polls.length === 1) {
       var oneNote = document.createElement('p');
       oneNote.className = 'field-hint polling-trend-note';
@@ -10167,6 +10212,11 @@
             : ' would win on these sampled votes.');
       } else {
         projection.textContent = 'MNN projection: too close to call. The sampled preferential count is tied.';
+      }
+      if (lastPoll.count.winner && rows.length &&
+          rows[0].id !== lastPoll.count.winner) {
+        projection.textContent += ' ' + rows[0].partyName +
+          ' leads first preferences, but the projected winner is decided after preferences are distributed.';
       }
       if (countUsedLot(lastPoll.count)) {
         projection.textContent +=

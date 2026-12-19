@@ -3657,6 +3657,7 @@ textarea,
 }
 
 /* Latest lean headline cards. */
+.polling-lean-note { margin: 0 0 12px; }
 .polling-lean-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
@@ -3807,7 +3808,7 @@ textarea,
   min-width: 0;
 }
 .polling-trend-meta { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
-.polling-trend-chart-wrap { position: relative; width: 100%; max-width: 760px; margin: 0 auto; min-width: 0; }
+.polling-trend-chart-wrap { position: relative; width: 100%; min-width: 0; }
 .polling-trend-chart { width: 100%; height: auto; display: block; min-width: 0; }
 .polling-chart-point-btn { position: absolute; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; margin: 0; border: 0; border-radius: 50%; background: transparent; transform: translate(-50%, -50%); cursor: pointer; }
 .polling-chart-point-btn::after { content: ""; position: absolute; inset: 13px; border: 2px solid transparent; border-radius: 50%; }
@@ -3842,11 +3843,14 @@ textarea,
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 4px 20px;
   min-width: 0;
 }
 .polling-legend-item {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px minmax(0, max-content) auto auto;
+  justify-content: start;
   align-items: center;
   gap: 8px;
   padding: 2px 0;
@@ -3859,10 +3863,9 @@ textarea,
   font-weight: 700;
   overflow-wrap: break-word;
   min-width: 0;
-  flex: 1 1 auto;
 }
 .polling-legend-share { font-weight: 800; white-space: nowrap; }
-.polling-legend-note { color: var(--muted); font-size: 0.85rem; overflow-wrap: break-word; }
+.polling-legend-note { grid-column: 2 / -1; color: var(--muted); font-size: 0.85rem; overflow-wrap: break-word; }
 .polling-stacked-bar {
   display: flex;
   height: 18px;
