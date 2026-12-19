@@ -5586,3 +5586,408 @@ textarea,
 .ref-manual-row:first-child { padding-top: 0; }
 .ref-stance-row:last-child,
 .ref-manual-row:last-child { padding-bottom: 0; }
+
+/* Breakpoint system (20 Dec 2026). One scale, used everywhere:
+   viewport 480 narrow phone, 640 phone and split view, 768 tablet
+   portrait, 900 wide card, 1024 tablet landscape and narrow
+   desktop, 1200 desktop with sidebar. Card layouts key on the
+   card width with container queries, not the device: 520 compact
+   card, 640 medium card, 820 wide card, 980 extra wide card.
+   A narrow card in a wide window (split view, sidebar open,
+   landscape phone) must lay out like a narrow card. Component
+   rules below replace viewport guesses with those thresholds;
+   older viewport rules stay as the fallback where a container
+   cannot be established. */
+:root {
+  --bp-narrow: 480px;
+  --bp-phone: 640px;
+  --bp-tablet: 768px;
+  --bp-wide-card: 900px;
+  --bp-landscape: 1024px;
+  --bp-desktop: 1200px;
+}
+
+/* Setup cards are containers: stance rows, candidate headers,
+   party details and manual ranks respond to the card they sit
+   in, so an iPad split view and a narrow desktop window get the
+   same layout as a phone-width card. */
+.election-card {
+  container-type: inline-size;
+  container-name: setup-card;
+}
+
+/* Referendum stance and manual rows: fixed control column.
+   The old flex row let a long label shrink the segmented
+   control, so every row started its Yes / Maybe / No picker at
+   a different x with a different width, party names wrapped
+   beside a stacked member count, and ideology badges wrapped.
+   A grid gives the label the remaining width and the control
+   the same column on every row. */
+.ref-stance-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: center;
+  column-gap: var(--s2);
+  row-gap: var(--s1);
+}
+.ref-manual-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  align-items: center;
+  column-gap: var(--s2);
+  row-gap: var(--s1);
+}
+.ref-stance-party {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s1);
+  min-width: 0;
+}
+.ref-ideology-stance-row .ref-stance-party {
+  grid-template-columns: auto auto;
+  justify-content: start;
+}
+.ref-manual-voter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--s1);
+  min-width: 0;
+}
+.ref-stance-name,
+.ref-manual-name { min-width: 0; overflow-wrap: break-word; }
+.ref-stance-count { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ref-ideology-stance-row .ideology-badge {
+  margin-top: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.ref-stance-segmented,
+.ref-vote-segmented { width: 100%; max-width: none; min-width: 0; }
+.ref-stance-segmented .candidate-segment,
+.ref-vote-segmented .candidate-segment { min-width: 0; }
+.ref-stance-segmented .candidate-segment span,
+.ref-vote-segmented .candidate-segment span { min-height: 44px; }
+
+/* Medium card: the control column steps down before the label
+   is squeezed, so names and counts stay on one line. */
+@container setup-card (max-width: 820px) {
+  .ref-stance-row { grid-template-columns: minmax(0, 1fr) 320px; }
+}
+@container setup-card (max-width: 720px) {
+  .ref-stance-row { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+/* Compact card: label first, control full width below it, on
+   every row alike. The viewport rule is the same threshold for
+   browsers without container queries. */
+@container setup-card (max-width: 640px) {
+  .ref-stance-row,
+  .ref-manual-row { grid-template-columns: minmax(0, 1fr); }
+  .ref-stance-segmented,
+  .ref-vote-segmented { width: 100%; }
+}
+@media (max-width: 640px) {
+  .ref-stance-row,
+  .ref-manual-row { grid-template-columns: minmax(0, 1fr); }
+  .ref-stance-segmented,
+  .ref-vote-segmented { width: 100%; }
+}
+/* Very narrow card: the count drops under the name on every
+   row instead of wrapping beside a long name on some rows. */
+@container setup-card (max-width: 400px) {
+  .ref-stance-party { grid-template-columns: auto minmax(0, 1fr); row-gap: 2px; }
+  .ref-stance-count { grid-column: 2; }
+  .ref-ideology-stance-row .ref-stance-party { grid-template-columns: minmax(0, 1fr); }
+  .ref-ideology-stance-row .ref-stance-count { grid-column: 1; }
+  .ref-manual-voter { grid-template-columns: auto minmax(0, 1fr); row-gap: 2px; }
+  .ref-manual-voter .voter-party-chip { grid-column: 2; justify-self: start; }
+}
+
+/* Candidate cards and party details follow the setup card, not
+   the viewport, matching the phone rules at card width. */
+@container setup-card (max-width: 640px) {
+  .party-card-header { flex-direction: column; align-items: stretch; }
+  .party-card-header .party-slot-remove { align-self: flex-end; }
+  .party-details:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .party-details > .party-policy-field { grid-column: auto; }
+}
+@container setup-card (max-width: 480px) {
+  .voter-ranks { grid-template-columns: minmax(0, 1fr); }
+  .party-save-actions { justify-content: stretch; }
+  .party-save-actions .btn { flex: 1 1 auto; min-height: 44px; }
+}
+@container setup-card (max-width: 400px) {
+  .party-card-toggle { align-items: flex-start; }
+  .party-card-title { flex-wrap: wrap; row-gap: 8px; }
+  .party-card-title-text { flex: 1 1 100%; }
+  .party-card-toggle .icon { margin-top: 9px; }
+}
+
+/* Party swing editor rows: fixed value column, slider column
+   that cannot shrink below a usable track, and stacking by
+   party form width so a narrow form in a wide window stacks
+   like a phone instead of squeezing the slider. */
+.swing-row {
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 180px) 140px;
+}
+.swing-row input[type="range"] { min-height: 44px; }
+@container party-form (max-width: 860px) {
+  .swing-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 6px; }
+  .swing-row label { grid-column: 1 / -1; }
+  .swing-value { width: auto; }
+}
+
+/* Polling history panel is a container: lean cards and the
+   graph toggle respond to panel width in split view, and lean
+   cards keep equal columns at intermediate widths instead of
+   one stranded card beside empty space. */
+.polling-history-panel {
+  container-type: inline-size;
+  container-name: polling-panel;
+}
+.polling-lean-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+@container polling-panel (max-width: 640px) {
+  .polling-lean-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .polling-lean-card {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    padding: 12px;
+    border-top-width: 3px;
+  }
+  .polling-lean-figure { justify-content: flex-end; flex-wrap: nowrap; }
+  .polling-lean-share { font-size: 1.45rem; }
+  .polling-lean-source { grid-column: 1 / -1; }
+  .polling-graph-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .polling-graph-segmented { width: 100%; }
+  .polling-referendum-lean-row { grid-template-columns: 36px minmax(0, 1fr) auto; }
+  .polling-referendum-lean-row .polling-change-chip {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+}
+@container polling-panel (min-width: 641px) and (max-width: 900px) {
+  .polling-lean-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .polling-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Manage officials: cabinet and office grids split by card
+   width, so a wide window with a narrow card stays one column
+   and a tablet landscape card can use two. */
+.gov-manage-card,
+#officialsList {
+  container-type: inline-size;
+  container-name: officials-card;
+}
+@container officials-card (min-width: 820px) {
+  .gov-cabinet-grid, .officials-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container officials-card (max-width: 819px) {
+  .gov-cabinet-grid, .officials-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container officials-card (max-width: 480px) {
+  .gov-role-actions .btn,
+  .leadership-office-actions .btn { flex: 1 1 100%; min-height: 44px; }
+  .gov-manage-actions .btn { flex: 1 1 100%; min-height: 44px; }
+}
+
+/* History exhibits and ministry cards: auto-fit columns whose
+   minimum can never exceed the card, so a 320px card gets one
+   full column instead of a 270px column plus overflow. */
+.history-exhibits {
+  grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+}
+.gov-history-cabinet,
+.history-highlights {
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+}
+.ministry-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+}
+@media (min-width: 641px) and (max-width: 1024px) {
+  .history-exhibits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ministry-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 480px) {
+  .history-exhibits,
+  .gov-history-cabinet,
+  .history-highlights,
+  .ministry-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Results cards are containers for their own rows: first
+   preferences, the final two and policy buttons already key
+   off card width; the table wrapper scrolls inside the card
+   at every width and never widens the page. */
+.results-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.results-table-wrap table { min-width: 560px; }
+@container (max-width: 640px) {
+  .fp-head { display: none; }
+  .fp-body { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; }
+  .fp-body > .template-avatar { grid-row: 1 / span 2; }
+  .fp-nums { grid-column: 2; justify-content: flex-end; }
+  .fp-vote, .fp-swing { min-width: 0; }
+}
+
+/* Main page list cards at intermediate widths: the text column
+   keeps a readable minimum and the winner status cannot take
+   more than its share, so tablet portrait and split view do
+   not squeeze titles beside a fixed right rail. */
+@media (min-width: 641px) and (max-width: 1024px) {
+  .election-item { flex-wrap: wrap; row-gap: 10px; }
+  .election-item-text { flex: 1 1 260px; min-width: min(260px, 100%); }
+  .election-item-status.is-winner { max-width: 240px; min-width: 0; }
+  .election-item-actions { margin-left: auto; }
+  .stats-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nav-card-text { min-width: 0; }
+}
+@media (max-width: 640px) {
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Manage islanders and parties rows: actions wrap under the
+   label at intermediate widths instead of squeezing it, and
+   every target stays 44px. */
+@media (min-width: 641px) and (max-width: 820px) {
+  .party-item-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .resident-item { flex-wrap: wrap; row-gap: 8px; }
+}
+.resident-remove,
+.party-move-btn,
+.art-picker-dialog-close,
+.polling-picker-dialog-close { min-width: 44px; min-height: 44px; }
+
+/* Onboarding and dialogs: one column that fits the narrowest
+   split view, nav buttons share the row until they would
+   squeeze, then stack full width. */
+.onboarding { max-width: min(640px, 100%); }
+@media (max-width: 480px) {
+  .onboarding-nav { flex-direction: column; }
+  .onboarding-nav .btn { width: 100%; min-height: 44px; }
+  .candidate-count-stepper { flex-wrap: wrap; }
+  .candidate-count-stepper input { flex: 1 1 120px; min-width: 0; }
+}
+.art-picker-dialog,
+.polling-picker-dialog {
+  max-width: calc(100dvw - 24px);
+  max-height: min(86dvh, 720px);
+}
+.island-flag-options,
+.party-logo-options {
+  grid-template-columns: repeat(auto-fill, minmax(min(84px, 100%), 1fr));
+}
+@media (max-width: 480px) {
+  .island-flag-options,
+  .party-logo-options {
+    grid-template-columns: repeat(auto-fill, minmax(min(72px, 100%), 1fr));
+  }
+}
+
+/* Landscape phones and short windows: sticky headers and
+   dialogs use the short axis, so controls stay reachable and
+   the page, not a nested box, does the scrolling. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .polling-picker-dialog { max-height: 94dvh; }
+  .art-picker-dialog { max-height: 94dvh; }
+  .onboarding { padding-top: 8px; padding-bottom: 16px; }
+}
+
+/* iPad and tablet ratios (20 Dec 2026). Sub-pages capped at
+   600px until the 1200px desktop shell, so iPad landscape
+   (1024x768, 1180x820) showed a phone-width column centred in
+   large side gutters, and the polling tab rail cut its
+   Referendums label at the scroll edge. Tablet widths now use
+   the screen: portrait fills the width, landscape widens to a
+   readable column, and split view falls back by width alone. */
+@media (min-width: 641px) and (max-width: 1199px) {
+  .page,
+  .main-page {
+    max-width: 960px;
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .onboarding { max-width: 720px; }
+}
+@media (min-width: 1025px) and (max-width: 1199px) {
+  .page,
+  .main-page { max-width: 1120px; }
+  .main-page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 12px;
+  }
+  .main-page > .stats-card,
+  .main-page > .elections-section { grid-column: 1 / -1; }
+  .main-page > .stats-card,
+  .main-page > .nav-card,
+  .main-page > .elections-section { margin: 0; }
+}
+@media (min-width: 900px) and (max-width: 1199px) {
+  #familyGroups,
+  #partyList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+  }
+  #familyGroups .family-group,
+  #partyList .party-item { margin: 0; }
+  #partyList .party-form,
+  #partyList > .family-empty { grid-column: 1 / -1; }
+}
+/* Polling rail on tablet: wrap instead of sideways scrolling,
+   section labels on their own line, so Elections and
+   Referendums are never cut at the edge and every tab is
+   visible without a hidden scroll. */
+@media (min-width: 641px) and (max-width: 1199px) {
+  .polling-item-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    row-gap: 4px;
+    padding: 2px 2px 0;
+  }
+  .polling-item-tab-group-label {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 0;
+    padding: 10px 4px 2px;
+  }
+  .polling-item-tab-group-label:first-child { padding-top: 2px; }
+  .polling-item-tab { max-width: min(320px, 100%); }
+}
+/* Desktop rail keeps one scrolling row, with end padding and
+   scroll padding so the last label or tab is never flush
+   against the cut edge. */
+@media (min-width: 1200px) {
+  .polling-item-tabs {
+    padding-inline-end: 24px;
+    scroll-padding-inline: 24px;
+  }
+  .polling-item-tab-group-label { white-space: nowrap; }
+}
+/* Summary, lean and graph use the wider tablet panel. */
+@container polling-panel (min-width: 901px) {
+  .polling-summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .polling-lean-cards {
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  }
+  .polling-graph-segmented { flex-basis: 420px; }
+}
+@media (min-width: 641px) and (max-width: 1199px) {
+  .polling-summary-card,
+  .polling-trend-card { padding: 20px; }
+  .polling-history-panel { gap: 16px; }
+}
