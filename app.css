@@ -6052,26 +6052,62 @@ textarea,
    (islander contexts) rides in a ring around the circular
    crop, with a transparent gap between image and ring.
    Generated portraits keep their coloured background and no
-   ring. Thickness scales with the avatar size class. */
+   ring. Thickness scales with the avatar size class.
+   The ring is a border inside the avatar's fixed box, never
+   an outside outline: an outline plus offset added 10px to
+   the visual diameter, so a linked portrait in a stack
+   looked larger than the generated portraits and the +n
+   circle beside it. Border and gap padding sit inside the
+   same width and height every other avatar gets. */
 .template-avatar-external {
-  outline: 3px solid var(--chart-colour, var(--green-ink));
-  outline-offset: 2px;
+  --avatar-ring-width: 3px;
+  --avatar-ring-gap: 2px;
+  box-sizing: border-box;
+  border: var(--avatar-ring-width) solid var(--chart-colour, var(--green-ink));
+  padding: var(--avatar-ring-gap);
+  background: transparent !important;
 }
 :root[data-theme="dark"] .template-avatar-external {
-  outline-color: var(--chart-colour-dark, var(--green-ink));
+  border-color: var(--chart-colour-dark, var(--green-ink));
 }
-.template-avatar-small.template-avatar-external { outline-width: 2px; }
+.template-avatar-small.template-avatar-external { --avatar-ring-width: 2px; }
 .template-avatar-large.template-avatar-external {
-  outline-width: 4px;
-  outline-offset: 3px;
+  --avatar-ring-width: 4px;
+  --avatar-ring-gap: 3px;
 }
-/* Surfaces that already frame portraits drop their own border
-   for linked images, so the colour ring is the only ring. */
+.template-avatar-external img { border-radius: 50%; }
+/* Surfaces that already frame portraits swap their own frame
+   for the colour ring on linked images, so the ring is the
+   only ring and stays inside the same fixed box. The stack
+   rule also beats the stack's card-coloured separator border,
+   keeping every stack item, linked or not, and the +n
+   overflow circle at one outer diameter. */
 .history-exhibit .template-avatar-external,
 .history-highlight .template-avatar-external,
 .gov-history-term .template-avatar-external,
 .gov-history-portfolio .template-avatar-external,
 .resident-avatar-stack .template-avatar-external {
-  border-color: transparent;
+  border-width: var(--avatar-ring-width);
+  border-style: solid;
+  border-color: var(--chart-colour, var(--green-ink));
+  outline: none;
   box-shadow: none;
+}
+:root[data-theme="dark"] .history-exhibit .template-avatar-external,
+:root[data-theme="dark"] .history-highlight .template-avatar-external,
+:root[data-theme="dark"] .gov-history-term .template-avatar-external,
+:root[data-theme="dark"] .gov-history-portfolio .template-avatar-external,
+:root[data-theme="dark"] .resident-avatar-stack .template-avatar-external {
+  border-color: var(--chart-colour-dark, var(--green-ink));
+}
+/* Avatar and logo stacks: one fixed outer size per item.
+   Border-box sizing keeps separator borders, the linked
+   portrait ring and the +n circle inside that size at every
+   breakpoint, and the overlap step is the same for each
+   item after the first. */
+.resident-avatar-stack > *,
+.party-logo-stack > * {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  aspect-ratio: 1;
 }
