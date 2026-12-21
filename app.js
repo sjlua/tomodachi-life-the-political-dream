@@ -821,6 +821,40 @@
     return (hash >>> 0) % PARTY_LOGO_COUNT;
   }
 
+  /* An independent gets their own colour and logo, seeded from
+     the candidate so every surface agrees and a converted party
+     slot never keeps that party identity. The colour reuses the
+     polling seed, so polling and the final result match the
+     slot exactly. With no candidate yet, the election and slot
+     seed a placeholder identity instead of a blank colour.
+     independentIdentityAuto is true while that seeded identity
+     is untouched, false once the colour is edited by hand, and
+     absent on older independent slots, whose recorded colour
+     and logo are kept exactly as they are. */
+  function assignIndependentIdentity(slot, election, slotIndex) {
+    var seed = slot.leaderId ||
+      ((election && election.id ? election.id : 'election') +
+        '-slot-' + slotIndex);
+    slot.colour = pollIndependentColour(seed, '');
+    slot.logoId = defaultPartyLogoId('independent:' + seed);
+    slot.independentIdentityAuto = true;
+  }
+
+  function clearIndependentIdentity(slot) {
+    if (slot) delete slot.independentIdentityAuto;
+  }
+
+  /* The colour to show for an independent record. A record with
+     the auto flag, true or false, carries its exact colour, so
+     a hand-picked default teal stays teal. Older records with
+     no flag keep the seeded fallback for a blank or default
+     colour, as before. */
+  function independentColourForRecord(record, candidateId, colour) {
+    if (record && typeof record.independentIdentityAuto === 'boolean' &&
+        colour) return colour;
+    return pollIndependentColour(candidateId, colour);
+  }
+
   function createPartyLogo(colour, logoIndex, size) {
     var ns = 'http://www.w3.org/2000/svg';
     var base = /^#[0-9a-f]{6}$/i.test(colour || '') ? colour : DEFAULT_PARTY_COLOURS[0];
@@ -1294,7 +1328,7 @@
       (election && election.parties || []).forEach(function (entry) {
         if (entry.leaderId === personId && isIndependentSlot(entry)) slot = entry;
       });
-      return {
+      var snapshot = {
         key: partyKey,
         partyId: '',
         name: 'Independent',
@@ -1307,6 +1341,10 @@
         policy: '',
         candidateName: person ? person.name : ''
       };
+      if (slot && typeof slot.independentIdentityAuto === 'boolean') {
+        snapshot.independentIdentityAuto = slot.independentIdentityAuto;
+      }
+      return snapshot;
     }
     var party = partyById(partyKey);
     var electionSlot = null;
@@ -1747,6 +1785,10 @@
         candidateName: typeof snapshot.candidateName === 'string'
           ? snapshot.candidateName : ''
       };
+      if (typeof snapshot.independentIdentityAuto === 'boolean') {
+        snapshotsByKey[snapshot.key].independentIdentityAuto =
+          snapshot.independentIdentityAuto;
+      }
     });
     var governingParties = partyKeys.map(function (key) {
       return partyInfoWithFallback(
@@ -2251,6 +2293,14 @@
            voters judge their personal outlook, and parties use
            their Independents (all) swing towards them. */
         slot.isIndependent = isIndependentSlot(slot);
+        /* Keep the auto flag only on an independent slot, and
+           only as a real boolean. Older independent slots have
+           no flag and keep their recorded colour and logo;
+           counted slots are never reseeded here. */
+        if (!slot.isIndependent ||
+            typeof slot.independentIdentityAuto !== 'boolean') {
+          delete slot.independentIdentityAuto;
+        }
         if (slot.isIndependent) {
           slot.name = 'Independent';
           slot.partyDeleted = false;
@@ -2523,6 +2573,9 @@
           firstPrefs: pollNumber(row.firstPrefs),
           share: pollNumber(row.share)
         };
+        if (typeof row.independentIdentityAuto === 'boolean') {
+          clean.independentIdentityAuto = row.independentIdentityAuto;
+        }
         return clean;
       });
     }
@@ -2569,7 +2622,7 @@
       poll.projectedWinnerPartyName = pollText(poll.projectedWinnerPartyName);
       poll.candidates = Array.isArray(poll.candidates)
         ? poll.candidates.filter(isRecord).map(function (candidate) {
-          return {
+          var cleanCandidate = {
             candidateId: pollText(candidate.candidateId),
             candidateName: pollText(candidate.candidateName),
             partyId: pollText(candidate.partyId),
@@ -2582,6 +2635,11 @@
             firstPrefs: pollNumber(candidate.firstPrefs),
             share: pollNumber(candidate.share)
           };
+          if (typeof candidate.independentIdentityAuto === 'boolean') {
+            cleanCandidate.independentIdentityAuto =
+              candidate.independentIdentityAuto;
+          }
+          return cleanCandidate;
         })
         : [];
       poll.partyShares = cleanPollShareRows(poll.partyShares);
@@ -4371,6 +4429,10 @@
     if (slot.partyDeleted) { slot.partyDeleted = false; slot.deletedPartyId = ''; result.changed = true; }
     if (slot.isDraft) { slot.isDraft = false; result.changed = true; }
     if (slot.isIndependent) { slot.isIndependent = false; result.changed = true; }
+    if (typeof slot.independentIdentityAuto === 'boolean') {
+      clearIndependentIdentity(slot);
+      result.changed = true;
+    }
     if (!slot.candidateExplicit && party.leaderId &&
         slot.leaderId !== party.leaderId) {
       var duplicate = election.parties.some(function (other) {
@@ -9563,12 +9625,18 @@
           candidateName: row.candidateName || '',
           isIndependent: independent,
           colour: independent
-            ? pollIndependentColour(row.candidateId || key, row.colour)
+            ? independentColourForRecord(row, row.candidateId || key,
+                row.colour)
             : (row.colour || DEFAULT_PARTY_COLOURS[0]),
           logoId: Number.isInteger(row.logoId) ? row.logoId : null,
           firstPrefs: 0,
           share: 0
         };
+        if (independent &&
+            typeof row.independentIdentityAuto === 'boolean') {
+          byKey[key].independentIdentityAuto =
+            row.independentIdentityAuto;
+        }
         order.push(key);
       }
       byKey[key].firstPrefs += row.firstPrefs || 0;
@@ -9611,7 +9679,7 @@
         if (candidate.candidateId === id) row = candidate;
       });
       if (!row) return null;
-      return {
+      var tcpRow = {
         partyKey: row.partyKey,
         partyId: row.partyId,
         partyName: row.partyName,
@@ -9623,6 +9691,10 @@
         firstPrefs: Number(counts[id]) || 0,
         share: pollShareValue(Number(counts[id]) || 0, total)
       };
+      if (typeof row.independentIdentityAuto === 'boolean') {
+        tcpRow.independentIdentityAuto = row.independentIdentityAuto;
+      }
+      return tcpRow;
     }).filter(function (row) { return !!row; });
   }
 
@@ -9672,7 +9744,7 @@
         var independent = isIndependentSlot(slot);
         var namedParty = !!(slot && !independent && slot.name &&
           slot.name !== 'Independent');
-        return {
+        var candidateRow = {
           candidateId: id,
           candidateName: person ? displayName(person) : id,
           partyId: slotPartyId,
@@ -9681,12 +9753,18 @@
           partyName: namedParty ? slot.name : 'Independent',
           isIndependent: independent,
           colour: independent
-            ? pollIndependentColour(id, partyColour(slot))
+            ? independentColourForRecord(slot, id, partyColour(slot))
             : partyColour(slot),
           logoId: slot && Number.isInteger(slot.logoId) ? slot.logoId : null,
           firstPrefs: firstPrefs[id] || 0,
           share: pollShareValue(firstPrefs[id] || 0, sample.length)
         };
+        if (independent && slot &&
+            typeof slot.independentIdentityAuto === 'boolean') {
+          candidateRow.independentIdentityAuto =
+            slot.independentIdentityAuto;
+        }
+        return candidateRow;
       });
       var winnerRow = null;
       candidateRows.forEach(function (row) {
@@ -9804,7 +9882,8 @@
 
   function pollRowColour(row) {
     return pollRowIsIndependent(row)
-      ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
+      ? independentColourForRecord(row,
+          pollIndependentCandidateId(row), row.colour)
       : row.colour;
   }
 
@@ -9813,7 +9892,8 @@
     var logoId = Number.isInteger(row.logoId) ? row.logoId
       : (party ? party.logoId : defaultPartyLogoId(row.partyKey || row.partyName));
     var colour = pollRowIsIndependent(row)
-      ? pollIndependentColour(pollIndependentCandidateId(row), row.colour)
+      ? independentColourForRecord(row,
+          pollIndependentCandidateId(row), row.colour)
       : row.colour;
     return createPartyLogo(colour, logoId, 'small');
   }
@@ -9899,7 +9979,7 @@
           ? pollPartyDisplayName(latestRow, latestPoll) : partyKey,
         colour: latestRow
           ? (pollRowIsIndependent(latestRow)
-              ? pollIndependentColour(
+              ? independentColourForRecord(latestRow,
                   pollIndependentCandidateId(latestRow), latestRow.colour)
               : latestRow.colour)
           : DEFAULT_PARTY_COLOURS[0],
@@ -10373,12 +10453,12 @@
       (!record.partyId && !record.deletedPartyId &&
         (!record.name || record.name === 'Independent')));
     return independent
-      ? pollIndependentColour(candidateId, colour) : colour;
+      ? independentColourForRecord(record, candidateId, colour) : colour;
   }
 
   function pollFinalLogoRow(candidate, fallbackColour) {
     var slot = candidate && candidate.slot;
-    return {
+    var logoRow = {
       partyKey: slot ? governmentPartyKey(slot) : '',
       partyId: slot ? (slot.partyId || slot.deletedPartyId || '') : '',
       partyName: isIndependentSlot(slot) ? 'Independent'
@@ -10390,6 +10470,10 @@
         : (fallbackColour || DEFAULT_PARTY_COLOURS[0]),
       logoId: slot && Number.isInteger(slot.logoId) ? slot.logoId : null
     };
+    if (slot && typeof slot.independentIdentityAuto === 'boolean') {
+      logoRow.independentIdentityAuto = slot.independentIdentityAuto;
+    }
+    return logoRow;
   }
 
   function pollFinalResultForGroup(group) {
@@ -10469,7 +10553,10 @@
           isIndependent: !!presidentParty.isIndependent,
           colour: pollFinalColour(presidentParty, election.winnerId),
           logoId: Number.isInteger(presidentParty.logoId)
-            ? presidentParty.logoId : null
+            ? presidentParty.logoId : null,
+          independentIdentityAuto:
+            typeof presidentParty.independentIdentityAuto === 'boolean'
+              ? presidentParty.independentIdentityAuto : undefined
         } : pollFinalLogoRow({
           name: presidentName, slot: presidentSlot
         })
@@ -14051,19 +14138,19 @@
         if (partySelect.value === '__independent__') {
           /* Stand the current candidate as an independent, or
              start with no candidate chosen. Party details do not
-             carry over: voters judge the candidate's own outlook,
-             and each party's Independents (all) swing applies. */
+             carry over, colour and logo included: the independent
+             gets a seeded identity of their own, so they never
+             look like the party they replaced. Voters judge the
+             candidate's own outlook, and each party's
+             Independents (all) swing applies. */
           var keepLeaderId = party.leaderId || '';
-          var keepColour = party.colour || '';
-          var keepLogoId = party.logoId;
           party.partyId = '';
           party.name = 'Independent';
           party.leaderId = keepLeaderId;
           party.slogan = '';
           party.policy = '';
           party.memberIds = keepLeaderId ? [keepLeaderId] : [];
-          party.colour = keepColour;
-          party.logoId = keepLogoId;
+          assignIndependentIdentity(party, election, i);
           party.swing = {};
           party.ideology = null;
           party.leaderLikeability = 0;
@@ -14100,6 +14187,7 @@
           party.leaderLikeability = 0;
           party.isDraft = true;
           party.isIndependent = false;
+          clearIndependentIdentity(party);
           party.partyDeleted = false;
           party.deletedPartyId = '';
           party.candidateExplicit = false;
@@ -14122,6 +14210,7 @@
         party.partyId = savedParty.id;
         party.isDraft = false;
         party.isIndependent = false;
+        clearIndependentIdentity(party);
         party.partyDeleted = false;
         party.deletedPartyId = '';
         party.candidateExplicit = false;
@@ -14198,6 +14287,10 @@
           return;
         }
         writeThroughPartyField(party, 'colour', colourInput.value);
+        /* A hand-picked independent colour is kept when the
+           candidate changes; only an untouched seeded identity
+           follows the new candidate. */
+        if (independentSlot) party.independentIdentityAuto = false;
         colourValue.textContent = colourInput.value;
         save();
       });
@@ -14250,6 +14343,12 @@
           party.memberIds = chosenId ? [chosenId] : [];
           party.candidateExplicit = false;
           party.partyLeaderId = '';
+          /* An untouched seeded identity follows the candidate.
+             A hand-picked colour, and an older independent slot
+             with no flag, keep their recorded colour and logo. */
+          if (party.independentIdentityAuto === true) {
+            assignIndependentIdentity(party, election, i);
+          }
         }
         var linkedParty = party.partyId ? partyById(party.partyId) : null;
         party.candidateExplicit = !!(linkedParty && chosenId &&
@@ -14428,6 +14527,7 @@
         party.partyId = savedParty.id;
         party.isDraft = false;
         party.isIndependent = false;
+        clearIndependentIdentity(party);
         party.partyDeleted = false;
         party.deletedPartyId = '';
         party.candidateExplicit = false;

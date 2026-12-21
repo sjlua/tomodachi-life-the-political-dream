@@ -47,7 +47,7 @@ No account. No install. Your island is saved on your device only.
 
 - **Single-office elections** for a Mayor, President, Captain or any title you choose. At least 2 candidates, no maximum.
 - **President and government elections.** One preferential vote elects the island leader. You then choose the coalition and build a cabinet of 1 to 8 portfolios, from Deputy President and Treasurer to Minister for Beaches and Minister for Naps.
-- Candidates in either election type can stand for a party or as an independent. Independent candidates are judged on their own outlook, and each party uses its Independents (all) swing towards them.
+- Candidates in either election type can stand for a party or as an independent. Independent candidates are judged on their own outlook, and each party uses its Independents (all) swing towards them. An independent gets their own seeded colour and logo rather than keeping a party identity, and a colour picked by hand stays put when the candidate changes.
 - Votes can be generated from ideology, personality, party membership, leader likeability and swing, or ranked by hand. Party members always put their own party first.
 - Results are MNN stories: headline, reporter, ministry announcement, first preferences, two-candidate-preferred, preference flow, round by round count, and swing against the previous comparable election. A specific independent is always named Independent (Name).
 - **Referendums** are Yes or No questions with party and ideology Yes, Maybe or No stances. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Results break the vote down by party and by ideology. A tie means the motion does not pass, and no office changes.
