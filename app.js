@@ -1473,6 +1473,7 @@
     demoReferendum.result = tallyReferendumVotes(demoReferendum);
     demoReferendum.countedAt = Date.now();
     demoReferendum.ideologyBreakdown = referendumIdeologyBreakdown(demoReferendum);
+    demoReferendum.partyBreakdown = referendumPartyBreakdown(demoReferendum);
     state.referendums = [demoReferendum];
     /* A demo President and government election, already counted
        and formed, so the ministry announcement is visible
@@ -2145,10 +2146,32 @@
       if (!Number.isInteger(party.logoId) || party.logoId < 0 || party.logoId >= PARTY_LOGO_COUNT) party.logoId = defaultPartyLogoId(party.id);
     });
 
+    /* A deleted party still standing in an election keeps its
+       identity on that slot, so swing toward it stays in effect
+       and must survive saving. Counted slots keep their recorded
+       party id the same way. Collect those targets before any
+       swing map is filtered, or the save after a party deletion
+       would silently drop the swing while the stored ballots
+       were generated with it. */
+    var standingSwingTargetIds = Object.create(null);
+    state.elections.forEach(function (election) {
+      if (!isRecord(election) || !Array.isArray(election.parties)) return;
+      election.parties.forEach(function (slot) {
+        if (!isRecord(slot)) return;
+        if (typeof slot.deletedPartyId === 'string' && slot.deletedPartyId) {
+          standingSwingTargetIds[slot.deletedPartyId] = true;
+        }
+        if ((election.countResult || election.countedAt) &&
+            typeof slot.partyId === 'string' && slot.partyId) {
+          standingSwingTargetIds[slot.partyId] = true;
+        }
+      });
+    });
     state.parties.forEach(function (party) {
       var swing = {};
       Object.keys(party.swing).forEach(function (targetId) {
-        if (!partyIds[targetId] && targetId !== SWING_INDEPENDENTS_KEY) return;
+        if (!partyIds[targetId] && !standingSwingTargetIds[targetId] &&
+            targetId !== SWING_INDEPENDENTS_KEY) return;
         var value = Number(party.swing[targetId]);
         if (!isFinite(value)) return;
         swing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
@@ -2348,7 +2371,9 @@
         if (!isRecord(slot.swing)) slot.swing = {};
         var slotSwing = {};
         Object.keys(slot.swing).forEach(function (targetId) {
-          if (!partyIds[targetId] && targetId !== SWING_INDEPENDENTS_KEY) return;
+          if (!slotCounted && !partyIds[targetId] &&
+              !standingSwingTargetIds[targetId] &&
+              targetId !== SWING_INDEPENDENTS_KEY) return;
           var value = Number(slot.swing[targetId]);
           if (!isFinite(value)) return;
           slotSwing[targetId] = Math.max(-2, Math.min(2, Math.round(value)));
@@ -2536,10 +2561,17 @@
         } else {
           delete ref.ideologyBreakdown;
         }
+        /* The party breakdown as counted, with each party identity
+           and voter assignment snapshotted. Older counted
+           referendums have none, so derive it once from the parties
+           and votes that remain; after that, renaming, recolouring,
+           deleting a party or moving members cannot rewrite it. */
+        ref.partyBreakdown = normaliseReferendumPartyBreakdown(ref);
       } else {
         ref.result = null;
         ref.countedAt = null;
         delete ref.ideologyBreakdown;
+        delete ref.partyBreakdown;
       }
     });
 
@@ -3225,6 +3257,7 @@
   }
 
   function transferGovernmentRole(role, portfolioId, toId) {
+    var presidentBefore = sittingPresidentId();
     var government = currentGovernment();
     var candidate = islanderById(toId);
     if (!government || !candidate) return;
@@ -3257,12 +3290,14 @@
       transferredAt: Date.now()
     });
     pendingGovAction = null;
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderOfficialsPage();
     renderMainPage();
   }
 
   function retireGovernmentRole(role, portfolioId) {
+    var presidentBefore = sittingPresidentId();
     var government = currentGovernment();
     if (!government) return;
     var holder = null;
@@ -3288,12 +3323,14 @@
       retiredAt: Date.now()
     });
     pendingGovAction = null;
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderOfficialsPage();
     renderMainPage();
   }
 
   function dissolveGovernment() {
+    var presidentBefore = sittingPresidentId();
     var government = currentGovernment();
     if (!government) return;
     if (!Array.isArray(state.dissolvedGovernments)) state.dissolvedGovernments = [];
@@ -3307,6 +3344,7 @@
       presidentName: president ? president.holderName : ''
     });
     pendingGovAction = null;
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -4303,11 +4341,17 @@
         for (var j = 0; j < election.parties.length; j++) {
           if (election.parties[j].leaderId === cand.id) { slot = election.parties[j]; break; }
         }
+        var slotLeaderId = slot && !isIndependentSlot(slot)
+          ? (slot.partyLeaderId ||
+            (!slot.partyId && !slot.partyDeleted ? slot.leaderId : ''))
+          : '';
         scoreByCandidate[cand.id] =
           scoreCandidateForVoter(cand, voter, {
             candidateIdeology: candidateIdeology(cand, slot),
-            leaderLikeability: slot && !isIndependentSlot(slot) ? slot.leaderLikeability : null,
-            candidateIsLeader: !!slot && !isIndependentSlot(slot) && (slot.partyLeaderId || slot.leaderId) === cand.id
+            /* Leaderless parties have no likeability effect, even
+               when an explicit candidate still stands for one. */
+            leaderLikeability: slotLeaderId ? slot.leaderLikeability : null,
+            candidateIsLeader: !!slotLeaderId && slotLeaderId === cand.id
           }) +
           swingBonus(ownSlot, cand, election) +
           (cand.id === sittingPresidentId ? PRESIDENT_INCUMBENCY_BONUS : 0);
@@ -4373,6 +4417,32 @@
     (state.referendums || []).forEach(function (ref) {
       if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
       ref.votes = generateReferendumVotes(ref);
+    });
+  }
+
+  /* The sitting President is the only incumbency input to the
+     vote model, and it applies only to President and government
+     elections. Polling samples that model fresh, so when forming,
+     transferring, retiring, appointing or dissolving changes who
+     holds the presidency, stored uncounted auto ballots for the
+     next President and government election are rebuilt too.
+     Minister-only changes leave the holder unchanged and do not
+     reshuffle ballots. Manual and counted elections, and every
+     single-office election, stay untouched. */
+  function sittingPresidentId() {
+    var government = currentGovernment();
+    return government && government.president.holder
+      ? government.president.holder.holderId : '';
+  }
+
+  function refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore) {
+    if (sittingPresidentId() === (presidentBefore || '')) return;
+    (state.elections || []).forEach(function (election) {
+      if (!isCabinetElection(election) || electionIsCounted(election) ||
+          election.voteMode === 'manual') return;
+      if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
+      election.votes = generateVotes(election);
+      election.tieBreaks = {};
     });
   }
 
@@ -4497,7 +4567,11 @@
     set('logoId', party.logoId, false);
     set('slogan', party.slogan || '', false);
     set('policy', party.policy || '', false);
-    set('memberIds', rankedMemberIds(party.memberIds || [], party.leaderId), true);
+    var rankedMembers = rankedMemberIds(party.memberIds || [], party.leaderId);
+    /* Ranking order alone does not shape votes, so a pure reorder
+       updates the slot without reshuffling stored auto ballots.
+       Only a change to who is a member does that. */
+    set('memberIds', rankedMembers, !sameMemberSet(slot.memberIds, rankedMembers));
     set('swing', party.swing || {}, true);
     set('ideology', normaliseIdeology(party.ideology), true);
     var likeability = normaliseLikeability(party.leaderLikeability);
@@ -6968,6 +7042,7 @@
   }
 
   function formGovernment(election, draft) {
+    var presidentBefore = sittingPresidentId();
     var check = validateCabinetFormation({
       presidentId: election.winnerId,
       presidentPartyKey: presidentPartyKeyOf(election),
@@ -7002,6 +7077,7 @@
       })
     };
     delete formationDrafts[election.id];
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     return check;
   }
@@ -8839,13 +8915,13 @@
       /* No formal votes: the old result no longer describes this
          election, so it is cleared rather than left on display. */
       resultsTie = null;
+      if (isCabinetElection(election)) clearGovernmentResult(election);
       election.countResult = null;
       election.countedAt = null;
       election.winnerName = null;
       election.winnerId = null;
       election.resultStale = false;
       election.tieBreaks = {};
-      if (isCabinetElection(election)) clearGovernmentResult(election);
       save();
       renderResultsPage();
       renderMainPage();
@@ -12289,6 +12365,7 @@
     ref.result = tally;
     ref.countedAt = Date.now();
     ref.ideologyBreakdown = referendumIdeologyBreakdown(ref);
+    ref.partyBreakdown = referendumPartyBreakdown(ref);
     save();
     renderReferendumPage();
   }
@@ -12315,6 +12392,150 @@
         yes: yes,
         no: no
       });
+    });
+    return rows;
+  }
+
+  /* How each party voted, snapshotted when the referendum is
+     counted. Party identity, colour, logo, stance and the voters
+     assigned to each row are recorded, so later party edits,
+     membership moves or party deletion do not rewrite the counted
+     breakdown. The generic Independent row stays generic. */
+  function referendumPartyBreakdown(ref) {
+    var rows = [];
+    state.parties.forEach(function (party) {
+      var members = (party.memberIds || []).filter(function (id) {
+        return !!islanderById(id);
+      });
+      if (party.leaderId && islanderById(party.leaderId) &&
+          members.indexOf(party.leaderId) === -1) {
+        members.unshift(party.leaderId);
+      }
+      if (members.length === 0) return;
+      var row = {
+        partyId: party.id,
+        name: party.name || 'Unnamed party',
+        colour: partyColour(party),
+        logoId: typeof party.logoId === 'number' ? party.logoId : null,
+        stance: referendumStanceFor(ref, party.id),
+        yes: 0,
+        no: 0,
+        voterIds: []
+      };
+      members.forEach(function (id) {
+        if (ref.votes[id] === 'yes' || ref.votes[id] === 'no') {
+          row[ref.votes[id]]++;
+          row.voterIds.push(id);
+        }
+      });
+      rows.push(row);
+    });
+    var independents = state.islanders.filter(function (isl) {
+      return !partyForIslander(isl.id);
+    });
+    if (independents.length > 0) {
+      var independentRow = {
+        partyId: '',
+        name: 'Independent',
+        colour: null,
+        logoId: null,
+        stance: 'maybe',
+        yes: 0,
+        no: 0,
+        voterIds: []
+      };
+      independents.forEach(function (isl) {
+        if (ref.votes[isl.id] === 'yes' || ref.votes[isl.id] === 'no') {
+          independentRow[ref.votes[isl.id]]++;
+          independentRow.voterIds.push(isl.id);
+        }
+      });
+      rows.push(independentRow);
+    }
+    return rows;
+  }
+
+  /* Clean a counted party breakdown snapshot without letting
+     current parties rewrite it. Counts are recomputed from the
+     recorded voter assignments and the votes that remain, so
+     removing a voter keeps the tally and breakdown in step. A
+     legacy counted referendum with no snapshot derives one from
+     current parties once, as the best record still available. */
+  function normaliseReferendumPartyBreakdown(ref) {
+    if (!Array.isArray(ref.partyBreakdown)) {
+      return referendumPartyBreakdown(ref);
+    }
+    var rows = [];
+    var byPartyId = {};
+    var assigned = {};
+    ref.partyBreakdown.forEach(function (row) {
+      if (!row || typeof row !== 'object' || Array.isArray(row)) return;
+      var partyId = typeof row.partyId === 'string' ? row.partyId : '';
+      var clean = byPartyId[partyId];
+      if (!clean) {
+        var currentParty = partyId ? partyById(partyId) : null;
+        clean = {
+          partyId: partyId,
+          name: typeof row.name === 'string' && row.name.trim()
+            ? row.name.trim()
+            : (partyId
+              ? (currentParty && currentParty.name) || 'Unnamed party'
+              : 'Independent'),
+          colour: partyId
+            ? (typeof row.colour === 'string' && row.colour
+              ? row.colour : partyColour(currentParty))
+            : null,
+          logoId: partyId && typeof row.logoId === 'number' &&
+            isFinite(row.logoId) ? row.logoId : null,
+          stance: row.stance === 'yes' || row.stance === 'no'
+            ? row.stance : 'maybe',
+          yes: 0,
+          no: 0,
+          voterIds: []
+        };
+        byPartyId[partyId] = clean;
+        rows.push(clean);
+      }
+      (Array.isArray(row.voterIds) ? row.voterIds : []).forEach(function (id) {
+        if (assigned[id]) return;
+        if (ref.votes[id] !== 'yes' && ref.votes[id] !== 'no') return;
+        assigned[id] = true;
+        clean.voterIds.push(id);
+        clean[ref.votes[id]]++;
+      });
+    });
+    /* Votes missing from a partial snapshot are assigned from the
+       parties that remain, rather than being dropped or counted
+       twice. This only repairs legacy or damaged snapshots; a
+       complete snapshot never reaches it. */
+    Object.keys(ref.votes).forEach(function (id) {
+      if (assigned[id]) return;
+      if (ref.votes[id] !== 'yes' && ref.votes[id] !== 'no') return;
+      var party = partyForIslander(id);
+      var partyId = party ? party.id : '';
+      var row = byPartyId[partyId];
+      if (!row) {
+        row = {
+          partyId: partyId,
+          name: party ? party.name || 'Unnamed party' : 'Independent',
+          colour: party ? partyColour(party) : null,
+          logoId: party && typeof party.logoId === 'number'
+            ? party.logoId : null,
+          stance: party ? referendumStanceFor(ref, party.id) : 'maybe',
+          yes: 0,
+          no: 0,
+          voterIds: []
+        };
+        byPartyId[partyId] = row;
+        if (partyId && byPartyId['']) {
+          rows.splice(rows.indexOf(byPartyId['']), 0, row);
+        } else {
+          rows.push(row);
+        }
+      }
+      assigned[id] = true;
+      row.voterIds.push(id);
+      row[ref.votes[id]]++;
     });
     return rows;
   }
@@ -12391,25 +12612,14 @@
     area.appendChild(breakdownTitle);
     var breakdown = document.createElement('div');
     breakdown.className = 'ref-breakdown';
-    state.parties.forEach(function (party) {
-      var members = (party.memberIds || []).filter(function (id) { return !!islanderById(id); });
-      if (members.length === 0) return;
-      var yes = 0, no = 0;
-      members.forEach(function (id) {
-        if (ref.votes[id] === 'yes') yes++;
-        else if (ref.votes[id] === 'no') no++;
-      });
-      breakdown.appendChild(refBreakdownRow(party.name || 'Unnamed party', partyColour(party), party.logoId, yes, no));
+    var partyRows = Array.isArray(ref.partyBreakdown)
+      ? ref.partyBreakdown : referendumPartyBreakdown(ref);
+    partyRows.forEach(function (row) {
+      breakdown.appendChild(refBreakdownRow(
+        row.name || (row.partyId ? 'Unnamed party' : 'Independent'),
+        row.partyId ? row.colour : null,
+        row.logoId, row.yes || 0, row.no || 0));
     });
-    var independents = state.islanders.filter(function (isl) { return !partyForIslander(isl.id); });
-    if (independents.length > 0) {
-      var indYes = 0, indNo = 0;
-      independents.forEach(function (isl) {
-        if (ref.votes[isl.id] === 'yes') indYes++;
-        else if (ref.votes[isl.id] === 'no') indNo++;
-      });
-      breakdown.appendChild(refBreakdownRow('Independent', null, null, indYes, indNo));
-    }
     area.appendChild(breakdown);
     var ideologyRows = Array.isArray(ref.ideologyBreakdown) && ref.ideologyBreakdown.length > 0
       ? ref.ideologyBreakdown : referendumIdeologyBreakdown(ref);
@@ -12570,9 +12780,20 @@
     /* Elections that lose a candidate need their votes repaired so
        the remaining ballots stay usable. */
     var removedCandidateFrom = [];
+    /* Elections where this islander led a party but someone else
+       stands for it: removing the leader makes that party
+       leaderless, which changes the auto vote model for the
+       candidate who stays. */
+    var leaderlessAutoElections = [];
     state.elections.forEach(function (election) {
       election.parties.forEach(function (p) {
         if (p.leaderId === id) removedCandidateFrom.push(election);
+        if (p.partyLeaderId === id && p.leaderId !== id &&
+            !(election.countResult || election.countedAt) &&
+            election.voteMode !== 'manual' &&
+            leaderlessAutoElections.indexOf(election) === -1) {
+          leaderlessAutoElections.push(election);
+        }
       });
     });
     var removedIslander = islanderById(id);
@@ -12591,6 +12812,12 @@
            ministers keep their formation snapshots either way. */
         if (p.leaderId === id && !(election.winnerId === id &&
             (election.countResult || election.countedAt))) p.leaderId = '';
+        /* An uncounted slot whose party leader was removed is
+           leaderless from now on, so the old leader likeability
+           stops applying straight away. Counted slots keep their
+           recorded snapshot. */
+        if (p.partyLeaderId === id &&
+            !(election.countResult || election.countedAt)) p.partyLeaderId = '';
         p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
       });
       if (election.votes) delete election.votes[id];
@@ -12616,6 +12843,17 @@
           });
           if (ref.ideologyBreakdown.length === 0) delete ref.ideologyBreakdown;
         }
+        if (Array.isArray(ref.partyBreakdown) &&
+            (removedVote === 'yes' || removedVote === 'no')) {
+          ref.partyBreakdown.forEach(function (row) {
+            var at = Array.isArray(row.voterIds)
+              ? row.voterIds.indexOf(id) : -1;
+            if (at !== -1) {
+              row.voterIds.splice(at, 1);
+              if (row[removedVote] > 0) row[removedVote]--;
+            }
+          });
+        }
       }
     });
     /* Repair the votes of elections that lost a candidate. A counted
@@ -12630,13 +12868,13 @@
         return;
       }
       if (election.countResult || (isCabinetElection(election) && election.countedAt)) {
+        if (isCabinetElection(election)) clearGovernmentResult(election);
         election.countResult = null;
         election.countedAt = null;
         election.winnerName = null;
         election.winnerId = null;
         election.tieBreaks = {};
         election.resultStale = false;
-        if (isCabinetElection(election)) clearGovernmentResult(election);
       }
       election.tieBreaks = {};
       if (election.voteMode === 'auto') election.votes = generateVotes(election);
@@ -12645,6 +12883,16 @@
           election.votes[voterId] = election.votes[voterId].filter(function (candidateId) { return candidateId !== id; });
         });
       }
+    });
+    /* Stored auto ballots in those elections were generated with
+       the old leader likeability, so rebuild them now that the
+       party is leaderless. Manual and counted votes stay as
+       recorded. */
+    leaderlessAutoElections.forEach(function (election) {
+      if (removedCandidateFrom.indexOf(election) !== -1) return;
+      if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
+      election.votes = generateVotes(election);
+      election.tieBreaks = {};
     });
     /* A voter removed from a counted election changes its totals. */
     state.elections.forEach(function (election) {
@@ -13832,6 +14080,23 @@
     }
     $('partyFormError').hidden = true;
     var savedParty = editingPartyId ? partyById(editingPartyId) : null;
+    if (savedParty && savedParty.swing && typeof savedParty.swing === 'object') {
+      /* Swing toward a deleted party still standing in an election
+         has no slider here, because that party is gone from Manage
+         parties. Keep the recorded swing so saving this party for
+         any other reason does not silently change the vote model. */
+      Object.keys(savedParty.swing).forEach(function (targetId) {
+        if (swing[targetId] !== undefined || partyById(targetId)) return;
+        var stillStanding = state.elections.some(function (election) {
+          return (election.parties || []).some(function (slot) {
+            return slot.deletedPartyId === targetId ||
+              ((election.countResult || election.countedAt) &&
+                slot.partyId === targetId);
+          });
+        });
+        if (stillStanding) swing[targetId] = savedParty.swing[targetId];
+      });
+    }
     var previousLeaderId = savedParty ? savedParty.leaderId : '';
     var previousMemberIds = savedParty ? (savedParty.memberIds || []).slice() : [];
     if (savedParty) {
@@ -13937,11 +14202,13 @@
      formation, lifecycle records, conversion marks and any
      formation draft on screen. */
   function clearGovernmentResult(election) {
+    var presidentBefore = sittingPresidentId();
     purgeGovernmentLifecycle(election.id);
     election.formation = null;
     delete election.convertedFromSeats;
     delete election.convertedSeatResults;
     delete formationDrafts[election.id];
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
   }
 
   function governmentWinnerColour(election) {
@@ -14744,13 +15011,13 @@
     } else {
       election.votes = generateVotes(election);
     }
+    if (isCabinetElection(election)) clearGovernmentResult(election);
     election.countResult = null;
     election.countedAt = null;
     election.winnerName = null;
     election.winnerId = null;
     election.tieBreaks = {};
     election.resultStale = false;
-    if (isCabinetElection(election)) clearGovernmentResult(election);
     $('tieBreakArea').hidden = true;
     renderVoteMode();
     renderCountArea();
@@ -15493,6 +15760,7 @@
 
   /* Delete this election, from the button at the bottom of its page. */
   function deleteElection(id) {
+    var presidentBefore = sittingPresidentId();
     var transferIds = [];
     (state.transfers || []).forEach(function (transfer) {
       if (transfer.electionId === id) transferIds.push(transfer.id);
@@ -15516,6 +15784,7 @@
       var remaining = state.elections.slice().sort(function (x, y) { return (y.createdAt || 0) - (x.createdAt || 0); });
       state.activeElectionId = remaining.length > 0 ? remaining[0].id : null;
     }
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
   }
   $('deleteElectionBtn').addEventListener('click', function () {
@@ -15590,12 +15859,12 @@
          to the old votes either way. */
       if (election.voteMode === 'auto') {
         election.votes = generateVotes(election);
+        if (isCabinetElection(election)) clearGovernmentResult(election);
         election.countResult = null;
         election.countedAt = null;
         election.winnerName = null;
         election.winnerId = null;
         election.resultStale = false;
-        if (isCabinetElection(election)) clearGovernmentResult(election);
       }
       election.tieBreaks = {};
       if (election.voteMode === 'manual' && Object.keys(election.votes).length === 0) {
@@ -15624,13 +15893,13 @@
     var wasCounted = electionIsCounted(election);
     election.voteMode = 'auto';
     election.votes = generateVotes(election);
+    if (isCabinetElection(election)) clearGovernmentResult(election);
     election.countResult = null;
     election.countedAt = null;
     election.winnerName = null;
     election.winnerId = null;
     election.resultStale = false;
     election.tieBreaks = {};
-    if (isCabinetElection(election)) clearGovernmentResult(election);
     $('tieBreakArea').hidden = true;
     save();
     if (wasCounted) {
@@ -16232,6 +16501,7 @@
         ref.result = null;
         ref.countedAt = null;
         delete ref.ideologyBreakdown;
+        delete ref.partyBreakdown;
       }
       if (ref.voteMode === 'manual' && Object.keys(ref.votes).length === 0) {
         ref.votes = generateReferendumVotes(ref);
@@ -16260,6 +16530,7 @@
     ref.result = null;
     ref.countedAt = null;
     delete ref.ideologyBreakdown;
+    delete ref.partyBreakdown;
     save();
     renderReferendumPage();
   });
