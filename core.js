@@ -197,11 +197,22 @@
      party candidate (the election slot's copy), otherwise the
      candidate's personal ideology. Null when neither can be read. */
   function candidateIdeology(candidate, slot) {
-    if (slot) {
+    if (slot && !isIndependentSlot(slot)) {
       var fromSlot = normaliseIdeology(slot.ideology);
       if (fromSlot !== null) return fromSlot;
     }
     return candidate ? normaliseIdeology(candidate.ideology) : null;
+  }
+
+  /* An election slot standing as an independent, rather than for
+     a saved, draft or deleted party. New slots carry the explicit
+     flag. Older saves recorded the same thing as a slot with no
+     party id and the name Independent, so that shape still counts.
+     A deleted party keeps its party name and deletedPartyId, and
+     is never relabelled as an independent. */
+  function isIndependentSlot(slot) {
+    if (!slot || slot.partyId || slot.partyDeleted) return false;
+    return slot.isIndependent === true || slot.name === 'Independent';
   }
 
   /* A sensible default ideology for a party that predates the
@@ -436,7 +447,12 @@
      named Independent (Name). A converted legacy government has
      no presidential vote, so it is never used to invent one. */
   function swingSlotKey(slot) {
-    if (slot && slot.partyId) return 'party:' + slot.partyId;
+    if (slot && (slot.partyId || slot.deletedPartyId)) {
+      return 'party:' + (slot.partyId || slot.deletedPartyId);
+    }
+    if (isIndependentSlot(slot)) {
+      return 'independent:' + (slot ? slot.leaderId : '');
+    }
     if (slot && slot.name && slot.name !== 'Independent' &&
         !/^Independent \(/.test(slot.name)) {
       return 'party-name:' + slot.name.toLocaleLowerCase();
@@ -445,8 +461,8 @@
   }
   function swingSlotLabel(slot, state) {
     if (!slot) return '';
-    if (!slot.partyId && (!slot.name || slot.name === 'Independent' ||
-        /^Independent \(/.test(slot.name))) {
+    if (isIndependentSlot(slot) || (!slot.partyId && !slot.deletedPartyId &&
+        (!slot.name || /^Independent \(/.test(slot.name)))) {
       var person = findById(state.islanders, slot.leaderId);
       return 'Independent (' + (person ? person.name :
         String(slot.name || '').replace(/^Independent \(|\)$/g, '') || 'Candidate') + ')';
@@ -706,13 +722,19 @@
      candidate takes the party's general independents swing. This
      is a nudge on top of the family score, not a guarantee. */
   function swingBonus(ownSlot, cand, election) {
-    if (!ownSlot || !ownSlot.swing) return 0;
+    if (!ownSlot || !ownSlot.swing || isIndependentSlot(ownSlot)) return 0;
     var targetSlot = null;
     for (var i = 0; i < election.parties.length; i++) {
       if (election.parties[i].leaderId === cand.id) { targetSlot = election.parties[i]; break; }
     }
     if (!targetSlot) return 0;
-    var v = ownSlot.swing[targetSlot.partyId || SWING_INDEPENDENTS_KEY];
+    var targetKey = isIndependentSlot(targetSlot)
+      ? SWING_INDEPENDENTS_KEY
+      : (targetSlot.partyId || targetSlot.deletedPartyId ||
+        (targetSlot.name && targetSlot.name !== 'Independent'
+          ? 'named-party:' + targetSlot.leaderId
+          : SWING_INDEPENDENTS_KEY));
+    var v = ownSlot.swing[targetKey];
     return typeof v === 'number' ? v : 0;
   }
 
@@ -948,9 +970,16 @@
   function governmentPartyKey(candidate) {
     if (!candidate) return '';
     if (typeof candidate.partyKey === 'string' && candidate.partyKey) return candidate.partyKey;
-    if (candidate.partyId) return candidate.partyId;
+    if (candidate.partyId || candidate.deletedPartyId) {
+      return candidate.partyId || candidate.deletedPartyId;
+    }
     var personId = candidate.candidateId || candidate.leaderId || candidate.id || '';
-    return personId ? 'independent:' + personId : '';
+    if (!personId) return '';
+    if (isIndependentSlot(candidate) || !candidate.name ||
+        candidate.name === 'Independent') {
+      return 'independent:' + personId;
+    }
+    return 'named-party:' + personId;
   }
 
   function isIndependentPartyKey(partyKey) {
@@ -1089,7 +1118,7 @@
         name: slot.name || 'Independent',
         colour: slot.colour,
         logoId: slot.logoId,
-        isIndependent: !slot.partyId,
+        isIndependent: isIndependentSlot(slot),
         leaderId: slot.leaderId || '',
         memberIds: slot.memberIds || [],
         slogan: slot.slogan || '',
@@ -1614,7 +1643,7 @@
       var linked = candidate.partyId ? partyByIdMap[candidate.partyId] : null;
       return {
         partyId: snapshot.partyId,
-        name: snapshot.isIndependent ? '' : snapshot.name,
+        name: snapshot.isIndependent ? 'Independent' : snapshot.name,
         leaderId: candidate.candidateId,
         slogan: snapshot.slogan,
         policy: snapshot.policy,
@@ -1628,6 +1657,7 @@
           ? candidate.leaderLikeability
           : (linked && typeof linked.leaderLikeability === 'number'
             ? linked.leaderLikeability : 0),
+        isIndependent: snapshot.isIndependent,
         isDraft: false
       };
     }
@@ -2415,6 +2445,7 @@
     isOfficeElection: isOfficeElection,
     governmentPartyKey: governmentPartyKey,
     isIndependentPartyKey: isIndependentPartyKey,
+    isIndependentSlot: isIndependentSlot,
     validateCabinetFormation: validateCabinetFormation,
     governmentFormedAt: governmentFormedAt,
     isFormedGovernment: isFormedGovernment,

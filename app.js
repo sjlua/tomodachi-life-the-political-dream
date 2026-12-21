@@ -69,6 +69,7 @@
   var PRESIDENT_INCUMBENCY_BONUS = TLPLCore.PRESIDENT_INCUMBENCY_BONUS;
   var governmentPartyKey = TLPLCore.governmentPartyKey;
   var isIndependentPartyKey = TLPLCore.isIndependentPartyKey;
+  var isIndependentSlot = TLPLCore.isIndependentSlot;
   var validateCabinetFormation = TLPLCore.validateCabinetFormation;
 
   function countPreferential(ballots, candidateIds, tieBreaks, options) {
@@ -438,6 +439,10 @@
     return independentDisplayName(name);
   }
   function slotPartyDisplayName(slot, personName) {
+    if (isIndependentSlot(slot)) {
+      return independentDisplayName(personName ||
+        (slot.leaderId ? displayNameForId(slot.leaderId) : ''));
+    }
     if (slot && slot.name && slot.name !== 'Independent') return slot.name;
     return independentDisplayName(personName ||
       (slot && slot.leaderId ? displayNameForId(slot.leaderId) : ''));
@@ -1199,7 +1204,7 @@
      chosen yet. Slots are added and removed on the election page,
      so the field can grow or shrink without a fixed maximum. */
   function blankCandidateSlot(index) {
-    return { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0 };
+    return { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
   }
 
   function createElection(candidateCount, name) {
@@ -1246,6 +1251,7 @@
       ideology: normaliseIdeology(party.ideology),
       leaderLikeability: normaliseLikeability(party.leaderLikeability) === null
         ? 0 : normaliseLikeability(party.leaderLikeability),
+      isIndependent: false,
       isDraft: false
     };
   }
@@ -1286,7 +1292,7 @@
       var person = islanderById(personId);
       var slot = null;
       (election && election.parties || []).forEach(function (entry) {
-        if (entry.leaderId === personId && !entry.partyId) slot = entry;
+        if (entry.leaderId === personId && isIndependentSlot(entry)) slot = entry;
       });
       return {
         key: partyKey,
@@ -1305,7 +1311,8 @@
     var party = partyById(partyKey);
     var electionSlot = null;
     (election && election.parties || []).forEach(function (entry) {
-      if (entry.partyId === partyKey) electionSlot = entry;
+      if (entry.partyId === partyKey || entry.deletedPartyId === partyKey ||
+          governmentPartyKey(entry) === partyKey) electionSlot = entry;
     });
     if (party) {
       return {
@@ -1323,7 +1330,8 @@
     }
     return {
       key: partyKey,
-      partyId: partyKey,
+      partyId: electionSlot ? (electionSlot.partyId ||
+        electionSlot.deletedPartyId || '') : partyKey,
       name: electionSlot ? electionSlot.name : 'Party',
       colour: electionSlot ? partyColour(electionSlot) : '',
       logoId: electionSlot ? electionSlot.logoId : null,
@@ -2169,7 +2177,7 @@
       }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0 });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -2179,7 +2187,7 @@
       election.parties.forEach(function (slot, index) {
         if (!isRecord(slot)) {
           normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
-          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0 };
+          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
           slot = election.parties[index];
         }
         var slotCounted = !!(election.countResult || election.countedAt);
@@ -2234,6 +2242,30 @@
         if (typeof slot.partyDeleted !== 'boolean') slot.partyDeleted = false;
         if (typeof slot.deletedPartyId !== 'string') slot.deletedPartyId = '';
         if (slot.partyId) slot.deletedPartyId = '';
+        /* Independent candidacy is explicit on new slots. Older
+           slots recorded it as no party id plus the name
+           Independent. Canonicalise that shape without touching
+           a counted slot's recorded detail beyond the flag and
+           name. An uncounted independent has no party slogan,
+           policy, ideology, likeability or swing of their own:
+           voters judge their personal outlook, and parties use
+           their Independents (all) swing towards them. */
+        slot.isIndependent = isIndependentSlot(slot);
+        if (slot.isIndependent) {
+          slot.name = 'Independent';
+          slot.partyDeleted = false;
+          slot.deletedPartyId = '';
+          slot.candidateExplicit = false;
+          slot.partyLeaderId = '';
+          if (!slotCounted) {
+            slot.slogan = '';
+            slot.policy = '';
+            slot.memberIds = slot.leaderId ? [slot.leaderId] : [];
+            slot.ideology = null;
+            slot.leaderLikeability = 0;
+            slot.swing = {};
+          }
+        }
         if (typeof slot.partyLeaderId !== 'string') {
           var leaderParty = slot.partyId ? partyById(slot.partyId) : null;
           slot.partyLeaderId = leaderParty ? leaderParty.leaderId : slot.leaderId;
@@ -2280,7 +2312,7 @@
         if (typeof slot.isDraft !== 'boolean') {
           slot.isDraft = !slot.partyId && !!(slot.name || slot.leaderId || slot.slogan || slot.policy || slot.memberIds.length);
         }
-        if (slot.partyId) slot.isDraft = false;
+        if (slot.partyId || slot.isIndependent) slot.isDraft = false;
       });
 
       if (!isRecord(election.votes)) election.votes = {};
@@ -4174,8 +4206,8 @@
         scoreByCandidate[cand.id] =
           scoreCandidateForVoter(cand, voter, {
             candidateIdeology: candidateIdeology(cand, slot),
-            leaderLikeability: slot ? slot.leaderLikeability : null,
-            candidateIsLeader: !!slot && (slot.partyLeaderId || slot.leaderId) === cand.id
+            leaderLikeability: slot && !isIndependentSlot(slot) ? slot.leaderLikeability : null,
+            candidateIsLeader: !!slot && !isIndependentSlot(slot) && (slot.partyLeaderId || slot.leaderId) === cand.id
           }) +
           swingBonus(ownSlot, cand, election) +
           (cand.id === sittingPresidentId ? PRESIDENT_INCUMBENCY_BONUS : 0);
@@ -4338,6 +4370,7 @@
     set('leaderLikeability', likeability === null ? 0 : likeability, true);
     if (slot.partyDeleted) { slot.partyDeleted = false; slot.deletedPartyId = ''; result.changed = true; }
     if (slot.isDraft) { slot.isDraft = false; result.changed = true; }
+    if (slot.isIndependent) { slot.isIndependent = false; result.changed = true; }
     if (!slot.candidateExplicit && party.leaderId &&
         slot.leaderId !== party.leaderId) {
       var duplicate = election.parties.some(function (other) {
@@ -6063,7 +6096,7 @@
       presidentParty = slot ? {
         name: slotPartyDisplayName(slot, presidentName),
         colour: partyColour(slot), logoId: slot.logoId,
-        isIndependent: !slot.partyId
+        isIndependent: isIndependentSlot(slot)
       } : null;
     }
     var presidentPartyName = presidentParty
@@ -6481,8 +6514,8 @@
       var partyName = slotPartyDisplayName(party, leader ? leader.name : '');
       return {
         number: index + 1, name: name, partyName: partyName,
-        nameLines: wrapShareText(name, 30),
-        partyLines: wrapShareText(partyName, 44),
+        nameLines: wrapShareText(name, 26),
+        partyLines: wrapShareText(partyName, 34),
         colour: partyColour(party),
         safeColour: shareSafeColour(partyColour(party)),
         logoId: party.logoId
@@ -6495,20 +6528,20 @@
     var headerHeight = Math.max(
       nameLines.length * shareLineHeight(22),
       metaLines.length * shareLineHeight(15)) + 24;
-    var cardTop = 176 + headerHeight + 24;
+    var cardTop = 176 + headerHeight + 28;
     var rowHeights = [];
     for (var i = 0; i < candidates.length; i += 2) {
       rowHeights.push(Math.max.apply(null, candidates.slice(i, i + 2).map(function (candidate) {
-        return 92 + candidate.nameLines.length * shareLineHeight(25) +
-          candidate.partyLines.length * shareLineHeight(16);
+        return 82 + candidate.nameLines.length * shareLineHeight(27) +
+          candidate.partyLines.length * shareLineHeight(17);
       })));
     }
     var cardsBottom = cardTop + rowHeights.reduce(function (sum, h) { return sum + h; }, 0) +
-      Math.max(0, rowHeights.length - 1) * 14;
+      Math.max(0, rowHeights.length - 1) * 18;
     return {
       candidates: candidates, nameLines: nameLines, metaLines: metaLines,
       islandLines: islandLines, headerHeight: headerHeight, cardTop: cardTop,
-      rowHeights: rowHeights, height: cardsBottom + 86
+      rowHeights: rowHeights, height: cardsBottom + 82
     };
   }
 
@@ -6527,44 +6560,47 @@
     var dateLabel = electionDate
       ? new Date(electionDate).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' })
       : 'Date not recorded';
-    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1080, 10, 72, 48);
+    var islandFlag = shareSvgAsset(createIslandFlag(getIslandFlagIndex()), 1076, 14, 72, 48);
     var parts = [
       '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="' + height + '" viewBox="0 0 1200 ' + height + '">',
       '<defs><linearGradient id="lineup-bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101e42"/><stop offset="1" stop-color="#172b55"/></linearGradient></defs>',
       '<rect width="1200" height="' + height + '" fill="#eef2f8"/>',
       '<rect width="1200" height="76" fill="#1565c0"/>',
-      shareSvgText('Mii News', 58, 50, 33, '#ffffff', 800, 18),
-      '<rect x="245" y="24" width="66" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
-      shareSvgText('MNN', 278, 47, 17, '#ffffff', 800, 6, 1, 'middle'),
+      shareSvgText('Mii News', 52, 50, 33, '#ffffff', 800, 18),
+      '<rect x="239" y="21" width="66" height="34" rx="6" fill="none" stroke="#ffffff" stroke-width="2"/>',
+      shareSvgText('MNN', 272, 44, 17, '#ffffff', 800, 6, 1, 'middle'),
       islandFlag,
-      shareSvgTextLines(model.islandLines, 1058,
+      shareSvgTextLines(model.islandLines, 1060,
         model.islandLines.length > 1 ? 34 : 52, 16, '#ffffff', 700, 'end'),
       '<rect y="76" width="1200" height="40" fill="#c62828"/>',
-      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 58, 102, 15, '#ffffff', 800, 50),
-      shareSvgText('ELECTION DATE · ' + dateLabel, 1142, 102, 15, '#ffffff', 700, 30, 1, 'end'),
+      shareSvgText('ELECTION PREVIEW · CANDIDATE LINEUP', 52, 102, 15, '#ffffff', 800, 50),
+      shareSvgText('ELECTION DATE · ' + dateLabel, 1148, 102, 15, '#ffffff', 700, 30, 1, 'end'),
       '<rect y="116" width="1200" height="' + (60 + model.headerHeight) + '" fill="url(#lineup-bg)"/>',
-      shareSvgText('THE RACE IS ON', 58, 164, 40, '#ffffff', 800, 28),
-      shareSvgTextLines(model.nameLines, 58, 201, 22, '#dbe7ff', 700),
-      shareSvgTextLines(model.metaLines, 1142, 199, 15, '#9fc5ff', 700, 'end')
+      shareSvgText('THE RACE IS ON', 52, 164, 40, '#ffffff', 800, 28),
+      shareSvgTextLines(model.nameLines, 52, 201, 22, '#dbe7ff', 700),
+      shareSvgTextLines(model.metaLines, 1148, 199, 15, '#9fc5ff', 700, 'end')
     ];
     model.candidates.forEach(function (candidate, index) {
       var column = index % 2;
       var row = Math.floor(index / 2);
-      var x = 56 + column * 556;
+      var x = 52 + column * 560;
       var y = model.cardTop + model.rowHeights.slice(0, row)
-        .reduce(function (sum, h) { return sum + h + 14; }, 0);
+        .reduce(function (sum, h) { return sum + h + 18; }, 0);
       var rowHeight = model.rowHeights[row];
-      var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId), x + 22, y + 39, 66, 66);
-      parts.push('<rect x="' + x + '" y="' + y + '" width="532" height="' + rowHeight + '" rx="22" fill="#ffffff"/>');
-      parts.push('<path d="M' + (x + 22) + ' ' + y + 'H' + (x + 8) + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 8) + 'V' + (y + rowHeight - 8) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 8) + ' ' + (y + rowHeight) + 'H' + (x + 22) + 'Z" fill="' + candidate.safeColour + '"/>');
+      var candidateNumber = String(candidate.number).padStart(2, '0');
+      var logo = shareSvgAsset(createPartyLogo(candidate.colour, candidate.logoId),
+        x + 50, y + Math.round((rowHeight - 76) / 2), 76, 76);
+      parts.push('<rect x="' + x + '" y="' + y + '" width="536" height="' + rowHeight + '" rx="18" fill="#ffffff" stroke="#dbe3ef"/>');
+      parts.push('<path d="M' + (x + 18) + ' ' + y + 'Q' + x + ' ' + y + ' ' + x + ' ' + (y + 18) + 'V' + (y + rowHeight - 18) + 'Q' + x + ' ' + (y + rowHeight) + ' ' + (x + 18) + ' ' + (y + rowHeight) + 'Z" fill="' + candidate.safeColour + '"/>');
+      parts.push('<text x="' + (x + 506) + '" y="' + (y + rowHeight - 24) + '" fill="' + candidate.safeColour + '" fill-opacity="0.09" font-family="Arial, Helvetica, sans-serif" font-size="58" font-weight="800" text-anchor="end">' + candidateNumber + '</text>');
       parts.push(logo);
-      parts.push(shareSvgText('CANDIDATE ' + String(candidate.number).padStart(2, '0'), x + 108, y + 34, 12, candidate.safeColour, 800, 18));
-      parts.push(shareSvgTextLines(candidate.nameLines, x + 108, y + 69, 25, '#172033', 800));
-      parts.push(shareSvgTextLines(candidate.partyLines, x + 108,
-        y + 69 + candidate.nameLines.length * shareLineHeight(25) + 16,
-        16, '#58677d', 700));
+      parts.push(shareSvgText('CANDIDATE ' + candidateNumber, x + 150, y + 34, 12, candidate.safeColour, 800, 18));
+      parts.push(shareSvgTextLines(candidate.nameLines, x + 150, y + 70, 27, '#172033', 800));
+      parts.push(shareSvgTextLines(candidate.partyLines, x + 150,
+        y + 70 + candidate.nameLines.length * shareLineHeight(27) + 17,
+        17, '#58677d', 700));
     });
-    parts.push('<line x1="56" y1="' + (height - 43) + '" x2="1144" y2="' + (height - 43) + '" stroke="#d7dfeb" stroke-width="2"/>');
+    parts.push('<line x1="52" y1="' + (height - 43) + '" x2="1148" y2="' + (height - 43) + '" stroke="#d7dfeb" stroke-width="2"/>');
     parts.push(shareSvgText('MII NEWS NETWORK · THE POLITICAL DREAM', 600, height - 18, 12, '#52627a', 700, 42, 1, 'middle'));
     parts.push('</svg>');
     return parts.join('');
@@ -6746,9 +6782,10 @@
     (election.parties || []).forEach(function (slot) {
       if (slot.partyId || !slot.leaderId) return;
       var person = islanderById(slot.leaderId);
-      add('independent:' + slot.leaderId,
-        independentDisplayName(person ? person.name : ''),
-        partyColour(slot), slot.logoId, true);
+      add(governmentPartyKey(slot),
+        slotPartyDisplayName(slot, person ? person.name : ''),
+        partyColour(slot), slot.logoId, isIndependentSlot(slot),
+        slot.slogan, slot.policy);
     });
     return options;
   }
@@ -6774,6 +6811,12 @@
       var party = partyById(partyKey);
       if (party) {
         rankedMemberIds(party.memberIds || [], party.leaderId).forEach(add);
+      } else {
+        (election.parties || []).forEach(function (slot) {
+          if (governmentPartyKey(slot) === partyKey) {
+            rankedMemberIds(slot.memberIds || [], slot.leaderId).forEach(add);
+          }
+        });
       }
     });
     state.islanders.slice().sort(function (a, b) {
@@ -9626,8 +9669,9 @@
           if (party.leaderId === id) slot = party;
         });
         var slotPartyId = slot ? (slot.partyId || slot.deletedPartyId || '') : '';
-        var namedParty = !!(slot && slot.name && slot.name !== 'Independent');
-        var independent = !slotPartyId && !namedParty;
+        var independent = isIndependentSlot(slot);
+        var namedParty = !!(slot && !independent && slot.name &&
+          slot.name !== 'Independent');
         return {
           candidateId: id,
           candidateName: person ? displayName(person) : id,
@@ -10325,7 +10369,8 @@
     var colour = record ? partyColour(record)
       : DEFAULT_PARTY_COLOURS[0];
     var independent = record && (record.isIndependent ||
-      (!record.partyId &&
+      isIndependentSlot(record) ||
+      (!record.partyId && !record.deletedPartyId &&
         (!record.name || record.name === 'Independent')));
     return independent
       ? pollIndependentColour(candidateId, colour) : colour;
@@ -10334,14 +10379,13 @@
   function pollFinalLogoRow(candidate, fallbackColour) {
     var slot = candidate && candidate.slot;
     return {
-      partyKey: slot && slot.partyId ? slot.partyId
-        : 'independent:' + (slot ? slot.leaderId : ''),
-      partyId: slot ? (slot.partyId || '') : '',
-      partyName: slot && slot.name ? slot.name : 'Independent',
+      partyKey: slot ? governmentPartyKey(slot) : '',
+      partyId: slot ? (slot.partyId || slot.deletedPartyId || '') : '',
+      partyName: isIndependentSlot(slot) ? 'Independent'
+        : (slot && slot.name ? slot.name : 'Independent'),
       candidateId: slot ? slot.leaderId : '',
       candidateName: candidate ? candidate.name : '',
-      isIndependent: !slot || (!slot.partyId &&
-        (!slot.name || slot.name === 'Independent')),
+      isIndependent: !slot || isIndependentSlot(slot),
       colour: slot ? pollFinalColour(slot, slot.leaderId)
         : (fallbackColour || DEFAULT_PARTY_COLOURS[0]),
       logoId: slot && Number.isInteger(slot.logoId) ? slot.logoId : null
@@ -13856,6 +13900,7 @@
          card carries a theme-matched tint of its party colour, so the party
          is recognisable even before it is opened. */
       var isOpen = !!expandedPartySlots[i];
+      var independentSlot = isIndependentSlot(party);
       card.dataset.partyColour = partyColour(party);
       setChartColourVars(card, card.dataset.partyColour);
       if (!isOpen) card.style.background = tintColour(card.dataset.partyColour, 0.85);
@@ -13877,7 +13922,7 @@
       titleText.className = 'party-card-title-text';
       var slotLabel = document.createElement('span');
       slotLabel.className = 'party-card-slot-label';
-      slotLabel.textContent = 'Party ' + (i + 1);
+      slotLabel.textContent = (independentSlot ? 'Candidate ' : 'Party ') + (i + 1);
       titleText.appendChild(slotLabel);
       if (leader) {
         var candidateName = document.createElement('span');
@@ -13888,14 +13933,17 @@
         if (party.name) {
           var partyName = document.createElement('span');
           partyName.className = 'party-card-party-name';
-          partyName.textContent = 'of the ' + party.name;
+          partyName.textContent = independentSlot
+            ? independentDisplayName(leader.name)
+            : 'of the ' + party.name;
           titleText.appendChild(document.createTextNode(' '));
           titleText.appendChild(partyName);
         }
       } else if (party.name) {
         var onlyPartyName = document.createElement('span');
         onlyPartyName.className = 'party-card-candidate-name';
-        onlyPartyName.textContent = party.name;
+        onlyPartyName.textContent = independentSlot
+          ? 'Independent candidate' : party.name;
         titleText.appendChild(document.createTextNode(' '));
         titleText.appendChild(onlyPartyName);
       }
@@ -13931,7 +13979,7 @@
       });
       cardHeader.appendChild(removeSlotBtn);
       card.appendChild(cardHeader);
-      if (party.slogan || party.policy) {
+      if (!independentSlot && (party.slogan || party.policy)) {
         var slotSummary = document.createElement('div');
         slotSummary.className = 'party-card-summary';
         appendPartySloganPolicy(slotSummary, party);
@@ -13940,7 +13988,7 @@
       if (party.partyDeleted) {
         var deletedNote = document.createElement('p');
         deletedNote.className = 'party-card-summary party-deleted-note';
-        deletedNote.textContent = 'This party was deleted from Manage parties. The slot keeps its last party details until you choose another party.';
+        deletedNote.textContent = 'This party was deleted from Manage parties. The slot keeps its last party details until you choose another party or an independent.';
         card.appendChild(deletedNote);
       }
       var body = document.createElement('div');
@@ -13948,21 +13996,24 @@
       body.hidden = !isOpen;
       card.appendChild(body);
 
-      /* Choose a saved party or explicitly start a new one before
-         showing the party details form. */
+      /* Choose a saved party, start a new party, or stand an
+         independent before showing the candidate details form.
+         The same choices apply to single-office and President
+         and government elections. */
       var partyField = document.createElement('div');
       partyField.className = 'field';
       var partyLabel = document.createElement('label');
-      partyLabel.textContent = 'Choose a party';
+      partyLabel.textContent = 'Choose a party or independent';
       var partySelect = document.createElement('select');
       partySelect.className = 'party-picker';
       var hasDraftDetails = !!(party.name || party.leaderId || party.slogan || party.policy ||
         (party.memberIds || []).length || party.colour || normaliseIdeology(party.ideology) !== null);
-      var isNewDraft = !party.partyId && (!!party.isDraft || hasDraftDetails);
-      var hasPartyChoice = !!party.partyId || isNewDraft;
+      var isNewDraft = !independentSlot && !party.partyId &&
+        (!!party.isDraft || hasDraftDetails);
+      var hasPartyChoice = !!party.partyId || isNewDraft || independentSlot;
       var partyNone = document.createElement('option');
       partyNone.value = '';
-      partyNone.textContent = state.parties.length === 0 ? 'Choose how to add a party' : 'Choose a saved party or create one';
+      partyNone.textContent = state.parties.length === 0 ? 'Choose how to add a candidate' : 'Choose a saved party, create one, or add an independent';
       partyNone.selected = !hasPartyChoice;
       partyNone.disabled = hasPartyChoice;
       partySelect.appendChild(partyNone);
@@ -13990,7 +14041,48 @@
       partyNew.textContent = isNewDraft ? 'New party' : 'Create a new party';
       partyNew.selected = isNewDraft;
       partySelect.appendChild(partyNew);
+      var partyIndependent = document.createElement('option');
+      partyIndependent.value = '__independent__';
+      partyIndependent.textContent = independentSlot
+        ? 'Independent' : 'Add an independent';
+      partyIndependent.selected = independentSlot;
+      partySelect.appendChild(partyIndependent);
       partySelect.addEventListener('change', function () {
+        if (partySelect.value === '__independent__') {
+          /* Stand the current candidate as an independent, or
+             start with no candidate chosen. Party details do not
+             carry over: voters judge the candidate's own outlook,
+             and each party's Independents (all) swing applies. */
+          var keepLeaderId = party.leaderId || '';
+          var keepColour = party.colour || '';
+          var keepLogoId = party.logoId;
+          party.partyId = '';
+          party.name = 'Independent';
+          party.leaderId = keepLeaderId;
+          party.slogan = '';
+          party.policy = '';
+          party.memberIds = keepLeaderId ? [keepLeaderId] : [];
+          party.colour = keepColour;
+          party.logoId = keepLogoId;
+          party.swing = {};
+          party.ideology = null;
+          party.leaderLikeability = 0;
+          party.isIndependent = true;
+          party.isDraft = false;
+          party.partyDeleted = false;
+          party.deletedPartyId = '';
+          party.candidateExplicit = false;
+          party.partyLeaderId = '';
+          expandedPartySlots[i] = true;
+          refreshVotesAfterLeaderChange();
+          save();
+          renderParties();
+          var independentCard = $('electionPartyList').children[i];
+          var candidateSelect = independentCard &&
+            independentCard.querySelector('.party-leader');
+          if (candidateSelect && !keepLeaderId) candidateSelect.focus();
+          return;
+        }
         if (partySelect.value === '__new__') {
           /* Make a new party right here: clear the slot to a blank
              party, open the card, and focus the name field so the
@@ -14007,6 +14099,7 @@
           party.ideology = null;
           party.leaderLikeability = 0;
           party.isDraft = true;
+          party.isIndependent = false;
           party.partyDeleted = false;
           party.deletedPartyId = '';
           party.candidateExplicit = false;
@@ -14028,6 +14121,7 @@
         }
         party.partyId = savedParty.id;
         party.isDraft = false;
+        party.isIndependent = false;
         party.partyDeleted = false;
         party.deletedPartyId = '';
         party.candidateExplicit = false;
@@ -14054,8 +14148,8 @@
       choicePrompt.className = 'party-choice-prompt';
       choicePrompt.hidden = hasPartyChoice;
       choicePrompt.textContent = state.parties.length === 0
-        ? 'Create a new party to enter its details.'
-        : 'Choose a saved party above, or select “Create a new party” to enter its details.';
+        ? 'Create a new party, or add an independent candidate.'
+        : 'Choose a saved party above, create a new party, or add an independent candidate.';
       body.appendChild(choicePrompt);
       var details = document.createElement('div');
       details.className = 'party-details';
@@ -14077,6 +14171,7 @@
       nameInput.addEventListener('change', function () { writeThroughPartyField(party, 'name', nameInput.value.trim()); save(); renderParties(); });
       nameField.appendChild(nameLabel);
       nameField.appendChild(nameInput);
+      nameField.hidden = independentSlot;
       details.appendChild(nameField);
 
       var colourField = document.createElement('div');
@@ -14089,7 +14184,7 @@
       colourInput.type = 'color';
       colourInput.className = 'colour-swatch';
       colourInput.value = partyColour(party);
-      colourInput.setAttribute('aria-label', 'Party colour for party ' + (i + 1));
+      colourInput.setAttribute('aria-label', (independentSlot ? 'Independent colour for candidate ' : 'Party colour for party ') + (i + 1));
       var colourValue = document.createElement('span');
       colourValue.className = 'colour-value';
       colourValue.textContent = partyColour(party);
@@ -14115,12 +14210,12 @@
       var leaderField = document.createElement('div');
       leaderField.className = 'field party-leader-field';
       var leaderLabel = document.createElement('label');
-      leaderLabel.textContent = party.partyId ? 'Candidate' : 'Leader';
+      leaderLabel.textContent = party.partyId || independentSlot ? 'Candidate' : 'Leader';
       var leaderSelect = document.createElement('select');
       leaderSelect.className = 'party-leader';
       var none = document.createElement('option');
       none.value = '';
-      none.textContent = 'Choose a leader';
+      none.textContent = independentSlot ? 'Choose a candidate' : 'Choose a leader';
       leaderSelect.appendChild(none);
       state.islanders.forEach(function (isl) {
         var opt = document.createElement('option');
@@ -14142,11 +14237,20 @@
         }
         if (duplicateSlot !== -1) {
           var dupPerson = islanderById(chosenId);
-          setDataStatus((dupPerson ? dupPerson.name : 'That islander') + ' already leads Party ' + (duplicateSlot + 1) + '. Choose a different leader.', true);
+          var duplicateIndependent = isIndependentSlot(election.parties[duplicateSlot]);
+          setDataStatus((dupPerson ? dupPerson.name : 'That islander') +
+            (duplicateIndependent
+              ? ' already stands in Candidate ' + (duplicateSlot + 1) + '. Choose a different candidate.'
+              : ' already leads Party ' + (duplicateSlot + 1) + '. Choose a different leader.'), true);
           leaderSelect.value = party.leaderId || '';
           return;
         }
         party.leaderId = chosenId;
+        if (independentSlot) {
+          party.memberIds = chosenId ? [chosenId] : [];
+          party.candidateExplicit = false;
+          party.partyLeaderId = '';
+        }
         var linkedParty = party.partyId ? partyById(party.partyId) : null;
         party.candidateExplicit = !!(linkedParty && chosenId &&
           chosenId !== linkedParty.leaderId);
@@ -14159,6 +14263,12 @@
       leaderField.appendChild(leaderLabel);
       leaderField.appendChild(leaderSelect);
       details.appendChild(leaderField);
+      if (independentSlot) {
+        var independentHint = document.createElement('p');
+        independentHint.className = 'party-choice-prompt party-independent-hint';
+        independentHint.textContent = 'Independent candidates are judged on their own outlook. Each party uses its Independents (all) swing towards them.';
+        details.appendChild(independentHint);
+      }
 
       var sloganField = document.createElement('div');
       sloganField.className = 'field party-slogan-field';
@@ -14178,6 +14288,7 @@
       sloganField.appendChild(sloganLabel);
       sloganField.appendChild(sloganInput);
       sloganField.appendChild(sloganHint);
+      sloganField.hidden = independentSlot;
       details.appendChild(sloganField);
 
       var policyField = document.createElement('div');
@@ -14198,6 +14309,7 @@
       policyField.appendChild(policyLabel);
       policyField.appendChild(policyInput);
       policyField.appendChild(policyHint);
+      policyField.hidden = independentSlot;
       details.appendChild(policyField);
 
       var ideologyField = document.createElement('div');
@@ -14224,6 +14336,7 @@
       ideologyField.appendChild(ideologyLabel);
       ideologyField.appendChild(ideologySelect);
       ideologyField.appendChild(ideologyHint);
+      ideologyField.hidden = independentSlot;
       details.appendChild(ideologyField);
 
       var likeabilityField = document.createElement('div');
@@ -14249,6 +14362,7 @@
       likeabilityField.appendChild(likeabilityLabelEl);
       likeabilityField.appendChild(likeabilitySelect);
       likeabilityField.appendChild(likeabilityHint);
+      likeabilityField.hidden = independentSlot;
       details.appendChild(likeabilityField);
 
       var saveActions = document.createElement('div');
@@ -14313,6 +14427,7 @@
         }
         party.partyId = savedParty.id;
         party.isDraft = false;
+        party.isIndependent = false;
         party.partyDeleted = false;
         party.deletedPartyId = '';
         party.candidateExplicit = false;
@@ -14331,6 +14446,7 @@
       });
       saveActions.appendChild(saveButton);
       saveActions.appendChild(saveStatus);
+      saveActions.hidden = independentSlot;
       details.appendChild(saveActions);
 
       list.appendChild(card);
@@ -14464,7 +14580,7 @@
       r.disabled = false;
     });
     if (candidateIds.length < election.candidateCount) {
-      hint.textContent = 'Choose a leader for every party first, then the votes can be set.';
+      hint.textContent = 'Choose a candidate for every slot first, then the votes can be set.';
       summary.textContent = '';
       manual.hidden = true;
       draftButton.hidden = true;

@@ -1474,6 +1474,8 @@ body {
 .party-details[hidden] { display: none; }
 .party-details > .field { min-width: 0; margin: 0; }
 .party-details > .party-policy-field { grid-column: 1 / -1; }
+.party-details > [hidden] { display: none; }
+.party-independent-hint { grid-column: 1 / -1; }
 .party-card .field:last-child { margin-bottom: 0; }
 .party-save-actions {
   display: flex;
