@@ -59,7 +59,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 - Choose what share of islanders MNN polls, from 10% to 70%. More than 70% would give away the result, so that is the cap.
 - Every poll is saved, so sentiment can be followed over time. Removing or renaming a party never rewrites earlier polls.
-- Polling history starts with a latest-poll summary, then latest lean and one graph at a time. The vote picker sections elections above referendums, latest poll first in each section. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean.
+- Polling history starts with a small final-result section once the selected vote has been counted, then a latest-poll summary, latest lean and one graph at a time. The vote picker sections elections above referendums, latest poll first in each section. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean.
 - Hover, tap or keyboard-focus any graph point for the exact percentage, date and sample size.
 
 ### History and policy tracking

@@ -10282,6 +10282,253 @@
     return note;
   }
 
+  /* Final result for a counted vote with saved polls. This reads
+     the locked election slots or formation snapshots, never the
+     current Manage parties record, so later party edits do not
+     rewrite the outcome being compared with the polls. A deleted
+     vote has no current result record, so nothing is invented
+     from its poll snapshots. */
+  function pollFinalCandidateName(group, election, candidateId) {
+    if (candidateId && candidateId === election.winnerId &&
+        election.winnerName) return election.winnerName;
+    var person = islanderById(candidateId);
+    if (person) return displayName(person);
+    var found = '';
+    (group.polls || []).forEach(function (poll) {
+      (poll.candidates || []).concat(poll.partyShares || [],
+        poll.tcpShares || []).forEach(function (row) {
+        if (row.candidateId === candidateId && row.candidateName) {
+          found = row.candidateName;
+        }
+      });
+    });
+    return found || 'Former candidate';
+  }
+
+  function pollFinalCandidateLabel(group, election, candidateId) {
+    var slot = null;
+    (election.parties || []).forEach(function (entry) {
+      if (entry.leaderId === candidateId) slot = entry;
+    });
+    var name = pollFinalCandidateName(group, election, candidateId);
+    var partyName = slotPartyDisplayName(slot, name);
+    return {
+      name: name,
+      partyName: partyName,
+      label: partyName.indexOf('Independent (') === 0
+        ? partyName : name + ' (' + partyName + ')',
+      slot: slot
+    };
+  }
+
+  function pollFinalColour(record, candidateId) {
+    var colour = record ? partyColour(record)
+      : DEFAULT_PARTY_COLOURS[0];
+    var independent = record && (record.isIndependent ||
+      (!record.partyId &&
+        (!record.name || record.name === 'Independent')));
+    return independent
+      ? pollIndependentColour(candidateId, colour) : colour;
+  }
+
+  function pollFinalLogoRow(candidate, fallbackColour) {
+    var slot = candidate && candidate.slot;
+    return {
+      partyKey: slot && slot.partyId ? slot.partyId
+        : 'independent:' + (slot ? slot.leaderId : ''),
+      partyId: slot ? (slot.partyId || '') : '',
+      partyName: slot && slot.name ? slot.name : 'Independent',
+      candidateId: slot ? slot.leaderId : '',
+      candidateName: candidate ? candidate.name : '',
+      isIndependent: !slot || (!slot.partyId &&
+        (!slot.name || slot.name === 'Independent')),
+      colour: slot ? pollFinalColour(slot, slot.leaderId)
+        : (fallbackColour || DEFAULT_PARTY_COLOURS[0]),
+      logoId: slot && Number.isInteger(slot.logoId) ? slot.logoId : null
+    };
+  }
+
+  function pollFinalResultForGroup(group) {
+    if (!group || group.itemDeleted) return null;
+    if (group.kind === 'referendum') {
+      var ref = state.referendums.filter(function (entry) {
+        return entry.id === group.itemId;
+      })[0];
+      if (!ref || !ref.countedAt || !ref.result) return null;
+      var yes = Number(ref.result.yes) || 0;
+      var no = Number(ref.result.no) || 0;
+      var total = yes + no;
+      return {
+        outcomeLabel: 'Outcome',
+        outcome: yes > no ? 'Passed' : 'Did not pass',
+        detail: 'Yes ' + yes + (yes === 1 ? ' vote' : ' votes') +
+          ' (' + formatPollShare(pollShareValue(yes, total)) + ') · No ' +
+          no + (no === 1 ? ' vote' : ' votes') + ' (' +
+          formatPollShare(pollShareValue(no, total)) + ')' +
+          (yes === no ? '. Yes needed more than 50% to pass.' : '.'),
+        countedAt: ref.countedAt,
+        colour: yes > no ? '#0b6e00' : '#b3261e',
+        logoRow: null
+      };
+    }
+
+    var election = electionById(group.itemId);
+    if (!election || !election.countedAt) return null;
+
+    if (isConvertedCountedElection(election) && !election.countResult) {
+      var formation = election.formation;
+      var presidentName = formation && formation.presidentName
+        ? formation.presidentName : (election.winnerName || '');
+      var presidentParty = null;
+      if (formation) {
+        (formation.governingParties || []).forEach(function (party) {
+          if (party.key === formation.presidentPartyKey) {
+            presidentParty = party;
+          }
+        });
+      }
+      var presidentSlot = presidentSlotOf(election);
+      var partyName = presidentParty
+        ? partyDisplayName(presidentParty, presidentName)
+        : slotPartyDisplayName(presidentSlot, presidentName);
+      var governingNames = formation
+        ? (formation.governingParties || []).map(function (party) {
+            return partyDisplayName(party,
+              party.key === formation.presidentPartyKey
+                ? presidentName : (party.candidateName || ''));
+          }) : [];
+      var convertedDetail = 'Converted from a seat election, so there was no single presidential vote.';
+      if (governingNames.length) {
+        convertedDetail = joinNames(governingNames) +
+          (governingNames.length === 1 ? ' formed' : ' formed') +
+          ' government. ' + convertedDetail;
+      }
+      return {
+        outcomeLabel: leaderTitleOf(election),
+        outcome: presidentName
+          ? (partyName.indexOf('Independent (') === 0
+              ? partyName : presidentName + ' (' + partyName + ')')
+          : leaderTitleOf(election) + ' to be appointed',
+        detail: convertedDetail,
+        countedAt: election.countedAt,
+        colour: presidentParty
+          ? pollFinalColour(presidentParty, election.winnerId)
+          : (presidentSlot
+              ? pollFinalColour(presidentSlot, election.winnerId)
+              : DEFAULT_PARTY_COLOURS[0]),
+        logoRow: presidentParty ? {
+          partyKey: presidentParty.key,
+          partyId: presidentParty.partyId || '',
+          partyName: presidentParty.name || 'Independent',
+          candidateId: election.winnerId || '',
+          candidateName: presidentName,
+          isIndependent: !!presidentParty.isIndependent,
+          colour: pollFinalColour(presidentParty, election.winnerId),
+          logoId: Number.isInteger(presidentParty.logoId)
+            ? presidentParty.logoId : null
+        } : pollFinalLogoRow({
+          name: presidentName, slot: presidentSlot
+        })
+      };
+    }
+
+    if (!election.countResult || !election.winnerName) return null;
+    var candidateIds = getCandidateIds(election);
+    var ballots = Object.keys(election.votes || {}).map(function (voterId) {
+      return election.votes[voterId] || [];
+    });
+    var result = resultWithTcp(election.countResult, ballots, candidateIds);
+    var winner = pollFinalCandidateLabel(group, election, result.winner);
+    var detail = '';
+    if (result.tcp && Array.isArray(result.tcp.candidates) &&
+        result.tcp.candidates.length === 2) {
+      var runnerId = result.tcp.candidates[0] === result.winner
+        ? result.tcp.candidates[1] : result.tcp.candidates[0];
+      var runner = pollFinalCandidateLabel(group, election, runnerId);
+      var winnerVotes = Number(result.tcp.counts[result.winner]) || 0;
+      var runnerVotes = Number(result.tcp.counts[runnerId]) || 0;
+      var tcpTotal = winnerVotes + runnerVotes;
+      detail = 'Two-candidate preferred: ' + winner.label + ' ' +
+        formatPollShare(pollShareValue(winnerVotes, tcpTotal)) + ' (' +
+        winnerVotes + (winnerVotes === 1 ? ' vote' : ' votes') + ') to ' +
+        runner.label + ' ' +
+        formatPollShare(pollShareValue(runnerVotes, tcpTotal)) + ' (' +
+        runnerVotes + (runnerVotes === 1 ? ' vote' : ' votes') + ').';
+    } else {
+      var firstCounts = result.rounds && result.rounds[0]
+        ? (result.rounds[0].counts || {}) : {};
+      var firstVotes = Number(firstCounts[result.winner]) || 0;
+      detail = 'First preferences: ' + firstVotes +
+        (firstVotes === 1 ? ' vote' : ' votes') + ' (' +
+        formatPollShare(pollShareValue(firstVotes, Number(result.formal) || 0)) +
+        ' of formal votes).';
+    }
+    if (election.resultStale) {
+      detail += ' Votes have changed since this result was counted.';
+    }
+    return {
+      outcomeLabel: election.kind === 'cabinet'
+        ? leaderTitleOf(election) : 'Winner',
+      outcome: winner.label,
+      detail: detail,
+      countedAt: election.countedAt,
+      colour: winner.slot
+        ? pollFinalColour(winner.slot, result.winner)
+        : DEFAULT_PARTY_COLOURS[0],
+      logoRow: pollFinalLogoRow(winner)
+    };
+  }
+
+  function pollFinalResultSection(group) {
+    var finalResult = pollFinalResultForGroup(group);
+    if (!finalResult) return null;
+    var section = document.createElement('section');
+    section.id = 'pollingFinalResultSection';
+    section.className = 'polling-final-result-card';
+    section.setAttribute('aria-label', 'Final result');
+    setChartColourVars(section, finalResult.colour);
+    var title = document.createElement('h3');
+    title.className = 'polling-summary-title polling-final-result-title';
+    title.textContent = 'Final result';
+    section.appendChild(title);
+    var body = document.createElement('div');
+    body.className = 'polling-final-result-body';
+    if (finalResult.logoRow) {
+      /* Direct locked-snapshot logo: pollPartyLogo can fall back
+         to the current party record when a snapshot has no logo. */
+      body.appendChild(createPartyLogo(finalResult.logoRow.colour,
+        finalResult.logoRow.logoId, 'small'));
+    } else {
+      var dot = document.createElement('span');
+      dot.className = 'polling-final-result-dot';
+      setChartColourVars(dot, finalResult.colour);
+      dot.setAttribute('aria-hidden', 'true');
+      body.appendChild(dot);
+    }
+    var copy = document.createElement('div');
+    copy.className = 'polling-final-result-copy';
+    var outcome = document.createElement('p');
+    outcome.className = 'polling-final-result-outcome';
+    var outcomeLabel = document.createElement('span');
+    outcomeLabel.className = 'polling-final-result-label';
+    outcomeLabel.textContent = finalResult.outcomeLabel + ': ';
+    outcome.appendChild(outcomeLabel);
+    outcome.appendChild(document.createTextNode(finalResult.outcome));
+    copy.appendChild(outcome);
+    var detail = document.createElement('p');
+    detail.className = 'polling-final-result-detail';
+    detail.textContent = finalResult.detail;
+    copy.appendChild(detail);
+    var counted = document.createElement('p');
+    counted.className = 'polling-final-result-date';
+    counted.textContent = 'Counted ' +
+      formatPollDateTime(finalResult.countedAt);
+    copy.appendChild(counted);
+    body.appendChild(copy);
+    section.appendChild(body);
+    return section;
+  }
+
   function pollChartLegend(series, missingLabel) {
   var legend = document.createElement('ul');
   legend.className = 'polling-chart-legend';
@@ -10626,6 +10873,12 @@
     historyPanel.setAttribute('aria-labelledby',
       'pollingHistoryTab' + pickerGroups.indexOf(selectedGroup));
     container.appendChild(historyPanel);
+
+    /* Once counted, the final result sits above the latest poll
+       summary so the projection can be compared with the actual
+       outcome. Uncounted and deleted votes have no such section. */
+    var finalResultSection = pollFinalResultSection(selectedGroup);
+    if (finalResultSection) historyPanel.appendChild(finalResultSection);
 
     /* Summary first: the answer from the latest poll, before
        lean cards and graphs. Referendums summarise Yes and No;
