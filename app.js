@@ -2493,7 +2493,7 @@
       if (!isRecord(ref.stances)) ref.stances = {};
       var cleanStances = {};
       Object.keys(ref.stances).forEach(function (partyId) {
-        if (!partyIds[partyId]) return;
+        if (!partyIds[partyId] && !(ref.countedAt || ref.result)) return;
         var stance = ref.stances[partyId];
         cleanStances[partyId] = stance === 'yes' || stance === 'no' ? stance : 'maybe';
       });
@@ -2703,6 +2703,43 @@
       });
       delete state.officeNotes;
     }
+
+    /* Repair appointments made through a renamed office's display
+       title by an older build: they were stored under the display
+       title as a duplicate office instead of filling the renamed
+       vacant office. Map them, and their transfers and retirements,
+       back to the original title identity. A separate election using
+       the display title as its own winner title is left alone. */
+    Object.keys(state.officeRenames || {}).forEach(function (originalKey) {
+      var displayTitle = state.officeRenames[originalKey];
+      var displayKey = displayTitle.toLocaleLowerCase();
+      if (!displayKey || displayKey === originalKey) return;
+      var originalTitle = '';
+      state.elections.forEach(function (election) {
+        if (election.kind === 'office' && titleKeyOf(election.winnerTitle) === originalKey) {
+          originalTitle = election.winnerTitle;
+        }
+      });
+      if (!originalTitle) {
+        (state.appointments || []).forEach(function (appointment) {
+          if (appointment.titleKey === originalKey) originalTitle = appointment.title;
+        });
+      }
+      if (!originalTitle) return;
+      var separateOffice = state.elections.some(function (election) {
+        return election.kind === 'office' && titleKeyOf(election.winnerTitle) === displayKey;
+      });
+      if (separateOffice) return;
+      [state.appointments, state.transfers, state.retirements].forEach(function (records) {
+        (records || []).forEach(function (entry) {
+          if (entry.titleKey === displayKey &&
+              String(entry.title || '').trim().toLocaleLowerCase() === displayKey) {
+            entry.title = originalTitle;
+            entry.titleKey = originalKey;
+          }
+        });
+      });
+    });
 
     /* Ended offices: a role ended permanently with End role. The
        office card is deleted from the Manage officials page, past
@@ -2949,8 +2986,13 @@
     var person = islanderById(personId);
     if (!title) return 'Give the position a title, for example Governor or Chief Justice.';
     if (!person) return 'Choose who to appoint.';
-    var titleKey = title.toLocaleLowerCase();
-    var existing = officesFor().filter(function (office) { return office.titleKey === titleKey; })[0];
+    var requestedKey = title.toLocaleLowerCase();
+    var existing = officesFor().filter(function (office) {
+      return office.titleKey === requestedKey ||
+        office.displayTitle.toLocaleLowerCase() === requestedKey;
+    })[0];
+    var titleKey = existing ? existing.titleKey : requestedKey;
+    if (existing) title = existing.title;
     if (existing && existing.holder) {
       return existing.displayTitle + ' already has a current holder, ' +
         existing.holder.winnerName + '. Retire them or transfer the role first.';
@@ -4304,6 +4346,40 @@
       votes[voter.id] = Math.random() < yesChance ? 'yes' : 'no';
     });
     return votes;
+  }
+
+  /* Islanders shape auto votes through their personality family and
+     ideology (and a new islander has no stored ballot at all), so
+     adding an islander or editing those fields rebuilds the stored
+     auto votes of every uncounted election and referendum. Without
+     this the real count tallies ballots made under the old values
+     while MNN Polling, which samples the model fresh, already
+     reflects the change. Manual votes and counted items are locked
+     snapshots and stay untouched. */
+  function regenerateUncountedAutoVotes() {
+    (state.elections || []).forEach(function (election) {
+      if (electionIsCounted(election) || election.voteMode === 'manual') return;
+      if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
+      election.votes = generateVotes(election);
+      election.tieBreaks = {};
+    });
+    (state.referendums || []).forEach(function (ref) {
+      if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
+      ref.votes = generateReferendumVotes(ref);
+    });
+  }
+
+  function regenerateUncountedAutoReferendumVotes() {
+    (state.referendums || []).forEach(function (ref) {
+      if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
+      ref.votes = generateReferendumVotes(ref);
+    });
+  }
+
+  function sameMemberSet(a, b) {
+    var left = (a || []).slice().sort();
+    var right = (b || []).slice().sort();
+    return left.length === right.length && left.every(function (id, i) { return id === right[i]; });
   }
 
   /* ---------- Preferential count (ported from the main site) ---------- */
@@ -8266,7 +8342,7 @@
     var staleBanner = document.createElement('p');
     staleBanner.id = 'resultsStaleBanner';
     staleBanner.className = 'stale-result-note';
-    staleBanner.textContent = 'Votes changed since this result was counted. Rerun the count to update it.';
+    staleBanner.textContent = 'Votes changed since this result was counted. Regenerate the votes from the election page to run it again.';
     staleBanner.hidden = !election.resultStale;
     content.appendChild(staleBanner);
     var candidateIds = getCandidateIds(election);
@@ -8648,15 +8724,14 @@
          opened. */
       if (!votesBody.hidden && !votesRendered) {
         votesRendered = true;
-        renderManualVotes(election, manual, true, isCabinetElection(election));
+        renderManualVotes(election, manual, true, true);
       }
     });
     var votesHint = document.createElement('p');
     votesHint.className = 'results-votes-hint';
     votesHint.appendChild(svgIcon('info', 'icon-small'));
-    votesHint.appendChild(document.createTextNode(isCabinetElection(election)
-      ? ' The count is locked once the result is generated. Regenerate the votes from the election page to run it again.'
-      : ' Drag candidates or use the arrow controls to change a ranking, then rerun the count to update this result.'));
+    votesHint.appendChild(document.createTextNode(
+      ' The count is locked once the result is generated. Regenerate the votes from the election page to run it again.'));
     votesBody.appendChild(votesHint);
     var manual = document.createElement('div');
     manual.className = 'results-votes-list';
@@ -8675,7 +8750,7 @@
       save();
       rerunResultsCount();
     });
-    if (!isCabinetElection(election)) votesBody.appendChild(rerunBtn);
+    /* Counted results are locked in both election types, so no rerun button. */
     /* A rerun that ties is decided here, on the results page:
        the same choice the election page offers, with the rule
        stated, so a counted election never needs a dead end. */
@@ -8714,6 +8789,12 @@
     votesBody.appendChild(rerunTieArea);
     votesCard.appendChild(votesBody);
     content.appendChild(votesCard);
+    var regenerateBtn = document.createElement('button');
+    regenerateBtn.type = 'button';
+    regenerateBtn.className = 'btn btn-secondary';
+    regenerateBtn.textContent = 'Regenerate votes';
+    regenerateBtn.addEventListener('click', function () { showElectionPage(election.id); });
+    content.appendChild(regenerateBtn);
 
     /* A counted election can be deleted too, from its results page.
        The confirm is inline, as on the election page. */
@@ -8743,7 +8824,7 @@
      result is already on screen, so the new count lands at once. */
   function rerunResultsCount() {
     var election = electionById(resultsElectionId);
-    if (!election) return;
+    if (!election || electionIsCounted(election)) return;
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
     var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
@@ -9050,6 +9131,7 @@
         nameInput.value = election.name;
         nameInput.maxLength = 60;
         nameInput.required = true;
+        nameInput.disabled = electionIsCounted(election);
         nameInput.setAttribute('aria-label', 'Rename ' + election.name);
       } else {
         var name = document.createElement('div');
@@ -9122,6 +9204,7 @@
           saveName.className = 'btn btn-secondary';
           saveName.appendChild(svgIcon('check', 'icon-small'));
           saveName.appendChild(document.createTextNode('Save'));
+          saveName.disabled = electionIsCounted(election);
           var commitElectionName = function () {
             var newName = nameInput.value.trim();
             if (!newName) {
@@ -12838,20 +12921,27 @@
       }
     }
     $('residentAddError').hidden = true;
+    var voteShapingChange = false;
     if (editingResidentId) {
       var existing = islanderById(editingResidentId);
       if (existing) {
         dupesCache = null;
+        var editedIdeology = normaliseIdeology(parseInt($('residentAddIdeology').value, 10));
+        /* Name, personality and ideology shape generated votes; a
+           portrait-only edit must not reshuffle stored ballots. */
+        voteShapingChange = existing.name !== name || existing.type !== type ||
+          (editedIdeology !== null && existing.ideology !== editedIdeology);
         existing.name = name;
         existing.type = type;
         existing.family = TYPE_TO_FAMILY[type];
         existing.miiShareUrl = miiShareUrl;
-        var editedIdeology = normaliseIdeology(parseInt($('residentAddIdeology').value, 10));
         if (editedIdeology !== null) existing.ideology = editedIdeology;
       }
     } else {
       state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], miiShareUrl: miiShareUrl, ideology: generateIdeology(type) });
+      voteShapingChange = true;
     }
+    if (voteShapingChange) regenerateUncountedAutoVotes();
     save();
     closeResidentAddForm();
     renderResidentPage();
@@ -13306,8 +13396,9 @@
     /* Referendums only store the party's stance, so the stance goes
        with the party. Its members' votes stay as they were cast. */
     state.referendums.forEach(function (ref) {
-      if (ref.stances) delete ref.stances[id];
+      if (!ref.countedAt && !ref.result && ref.stances) delete ref.stances[id];
     });
+    regenerateUncountedAutoReferendumVotes();
     save();
   }
 
@@ -13742,6 +13833,7 @@
     $('partyFormError').hidden = true;
     var savedParty = editingPartyId ? partyById(editingPartyId) : null;
     var previousLeaderId = savedParty ? savedParty.leaderId : '';
+    var previousMemberIds = savedParty ? (savedParty.memberIds || []).slice() : [];
     if (savedParty) {
       savedParty.name = name;
       savedParty.leaderId = leaderId;
@@ -13759,6 +13851,9 @@
     }
     var previousLeaders = {}; previousLeaders[savedParty.id] = previousLeaderId;
     syncAllElectionsFromManagedParties(previousLeaders);
+    if (!sameMemberSet(previousMemberIds, memberIds)) {
+      regenerateUncountedAutoReferendumVotes();
+    }
     save();
     closePartyForm();
     renderPartyPage();
@@ -13895,16 +13990,15 @@
     var election = getEditingElection();
     if (!election) { showMainPage(); return; }
     var cabinet = isCabinetElection(election);
-    var locked = cabinet && !!election.countedAt;
+    var locked = electionIsCounted(election);
     $('electionPageTitle').textContent = election.name;
     $('tieBreakArea').hidden = true;
-    $('countedElectionWarning').hidden = cabinet
-      ? !election.countedAt : !election.countResult;
+    $('countedElectionWarning').hidden = !locked;
     var countedWarningText = document.querySelector('#countedElectionWarning p');
     if (countedWarningText) {
       countedWarningText.textContent = cabinet
         ? 'This President and government election has been counted and is locked. Regenerate the votes to run it again, which clears the result, any government formed, and its transfers, retirements and dissolution.'
-        : 'This election has already been counted. Changing the parties, votes or candidate slots will clear the result.';
+        : 'This election has been counted and is locked. Regenerate the votes to run it again, which clears the result.';
     }
     $('countArea').hidden = true;
     $('deleteElectionConfirm').hidden = true;
@@ -13932,7 +14026,7 @@
         ? (election.countedAt
           ? 'Delete this election? Its results, any government formed and its history entries will disappear too. This cannot be undone.'
           : 'Delete this election? This cannot be undone.')
-        : (election.countResult
+        : (locked
           ? 'Delete this election? Its results and history entries will disappear too. This cannot be undone.'
           : 'Delete this election? This cannot be undone.');
     }
@@ -13940,9 +14034,9 @@
     renderCandidateSlots(election);
     renderParties();
     if (locked) {
-      /* Counted cabinet elections are locked: candidate cards can
-         still be opened to read, but nothing in them can change
-         the result the government was formed from. */
+      /* Counted elections are locked in both types: candidate
+         cards can still be opened to read, but nothing in them can
+         change the counted snapshot. */
       Array.prototype.forEach.call(
         document.querySelectorAll('#officeCandidatesCard input, #officeCandidatesCard select, #officeCandidatesCard button:not(.party-card-toggle)'),
         function (control) { control.disabled = true; });
@@ -13965,9 +14059,10 @@
      Manage parties, then every uncounted slot syncs from there.
      The election field and Manage parties cannot drift apart. */
   function writeThroughPartyField(slot, field, value) {
-    slot[field] = value;
     var election = getEditingElection();
-    if (!slot.partyId || electionIsCounted(election)) return;
+    if (electionIsCounted(election)) return;
+    slot[field] = value;
+    if (!slot.partyId) return;
     var party = partyById(slot.partyId);
     if (!party) return;
     party[field] = value;
@@ -14135,6 +14230,7 @@
       partyIndependent.selected = independentSlot;
       partySelect.appendChild(partyIndependent);
       partySelect.addEventListener('change', function () {
+        if (electionIsCounted(election)) { renderParties(); return; }
         if (partySelect.value === '__independent__') {
           /* Stand the current candidate as an independent, or
              start with no candidate chosen. Party details do not
@@ -14278,6 +14374,7 @@
       colourValue.className = 'colour-value';
       colourValue.textContent = partyColour(party);
       colourInput.addEventListener('input', function () {
+        if (electionIsCounted(election)) { colourInput.value = partyColour(party); return; }
         /* A colour whose text would not have enough contrast
            cannot be saved: put the old colour back and say why. */
         if (!partyColourPasses(colourInput.value)) {
@@ -14321,6 +14418,7 @@
         leaderSelect.appendChild(opt);
       });
       leaderSelect.addEventListener('change', function () {
+        if (electionIsCounted(election)) { leaderSelect.value = party.leaderId || ''; return; }
         var chosenId = leaderSelect.value;
         var duplicateSlot = -1;
         if (chosenId) {
@@ -14477,6 +14575,7 @@
       saveStatus.setAttribute('role', 'status');
       saveStatus.setAttribute('aria-live', 'polite');
       saveButton.addEventListener('click', function () {
+        if (electionIsCounted(election)) return;
         var name = (party.name || '').trim();
         if (!name || !party.leaderId) {
           saveStatus.className = 'party-save-status field-error';
@@ -14490,6 +14589,7 @@
         }
         var memberIds = rankedMemberIds(party.memberIds || [], party.leaderId);
         var savedParty = party.partyId ? partyById(party.partyId) : null;
+        var previousSlotMemberIds = savedParty ? (savedParty.memberIds || []).slice() : [];
         var conflict = findPartyConflict(party.leaderId, memberIds, savedParty ? savedParty.id : null);
         if (conflict) {
           var conflictPerson = islanderById(conflict.personId);
@@ -14538,6 +14638,9 @@
         party.partyDeleted = false;
         party.deletedPartyId = '';
         syncAllElectionsFromManagedParties();
+        if (!sameMemberSet(previousSlotMemberIds, memberIds)) {
+          regenerateUncountedAutoReferendumVotes();
+        }
         save();
         renderParties();
         var updatedCard = list.children[i];
@@ -14551,6 +14654,11 @@
 
       list.appendChild(card);
     });
+    if (electionIsCounted(election)) {
+      Array.prototype.forEach.call(
+        list.querySelectorAll('input, select, button:not(.party-card-toggle)'),
+        function (control) { control.disabled = true; });
+    }
     $('shareLineupBtn').hidden = isConvertedCountedElection(election) ||
       !hasCompleteCandidateLineup(election);
     $('shareLineupLabel').textContent = isMobileDevice() ? 'Share candidate lineup' : 'Download candidate lineup';
@@ -14563,7 +14671,7 @@
   function addCandidateSlot() {
     var election = getEditingElection();
     if (!election) return;
-    if (isCabinetElection(election) && election.countedAt) return;
+    if (electionIsCounted(election)) return;
     election.parties.push(blankCandidateSlot(election.parties.length));
     election.candidateCount = election.parties.length;
     expandedPartySlots[election.parties.length - 1] = true;
@@ -14593,7 +14701,7 @@
   function removeCandidateSlot(index) {
     var election = getEditingElection();
     if (!election) return;
-    if (isCabinetElection(election) && election.countedAt) return;
+    if (electionIsCounted(election)) return;
     if (election.parties.length <= MIN_CANDIDATE_COUNT) return;
     if (index < 0 || index >= election.parties.length) return;
     election.parties.splice(index, 1);
@@ -14622,7 +14730,7 @@
      votes always match the current parties. */
   function refreshVotesAfterLeaderChange() {
     var election = getEditingElection();
-    if (!election) return;
+    if (!election || electionIsCounted(election)) return;
     /* Manual rankings survive a lineup change for the candidates
        who stay, in order; a new candidate simply starts unranked.
        Generated votes are rebuilt from scratch. */
@@ -14661,19 +14769,26 @@
     var draftButton = $('generateDraftVotesBtn');
     var draftLabel = $('generateDraftVotesLabel');
     var draftConfirmText = $('generateDraftConfirmText');
-    if (isCabinetElection(election) && election.countedAt) {
+    if (electionIsCounted(election)) {
       Array.prototype.forEach.call(document.querySelectorAll('input[name="voteMode"]'), function (r) {
         r.disabled = true;
       });
-      hint.textContent = 'This President and government election has been counted and is locked. Regenerate the votes to run it again.';
-      summary.textContent = election.formation
-        ? 'Government formed. See the ministry on the results page.'
-        : (election.winnerName || 'The ' + leaderElectLabel(election)) + ' is the ' +
-          leaderElectLabel(election) + '. Cabinet to be announced.';
+      hint.textContent = isCabinetElection(election)
+        ? 'This President and government election has been counted and is locked. Regenerate the votes to run it again.'
+        : 'This election has been counted and is locked. Regenerate the votes to run it again.';
+      summary.textContent = isCabinetElection(election)
+        ? (election.formation
+          ? 'Government formed. See the ministry on the results page.'
+          : (election.winnerName || 'The ' + leaderElectLabel(election)) + ' is the ' +
+            leaderElectLabel(election) + '. Cabinet to be announced.')
+        : (election.winnerName || 'The winner') + ' won the ' +
+          (election.winnerTitle || 'office') + ' election.';
       manual.hidden = true;
       draftButton.hidden = false;
       draftLabel.textContent = 'Regenerate votes';
-      draftConfirmText.textContent = 'Replace the counted votes with new generated votes? The result and any government formed will be cleared, along with its transfers, retirements and any dissolution.';
+      draftConfirmText.textContent = isCabinetElection(election)
+        ? 'Replace the counted votes with new generated votes? The result and any government formed will be cleared, along with its transfers, retirements and any dissolution.'
+        : 'Replace the counted votes with new generated votes? The result will be cleared.';
       return;
     }
     Array.prototype.forEach.call(document.querySelectorAll('input[name="voteMode"]'), function (r) {
@@ -14979,8 +15094,7 @@
     var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
     var countBtn = $('countBtn');
     var ready = candidateIds.length === election.candidateCount && formal > 0;
-    countBtn.disabled = !ready ||
-      (isCabinetElection(election) && !!election.countedAt);
+    countBtn.disabled = !ready || electionIsCounted(election);
     /* The card has no title (the button says it), so a short summary
        fills the space instead: how many formal votes are ready. */
     var summary = $('countSummary');
@@ -15024,7 +15138,7 @@
       if (election.resultStale) {
         var staleNote = document.createElement('p');
         staleNote.className = 'stale-result-note';
-        staleNote.textContent = 'Votes changed since this result was counted. Rerun the count to update it.';
+        staleNote.textContent = 'Votes changed since this result was counted. Regenerate the votes from the election page to run it again.';
         var area = $('countResult');
         area.insertBefore(staleNote, area.firstChild);
       }
@@ -15138,7 +15252,7 @@
 
   function startCount() {
     var election = getEditingElection();
-    if (!election) return;
+    if (!election || electionIsCounted(election)) return;
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
     var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
@@ -15346,11 +15460,7 @@
        only forming the new government does. */
     if (!isCabinetElection(election)) rebuildOfficeIfEnded(election);
     save();
-    if (isCabinetElection(election)) {
-      renderElectionPage();
-    } else {
-      showCountResult(election);
-    }
+    renderElectionPage();
     renderMainPage();
   }
 
@@ -15429,7 +15539,7 @@
   $('electionNameInput').addEventListener('change', function () {
     var election = getEditingElection();
     if (!election) return;
-    if (isCabinetElection(election) && election.countedAt) return;
+    if (electionIsCounted(election)) { $('electionNameInput').value = election.name; return; }
     var name = $('electionNameInput').value.trim();
     if (!name) {
       $('electionNameInput').value = election.name;
@@ -15454,7 +15564,7 @@
   $('raceTypeInput').addEventListener('change', function () {
     var election = getEditingElection();
     if (!election) return;
-    if (isCabinetElection(election) && election.countedAt) return;
+    if (electionIsCounted(election)) { $('raceTypeInput').value = election.winnerTitle || ''; return; }
     var title = $('raceTypeInput').value.trim();
     election.winnerTitle = title ||
       (isCabinetElection(election) ? 'President' : 'Mayor');
@@ -15470,7 +15580,7 @@
     radio.addEventListener('change', function () {
       var election = getEditingElection();
       if (!election) return;
-      if (isCabinetElection(election) && election.countedAt) {
+      if (electionIsCounted(election)) {
         renderVoteMode();
         return;
       }
@@ -15511,7 +15621,7 @@
     var election = getEditingElection();
     if (!election) return;
     $('generateDraftConfirm').hidden = true;
-    var wasCountedCabinet = isCabinetElection(election) && !!election.countedAt;
+    var wasCounted = electionIsCounted(election);
     election.voteMode = 'auto';
     election.votes = generateVotes(election);
     election.countResult = null;
@@ -15523,7 +15633,7 @@
     if (isCabinetElection(election)) clearGovernmentResult(election);
     $('tieBreakArea').hidden = true;
     save();
-    if (wasCountedCabinet) {
+    if (wasCounted) {
       renderElectionPage();
       renderMainPage();
     } else {

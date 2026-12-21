@@ -41,7 +41,7 @@ No account. No install. Your island is saved on your device only.
 - Add islanders with a name and personality. Personalities group into Confident, Energetic, Easy-going and Reserved, and each islander has an ideology from Progressive to Traditional. Twin names are fine.
 - Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, key policy, ideology, leader, ranked members, and relationship swing toward other parties and independents. Moving a member to rank 1 makes them leader.
 - Leaders have a likeability rating from Very disliked to Very liked. Manage parties shows how each leader sits beside their party's latest polling share and swing.
-- Party details in an uncounted election stay live from Manage parties. Counting locks them as counted.
+- Party details in an uncounted election stay live from Manage parties. Counting locks the election as counted; regenerate its votes from the results page to run it again. Auto votes refresh when islanders or party membership change in ways that shape voting, while manual and counted votes stay put.
 
 ### Elections and government
 
@@ -51,7 +51,7 @@ No account. No install. Your island is saved on your device only.
 - Votes can be generated from ideology, personality, party membership, leader likeability and swing, or ranked by hand. Party members always put their own party first.
 - Results are MNN stories: headline, reporter, ministry announcement, first preferences, two-candidate-preferred, preference flow, round by round count, and swing against the previous comparable election. A specific independent is always named Independent (Name).
 - **Referendums** are Yes or No questions with party and ideology Yes, Maybe or No stances. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Results break the vote down by party and by ideology. A tie means the motion does not pass, and no office changes.
-- **Appointed positions** let you appoint an official without an election. Retire, transfer, rename and end roles from Manage officials, with the current government always listed first.
+- **Appointed positions** let you appoint an official without an election, including filling a vacant office under its renamed title. Retire, transfer, rename and end roles from Manage officials, with the current government always listed first.
 - Candidate lineups and results export as share images, with text wrapped in full.
 
 ### MNN Polling

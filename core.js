@@ -2138,7 +2138,9 @@
     (state.appointments || []).forEach(function (appointment) {
       var title = String(appointment.title || '').trim();
       if (!title) return;
-      var key = title.toLocaleLowerCase();
+      var key = typeof appointment.titleKey === 'string' && appointment.titleKey.trim()
+        ? appointment.titleKey.trim().toLocaleLowerCase()
+        : title.toLocaleLowerCase();
       if (!byKey[key]) byKey[key] = { title: title, titleKey: key, displayTitle: officeDisplayTitle(state, key, title) };
     });
     var offices = Object.keys(byKey).map(function (key) { return byKey[key]; });
