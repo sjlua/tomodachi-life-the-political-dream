@@ -498,6 +498,347 @@
 
   function $(id) { return document.getElementById(id); }
 
+  /* In-place renders rebuild lists and whole page sections. Clearing
+     a container can collapse the document height for a moment, so the
+     browser clamps the scroll position towards the top and the rebuilt
+     page stays there. That made picking a minister, a candidate, a
+     polling tab or almost any other control throw the user back to the
+     top of the page. Every page and section renderer below is wrapped
+     in preserveScrollPosition: it captures the window scroll, every
+     nested scroll container that is actually scrolled, and the active
+     control before rendering, then restores them synchronously after
+     the new layout exists. The active control is also used as an
+     anchor, so content growing or shrinking above it does not shift
+     it in the viewport. Intentional page navigation still goes to the
+     top and focuses the page title after the render. */
+  var scrollPreserveDepth = 0;
+
+  function focusWithoutScroll(element) {
+    if (!element || typeof element.focus !== 'function') return;
+    try {
+      element.focus({ preventScroll: true });
+    } catch (error) {
+      element.focus();
+    }
+  }
+
+  function scrollToPageTop() {
+    var root = document.documentElement;
+    var previous = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    window.scrollTo(0, 0);
+    root.style.scrollBehavior = previous;
+  }
+
+  function normalisedScrollClass(element) {
+    return String(element.className || '').split(/\s+/).filter(function (name) {
+      return name && ['is-selected', 'selected', 'is-open', 'open',
+        'is-expanded', 'expanded', 'active', 'is-editing'].indexOf(name) === -1;
+    }).sort().join(' ');
+  }
+
+  function scrollDataSignature(element) {
+    if (!element || !element.attributes) return '';
+    var parts = [];
+    Array.prototype.forEach.call(element.attributes, function (attr) {
+      if (attr.name.indexOf('data-') !== 0) return;
+      if (attr.name === 'data-party-colour') return;
+      parts.push(attr.name + '=' + attr.value);
+    });
+    return parts.sort().join('|');
+  }
+
+  function scrollElementSignature(element) {
+    if (!element) return '';
+    var parts = [element.tagName, normalisedScrollClass(element),
+      scrollDataSignature(element)];
+    var ariaLabel = element.getAttribute && element.getAttribute('aria-label');
+    if (ariaLabel) parts.push('aria-label=' + ariaLabel);
+    if (element.getAttribute && element.getAttribute('name')) {
+      parts.push('name=' + element.getAttribute('name'));
+    }
+    if (element.getAttribute && element.getAttribute('type')) {
+      parts.push('type=' + element.getAttribute('type'));
+    }
+    if ((element.tagName === 'INPUT' || element.tagName === 'SELECT' ||
+        element.tagName === 'TEXTAREA' || element.tagName === 'BUTTON') &&
+        typeof element.value === 'string') {
+      parts.push('value=' + element.value);
+    }
+    var ancestor = element.parentElement;
+    while (ancestor && ancestor !== document.body) {
+      var ancestorData = scrollDataSignature(ancestor);
+      if (ancestor.id || ancestorData) {
+        parts.push('ancestor=' + ancestor.tagName + '|' +
+          (ancestor.id || '') + '|' + normalisedScrollClass(ancestor) +
+          '|' + ancestorData);
+        break;
+      }
+      ancestor = ancestor.parentElement;
+    }
+    return parts.join('||');
+  }
+
+  function scrollElementPath(element) {
+    var path = [];
+    var current = element;
+    while (current && current !== document.body) {
+      if (current.id && current !== element) {
+        return { rootId: current.id, path: path.reverse() };
+      }
+      var parent = current.parentElement;
+      if (!parent) break;
+      path.push(Array.prototype.indexOf.call(parent.children, current));
+      current = parent;
+    }
+    return { rootId: '', path: path.reverse() };
+  }
+
+  function elementAtScrollPath(identity) {
+    var current = identity.rootId ? document.getElementById(identity.rootId)
+      : document.body;
+    if (!current) return null;
+    for (var i = 0; i < identity.path.length; i++) {
+      current = current.children[identity.path[i]];
+      if (!current) return null;
+    }
+    return current;
+  }
+
+  function captureFocusIdentity(element) {
+    if (!element || element === document.body ||
+        element === document.documentElement) return null;
+    var rect = element.getBoundingClientRect ?
+      element.getBoundingClientRect() : null;
+    var visible = !!(rect && (rect.width > 0 || rect.height > 0) &&
+      element.getClientRects && element.getClientRects().length > 0);
+    var signature = scrollElementSignature(element);
+    var matches = Array.prototype.filter.call(
+      document.querySelectorAll(element.tagName.toLowerCase()),
+      function (candidate) {
+        return scrollElementSignature(candidate) === signature;
+      });
+    var selectionStart = null;
+    var selectionEnd = null;
+    try {
+      if (typeof element.selectionStart === 'number') {
+        selectionStart = element.selectionStart;
+        selectionEnd = element.selectionEnd;
+      }
+    } catch (error) { /* Some input types do not expose a selection. */ }
+    return {
+      element: element,
+      id: element.id || '',
+      signature: signature,
+      index: Math.max(0, matches.indexOf(element)),
+      path: scrollElementPath(element),
+      rectTop: rect ? rect.top : 0,
+      rectLeft: rect ? rect.left : 0,
+      visible: visible,
+      selectionStart: selectionStart,
+      selectionEnd: selectionEnd
+    };
+  }
+
+  function findFocusEquivalent(identity) {
+    if (!identity) return null;
+    if (identity.element && identity.element.isConnected) {
+      return identity.element;
+    }
+    if (identity.id) {
+      var byId = document.getElementById(identity.id);
+      if (byId) return byId;
+    }
+    var byPath = elementAtScrollPath(identity.path);
+    if (byPath && scrollElementSignature(byPath) === identity.signature) {
+      return byPath;
+    }
+    var matches = Array.prototype.filter.call(
+      document.querySelectorAll(identity.element.tagName.toLowerCase()),
+      function (candidate) {
+        return scrollElementSignature(candidate) === identity.signature;
+      });
+    return matches[Math.min(identity.index, matches.length - 1)] || null;
+  }
+
+  function scrollContainerKey(element) {
+    if (element.id) return '#' + element.id;
+    var path = scrollElementPath(element);
+    return scrollElementSignature(element) + '||path=' +
+      (path.rootId || 'body') + ':' + path.path.join('.');
+  }
+
+  function captureScrollState() {
+    var containers = [];
+    Array.prototype.forEach.call(document.querySelectorAll('*'), function (el) {
+      if (el === document.documentElement || el === document.body) return;
+      if (el.scrollTop || el.scrollLeft) {
+        containers.push({
+          key: scrollContainerKey(el),
+          top: el.scrollTop || 0,
+          left: el.scrollLeft || 0
+        });
+      }
+    });
+    return {
+      x: window.scrollX || window.pageXOffset || 0,
+      y: window.scrollY || window.pageYOffset || 0,
+      containers: containers,
+      focus: captureFocusIdentity(document.activeElement)
+    };
+  }
+
+  function restoreScrollState(state) {
+    var root = document.documentElement;
+    var previousBehaviour = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    try {
+      /* Force the rebuilt layout before measuring or restoring. */
+      void root.scrollHeight;
+
+      if (state.containers.length) {
+        var byKey = {};
+        Array.prototype.forEach.call(document.querySelectorAll('*'), function (el) {
+          if (el === root || el === document.body) return;
+          var key = scrollContainerKey(el);
+          if (!byKey[key]) byKey[key] = [];
+          byKey[key].push(el);
+        });
+        state.containers.forEach(function (saved) {
+          var queue = byKey[saved.key];
+          var el = queue && queue.shift();
+          if (!el) return;
+          el.scrollTop = saved.top;
+          el.scrollLeft = saved.left;
+        });
+      }
+
+      window.scrollTo(state.x, state.y);
+
+      var equivalent = findFocusEquivalent(state.focus);
+      if (equivalent && state.focus && state.focus.visible) {
+        var rect = equivalent.getBoundingClientRect ?
+          equivalent.getBoundingClientRect() : null;
+        var visible = !!(rect && (rect.width > 0 || rect.height > 0) &&
+          equivalent.getClientRects &&
+          equivalent.getClientRects().length > 0);
+        if (visible) {
+          var deltaY = rect.top - state.focus.rectTop;
+          if (deltaY) {
+            window.scrollTo(state.x, state.y + deltaY);
+          }
+        }
+        if (equivalent !== state.focus.element &&
+            document.activeElement !== equivalent) {
+          focusWithoutScroll(equivalent);
+          if (state.focus.selectionStart !== null &&
+              typeof equivalent.setSelectionRange === 'function') {
+            try {
+              equivalent.setSelectionRange(state.focus.selectionStart,
+                state.focus.selectionEnd);
+            } catch (error) { /* Selection is best effort only. */ }
+          }
+        }
+      }
+    } finally {
+      root.style.scrollBehavior = previousBehaviour;
+    }
+  }
+
+  /* Closing an in-place form removes a tall block above the item
+     being edited. Keep that item at the same place in the viewport
+     and return focus to its edit or add button, instead of leaving
+     the page scrolled past where the form was. */
+  function keepAnchorInPlace(anchor, change, focusTarget) {
+    if (!anchor || !anchor.getBoundingClientRect) {
+      change();
+      if (focusTarget) focusWithoutScroll(focusTarget);
+      return;
+    }
+    var before = anchor.getBoundingClientRect();
+    change();
+    var after = anchor.getBoundingClientRect();
+    var delta = after.top - before.top;
+    if (delta) {
+      var root = document.documentElement;
+      var previousBehaviour = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      try {
+        window.scrollTo(window.scrollX || 0,
+          Math.max(0, (window.scrollY || 0) + delta));
+      } finally {
+        root.style.scrollBehavior = previousBehaviour;
+      }
+    }
+    if (focusTarget) focusWithoutScroll(focusTarget);
+  }
+
+  /* Reveal a newly added or invalid control without the smooth
+     scroll animation travelling across the page. */
+  function revealElement(element) {
+    if (!element || !element.scrollIntoView) return;
+    var root = document.documentElement;
+    var previousBehaviour = root.style.scrollBehavior;
+    root.style.scrollBehavior = 'auto';
+    try {
+      element.scrollIntoView({ block: 'nearest' });
+    } finally {
+      root.style.scrollBehavior = previousBehaviour;
+    }
+  }
+
+  function preserveScrollPosition(render) {
+    return function () {
+      if (scrollPreserveDepth > 0) {
+        return render.apply(this, arguments);
+      }
+      var state = captureScrollState();
+      scrollPreserveDepth += 1;
+      try {
+        return render.apply(this, arguments);
+      } finally {
+        scrollPreserveDepth -= 1;
+        restoreScrollState(state);
+      }
+    };
+  }
+
+  /* Wrap the renderers once, before any event handler can capture a
+     reference to one. Pure builders that return an element, such as a
+     count round or a share image, are deliberately left alone. */
+  renderCandidateSlots = preserveScrollPosition(renderCandidateSlots);
+  renderConvertedCabinetResults = preserveScrollPosition(renderConvertedCabinetResults);
+  renderCountArea = preserveScrollPosition(renderCountArea);
+  renderElectionPage = preserveScrollPosition(renderElectionPage);
+  renderElections = preserveScrollPosition(renderElections);
+  renderHistoryPage = preserveScrollPosition(renderHistoryPage);
+  renderIslandFlagOptions = preserveScrollPosition(renderIslandFlagOptions);
+  renderIslanders = preserveScrollPosition(renderIslanders);
+  renderMainPage = preserveScrollPosition(renderMainPage);
+  renderManualVotes = preserveScrollPosition(renderManualVotes);
+  renderOfficialsList = preserveScrollPosition(renderOfficialsList);
+  renderOfficialsPage = preserveScrollPosition(renderOfficialsPage);
+  renderOnboardingCandidateCount = preserveScrollPosition(renderOnboardingCandidateCount);
+  renderParties = preserveScrollPosition(renderParties);
+  renderPartyLogoOptions = preserveScrollPosition(renderPartyLogoOptions);
+  renderPartyPage = preserveScrollPosition(renderPartyPage);
+  renderPartyRanking = preserveScrollPosition(renderPartyRanking);
+  renderPartyVisualiser = preserveScrollPosition(renderPartyVisualiser);
+  renderPollResult = preserveScrollPosition(renderPollResult);
+  renderPolling = preserveScrollPosition(renderPolling);
+  renderPollingHistory = preserveScrollPosition(renderPollingHistory);
+  renderPollingHistoryEntry = preserveScrollPosition(renderPollingHistoryEntry);
+  renderReferendumCountArea = preserveScrollPosition(renderReferendumCountArea);
+  renderReferendumIdeologyStances = preserveScrollPosition(renderReferendumIdeologyStances);
+  renderReferendumManualVotes = preserveScrollPosition(renderReferendumManualVotes);
+  renderReferendumPage = preserveScrollPosition(renderReferendumPage);
+  renderReferendumStances = preserveScrollPosition(renderReferendumStances);
+  renderReferendumVoteMode = preserveScrollPosition(renderReferendumVoteMode);
+  renderReferendums = preserveScrollPosition(renderReferendums);
+  renderResidentPage = preserveScrollPosition(renderResidentPage);
+  renderResultsPage = preserveScrollPosition(renderResultsPage);
+  renderVoteMode = preserveScrollPosition(renderVoteMode);
+
   /* One inline delete-style confirm: text, a Cancel button and a
      danger button. The caller wires what Cancel and the danger
      button do; the block itself only builds the markup. */
@@ -3138,7 +3479,7 @@
     for (var i = 0; i < rows.length; i++) {
       if (rows[i].getAttribute('data-title-key') !== titleKey) continue;
       var btn = rows[i].querySelector('.office-rename-btn');
-      if (btn) btn.focus();
+      if (btn) focusWithoutScroll(btn);
       return;
     }
   }
@@ -3390,7 +3731,7 @@
     var row = document.querySelector(
       '.gov-role-row[data-portfolio-id="' + portfolio.id + '"]');
     var btn = row && row.querySelector('.gov-portfolio-rename-btn');
-    if (btn) btn.focus();
+    if (btn) focusWithoutScroll(btn);
   }
 
   function clearOfficePendings() {
@@ -3595,7 +3936,7 @@
         var rowNow = document.querySelector(
           '.gov-role-row[data-portfolio-id="' + entry.portfolioId + '"]');
         var btnNow = rowNow && rowNow.querySelector('.gov-portfolio-rename-btn');
-        if (btnNow) btnNow.focus();
+        if (btnNow) focusWithoutScroll(btnNow);
       });
       renameActions.appendChild(renameSaveBtn);
       renameActions.appendChild(renameCancelBtn);
@@ -3617,7 +3958,7 @@
         pendingGovAction = { type: 'rename', role: 'portfolio', portfolioId: entry.portfolioId, candidateId: null };
         renderOfficialsList();
         var input = document.querySelector('.gov-portfolio-rename-input');
-        if (input) input.focus();
+        if (input) focusWithoutScroll(input);
       });
       actions.appendChild(renameBtn);
     }
@@ -3900,7 +4241,7 @@
         appointFormOpen = true;
         renderOfficialsList();
         var input = document.querySelector('.appoint-title-input');
-        if (input) input.focus();
+        if (input) focusWithoutScroll(input);
       });
       section.appendChild(openBtn);
       if (state.islanders.length === 0) {
@@ -4145,7 +4486,7 @@
           pendingRenameTitleKey = office.titleKey;
           renderOfficialsList();
           var input = document.querySelector('.office-rename-input');
-          if (input) input.focus();
+          if (input) focusWithoutScroll(input);
         });
         rowActions.appendChild(renameBtn);
         if (holder) {
@@ -4185,7 +4526,7 @@
             appointFormTitle = office.displayTitle;
             renderOfficialsList();
             var select = document.querySelector('.appoint-person-select');
-            if (select) select.focus();
+            if (select) focusWithoutScroll(select);
           });
           rowActions.appendChild(appointVacantBtn);
           var endRoleActionBtn = document.createElement('button');
@@ -4491,7 +4832,7 @@
      users do not have to Tab from the top on every page change. */
   function focusPageTitle(id) {
     var heading = $(id);
-    if (heading) heading.focus();
+    focusWithoutScroll(heading);
   }
 
   function showMainPage() {
@@ -4500,7 +4841,7 @@
     mainPageEl.hidden = false;
     renderMainPage();
     focusPageTitle('statsIslandName');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showOnboarding(page) {
@@ -4516,7 +4857,7 @@
     residentPageEl.hidden = false;
     renderResidentPage();
     focusPageTitle('residentPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showPartyPage() {
@@ -4525,7 +4866,7 @@
     partyPageEl.hidden = false;
     renderPartyPage();
     focusPageTitle('partyPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   /* Live party sync: until an election is counted, a candidate
@@ -4667,7 +5008,7 @@
     electionPageEl.hidden = false;
     renderElectionPage();
     focusPageTitle('electionPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showReferendumPage(referendumId) {
@@ -4677,7 +5018,7 @@
     referendumPageEl.hidden = false;
     renderReferendumPage();
     focusPageTitle('referendumPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showPollingHistoryPage() {
@@ -4686,7 +5027,7 @@
     pollingHistoryPageEl.hidden = false;
     renderPollingHistory();
     focusPageTitle('pollingHistoryPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showResultsPage(electionId) {
@@ -4697,7 +5038,7 @@
     resultsPageEl.hidden = false;
     renderResultsPage();
     focusPageTitle('resultsPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showHistoryPage() {
@@ -4706,7 +5047,7 @@
     historyPageEl.hidden = false;
     renderHistoryPage();
     focusPageTitle('historyPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   function showOfficialsPage() {
@@ -4715,7 +5056,7 @@
     officialsPageEl.hidden = false;
     renderOfficialsPage();
     focusPageTitle('officialsPageTitle');
-    window.scrollTo(0, 0);
+    scrollToPageTop();
   }
 
   /* ---------- History of officials ---------- */
@@ -4744,7 +5085,7 @@
   function focusNoteButton(termId) {
     var card = document.querySelector('[data-term-id="' + termId + '"]');
     var btn = card && card.querySelector('.history-note-row-btn');
-    if (btn) btn.focus();
+    if (btn) focusWithoutScroll(btn);
   }
 
   /* History stats, all computed from the real records: office
@@ -5118,7 +5459,7 @@
           pendingNoteTermId = term.termId;
           renderHistoryPage();
           var input = document.querySelector('.history-note-editor .history-note-input');
-          if (input) input.focus();
+          if (input) focusWithoutScroll(input);
         }
         if (termNote) {
           var noteText = document.createElement('span');
@@ -5936,7 +6277,7 @@
           pendingNoteTermId = term.termId;
           renderHistoryPage();
           var input = document.querySelector('.history-note-editor .history-note-input');
-          if (input) input.focus();
+          if (input) focusWithoutScroll(input);
         }
         if (termNote) {
           var noteText = document.createElement('span');
@@ -7270,7 +7611,7 @@
       rerender();
       var inputs = document.querySelectorAll('.cabinet-portfolio-input');
       var last = inputs[inputs.length - 1];
-      if (last) last.focus();
+      if (last) focusWithoutScroll(last);
     });
     cabinetField.appendChild(addBtn);
     wrap.appendChild(cabinetField);
@@ -7300,7 +7641,7 @@
           error.appendChild(line);
         });
         error.hidden = false;
-        error.scrollIntoView();
+        revealElement(error);
         return;
       }
       rerender();
@@ -8143,7 +8484,7 @@
         var selected = document.querySelector(
           '.policy-tracker[data-election-id="' + election.id +
           '"] .policy-status-btn.is-selected');
-        if (selected) selected.focus();
+        if (selected) focusWithoutScroll(selected);
       });
       controls.appendChild(button);
     });
@@ -8967,8 +9308,8 @@
     progressFill.style.width = isPage1 ? '50%' : '100%';
     progressText.textContent = isPage1 ? 'Step 1 of 2' : 'Step 2 of 2';
     var heading = document.getElementById(isPage1 ? 'pageIslandHeading' : 'pageIslandersHeading');
-    if (heading) heading.focus();
-    window.scrollTo(0, 0);
+    focusWithoutScroll(heading);
+    scrollToPageTop();
   }
 
   function prefillWizard() {
@@ -9601,7 +9942,7 @@
         renderPolling();
         list.querySelectorAll('.polling-select-btn').forEach(function (button) {
           if (button.dataset.pollKind === item.kind &&
-              button.dataset.pollId === item.id) button.focus();
+              button.dataset.pollId === item.id) focusWithoutScroll(button);
         });
       });
       actions.appendChild(select);
@@ -10972,7 +11313,7 @@
     function closePollingPicker(returnFocus) {
       if (pickerDialog.open && pickerDialog.close) pickerDialog.close();
       else pickerDialog.removeAttribute('open');
-      if (returnFocus) pickerButton.focus();
+      if (returnFocus) focusWithoutScroll(pickerButton);
     }
     pickerDialogClose.addEventListener('click', function () {
       closePollingPicker(true);
@@ -10981,14 +11322,14 @@
       if (event.target === pickerDialog) closePollingPicker(true);
     });
     pickerDialog.addEventListener('close', function () {
-      if (pickerButton.isConnected) pickerButton.focus();
+      if (pickerButton.isConnected) focusWithoutScroll(pickerButton);
     });
     pickerButton.addEventListener('click', function () {
       if (pickerDialog.showModal) pickerDialog.showModal();
       else pickerDialog.setAttribute('open', '');
       var currentOption = pickerOptions.querySelector('[aria-current="true"]') ||
         pickerOptions.querySelector('.polling-picker-option');
-      if (currentOption) currentOption.focus();
+      if (currentOption) focusWithoutScroll(currentOption);
     });
     var tabRail = document.createElement('div');
     tabRail.className = 'polling-item-tabs';
@@ -11005,12 +11346,12 @@
       renderPollingHistory();
       if (focusTab === 'picker') {
         var nextPicker = document.querySelector('.polling-picker-button');
-        if (nextPicker) nextPicker.focus();
+        if (nextPicker) focusWithoutScroll(nextPicker);
         return;
       }
       var selectedTab = document.querySelector(
         '.polling-item-tab[data-poll-history-key="' + group.key + '"]');
-      if (selectedTab && focusTab) selectedTab.focus();
+      if (selectedTab && focusTab) focusWithoutScroll(selectedTab);
     }
     var pickerSectionLists = {};
     function pickerListFor(group) {
@@ -11703,7 +12044,7 @@
         pendingDeletePollId = null;
         renderPollingHistory();
         var nextToggle = document.querySelector('.polling-saved-toggle');
-        if (nextToggle) nextToggle.focus();
+        if (nextToggle) focusWithoutScroll(nextToggle);
         return;
       }
       savedOpen = showSavedPolls;
@@ -11850,13 +12191,13 @@
           save();
           renderPolling();
           var nextTab = document.querySelector('.polling-item-tab.is-selected');
-          if (nextTab) nextTab.focus();
+          if (nextTab) focusWithoutScroll(nextTab);
         },
         function () {
           pendingDeletePollGroupKey = null;
           renderPollingHistory();
           var deleteBtn = document.querySelector('.polling-delete-group-btn');
-          if (deleteBtn) deleteBtn.focus();
+          if (deleteBtn) focusWithoutScroll(deleteBtn);
         }));
     } else {
       var deleteGroupBtn = document.createElement('button');
@@ -11870,7 +12211,7 @@
         renderPollingHistory();
         var confirmBtn = document.querySelector(
           '.polling-delete-group .delete-confirm .btn-secondary');
-        if (confirmBtn) confirmBtn.focus();
+        if (confirmBtn) focusWithoutScroll(confirmBtn);
       });
       deleteGroupSection.appendChild(deleteGroupBtn);
     }
@@ -11893,7 +12234,7 @@
           pendingClearPolls = false;
           renderPollingHistory();
           var clearButton = document.querySelector('.polling-history-clear-btn');
-          if (clearButton) clearButton.focus();
+          if (clearButton) focusWithoutScroll(clearButton);
         }));
     } else {
       var clearBtn = document.createElement('button');
@@ -11907,7 +12248,7 @@
         renderPollingHistory();
         var cancelButton = document.querySelector(
           '.polling-danger-zone .delete-confirm .btn-secondary');
-        if (cancelButton) cancelButton.focus();
+        if (cancelButton) focusWithoutScroll(cancelButton);
       });
       deleteGroupSection.appendChild(clearBtn);
     }
@@ -13118,18 +13459,31 @@
     $('residentAddName').focus();
   }
 
-  function closeResidentAddForm() {
-    $('residentAddMiiWarning').hidden = true;
-    miiWarningFor = '';
-    $('residentAddForm').hidden = true;
-    addingFamily = null;
-    editingResidentId = null;
-    $('residentAddSubmit').textContent = 'Add islander';
-    placeResidentForm();
+  function closeResidentAddForm(returnFocus) {
+    var page = $('residentPage');
+    var anchor = editingResidentId
+      ? page.querySelector('.resident-item[data-islander-id="' +
+          editingResidentId + '"]')
+      : (addingFamily
+          ? page.querySelector('.family-group[data-family="' +
+              addingFamily + '"]')
+          : null);
+    var focusTarget = returnFocus === false || !anchor ? null
+      : anchor.querySelector(editingResidentId
+          ? '.resident-edit' : '.family-add-btn');
+    keepAnchorInPlace(anchor, function () {
+      $('residentAddMiiWarning').hidden = true;
+      miiWarningFor = '';
+      $('residentAddForm').hidden = true;
+      addingFamily = null;
+      editingResidentId = null;
+      $('residentAddSubmit').textContent = 'Add islander';
+      placeResidentForm();
+    }, focusTarget);
   }
 
   $('residentBack').addEventListener('click', function () {
-    closeResidentAddForm();
+    closeResidentAddForm(false);
     showMainPage();
   });
   $('residentAddCancel').addEventListener('click', function () { closeResidentAddForm(); });
@@ -13594,7 +13948,7 @@
       var preferred = offset < 0 ? '.party-move-up:not(:disabled)' : '.party-move-down:not(:disabled)';
       var alternate = offset < 0 ? '.party-move-down:not(:disabled)' : '.party-move-up:not(:disabled)';
       var focusTarget = items[i].querySelector(preferred) || items[i].querySelector(alternate);
-      if (focusTarget) focusTarget.focus();
+      if (focusTarget) focusWithoutScroll(focusTarget);
       break;
     }
   }
@@ -13764,7 +14118,7 @@
             var preferred = movedRow.querySelector('.party-ranking-' + direction[0] + ':not(:disabled)');
             var alternate = movedRow.querySelector('.party-ranking-move:not(:disabled)');
             var target = preferred || alternate;
-            if (target) target.focus();
+            if (target) focusWithoutScroll(target);
           }
         });
         actions.appendChild(moveBtn);
@@ -13932,14 +14286,22 @@
     $('partyName').focus();
   }
 
-  function closePartyForm() {
-    $('partyForm').hidden = true;
-    $('partyDeleteZone').hidden = true;
-    $('deletePartyConfirm').hidden = true;
-    $('deletePartyBtn').hidden = false;
-    editingPartyId = null;
-    partyFormRanking = [];
-    placePartyForm();
+  function closePartyForm(returnFocus) {
+    var anchor = editingPartyId
+      ? $('partyPage').querySelector('.party-item[data-party-id="' +
+          editingPartyId + '"]')
+      : $('addPartyBtn');
+    var focusTarget = returnFocus === false || !anchor ? null
+      : (editingPartyId ? anchor.querySelector('.party-edit-btn') : anchor);
+    keepAnchorInPlace(anchor, function () {
+      $('partyForm').hidden = true;
+      $('partyDeleteZone').hidden = true;
+      $('deletePartyConfirm').hidden = true;
+      $('deletePartyBtn').hidden = false;
+      editingPartyId = null;
+      partyFormRanking = [];
+      placePartyForm();
+    }, focusTarget);
   }
 
   /* Delete the party being edited, from the button at the bottom
@@ -13954,12 +14316,12 @@
   });
   $('deletePartyConfirmBtn').addEventListener('click', function () {
     if (editingPartyId) removeParty(editingPartyId);
-    closePartyForm();
+    closePartyForm(false);
     renderPartyPage();
   });
 
   $('partyBack').addEventListener('click', function () {
-    closePartyForm();
+    closePartyForm(false);
     if (returnToElectionAfterPartyPage && getEditingElection()) {
       returnToElectionAfterPartyPage = false;
       syncAllElectionsFromManagedParties();
@@ -14953,10 +15315,8 @@
     var newToggle = cards[cards.length - 1] &&
       cards[cards.length - 1].querySelector('.party-card-toggle');
     if (newToggle) {
-      newToggle.focus();
-      if (newToggle.scrollIntoView) {
-        newToggle.scrollIntoView({ block: 'nearest' });
-      }
+      focusWithoutScroll(newToggle);
+      revealElement(newToggle);
     }
   }
 
@@ -14989,7 +15349,7 @@
     var focusIndex = Math.min(index, cards.length - 1);
     var focusToggle = cards[focusIndex] &&
       cards[focusIndex].querySelector('.party-card-toggle');
-    if (focusToggle) focusToggle.focus();
+    if (focusToggle) focusWithoutScroll(focusToggle);
   }
 
   /* When leaders or the candidate slots change, the stored votes can
@@ -15192,8 +15552,10 @@
       var freshCard = buildManualVoterCard(election, voter,
         getCandidateIds(election),
         isResultsBreakdown, manual, true, readOnly);
-      card.replaceWith(freshCard);
-      if (!isResultsBreakdown) renderCountArea();
+      preserveScrollPosition(function () {
+        card.replaceWith(freshCard);
+        if (!isResultsBreakdown) renderCountArea();
+      })();
       if (!focusCandidateId) return;
       var updatedCard = Array.prototype.find.call(manual.querySelectorAll('.manual-voter-card'), function (item) {
         return item.dataset.voterId === voter.id;
@@ -15203,8 +15565,8 @@
       });
       var focusButton = updatedRow && updatedRow.querySelector('[data-move="' + focusAction + '"]');
       if (!focusButton || focusButton.disabled) focusButton = updatedRow && updatedRow.querySelector('button:not(:disabled)');
-      if (focusButton) focusButton.focus();
-      else if (updatedCard) updatedCard.querySelector('.manual-voter-summary').focus();
+      if (focusButton) focusWithoutScroll(focusButton);
+      else if (updatedCard) focusWithoutScroll(updatedCard.querySelector('.manual-voter-summary'));
     }
 
     function makeCandidateRow(candidateId, rankIndex) {
@@ -16024,7 +16386,7 @@
     navBackdrop.hidden = !open;
     menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     menuToggle.setAttribute('aria-label', open ? 'Close menu' : 'Open menu');
-    if (open) menuClose.focus(); else menuToggle.focus();
+    if (open) focusWithoutScroll(menuClose); else focusWithoutScroll(menuToggle);
   }
 
   menuToggle.addEventListener('click', function () {
@@ -16043,8 +16405,8 @@
     );
     if (items.length === 0) return;
     var first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); focusWithoutScroll(last); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); focusWithoutScroll(first); }
   });
 
   /* ---------- Save and load data ---------- */
@@ -16187,7 +16549,7 @@
     input.setAttribute('aria-label', 'Island name');
     input.maxLength = 60;
     nameEl.replaceWith(input);
-    input.focus();
+    focusWithoutScroll(input);
     input.select();
     var finished = false;
     var done = function (keep) {
@@ -16197,7 +16559,7 @@
       if (keep && !next) {
         finished = false;
         setDataStatus('Give the island a name.', true);
-        input.focus();
+        focusWithoutScroll(input);
         return;
       }
       var heading = document.createElement('h2');

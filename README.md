@@ -141,6 +141,7 @@ Pico CSS and the Fraunces heading font load from CDNs. If a CDN is unavailable t
 
 - WCAG contrast, including user-chosen party colours in charts and text.
 - Touch targets at least 44px, visible focus rings, tooltips and chart points that work by hover, tap and keyboard.
+- In-place updates keep your scroll position and focus where you were working. Moving to a new page starts at the top.
 - No native browser dialogs. Text wraps instead of cutting off, and names never break mid-word.
 - Plain Australian English. No emojis and no em dashes in site files.
 
