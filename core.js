@@ -1148,8 +1148,8 @@
 
   /* One government, with its President and cabinet terms worked
      out from the formation plus lifecycle records. endInfo is
-     { at, reason, supersededBy } when a dissolution or a newer
-     government ended it, or null while it is the latest
+     { at, reason, outcome, supersededBy } when a dissolution or
+     a newer government ended it, or null while it is latest
      government and has not been dissolved. Events after the
      government ended are ignored, as they cannot have happened.
      A converted legacy government may have the President also
@@ -1397,6 +1397,7 @@
         if (role.holder && !role.holder.endReason) {
           role.holder.endAt = endInfo.at;
           role.holder.endReason = endInfo.reason;
+          role.holder.endOutcome = endInfo.outcome || null;
         }
         role.holder = null;
         role.vacant = true;
@@ -1429,6 +1430,7 @@
       supersededBy: endInfo && endInfo.supersededBy ? endInfo.supersededBy : null,
       endAt: endInfo ? endInfo.at : null,
       endReason: endInfo ? endInfo.reason : null,
+      endOutcome: endInfo ? (endInfo.outcome || null) : null,
       isCurrent: !endInfo
     };
   }
@@ -1438,11 +1440,33 @@
     return deriveGovernment(state, election, endInfo || null);
   }
 
+  function governingPartyKeysOf(election) {
+    var keys = [];
+    (((election || {}).formation || {}).partyKeys || []).forEach(function (key) {
+      if (typeof key === 'string' && key && keys.indexOf(key) === -1) {
+        keys.push(key);
+      }
+    });
+    return keys;
+  }
+
+  function sameGoverningPartyKeys(a, b) {
+    if (a.length !== b.length) return false;
+    return a.every(function (key) { return b.indexOf(key) !== -1; });
+  }
+
   /* Every formed government, most recent first, with President
      and cabinet terms. A government ends when it is dissolved or
      when a newer government is formed, whichever comes first. A
      counted election with no government formed yet ends nothing:
-     the sitting government carries on. */
+     the sitting government carries on. When the newer government
+     came from an election counted while this government was
+     sitting, the outcome is lost if the governing parties change
+     and returned if exactly the same governing parties form again.
+     Imported or legacy records whose successor election cannot be
+     shown to have been counted during this government keep the
+     neutral replaced outcome. Dissolution before the successor
+     forms stays dissolved, even if an election had been held. */
   function buildGovernmentHistory(state, excludeElectionId) {
     var formed = (state.elections || []).filter(function (election) {
       return isFormedGovernment(election) && election.id !== excludeElectionId;
@@ -1467,15 +1491,35 @@
       var next = formed[position + 1] || null;
       var endInfo = null;
       if (dissolution && (!next || dissolution.dissolvedAt <= next.formedAt)) {
-        endInfo = { at: dissolution.dissolvedAt, reason: 'dissolved', supersededBy: null };
+        endInfo = {
+          at: dissolution.dissolvedAt,
+          reason: 'dissolved',
+          outcome: 'dissolved',
+          supersededBy: null
+        };
       } else if (next) {
+        var nextCountedAt = next.election.countedAt;
+        var electionHeldWhileSitting =
+          typeof nextCountedAt === 'number' && isFinite(nextCountedAt) &&
+          nextCountedAt >= entry.formedAt &&
+          nextCountedAt <= next.formedAt;
+        var nextPartyKeys = governingPartyKeysOf(next.election);
+        var outcome = !electionHeldWhileSitting ? 'replaced'
+          : sameGoverningPartyKeys(
+              governingPartyKeysOf(election), nextPartyKeys)
+            ? 'returned' : 'lost';
         endInfo = {
           at: next.formedAt,
           reason: 'superseded',
+          outcome: outcome,
           supersededBy: {
             electionId: next.election.id,
             electionName: next.election.name,
-            formedAt: next.formedAt
+            countedAt: typeof nextCountedAt === 'number' ? nextCountedAt : null,
+            formedAt: next.formedAt,
+            governingPartyKeys: nextPartyKeys,
+            presidentId: next.election.formation.presidentId || '',
+            presidentPartyKey: next.election.formation.presidentPartyKey || ''
           }
         };
       }

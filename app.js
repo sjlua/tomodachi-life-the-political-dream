@@ -310,6 +310,10 @@
   var editingPartyLogoId = 0;
   var editingElectionId = null;
   var electionEditMode = false;
+  /* Unsaved election names typed in Manage elections, keyed by
+     election id, so rebuilding the list for another election does
+     not wipe them. Cleared when a name is saved or deleted. */
+  var electionRenameDrafts = {};
   var editingReferendumId = null;
   var pendingDeleteElectionId = null;
   /* MNN polling selection and share live outside island state.
@@ -482,6 +486,12 @@
   var historyPageEl = $('historyPage');
   var officialsPageEl = $('officialsPage');
   var resultsElectionId = null;
+  /* Whether the results vote breakdown is expanded, and which voter
+     cards inside it are open. Captured from the page before each
+     in-place rerender so a policy or formation control does not
+     collapse it; reset when the results page is opened afresh. */
+  var resultsVotesState = { electionId: null, open: false, openVoters: {} };
+  var resultsVotesResetPending = false;
   var pageIslandEl = $('pageIsland');
   var pageIslandersEl = $('pageIslanders');
   var progressFill = $('progressFill');
@@ -3326,6 +3336,10 @@
   /* Which office is waiting to be renamed on the Manage officials
      page. Only one rename form is shown at a time. */
   var pendingRenameTitleKey = null;
+  /* Unsaved text typed into the office rename form, keyed by title,
+     so rebuilding the officials list for another control does not
+     wipe it. Cleared when the rename is saved or cancelled. */
+  var pendingRenameDraft = null;
 
   /* Which office is waiting for an End role confirmation on the
      Manage officials page. Only one confirmation is shown at a time. */
@@ -3335,6 +3349,10 @@
      edited, and which office on the Manage officials page is having
      its position transferred. Only one editor is open at a time. */
   var pendingNoteTermId = null;
+  /* Unsaved note text, keyed by term, so a History rerender or
+     opening another note editor does not lose it. Cleared when
+     the note is saved or its editor is cancelled. */
+  var pendingNoteDraft = null;
   var pendingTransferTitleKey = null;
   var pendingTransferCandidateId = null;
 
@@ -3354,6 +3372,7 @@
   }
   var appointFormOpen = false;
   var appointFormTitle = '';
+  var appointFormPersonId = '';
   function appointOfficial(title, personId) {
     title = String(title || '').trim();
     var person = islanderById(personId);
@@ -3378,6 +3397,7 @@
     });
     appointFormOpen = false;
     appointFormTitle = '';
+    appointFormPersonId = '';
     save();
     return '';
   }
@@ -3523,6 +3543,7 @@
       state.officeRenames[titleKey] = value;
     }
     pendingRenameTitleKey = null;
+    pendingRenameDraft = null;
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -3891,7 +3912,8 @@
       renameInput.type = 'text';
       renameInput.id = renameInputId;
       renameInput.className = 'gov-portfolio-rename-input';
-      renameInput.value = entry.displayTitle;
+      renameInput.value = typeof pending.draftTitle === 'string'
+        ? pending.draftTitle : entry.displayTitle;
       renameInput.placeholder = entry.announcedTitle;
       renameInput.maxLength = 60;
       renameForm.appendChild(renameInput);
@@ -3910,6 +3932,7 @@
         renameHint.id + ' ' + renameError.id);
       renameInput.addEventListener('input', function () {
         renameError.hidden = true;
+        pending.draftTitle = renameInput.value;
       });
       renameInput.addEventListener('keydown', function (event) {
         if (event.key === 'Enter') {
@@ -4261,6 +4284,9 @@
     titleInput.className = 'appoint-title-input';
     titleInput.placeholder = 'For example Governor or Chief Justice';
     titleInput.value = appointFormTitle || '';
+    titleInput.addEventListener('input', function () {
+      appointFormTitle = titleInput.value;
+    });
     titleLabel.appendChild(titleInput);
     form.appendChild(titleLabel);
     var personLabel = document.createElement('label');
@@ -4271,7 +4297,11 @@
       var option = document.createElement('option');
       option.value = person.id;
       option.textContent = islanderPickerLabel(person);
+      if (person.id === appointFormPersonId) option.selected = true;
       personSelect.appendChild(option);
+    });
+    personSelect.addEventListener('change', function () {
+      appointFormPersonId = personSelect.value;
     });
     personLabel.appendChild(personSelect);
     form.appendChild(personLabel);
@@ -4302,6 +4332,7 @@
     cancelBtn.addEventListener('click', function () {
       appointFormOpen = false;
       appointFormTitle = '';
+      appointFormPersonId = '';
       renderOfficialsList();
     });
     actions.appendChild(saveBtn);
@@ -4439,7 +4470,13 @@
         var renameInput = document.createElement('input');
         renameInput.type = 'text';
         renameInput.className = 'office-rename-input';
-        renameInput.value = office.displayTitle;
+        renameInput.value = pendingRenameDraft &&
+          pendingRenameDraft.titleKey === office.titleKey
+          ? pendingRenameDraft.value : office.displayTitle;
+        renameInput.addEventListener('input', function () {
+          pendingRenameDraft = { titleKey: office.titleKey,
+            value: renameInput.value };
+        });
         renameInput.setAttribute('aria-label', 'New name for the ' + office.displayTitle + ' office');
         var renameError = document.createElement('p');
         renameError.className = 'field-error office-rename-error';
@@ -4462,6 +4499,7 @@
         renameCancelBtn.textContent = 'Cancel';
         renameCancelBtn.addEventListener('click', function () {
           pendingRenameTitleKey = null;
+          pendingRenameDraft = null;
           renderOfficialsList();
           focusOfficeRenameButton(office.titleKey);
         });
@@ -4484,6 +4522,7 @@
           pendingTransferTitleKey = null;
           pendingTransferCandidateId = null;
           pendingRenameTitleKey = office.titleKey;
+          pendingRenameDraft = null;
           renderOfficialsList();
           var input = document.querySelector('.office-rename-input');
           if (input) focusWithoutScroll(input);
@@ -5032,6 +5071,7 @@
 
   function showResultsPage(electionId) {
     resultsElectionId = electionId;
+    resultsVotesResetPending = true;
     var resultsTitle = electionById(electionId);
     document.title = (resultsTitle ? resultsTitle.name : 'Election') + ' results - The Political Dream';
     hideAllPages();
@@ -5075,6 +5115,7 @@
     if (note) state.officialNotes[termId] = note;
     else delete state.officialNotes[termId];
     pendingNoteTermId = null;
+    pendingNoteDraft = null;
     save();
     renderHistoryPage();
     focusNoteButton(termId);
@@ -5167,6 +5208,36 @@
     };
   }
 
+  /* The plain-language outcome of a formed government. Core
+     derives lost versus returned from the successor election:
+     lost means an election counted while this government was
+     sitting formed a different set of governing parties, and
+     returned means exactly the same governing parties formed
+     again. Dissolved stays dissolved, and replaced is only the
+     neutral fallback for records that cannot prove that election
+     timing. Office terms keep their own Replaced label. */
+  function governmentEndOutcome(government) {
+    if (!government || government.isCurrent || !government.endReason) {
+      return 'current';
+    }
+    if (government.endReason === 'dissolved') return 'dissolved';
+    if (government.endOutcome === 'lost' ||
+        government.endOutcome === 'returned' ||
+        government.endOutcome === 'replaced') {
+      return government.endOutcome;
+    }
+    return 'replaced';
+  }
+
+  function governmentEndLabel(government) {
+    var outcome = governmentEndOutcome(government);
+    if (outcome === 'lost') return 'Lost';
+    if (outcome === 'returned') return 'Re-elected';
+    if (outcome === 'dissolved') return 'Dissolved';
+    if (outcome === 'replaced') return 'Replaced';
+    return 'Current';
+  }
+
   /* Government stats count formed governments only. Cabinet
      portfolios held are the portfolios in each government as
      announced at formation, before any retirement or
@@ -5195,13 +5266,15 @@
       }
       formationMap[formationKey].count++;
 
-      var endingKey = government.isCurrent ? 'current'
-        : government.endReason === 'dissolved' ? 'dissolved' : 'replaced';
+      var endingKey = governmentEndOutcome(government);
       if (!endingMap[endingKey]) {
         endingMap[endingKey] = {
           label: endingKey === 'current' ? 'Still in office'
+            : endingKey === 'lost' ? 'Lost'
+            : endingKey === 'returned' ? 'Re-elected'
             : endingKey === 'dissolved' ? 'Dissolved' : 'Replaced',
           colour: endingKey === 'current' ? '#0b6e00'
+            : endingKey === 'lost' ? '#b3261e'
             : endingKey === 'dissolved' ? '#424242' : '#1565c0',
           count: 0
         };
@@ -5346,6 +5419,12 @@
       return 'Government dissolved ' + formatShortDate(term.endAt);
     }
     if (term.endReason === 'superseded') {
+      if (term.endOutcome === 'lost') {
+        return 'Lost government ' + formatShortDate(term.endAt);
+      }
+      if (term.endOutcome === 'returned') {
+        return 'Government re-elected ' + formatShortDate(term.endAt);
+      }
       return 'Replaced by a new government ' + formatShortDate(term.endAt);
     }
     return formatShortDate(term.endAt);
@@ -5380,12 +5459,12 @@
       var card = document.createElement('article');
       card.className = 'gov-history-card';
       card.setAttribute('data-election-id', government.electionId);
-      var statusText = government.isCurrent ? 'Current'
-        : government.endReason === 'dissolved' ? 'Dissolved' : 'Replaced';
+      var statusText = governmentEndLabel(government);
       var badge = document.createElement('span');
       badge.className = 'history-status gov-history-status history-status-' +
         (government.isCurrent ? 'current'
-          : government.endReason === 'dissolved' ? 'retired' : 'replaced');
+          : governmentEndOutcome(government) === 'dissolved' ? 'retired'
+          : governmentEndOutcome(government));
       badge.textContent = statusText;
       card.appendChild(badge);
       var heading = document.createElement('h4');
@@ -5399,11 +5478,10 @@
         ' from ' + government.electionName + ' · Cabinet of ' +
         government.cabinet.length +
         (government.cabinet.length === 1 ? ' portfolio' : ' portfolios') +
-        (government.endReason === 'dissolved'
-          ? ' · Dissolved ' + formatShortDate(government.endAt)
-          : government.endReason === 'superseded'
-            ? ' · Replaced ' + formatShortDate(government.endAt)
-            : ' · In office');
+        (government.endAt
+          ? ' · ' + governmentEndLabel(government) + ' ' +
+            formatShortDate(government.endAt)
+          : ' · In office');
       card.appendChild(summary);
 
       var pmTitle = document.createElement('h5');
@@ -5493,7 +5571,13 @@
           noteInput.maxLength = 500;
           noteInput.placeholder = 'Why did this official leave office? Any other context.';
           noteInput.setAttribute('aria-label', 'Note for ' + term.holderName);
-          noteInput.value = termNote;
+          noteInput.value = pendingNoteDraft &&
+            pendingNoteDraft.termId === term.termId
+            ? pendingNoteDraft.value : termNote;
+          noteInput.addEventListener('input', function () {
+            pendingNoteDraft = { termId: term.termId,
+              value: noteInput.value };
+          });
           editor.appendChild(noteInput);
           var editorActions = document.createElement('div');
           editorActions.className = 'form-actions';
@@ -5503,6 +5587,7 @@
           noteCancel.textContent = 'Cancel';
           noteCancel.addEventListener('click', function () {
             pendingNoteTermId = null;
+            pendingNoteDraft = null;
             renderHistoryPage();
             focusNoteButton(term.termId);
           });
@@ -5539,11 +5624,17 @@
       card.appendChild(pmList);
       if (!government.isCurrent) {
         var govPolicy = buildHistoryPolicy(government.electionId,
-          government.endReason === 'dissolved'
-            ? 'This government was dissolved on ' +
+          governmentEndOutcome(government) === 'lost'
+            ? 'This government lost the election and left office on ' +
               formatShortDate(government.endAt) + '.'
-            : 'This government was replaced on ' +
-              formatShortDate(government.endAt) + '.');
+            : governmentEndOutcome(government) === 'returned'
+              ? 'This government was re-elected and formed again on ' +
+                formatShortDate(government.endAt) + '.'
+              : governmentEndOutcome(government) === 'dissolved'
+                ? 'This government was dissolved on ' +
+                  formatShortDate(government.endAt) + '.'
+                : 'This government was replaced on ' +
+                  formatShortDate(government.endAt) + '.');
         if (govPolicy) card.appendChild(govPolicy);
       }
 
@@ -5664,8 +5755,7 @@
       var segments = [];
       var cursor = government.formedAt;
       function governmentEndStatus() {
-        return government.endReason === 'dissolved' ? 'Dissolved'
-          : (government.endReason === 'superseded' ? 'Replaced' : 'Current');
+        return governmentEndLabel(government);
       }
       function pushVacantSegment(start, end, status) {
         if (!(end > start)) return;
@@ -5891,10 +5981,24 @@
         var bar = document.createElement('span');
         bar.className = 'history-timeline-bar' +
           (entry.end <= entry.start ? ' is-point' : '');
-        bar.style.left = percentAt(entry.start) + '%';
-        bar.style.width = entry.end > entry.start
-          ? Math.max(1.5, percentAt(entry.end) - percentAt(entry.start)) + '%'
-          : '12px';
+        /* A term starting today sits at the right edge of the
+           axis. Give every bar a visible 28px minimum, and clamp
+           its left edge so that minimum stays inside the track
+           instead of spilling over the status label. Longer bars
+           keep their true percentage width: if their width is
+           over 28px, their start is already far enough from the
+           right edge for the clamp not to move them. Point
+           entries, such as referendums, use a 16px marker with
+           the same inside-the-track clamp. */
+        var barLeft = percentAt(entry.start);
+        if (entry.end > entry.start) {
+          bar.style.left = 'min(' + barLeft + '%, calc(100% - 28px))';
+          bar.style.width = 'max(28px, ' +
+            (percentAt(entry.end) - barLeft) + '%)';
+        } else {
+          bar.style.left = 'min(' + barLeft + '%, calc(100% - 16px))';
+          bar.style.width = '16px';
+        }
         track.appendChild(bar);
         row.appendChild(track);
         var status = document.createElement('span');
@@ -6322,7 +6426,13 @@
           noteInput.maxLength = 500;
           noteInput.placeholder = 'Why did this official leave office? Any other context.';
           noteInput.setAttribute('aria-label', 'Note for ' + term.winnerName);
-          noteInput.value = termNote;
+          noteInput.value = pendingNoteDraft &&
+            pendingNoteDraft.termId === term.termId
+            ? pendingNoteDraft.value : termNote;
+          noteInput.addEventListener('input', function () {
+            pendingNoteDraft = { termId: term.termId,
+              value: noteInput.value };
+          });
           editor.appendChild(noteInput);
           var editorActions = document.createElement('div');
           editorActions.className = 'form-actions';
@@ -6332,6 +6442,7 @@
           noteCancel.textContent = 'Cancel';
           noteCancel.addEventListener('click', function () {
             pendingNoteTermId = null;
+            pendingNoteDraft = null;
             renderHistoryPage();
             focusNoteButton(term.termId);
           });
@@ -7667,6 +7778,14 @@
       return 'This government was dissolved on ' + formatShortDate(record.endAt) + '.';
     }
     if (record.endReason === 'superseded') {
+      if (governmentEndOutcome(record) === 'lost') {
+        return 'This government lost the election and left office on ' +
+          formatShortDate(record.endAt) + '.';
+      }
+      if (governmentEndOutcome(record) === 'returned') {
+        return 'This government was re-elected and formed again on ' +
+          formatShortDate(record.endAt) + '.';
+      }
       return 'This government was replaced by a new government on ' +
         formatShortDate(record.endAt) + '.';
     }
@@ -8739,6 +8858,27 @@
   function renderResultsPage() {
     var election = electionById(resultsElectionId);
     var content = $('resultsContent');
+    /* Keep the vote breakdown as the user left it across in-place
+       rerenders (policy status, formation choices). Opening the
+       page afresh, or for a different election, starts collapsed. */
+    if (resultsVotesResetPending ||
+        resultsVotesState.electionId !== resultsElectionId) {
+      resultsVotesState = { electionId: resultsElectionId,
+        open: false, openVoters: {} };
+      resultsVotesResetPending = false;
+    } else {
+      var previousToggle = content.querySelector('.results-votes-toggle');
+      if (previousToggle) {
+        resultsVotesState.open =
+          previousToggle.getAttribute('aria-expanded') === 'true';
+        resultsVotesState.openVoters = {};
+        Array.prototype.forEach.call(
+          content.querySelectorAll('.results-votes-list .manual-voter-card[open]'),
+          function (card) {
+            resultsVotesState.openVoters[card.dataset.voterId] = true;
+          });
+      }
+    }
     content.innerHTML = '';
     if (!election) { showMainPage(); return; }
     $('resultsPageTitle').textContent = election.name + ' results';
@@ -9112,7 +9252,8 @@
     var votesToggle = document.createElement('button');
     votesToggle.type = 'button';
     votesToggle.className = 'results-votes-toggle';
-    votesToggle.setAttribute('aria-expanded', 'false');
+    votesToggle.setAttribute('aria-expanded',
+      resultsVotesState.open ? 'true' : 'false');
     votesToggle.setAttribute('aria-controls', 'resultsVotesBody');
     var votesToggleText = document.createElement('span');
     votesToggleText.appendChild(svgIcon('ballot', 'icon-small'));
@@ -9123,14 +9264,15 @@
     votesTotal.className = 'results-votes-total';
     votesTotal.textContent = state.islanders.length + (state.islanders.length === 1 ? ' resident' : ' residents');
     votesToggleText.appendChild(votesTotal);
-    var votesToggleIcon = svgIcon('back', 'icon-down');
+    var votesToggleIcon = svgIcon('back',
+      resultsVotesState.open ? 'icon-up' : 'icon-down');
     votesToggle.appendChild(votesToggleText);
     votesToggle.appendChild(votesToggleIcon);
     votesCard.appendChild(votesToggle);
     var votesBody = document.createElement('div');
     votesBody.className = 'results-votes-body';
     votesBody.id = 'resultsVotesBody';
-    votesBody.hidden = true;
+    votesBody.hidden = !resultsVotesState.open;
     var votesRendered = false;
     votesToggle.addEventListener('click', function () {
       votesBody.hidden = !votesBody.hidden;
@@ -9153,6 +9295,17 @@
     var manual = document.createElement('div');
     manual.className = 'results-votes-list';
     votesBody.appendChild(manual);
+    if (resultsVotesState.open) {
+      /* Rebuilt while expanded: build the list now and reopen the
+         voter cards that were open, instead of collapsing. */
+      votesRendered = true;
+      renderManualVotes(election, manual, true, true);
+      Array.prototype.forEach.call(
+        manual.querySelectorAll('.manual-voter-card'),
+        function (card) {
+          card.open = !!resultsVotesState.openVoters[card.dataset.voterId];
+        });
+    }
     var rerunBtn = document.createElement('button');
     rerunBtn.type = 'button';
     rerunBtn.className = 'btn btn-primary';
@@ -9545,7 +9698,8 @@
         nameInput = document.createElement('input');
         nameInput.type = 'text';
         nameInput.className = 'election-home-name-input';
-        nameInput.value = election.name;
+        nameInput.value = typeof electionRenameDrafts[election.id] === 'string'
+          ? electionRenameDrafts[election.id] : election.name;
         nameInput.maxLength = 60;
         nameInput.required = true;
         nameInput.disabled = electionIsCounted(election);
@@ -9576,7 +9730,8 @@
               (election.candidateCount === 1 ? ' candidate' : ' candidates')) +
           ' · ' + electionDateLabel +
           (govRecord ? ' · ' + joinNames(governingPartyNames(govRecord)) : '') +
-          (govRecord && govRecord.endReason === 'dissolved' ? ' · Dissolved' : '') +
+          (govRecord && govRecord.endAt
+            ? ' · ' + governmentEndLabel(govRecord) : '') +
           (govRecord && govRecord.isCurrent && !govRecord.president.holder
             ? (govRecord.president.terms.length === 0
               ? ' · Leader to be appointed'
@@ -9610,6 +9765,7 @@
           confirmDelete.appendChild(document.createTextNode('Delete'));
           confirmDelete.addEventListener('click', function () {
             pendingDeleteElectionId = null;
+            delete electionRenameDrafts[election.id];
             deleteElection(election.id);
             renderMainPage();
           });
@@ -9631,11 +9787,15 @@
             }
             nameInput.setCustomValidity('');
             election.name = newName;
+            delete electionRenameDrafts[election.id];
             electionEditMode = false;
             save();
             renderElections();
           };
-          nameInput.addEventListener('input', function () { nameInput.setCustomValidity(''); });
+          nameInput.addEventListener('input', function () {
+            nameInput.setCustomValidity('');
+            electionRenameDrafts[election.id] = nameInput.value;
+          });
           nameInput.addEventListener('keydown', function (event) {
             if (event.key === 'Enter') {
               event.preventDefault();

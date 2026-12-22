@@ -65,7 +65,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 ### History and policy tracking
 
-- History is an MNN Archive of every government and office term, with portraits, party breakdowns, longest-serving highlights, a term timeline of governments and offices, and a separate referendum timeline underneath, collapsed by default.
+- History is an MNN Archive of every government and office term, with portraits, party breakdowns, longest-serving highlights, a term timeline of governments and offices, and a separate referendum timeline underneath, collapsed by default. A sitting government replaced after an election by different governing parties is marked Lost; if the same governing parties form again it is marked Re-elected, and a government dissolved first stays Dissolved.
 - Each counted result tracks the winning party's key policy as counted in that election: Not started, In progress, Delivered or Broken.
 - Once a government or office term ends, its tracked policy and final status also appear in History.
 
@@ -141,7 +141,7 @@ Pico CSS and the Fraunces heading font load from CDNs. If a CDN is unavailable t
 
 - WCAG contrast, including user-chosen party colours in charts and text.
 - Touch targets at least 44px, visible focus rings, tooltips and chart points that work by hover, tap and keyboard.
-- In-place updates keep your scroll position and focus where you were working. Moving to a new page starts at the top.
+- In-place updates keep your scroll position, focus, expanded sections and unsaved text where you were working. Moving to a new page starts at the top.
 - No native browser dialogs. Text wraps instead of cutting off, and names never break mid-word.
 - Plain Australian English. No emojis and no em dashes in site files.
 
