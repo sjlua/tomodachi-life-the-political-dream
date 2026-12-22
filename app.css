@@ -1079,8 +1079,8 @@ body {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
 }
 .polling-slider-field input[type="range"]:focus-visible {
-  outline: 3px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
   border-radius: 12px;
 }
 /* Sample-size text sits under the slider, left aligned with
@@ -6353,3 +6353,371 @@ textarea,
 .history-exhibit .template-avatar-external::after {
   content: none;
 }
+
+/* ---------- Segmented controls and range sliders: one system ----------
+   Sean's 22 Dec screenshot showed Appearance and Leadership with
+   labels pushed left and the selected green hugging its text.
+   The earlier rules were scattered through this file and the
+   tests stripped Pico out, so the real cascade was never the
+   one being checked. This final block is the authority for
+   every segmented control and range slider on the site. It
+   deliberately resets the label, input, span and button boxes
+   Pico and the older duplicate rules touch: the container is
+   an equal-column grid, each label is a grid item that stretches,
+   and the visible span or button stretches inside it, so the
+   selected fill always spans its whole segment and the label
+   centres in that segment. */
+.candidate-segmented,
+.appearance-segmented,
+.polling-graph-segmented {
+  box-sizing: border-box;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--cream-dark);
+  box-shadow: var(--solid-ring);
+}
+.candidate-segmented { width: 100%; margin: 0; }
+.appearance-segmented { width: auto; margin: 0 4px; }
+.polling-graph-segmented {
+  width: auto;
+  min-width: min(340px, 100%);
+  margin: 0;
+}
+.election-kind-choice {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+.candidate-segment,
+.appearance-segment {
+  position: relative;
+  display: grid;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  margin: 0;
+  padding: 0;
+}
+.candidate-segment > input[type="radio"],
+.appearance-segment > input[type="radio"],
+.candidate-segment > input[type="radio"]:disabled,
+.appearance-segment > input[type="radio"]:disabled {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1px;
+  height: 1px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.candidate-segment > span,
+.appearance-segment > span {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.candidate-segment > span {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.appearance-segment > span {
+  padding-inline: 6px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.election-kind-choice .candidate-segment > span {
+  min-height: 52px;
+  padding: 8px 52px 8px 12px;
+  font-family: inherit;
+  font-size: 1rem;
+}
+.election-kind-choice .info-tooltip-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  transform: translateY(-50%);
+}
+.candidate-segment:has(> input:checked) > span,
+.appearance-segment:has(> input:checked) > span {
+  background: #0b6e00;
+  color: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+}
+.election-kind-choice:has(> .candidate-segment > input:checked) .info-tooltip-btn {
+  color: #fff;
+}
+.candidate-segment:has(> input:focus-visible) > span,
+.appearance-segment:has(> input:focus-visible) > span {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--focus-ring);
+}
+.candidate-segment:has(> input:disabled) > span,
+.appearance-segment:has(> input:disabled) > span {
+  cursor: not-allowed;
+}
+.candidate-segment:has(> input:disabled:not(:checked)) > span,
+.appearance-segment:has(> input:disabled:not(:checked)) > span {
+  opacity: 0.65;
+}
+@media (hover: hover) and (pointer: fine) {
+  .candidate-segment:has(> input:not(:checked):not(:disabled)):hover > span,
+  .appearance-segment:has(> input:not(:checked):not(:disabled)):hover > span,
+  .polling-graph-segment:not(.is-selected):hover {
+    background: color-mix(in srgb, var(--card) 72%, transparent);
+    color: var(--ink);
+  }
+}
+.polling-graph-segment {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+.polling-graph-segment.is-selected {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.16);
+}
+.polling-graph-segment:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--focus-ring);
+}
+/* Policy status is the same choice pattern in button form:
+   equal grid cells, full-cell fill, one radius, centred text,
+   with Pico's role=group joining explicitly undone. */
+.policy-tracker-controls[role="group"] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.policy-tracker-controls[role="group"] > .policy-status-btn {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 10px;
+  border: 2px solid var(--line-input);
+  border-radius: 12px;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+@container (min-width: 520px) {
+  .policy-tracker-controls[role="group"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 720px) {
+  .history-policy-tracker .policy-tracker-controls[role="group"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Narrow bars stack instead of squeezing long labels into
+   tall narrow columns. Election kinds stack on phones; the
+   sidebar controls keep their row in the 336px drawer and
+   only stack in a very narrow split view. */
+@media (max-width: 560px) {
+  .election-kind-segmented {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+@media (max-width: 340px) {
+  .appearance-segmented {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-auto-rows: minmax(0, 1fr);
+  }
+}
+@container polling-panel (max-width: 640px) {
+  .polling-graph-segmented { width: 100%; min-width: 0; }
+}
+@media (max-width: 400px) {
+  .polling-graph-segmented {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-auto-rows: minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+/* Range sliders share one track, thumb, fill and focus style.
+   Polling fills from the left; party swing fills from the
+   centre out to the thumb, set through the same two variables
+   so the value, track and thumb always agree. The 44px input
+   box is the touch target; the visible track stays 8px and
+   the 28px thumb is centred on it in WebKit and Firefox. */
+input[type="range"] {
+  --range-fill-from: 0%;
+  --range-fill-to: 0%;
+  --range-track: color-mix(in srgb, var(--muted) 55%, var(--card));
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  accent-color: var(--green-ink);
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg,
+    var(--range-track) var(--range-fill-from),
+    var(--green-ink) var(--range-fill-from),
+    var(--green-ink) var(--range-fill-to),
+    var(--range-track) var(--range-fill-to));
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  margin-top: -10px;
+  border: 3px solid var(--green-ink);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+input[type="range"]::-moz-range-track {
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(90deg,
+    var(--range-track) var(--range-fill-from),
+    var(--green-ink) var(--range-fill-from),
+    var(--green-ink) var(--range-fill-to),
+    var(--range-track) var(--range-fill-to));
+}
+input[type="range"]::-moz-range-progress {
+  height: 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+}
+input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--green-ink);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+}
+input[type="range"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+  border-radius: 12px;
+}
+input[type="range"]:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.polling-slider-field { min-width: 0; }
+.polling-slider-field label { margin: 0; }
+.swing-row > input[type="range"] { min-width: 0; }
+.swing-value {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .candidate-segment > span,
+  .appearance-segment > span,
+  .polling-graph-segment { transition: none; }
+}
+
+/* Pico joins role=group children with a negative margin and
+   square inner corners at higher specificity than a single
+   class. Segmented bars that carry role=group (referendum
+   stance, polling graph) must undo that joining explicitly,
+   or later segments shift left and lose their radius. The
+   polling slider likewise keeps the shared range margin. */
+.candidate-segmented > .candidate-segment,
+.candidate-segmented > .election-kind-choice,
+.appearance-segmented > .appearance-segment,
+.polling-graph-segmented > .polling-graph-segment {
+  margin: 0;
+  border-radius: 10px;
+}
+.polling-slider-field input[type="range"],
+.swing-row input[type="range"] { margin: 0; }

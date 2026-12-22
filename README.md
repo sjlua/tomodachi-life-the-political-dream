@@ -104,7 +104,7 @@ Ties for last place are broken by first preferences, then by lot, with the count
 - Your island lives in your browser's local storage on this device only. No account, no backend, no sync.
 - **Save data** downloads a backup file. **Load data** replaces your island after asking first. **Clear data** deletes everything on this device and downloads an automatic backup first.
 - Loading and trying the demo do not download a backup, so save first if you want a copy.
-- Appearance can be Light, Dark or System. Party colours are adjusted for contrast in charts and text, so white parties stay visible in light mode and dark parties in dark mode.
+- Appearance can be Light, Dark or System. Segmented choices split their bar into equal segments with centred labels, and sliders share one track, thumb and fill style in both themes. Party colours are adjusted for contrast in charts and text, so white parties stay visible in light mode and dark parties in dark mode.
 
 ## Run it yourself
 

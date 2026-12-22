@@ -10122,6 +10122,8 @@
       var fill = (pollPercent - POLL_MIN_PERCENT) /
         (POLL_MAX_PERCENT - POLL_MIN_PERCENT) * 100;
       sliderEl.style.setProperty('--poll-fill', fill + '%');
+      sliderEl.style.setProperty('--range-fill-from', '0%');
+      sliderEl.style.setProperty('--range-fill-to', fill + '%');
     }
     var valueEl = $('pollingShareValue');
     if (!valueEl) return;
@@ -14547,8 +14549,18 @@
       var valueLabel = document.createElement('span');
       valueLabel.className = 'swing-value';
       valueLabel.textContent = swingWord(current);
+      function paintSwingFill() {
+        var value = parseInt(slider.value, 10) || 0;
+        var thumb = (value + 2) / 4 * 100;
+        slider.style.setProperty('--range-fill-from',
+          Math.min(50, thumb) + '%');
+        slider.style.setProperty('--range-fill-to',
+          Math.max(50, thumb) + '%');
+      }
+      paintSwingFill();
       slider.addEventListener('input', function () {
         valueLabel.textContent = swingWord(parseInt(slider.value, 10));
+        paintSwingFill();
       });
       row.appendChild(label);
       row.appendChild(slider);
