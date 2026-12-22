@@ -176,16 +176,23 @@ h2[tabindex="-1"]:focus { outline: none; }
 
 /* ---------- Candidate count: segmented control ---------- */
 /* An iOS-style segmented control, still used for vote mode,
-   referendum stances and the election kind picker. */
+   referendum stances and the election kind picker. Equal grid
+   columns, never content-sized flex items: a long label such as
+   President and government must not claim more of the bar than
+   Single office, and the selected fill must span its whole
+   segment instead of hugging the text. */
 .candidate-segmented {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line-soft);
   border-radius: 12px;
   background: var(--cream-dark);
 }
-.candidate-segment { position: relative; flex: 1; display: block; }
+.candidate-segment { position: relative; display: block; width: 100%; min-width: 0; height: 100%; margin: 0; }
 /* The radio itself is visually hidden; the span is the button.
    Keep it at 1px with no border or background as well as
    opacity 0, because Pico's disabled-input rule sets opacity
@@ -212,7 +219,14 @@ h2[tabindex="-1"]:focus { outline: none; }
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 44px;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
   border-radius: 10px;
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
   font-size: 1.25rem;
@@ -947,16 +961,18 @@ body {
 }
 .election-card-title-row { margin-bottom: 12px; }
 .election-card-title-row .election-card-title { margin: 0; min-width: 0; overflow-wrap: break-word; }
-.election-kind-choice { position: relative; flex: 1 1 0; min-width: 0; }
+.election-kind-choice { position: relative; min-width: 0; }
 .election-kind-choice .candidate-segment { height: 100%; }
 .election-kind-choice .candidate-segment span {
-  min-height: 44px;
+  min-height: 52px;
   height: 100%;
-  padding: 8px 44px 8px 8px;
+  /* Reserve the info button column so the label centres in the
+     space left of it and never runs underneath the icon. */
+  padding: 8px 52px 8px 12px;
 }
 .election-kind-choice .info-tooltip-btn {
   position: absolute;
-  right: 0;
+  right: 4px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 2;
@@ -965,6 +981,16 @@ body {
 .election-kind-choice:has(input:checked) .info-tooltip-btn:focus-visible {
   outline-color: #fff;
   box-shadow: 0 0 0 5px var(--focus-ring);
+}
+/* Narrow screens: two half-width segments leave too little room
+   beside the info button for President and government, so the
+   kinds stack full width, each label on one line. */
+@media (max-width: 560px) {
+  .election-kind-segmented {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    grid-auto-rows: minmax(0, 1fr);
+  }
 }
 .info-tooltip-anchor > .info-tooltip {
   max-width: calc(100vw - 32px);
@@ -1187,7 +1213,10 @@ body {
    inside a .field get from the field's flex gap. */
 .candidate-segmented + .field-hint { margin-top: 8px; }
 .appearance-segmented {
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: stretch;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line-soft);
@@ -1199,7 +1228,7 @@ body {
      column and is complete on all four sides. */
   margin: 0 4px;
 }
-.appearance-segment { position: relative; flex: 1; display: block; }
+.appearance-segment { position: relative; display: block; width: 100%; min-width: 0; height: 100%; margin: 0; }
 /* Visually hidden radio, as for .candidate-segment above:
    1px, no border or background, opacity 0 even when disabled,
    so Pico's disabled opacity cannot reveal its blue circle. */
@@ -1222,7 +1251,14 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 40px;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 6px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: break-word;
   border-radius: 10px;
   font-size: 0.95rem;
   font-weight: 700;
@@ -3477,9 +3513,6 @@ textarea,
 .election-kind-field .candidate-segment span {
   font-family: inherit;
   font-size: 1rem;
-  padding: 0 8px;
-  text-align: center;
-  overflow-wrap: break-word;
 }
 .gov-formation {
   display: grid;
@@ -5165,17 +5198,72 @@ textarea,
   overflow-wrap: break-word;
 }
 .polling-final-result-card {
+  position: relative;
   background: var(--card);
   border: 1px solid var(--line-soft);
   border-top: 4px solid var(--poll-colour, var(--line-soft));
   border-radius: 12px;
   padding: 16px;
   min-width: 0;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 :root[data-theme="dark"] .polling-final-result-card {
   border-top-color: var(--poll-colour-dark, var(--line-soft));
 }
-.polling-final-result-title { margin-bottom: 10px; }
+@media (hover: hover) and (pointer: fine) {
+  .polling-final-result-card:hover {
+    border-color: var(--poll-colour, var(--line-soft));
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.08);
+  }
+  :root[data-theme="dark"] .polling-final-result-card:hover {
+    border-color: var(--poll-colour-dark, var(--line-soft));
+  }
+}
+.polling-final-result-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  min-width: 0;
+}
+.polling-final-result-title { margin: 0; }
+.polling-final-result-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: -10px -8px -10px 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--orange-dark);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.polling-final-result-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.polling-final-result-open:focus-visible {
+  outline: none;
+}
+.polling-final-result-open:focus-visible::after {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.polling-final-result-chevron {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
 .polling-final-result-body {
   display: flex;
   align-items: flex-start;

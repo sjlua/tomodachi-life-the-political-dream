@@ -11276,12 +11276,51 @@
     var section = document.createElement('section');
     section.id = 'pollingFinalResultSection';
     section.className = 'polling-final-result-card';
-    section.setAttribute('aria-label', 'Final result');
+    section.setAttribute('aria-labelledby',
+      'pollingFinalResultTitle');
     setChartColourVars(section, finalResult.colour);
+    var titleRow = document.createElement('div');
+    titleRow.className = 'polling-final-result-title-row';
     var title = document.createElement('h3');
+    title.id = 'pollingFinalResultTitle';
     title.className = 'polling-summary-title polling-final-result-title';
     title.textContent = 'Final result';
-    section.appendChild(title);
+    titleRow.appendChild(title);
+    /* The whole card opens the counted result. The visible
+       button carries the keyboard and screen-reader action, and
+       its stretched hit area covers the card for pointer and
+       touch users. Recheck the record on activation so a result
+       cleared or deleted after rendering cannot be opened. */
+    var openResults = document.createElement('button');
+    openResults.type = 'button';
+    openResults.className = 'polling-final-result-open';
+    openResults.setAttribute('aria-label',
+      (group.kind === 'referendum'
+        ? 'View referendum result for '
+        : 'View election results for ') + group.itemName);
+    var openLabel = document.createElement('span');
+    openLabel.textContent = group.kind === 'referendum'
+      ? 'View result' : 'View results';
+    openResults.appendChild(openLabel);
+    openResults.appendChild(svgIcon('back',
+      'icon-flip polling-final-result-chevron'));
+    function openFinalResult() {
+      if (!pollFinalResultForGroup(group)) {
+        renderPollingHistory();
+        return;
+      }
+      if (group.kind === 'referendum') {
+        showReferendumPage(group.itemId);
+      } else {
+        showResultsPage(group.itemId);
+      }
+    }
+    openResults.addEventListener('click', openFinalResult);
+    section.addEventListener('click', function (event) {
+      if (!openResults.contains(event.target)) openFinalResult();
+    });
+    titleRow.appendChild(openResults);
+    section.appendChild(titleRow);
     var body = document.createElement('div');
     body.className = 'polling-final-result-body';
     if (finalResult.logoRow) {
