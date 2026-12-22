@@ -2292,7 +2292,10 @@ body {
 .party-sort-control select {
   width: auto;
   min-width: 140px;
-  height: 40px;
+  /* 44px at every width, not only on phones: a tablet in
+     landscape is still a touch target. */
+  min-height: 44px;
+  height: 44px;
   margin: 0;
   padding: 6px 32px 6px 10px;
 }

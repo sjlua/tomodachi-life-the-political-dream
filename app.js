@@ -340,6 +340,20 @@
   var partyFormRanking = [];
   var miiWarningFor = '';
   var returnToElectionAfterPartyPage = false;
+  /* Where Back from a results or referendum page goes. Most
+     entries come from the main page, so Back goes home. A result
+     opened from polling history or from its election page
+     returns there instead, with the scroll position it was
+     opened from, the same way Manage parties returns to the
+     election it was opened from. Null means home. */
+  var resultsReturn = null;
+  var referendumReturn = null;
+  /* A Manual to Generate switch waiting on the draft-votes
+     confirmation. Confirming a draft alone keeps Manual mode
+     with generated votes to edit; confirming the switch also
+     moves the referendum to Generate. */
+  var pendingReferendumGenerateSwitch = false;
+  var pendingElectionGenerateSwitch = false;
   /* A single-office election needs at least 2 candidates and has
      no maximum. The practical limit is the islanders available,
      since each candidate must be a different islander. */
@@ -4903,6 +4917,9 @@
     document.title = 'Manage parties - The Political Dream';
     hideAllPages();
     partyPageEl.hidden = false;
+    $('partyBack').setAttribute('aria-label',
+      returnToElectionAfterPartyPage && getEditingElection()
+        ? 'Back to election' : 'Back to home');
     renderPartyPage();
     focusPageTitle('partyPageTitle');
     scrollToPageTop();
@@ -5050,35 +5067,106 @@
     scrollToPageTop();
   }
 
-  function showReferendumPage(referendumId) {
+  /* returnPage names a non-home origin ('polling' or
+     'election'); the scroll position at opening is kept so Back
+     lands where the user left that page. */
+  function captureReturn(returnPage) {
+    if (!returnPage) return null;
+    return { page: returnPage,
+      scrollY: window.scrollY || window.pageYOffset || 0 };
+  }
+
+  function backLabelFor(returnInfo) {
+    if (returnInfo && returnInfo.page === 'polling') {
+      return 'Back to polling history';
+    }
+    if (returnInfo && returnInfo.page === 'election') {
+      return 'Back to election';
+    }
+    return 'Back to home';
+  }
+
+  function showReferendumPage(referendumId, returnPage) {
     editingReferendumId = referendumId;
+    referendumReturn = captureReturn(returnPage);
     document.title = 'Referendum - The Political Dream';
     hideAllPages();
     referendumPageEl.hidden = false;
+    $('referendumBack').setAttribute('aria-label',
+      backLabelFor(referendumReturn));
     renderReferendumPage();
     focusPageTitle('referendumPageTitle');
     scrollToPageTop();
   }
 
-  function showPollingHistoryPage() {
+  /* restore carries a return trip from a result opened here:
+     same selected vote, same scroll position, focus back on the
+     Final result action. A plain visit starts at the top. */
+  function showPollingHistoryPage(restore) {
     document.title = 'Polling history - The Political Dream';
     hideAllPages();
     pollingHistoryPageEl.hidden = false;
     renderPollingHistory();
+    if (restore) {
+      var root = document.documentElement;
+      var previous = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, restore.scrollY || 0);
+      root.style.scrollBehavior = previous;
+      var openBtn = document.querySelector('.polling-final-result-open');
+      if (openBtn) focusWithoutScroll(openBtn);
+      else focusPageTitle('pollingHistoryPageTitle');
+      return;
+    }
     focusPageTitle('pollingHistoryPageTitle');
     scrollToPageTop();
   }
 
-  function showResultsPage(electionId) {
+  function showResultsPage(electionId, returnPage) {
     resultsElectionId = electionId;
+    resultsReturn = captureReturn(returnPage);
     resultsVotesResetPending = true;
     var resultsTitle = electionById(electionId);
     document.title = (resultsTitle ? resultsTitle.name : 'Election') + ' results - The Political Dream';
     hideAllPages();
     resultsPageEl.hidden = false;
+    $('resultsBack').setAttribute('aria-label',
+      backLabelFor(resultsReturn));
     renderResultsPage();
     focusPageTitle('resultsPageTitle');
     scrollToPageTop();
+  }
+
+  /* Back from results or a referendum: return to the page the
+     result was opened from, or home for main-page entries. */
+  function leaveResultsPage() {
+    var returnInfo = resultsReturn;
+    resultsReturn = null;
+    if (returnInfo && returnInfo.page === 'polling') {
+      showPollingHistoryPage(returnInfo);
+    } else if (returnInfo && returnInfo.page === 'election' &&
+        electionById(resultsElectionId)) {
+      showElectionPage(resultsElectionId);
+      var root = document.documentElement;
+      var previous = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      window.scrollTo(0, returnInfo.scrollY || 0);
+      root.style.scrollBehavior = previous;
+      var seeResults = document.querySelector('.count-results-btn');
+      if (seeResults) focusWithoutScroll(seeResults);
+    } else {
+      showMainPage();
+    }
+  }
+
+  function leaveReferendumPage() {
+    var returnInfo = referendumReturn;
+    referendumReturn = null;
+    if (returnInfo && returnInfo.page === 'polling') {
+      showPollingHistoryPage(returnInfo);
+    } else {
+      showMainPage();
+    }
   }
 
   function showHistoryPage() {
@@ -9448,7 +9536,7 @@
     }
   }
 
-  $('resultsBack').addEventListener('click', function () { showMainPage(); });
+  $('resultsBack').addEventListener('click', function () { leaveResultsPage(); });
 
   $('historyBack').addEventListener('click', function () { showMainPage(); });
 
@@ -11310,9 +11398,9 @@
         return;
       }
       if (group.kind === 'referendum') {
-        showReferendumPage(group.itemId);
+        showReferendumPage(group.itemId, 'polling');
       } else {
-        showResultsPage(group.itemId);
+        showResultsPage(group.itemId, 'polling');
       }
     }
     openResults.addEventListener('click', openFinalResult);
@@ -15957,7 +16045,7 @@
       convertedResultsBtn.type = 'button';
       convertedResultsBtn.className = 'btn btn-primary count-results-btn';
       convertedResultsBtn.textContent = 'See the MNN results';
-      convertedResultsBtn.addEventListener('click', function () { showResultsPage(election.id); });
+      convertedResultsBtn.addEventListener('click', function () { showResultsPage(election.id, 'election'); });
       convertedArea.appendChild(convertedResultsBtn);
       return;
     }
@@ -16074,7 +16162,7 @@
     resultsBtn.type = 'button';
     resultsBtn.className = 'btn btn-primary count-results-btn';
     resultsBtn.textContent = 'See the MNN results';
-    resultsBtn.addEventListener('click', function () { showResultsPage(election.id); });
+    resultsBtn.addEventListener('click', function () { showResultsPage(election.id, 'election'); });
     area.appendChild(resultsBtn);
   }
 
@@ -16414,6 +16502,17 @@
         renderVoteMode();
         return;
       }
+      /* Manual to Generate replaces hand-made rankings, so it
+         asks first, exactly like Generate draft votes. The
+         radio reverts to Manual until the user confirms. */
+      if (radio.value === 'auto' && election.voteMode === 'manual' &&
+          Object.keys(election.votes || {}).length > 0) {
+        pendingElectionGenerateSwitch = true;
+        renderVoteMode();
+        $('generateDraftConfirm').hidden = false;
+        focusWithoutScroll($('generateDraftCancelBtn'));
+        return;
+      }
       election.voteMode = radio.value;
       /* Switching to Generate replaces the votes, so any stored
          result no longer matches them. Tie-break choices belong
@@ -16442,14 +16541,23 @@
   $('generateDraftVotesBtn').addEventListener('click', function () {
     var election = getEditingElection();
     if (!election) return;
+    pendingElectionGenerateSwitch = false;
     $('generateDraftConfirm').hidden = false;
   });
   $('generateDraftCancelBtn').addEventListener('click', function () {
+    var wasSwitch = pendingElectionGenerateSwitch;
+    pendingElectionGenerateSwitch = false;
     $('generateDraftConfirm').hidden = true;
+    if (wasSwitch) {
+      var manualRadio = document.querySelector(
+        'input[name="voteMode"][value="manual"]');
+      if (manualRadio) focusWithoutScroll(manualRadio);
+    }
   });
   $('generateDraftConfirmBtn').addEventListener('click', function () {
     var election = getEditingElection();
     if (!election) return;
+    pendingElectionGenerateSwitch = false;
     $('generateDraftConfirm').hidden = true;
     var wasCounted = electionIsCounted(election);
     election.voteMode = 'auto';
@@ -17003,7 +17111,7 @@
 
   /* ---------- Referendum listeners ---------- */
 
-  $('referendumBack').addEventListener('click', function () { showMainPage(); });
+  $('referendumBack').addEventListener('click', function () { leaveReferendumPage(); });
 
   /* The plus button opens a small form so the referendum can be
      named as it is created, instead of always starting as
@@ -17054,6 +17162,18 @@
     radio.addEventListener('change', function () {
       var ref = getEditingReferendum();
       if (!ref || ref.result) return;
+      /* Manual to Generate replaces hand-made votes, so it asks
+         first, exactly like Generate draft votes. The radio
+         reverts to Manual until the user confirms, and
+         confirming completes the switch to Generate. */
+      if (radio.value === 'auto' && ref.voteMode === 'manual' &&
+          Object.keys(ref.votes || {}).length > 0) {
+        pendingReferendumGenerateSwitch = true;
+        renderReferendumVoteMode();
+        $('generateDraftReferendumConfirm').hidden = false;
+        focusWithoutScroll($('generateDraftReferendumCancelBtn'));
+        return;
+      }
       ref.voteMode = radio.value;
       /* Switching to Generate replaces the votes, so any stored
          result no longer matches them. */
@@ -17078,22 +17198,41 @@
   $('generateDraftReferendumVotesBtn').addEventListener('click', function () {
     var ref = getEditingReferendum();
     if (!ref) return;
+    pendingReferendumGenerateSwitch = false;
     $('generateDraftReferendumConfirm').hidden = false;
   });
   $('generateDraftReferendumCancelBtn').addEventListener('click', function () {
+    var wasSwitch = pendingReferendumGenerateSwitch;
+    pendingReferendumGenerateSwitch = false;
     $('generateDraftReferendumConfirm').hidden = true;
+    if (wasSwitch) {
+      var manualRadio = document.querySelector(
+        'input[name="referendumVoteMode"][value="manual"]');
+      if (manualRadio) focusWithoutScroll(manualRadio);
+    }
   });
   $('generateDraftReferendumConfirmBtn').addEventListener('click', function () {
     var ref = getEditingReferendum();
     if (!ref) return;
     $('generateDraftReferendumConfirm').hidden = true;
+    var wasCounted = !!ref.result;
+    if (pendingReferendumGenerateSwitch) ref.voteMode = 'auto';
+    pendingReferendumGenerateSwitch = false;
     ref.votes = generateReferendumVotes(ref);
     ref.result = null;
     ref.countedAt = null;
     delete ref.ideologyBreakdown;
     delete ref.partyBreakdown;
     save();
-    renderReferendumPage();
+    /* A counted referendum needs the whole page rebuilt to
+       unlock it. An uncounted one only needs the votes area,
+       so unsaved question text elsewhere survives. */
+    if (wasCounted) {
+      renderReferendumPage();
+    } else {
+      renderReferendumVoteMode();
+      renderReferendumCountArea();
+    }
   });
 
   $('countReferendumBtn').addEventListener('click', function () {
