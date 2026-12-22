@@ -1,9 +1,11 @@
 /* The Political Dream service worker.
    Site code stays network first, so the live site never goes stale.
+   Offline fallback matches the exact versioned URL, so a new app
+   script can never be paired with an older core script.
    Portrait and icon images use a separate cache: a fresh cached image
    is served without another request to TomodachiShare, and an older
    cached image is shown straight away while it is refreshed. */
-var SITE_CACHE = 'political-dream-site-v3';
+var SITE_CACHE = 'political-dream-site-v4';
 var IMAGE_CACHE = 'political-dream-images-v1';
 var IMAGE_META_CACHE = 'political-dream-image-meta-v1';
 var IMAGE_CACHE_LIMIT = 200;
@@ -141,7 +143,7 @@ function handleSiteAsset(event) {
     return response;
   }).catch(function () {
     return caches.open(SITE_CACHE).then(function (cache) {
-      return cache.match(event.request, { ignoreSearch: true });
+      return cache.match(event.request);
     }).then(function (cached) {
       if (cached) return cached;
       throw new Error('Offline and no cached site asset is available.');

@@ -69,7 +69,15 @@
   var PRESIDENT_INCUMBENCY_BONUS = TLPLCore.PRESIDENT_INCUMBENCY_BONUS;
   var governmentPartyKey = TLPLCore.governmentPartyKey;
   var isIndependentPartyKey = TLPLCore.isIndependentPartyKey;
-  var isIndependentSlot = TLPLCore.isIndependentSlot;
+  /* A stale cached core.js must never block loading a save. Keep
+     this tiny identity check local as a fallback when an older core
+     predates the exported helper; current core.js remains canonical. */
+  var isIndependentSlot = typeof TLPLCore.isIndependentSlot === 'function'
+    ? TLPLCore.isIndependentSlot
+    : function (slot) {
+        if (!slot || slot.partyId || slot.partyDeleted) return false;
+        return slot.isIndependent === true || slot.name === 'Independent';
+      };
   var validateCabinetFormation = TLPLCore.validateCabinetFormation;
 
   function countPreferential(ballots, candidateIds, tieBreaks, options) {
