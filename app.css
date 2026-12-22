@@ -186,6 +186,7 @@ h2[tabindex="-1"]:focus { outline: none; }
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: stretch;
+  justify-items: stretch;
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--line-soft);
@@ -6366,7 +6367,12 @@ textarea,
    an equal-column grid, each label is a grid item that stretches,
    and the visible span or button stretches inside it, so the
    selected fill always spans its whole segment and the label
-   centres in that segment. */
+   centres in that segment. Pico also sets every label containing
+   a radio to width: fit-content, and that selector outranks a
+   single segment class, so the label rules below name the bar,
+   the label element and the segment class together and set an
+   explicit full width. Without that, the grid column is equal
+   but the label inside it hugs its text at the left edge. */
 .candidate-segmented,
 .appearance-segmented,
 .polling-graph-segmented {
@@ -6390,22 +6396,33 @@ textarea,
   min-width: min(340px, 100%);
   margin: 0;
 }
-.election-kind-choice {
+.candidate-segmented > .election-kind-choice {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
   min-width: 0;
+  height: 100%;
   margin: 0;
   padding: 0;
+  justify-self: stretch;
+  align-self: stretch;
 }
-.candidate-segment,
-.appearance-segment {
+.candidate-segmented > label.candidate-segment,
+.appearance-segmented > label.appearance-segment,
+.election-kind-choice > label.candidate-segment {
   position: relative;
   display: grid;
-  width: auto;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: none;
   min-width: 0;
-  height: auto;
+  height: 100%;
   margin: 0;
   padding: 0;
+  justify-self: stretch;
+  align-self: stretch;
 }
 .candidate-segment > input[type="radio"],
 .appearance-segment > input[type="radio"],
@@ -6433,7 +6450,8 @@ textarea,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: auto;
+  width: 100%;
+  max-width: none;
   min-width: 0;
   height: 100%;
   min-height: 44px;
@@ -6443,6 +6461,8 @@ textarea,
   border-radius: 10px;
   background: transparent;
   color: var(--muted);
+  justify-self: stretch;
+  align-self: stretch;
   line-height: 1.2;
   text-align: center;
   overflow-wrap: break-word;
@@ -6508,12 +6528,15 @@ textarea,
     color: var(--ink);
   }
 }
-.polling-graph-segment {
+.polling-graph-segmented > button.polling-graph-segment {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: auto;
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+  align-self: stretch;
   min-width: 0;
   height: 100%;
   min-height: 44px;
@@ -6556,12 +6579,15 @@ textarea,
   background: transparent;
   box-shadow: none;
 }
-.policy-tracker-controls[role="group"] > .policy-status-btn {
+.policy-tracker-controls[role="group"] > button.policy-status-btn {
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: auto;
+  width: 100%;
+  max-width: none;
+  justify-self: stretch;
+  align-self: stretch;
   min-width: 0;
   height: 100%;
   min-height: 44px;
@@ -6706,18 +6732,23 @@ input[type="range"]:disabled {
   .polling-graph-segment { transition: none; }
 }
 
-/* Pico joins role=group children with a negative margin and
-   square inner corners at higher specificity than a single
-   class. Segmented bars that carry role=group (referendum
-   stance, polling graph) must undo that joining explicitly,
-   or later segments shift left and lose their radius. The
-   polling slider likewise keeps the shared range margin. */
-.candidate-segmented > .candidate-segment,
+/* Pico joins role=group children with square inner corners,
+   and its radio-label rule sizes labels to their text. Both
+   outrank a single segment class. Segmented bars must undo
+   that joining and sizing explicitly, or segments shift left,
+   lose their radius, or hug their label inside an equal grid
+   column. The polling slider likewise keeps the shared range
+   margin over Pico's form-element margin. */
+.candidate-segmented > label.candidate-segment,
 .candidate-segmented > .election-kind-choice,
-.appearance-segmented > .appearance-segment,
-.polling-graph-segmented > .polling-graph-segment {
+.appearance-segmented > label.appearance-segment,
+.polling-graph-segmented > button.polling-graph-segment {
+  width: 100%;
+  max-width: none;
   margin: 0;
   border-radius: 10px;
+  justify-self: stretch;
+  align-self: stretch;
 }
 .polling-slider-field input[type="range"],
 .swing-row input[type="range"] { margin: 0; }
