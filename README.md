@@ -71,7 +71,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 ## How voting works
 
-Every islander ranks every candidate. A candidate needs more than half the counted votes to win. If nobody has it, the lowest candidate drops out and their votes move to each voter's next choice. Distribution continues to a final two, so the two-candidate-preferred result is always shown.
+Every islander who could vote when the ballots were made ranks every candidate. Ballots cast and turnout keep that electorate, even if islanders join or leave later. A candidate needs more than half the counted votes to win. If nobody has it, the lowest candidate drops out and their votes move to each voter's next choice. Distribution continues to a final two, so the two-candidate-preferred result is always shown.
 
 Ties for last place are broken by first preferences, then by lot, with the count noting who went. You only step in when the final two are tied on votes and first preferences.
 

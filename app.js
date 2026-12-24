@@ -1818,7 +1818,7 @@
       election.parties[index] = slotFromParty(party);
     });
     if (standing.length === candidateCount && candidateCount >= MIN_CANDIDATE_COUNT) {
-      election.votes = generateVotes(election);
+      setElectionVotes(election, generateVotes(election), 'generated');
     }
     return election;
   }
@@ -1919,6 +1919,184 @@
 
   function referendumById(id) { return findById(state.referendums, id); }
 
+  /* The electorate for a vote is the islanders who could vote when
+     its ballots were generated, when its manual ballot set was
+     started, or when it was counted. Later arrivals do not join
+     that vote and later departures do not shrink its denominator,
+     so ballots cast and turnout describe the vote that happened,
+     not the island as it stands now. The snapshot keeps voter ids
+     even after an islander is deleted; deleting a voter still
+     removes their ballot and recomputes the cast totals, but the
+     denominator stays as recorded. Polling is separate: each poll
+     already snapshots the electorate it sampled. */
+  function electorateSnapshotFromIds(voterIds, source, capturedAt) {
+    var ids = [];
+    (voterIds || []).forEach(function (id) {
+      if (typeof id === 'string' && id && ids.indexOf(id) === -1) ids.push(id);
+    });
+    if (ids.length === 0) return null;
+    return {
+      voterIds: ids,
+      size: ids.length,
+      capturedAt: typeof capturedAt === 'number' && isFinite(capturedAt) &&
+        capturedAt > 0 ? capturedAt : null,
+      source: ['generated', 'manual', 'counted', 'derived'].indexOf(source) !== -1
+        ? source : 'derived'
+    };
+  }
+
+  function currentElectorateSnapshot(source) {
+    return electorateSnapshotFromIds(
+      state.islanders.map(function (islander) { return islander.id; }),
+      source, Date.now());
+  }
+
+  function cleanElectorateSnapshot(value, fallbackIds, fallbackSize,
+      fallbackAt, fallbackSource) {
+    var record = value && typeof value === 'object' && !Array.isArray(value)
+      ? value : null;
+    var ids = [];
+    ((record && Array.isArray(record.voterIds)) ? record.voterIds
+      : (fallbackIds || [])).forEach(function (id) {
+      if (typeof id === 'string' && id && ids.indexOf(id) === -1) ids.push(id);
+    });
+    var storedSize = record && typeof record.size === 'number' &&
+      isFinite(record.size) ? Math.max(0, Math.floor(record.size)) : 0;
+    var size = Math.max(ids.length, storedSize,
+      record ? 0 : Math.max(0, Math.floor(Number(fallbackSize) || 0)));
+    if (size === 0) return null;
+    var capturedAt = record && typeof record.capturedAt === 'number' &&
+      isFinite(record.capturedAt) && record.capturedAt > 0
+      ? record.capturedAt
+      : (typeof fallbackAt === 'number' && isFinite(fallbackAt) &&
+        fallbackAt > 0 ? fallbackAt : null);
+    var source = record && ['generated', 'manual', 'counted', 'derived']
+      .indexOf(record.source) !== -1 ? record.source
+      : (['generated', 'manual', 'counted', 'derived']
+        .indexOf(fallbackSource) !== -1 ? fallbackSource : 'derived');
+    return {
+      voterIds: ids,
+      size: size,
+      capturedAt: capturedAt,
+      source: source
+    };
+  }
+
+  /* Older saves have no snapshot. Derive the smallest honest
+     denominator from what was stored: the recorded ballots, or
+     formal plus informal for a counted election and Yes plus No
+     for a counted referendum. That is why a counted 49-ballot
+     result on a now-51 islander island reads 49 of 49, rather
+     than inventing two abstentions by people who arrived later. */
+  function electorateSnapshotFor(item, cast) {
+    if (!item) return null;
+    var voteIds = Object.keys(item.votes || {});
+    var snapshot = cleanElectorateSnapshot(item.electorateSnapshot,
+      voteIds, cast, item.countedAt || null, 'derived');
+    if (!snapshot) return null;
+    var castCount = Math.max(0, Math.floor(Number(cast) || 0));
+    if (snapshot.size < castCount) snapshot.size = castCount;
+    return snapshot;
+  }
+
+  function electorateSizeFor(item, cast) {
+    var snapshot = electorateSnapshotFor(item, cast);
+    return snapshot ? snapshot.size : Math.max(0, Math.floor(Number(cast) || 0));
+  }
+
+  function eligibleVoterIdsFor(item) {
+    var snapshot = electorateSnapshotFor(item, 0);
+    return snapshot ? snapshot.voterIds.slice() : [];
+  }
+
+  function eligibleVoterIdSet(item) {
+    var set = Object.create(null);
+    eligibleVoterIdsFor(item).forEach(function (id) { set[id] = true; });
+    return set;
+  }
+
+  function electionBallots(election) {
+    var votes = election && election.votes ? election.votes : {};
+    return eligibleVoterIdsFor(election)
+      .map(function (voterId) { return votes[voterId]; })
+      .filter(function (ballot) { return Array.isArray(ballot); });
+  }
+
+  function referendumVotesForElectorate(ref) {
+    var eligible = eligibleVoterIdSet(ref);
+    var votes = {};
+    Object.keys((ref && ref.votes) || {}).forEach(function (voterId) {
+      if (eligible[voterId] &&
+          (ref.votes[voterId] === 'yes' || ref.votes[voterId] === 'no')) {
+        votes[voterId] = ref.votes[voterId];
+      }
+    });
+    return votes;
+  }
+
+  function tallyReferendumVotesForElectorate(ref) {
+    return tallyReferendumVotes({ votes: referendumVotesForElectorate(ref) });
+  }
+
+  function setElectionVotes(election, votes, source) {
+    election.votes = votes;
+    election.electorateSnapshot = currentElectorateSnapshot(source || 'generated');
+    if (!election.electorateSnapshot) delete election.electorateSnapshot;
+    return votes;
+  }
+
+  function setReferendumVotes(ref, votes, source) {
+    ref.votes = votes;
+    ref.electorateSnapshot = currentElectorateSnapshot(source || 'generated');
+    if (!ref.electorateSnapshot) delete ref.electorateSnapshot;
+    return votes;
+  }
+
+  /* Starting manual votes fixes the eligible set. Switching from
+     generated votes keeps the generated set, because those are the
+     ballots being edited. An older manual save has no snapshot and
+     abstainers may have no stored ballot, so its set is captured
+     from the islanders present when manual votes are next opened. */
+  function ensureManualElectorateSnapshot(item) {
+    if (!item) return null;
+    var existing = cleanElectorateSnapshot(item.electorateSnapshot,
+      [], 0, null, 'manual');
+    if (existing) {
+      item.electorateSnapshot = existing;
+      return existing;
+    }
+    item.electorateSnapshot = currentElectorateSnapshot('manual');
+    if (!item.electorateSnapshot) delete item.electorateSnapshot;
+    else save();
+    return item.electorateSnapshot || null;
+  }
+
+  function lockElectorateSnapshotForCount(item, cast, countedAt) {
+    if (!item) return null;
+    var snapshot = electorateSnapshotFor(item, cast);
+    if (!snapshot) {
+      snapshot = cleanElectorateSnapshot(null, Object.keys(item.votes || {}),
+        cast, countedAt, 'counted');
+    }
+    if (snapshot) {
+      if (!snapshot.capturedAt) snapshot.capturedAt = countedAt || Date.now();
+      item.electorateSnapshot = snapshot;
+    }
+    return snapshot;
+  }
+
+  function normaliseElectorateSnapshot(item, cast, countedAt) {
+    var snapshot = electorateSnapshotFor(item, cast);
+    if (snapshot) {
+      if (countedAt && !snapshot.capturedAt) snapshot.capturedAt = countedAt;
+      item.electorateSnapshot = snapshot;
+    } else {
+      delete item.electorateSnapshot;
+    }
+    return snapshot;
+  }
+
+
   function getEditingReferendum() { return referendumById(editingReferendumId); }
 
   /* The demo island for "Try a demo election" on the first setup
@@ -1968,7 +2146,7 @@
     };
     /* Votes are generated after the demo islanders are in state,
        since generateVotes ranks a candidate for every islander. */
-    election.votes = generateVotes(election);
+    setElectionVotes(election, generateVotes(election), 'generated');
     /* A demo referendum, already counted, so the feature is visible
        in the demo: the Big Plans and Fun parties back the beach,
        the Kind Island party is undecided, and the Quiet Ideas
@@ -1976,8 +2154,8 @@
     var demoReferendum = createReferendum('Should Demo Island build a new beach?');
     demoReferendum.stances = { 'demo-p1': 'yes', 'demo-p2': 'yes', 'demo-p3': 'maybe', 'demo-p4': 'no' };
     demoReferendum.ideologyStances = { '-2': 'yes', '-1': 'yes', '0': 'maybe', '1': 'no', '2': 'no' };
-    demoReferendum.votes = generateReferendumVotes(demoReferendum);
-    demoReferendum.result = tallyReferendumVotes(demoReferendum);
+    setReferendumVotes(demoReferendum, generateReferendumVotes(demoReferendum), 'counted');
+    demoReferendum.result = tallyReferendumVotesForElectorate(demoReferendum);
     demoReferendum.countedAt = Date.now();
     demoReferendum.ideologyBreakdown = referendumIdeologyBreakdown(demoReferendum);
     demoReferendum.partyBreakdown = referendumPartyBreakdown(demoReferendum);
@@ -2009,7 +2187,7 @@
       'demo-zoe': ['demo-finn', 'demo-leo', 'demo-maya', 'demo-ruby'],
       'demo-eli': ['demo-ruby', 'demo-maya', 'demo-finn', 'demo-leo']
     };
-    demoCabinetElection.votes = demoRankings;
+    setElectionVotes(demoCabinetElection, demoRankings, 'counted');
     var demoCount = countPreferential(
       Object.keys(demoRankings).map(function (id) { return demoRankings[id]; }),
       ['demo-maya', 'demo-leo', 'demo-ruby', 'demo-finn'], {},
@@ -2246,9 +2424,12 @@
             families: (Array.isArray(entry.families) ? entry.families : [])
               .filter(function (family) { return typeof family === 'string'; })
               .slice(0, 4),
-            electorateSize: typeof entry.electorateSize === 'number' &&
-              isFinite(entry.electorateSize)
-              ? Math.max(0, Math.floor(entry.electorateSize)) : 0,
+            electorateSize: Math.max(
+              typeof entry.electorateSize === 'number' &&
+                isFinite(entry.electorateSize)
+                ? Math.max(0, Math.floor(entry.electorateSize)) : 0,
+              Object.keys(votes).length,
+              countResult ? countResult.formal + countResult.informal : 0),
             candidates: candidates,
             votes: votes,
             countResult: countResult
@@ -2991,6 +3172,26 @@
       }
       if (!election.countResult) election.resultStale = false;
       else if (typeof election.resultStale !== 'boolean') election.resultStale = false;
+      if (election.kind === 'cabinet' && election.convertedFromSeats &&
+          !election.countResult) {
+        /* No single presidential vote was cast, so there is no
+           presidential electorate to snapshot. Each converted seat
+           keeps its own recorded electorate size. */
+        delete election.electorateSnapshot;
+      } else if (!election.countResult && election.voteMode === 'manual' &&
+          !election.electorateSnapshot) {
+        /* Manual abstainers may have no stored ballot in an older
+           save, so do not derive eligibility from ballot keys. The
+           set is captured when manual votes are next opened. */
+        delete election.electorateSnapshot;
+      } else {
+        normaliseElectorateSnapshot(election,
+          election.countResult
+            ? (Number(election.countResult.formal) || 0) +
+              (Number(election.countResult.informal) || 0)
+            : Object.keys(election.votes || {}).length,
+          election.countedAt);
+      }
       /* Policy tracker snapshot for this election only. It keeps
          its own copy of the counted policy, so party edits or
          deletion do not move it. */
@@ -3074,7 +3275,7 @@
       });
       ref.votes = cleanVotes;
       if (isRecord(ref.result) && isFinite(ref.result.yes) && isFinite(ref.result.no)) {
-        ref.result = tallyReferendumVotes(ref);
+        ref.result = tallyReferendumVotesForElectorate(ref);
         if (!ref.countedAt) ref.countedAt = Date.now();
         /* The ideology breakdown as counted, so later ideology
            edits do not rewrite a counted result. Older counted
@@ -3106,6 +3307,15 @@
         ref.countedAt = null;
         delete ref.ideologyBreakdown;
         delete ref.partyBreakdown;
+      }
+      if (!ref.result && ref.voteMode === 'manual' &&
+          !ref.electorateSnapshot) {
+        delete ref.electorateSnapshot;
+      } else {
+        normaliseElectorateSnapshot(ref,
+          ref.result ? ref.result.yes + ref.result.no
+            : Object.keys(ref.votes || {}).length,
+          ref.countedAt);
       }
     });
 
@@ -4986,19 +5196,19 @@
     (state.elections || []).forEach(function (election) {
       if (electionIsCounted(election) || election.voteMode === 'manual') return;
       if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
-      election.votes = generateVotes(election);
+      setElectionVotes(election, generateVotes(election), 'generated');
       election.tieBreaks = {};
     });
     (state.referendums || []).forEach(function (ref) {
       if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
-      ref.votes = generateReferendumVotes(ref);
+      setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
     });
   }
 
   function regenerateUncountedAutoReferendumVotes() {
     (state.referendums || []).forEach(function (ref) {
       if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
-      ref.votes = generateReferendumVotes(ref);
+      setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
     });
   }
 
@@ -5023,7 +5233,7 @@
       if (!isCabinetElection(election) || electionIsCounted(election) ||
           election.voteMode === 'manual') return;
       if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
-      election.votes = generateVotes(election);
+      setElectionVotes(election, generateVotes(election), 'generated');
       election.tieBreaks = {};
     });
   }
@@ -5229,7 +5439,7 @@
             });
         });
       } else if (getCandidateIds(election).length >= MIN_CANDIDATE_COUNT) {
-        election.votes = generateVotes(election);
+        setElectionVotes(election, generateVotes(election), 'generated');
       }
       election.tieBreaks = {};
     }
@@ -7057,6 +7267,9 @@
     var cabinetSwingLine = swingSummaryLine(electoralSwingFor(election));
     var resultText = result && result.formal
       ? result.formal + ' formal votes in ' + election.name +
+        ' · ' + (result.formal + (Number(result.informal) || 0)) + ' of ' +
+        electorateSizeFor(election,
+          result.formal + (Number(result.informal) || 0)) + ' ballots cast' +
         (cabinetSwingLine ? '. ' + cabinetSwingLine : '')
       : election.convertedFromSeats
         ? 'Converted from the seat results of ' + election.name +
@@ -7182,8 +7395,7 @@
   function mnnShareModel(election) {
     var result = election && election.countResult;
     if (!result || !result.winner) throw new Error('Election results are not available.');
-    result = resultWithTcp(result,
-      state.islanders.map(function (voter) { return election.votes[voter.id] || []; }),
+    result = resultWithTcp(result, electionBallots(election),
       getCandidateIds(election));
     var winner = islanderById(result.winner);
     var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
@@ -7276,8 +7488,7 @@
   function mnnShareModel(election) {
     var result = election && election.countResult;
     if (!result || !result.winner) throw new Error('Election results are not available.');
-    result = resultWithTcp(result,
-      state.islanders.map(function (voter) { return election.votes[voter.id] || []; }),
+    result = resultWithTcp(result, electionBallots(election),
       getCandidateIds(election));
     var winner = islanderById(result.winner);
     var winnerName = winner ? winner.name : (election.winnerName || 'Winner');
@@ -8267,7 +8478,7 @@
     var formal = Number(result.formal) || 0;
     var informal = Number(result.informal) || 0;
     var cast = formal + informal;
-    var electorate = Number(electorateSize) || cast;
+    var electorate = Math.max(cast, Math.floor(Number(electorateSize) || 0));
     var turnout = electorate > 0 ? (cast / electorate * 100) : 0;
     var summary = document.createElement('div');
     summary.className = 'mnn-story-stats vote-count-summary';
@@ -9179,9 +9390,7 @@
     staleBanner.hidden = !election.resultStale;
     content.appendChild(staleBanner);
     var candidateIds = getCandidateIds(election);
-    result = resultWithTcp(result,
-      state.islanders.map(function (voter) { return election.votes[voter.id] || []; }),
-      candidateIds);
+    result = resultWithTcp(result, electionBallots(election), candidateIds);
     var reporter = reporterForElection(election);
     var winner = islanderById(result.winner);
     var winParty = winningPartyOf(election);
@@ -9314,7 +9523,10 @@
       var byline = reporterByline(election);
       if (byline) story.appendChild(byline);
     }
-    story.appendChild(buildVoteSummary(result, state.islanders.length, candidateIds.length));
+    story.appendChild(buildVoteSummary(result,
+      electorateSizeFor(election,
+        (Number(result.formal) || 0) + (Number(result.informal) || 0)),
+      candidateIds.length));
     article.appendChild(story);
     if (isCabinetElection(election)) {
       article.appendChild(buildMinistrySection(election, renderResultsPage));
@@ -9343,9 +9555,7 @@
           person: person
         };
       }),
-      ballots: state.islanders.map(function (voter) {
-        return election.votes[voter.id] || [];
-      }),
+      ballots: electionBallots(election),
       swingData: swingData,
       articleParent: article,
       roundsParent: content
@@ -9406,7 +9616,9 @@
         kind: fin.outcome === 'won' ? 'winner' : fin.outcome === 'second' ? 'runner-up' : 'eliminated'
       });
     });
+    var eligibleVoters = eligibleVoterIdSet(election);
     state.islanders.forEach(function (voter) {
+      if (!eligibleVoters[voter.id]) return;
       if (candidateIds.indexOf(voter.id) !== -1) return;
       var ranking = election.votes[voter.id] || [];
       var pick = ranking[0] ? islanderById(ranking[0]) : null;
@@ -9538,7 +9750,10 @@
     votesToggleText.appendChild(votesToggleLabel);
     var votesTotal = document.createElement('span');
     votesTotal.className = 'results-votes-total';
-    votesTotal.textContent = state.islanders.length + (state.islanders.length === 1 ? ' resident' : ' residents');
+    var eligibleCount = electorateSizeFor(election,
+      (Number(result.formal) || 0) + (Number(result.informal) || 0));
+    votesTotal.textContent = eligibleCount +
+      (eligibleCount === 1 ? ' eligible voter' : ' eligible voters');
     votesToggleText.appendChild(votesTotal);
     var votesToggleIcon = svgIcon('back',
       resultsVotesState.open ? 'icon-up' : 'icon-down');
@@ -9673,7 +9888,7 @@
     if (!election || electionIsCounted(election)) return;
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
-    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var ballots = electionBallots(election);
     var result = countPreferential(ballots, candidateIds, election.tieBreaks || {},
       lotCountOptions(ballots, candidateIds));
     if (result.status === 'tie') {
@@ -9706,6 +9921,9 @@
     if (cabinetWinnerChanged) clearGovernmentResult(election);
     election.countResult = result;
     election.countedAt = Date.now();
+    lockElectorateSnapshotForCount(election,
+      (Number(result.formal) || 0) + (Number(result.informal) || 0),
+      election.countedAt);
     election.winnerId = result.winner;
     election.winnerName = winner ? winner.name : (election.winnerName || '');
     election.resultStale = false;
@@ -11681,9 +11899,7 @@
 
     if (!election.countResult || !election.winnerName) return null;
     var candidateIds = getCandidateIds(election);
-    var ballots = Object.keys(election.votes || {}).map(function (voterId) {
-      return election.votes[voterId] || [];
-    });
+    var ballots = electionBallots(election);
     var result = resultWithTcp(election.countResult, ballots, candidateIds);
     var winner = pollFinalCandidateLabel(group, election, result.winner);
     var detail = '';
@@ -13370,7 +13586,7 @@
           ref.stances[party.id] = value;
           /* Stances shape the generated votes, so an auto-mode
              referendum is regenerated to match. */
-          if (ref.voteMode === 'auto') ref.votes = generateReferendumVotes(ref);
+          if (ref.voteMode === 'auto') setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
           save();
           renderReferendumVoteMode();
           renderReferendumCountArea();
@@ -13434,7 +13650,7 @@
           ref.ideologyStances[String(ideology)] = value;
           /* Ideology stances shape the generated votes, so an
              auto-mode referendum is regenerated to match. */
-          if (ref.voteMode === 'auto') ref.votes = generateReferendumVotes(ref);
+          if (ref.voteMode === 'auto') setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
           save();
           renderReferendumVoteMode();
           renderReferendumCountArea();
@@ -13466,13 +13682,14 @@
     /* Auto mode always has votes: generate them the first time the
        page is shown, so the count can run straight away. */
     if (ref.voteMode === 'auto' && Object.keys(ref.votes).length === 0) {
-      ref.votes = generateReferendumVotes(ref);
+      setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
       save();
     }
     if (counted) {
       hint.textContent = 'This referendum has been counted. Regenerate the votes to run it again.';
-      var countedVotes = Object.keys(ref.votes).length;
-      summary.textContent = countedVotes + ' vote' + (countedVotes === 1 ? '' : 's') + ' counted.';
+      var countedVotes = Object.keys(referendumVotesForElectorate(ref)).length;
+      summary.textContent = countedVotes + ' of ' +
+        electorateSizeFor(ref, countedVotes) + ' ballots cast.';
       manual.hidden = true;
       draftButton.hidden = false;
       draftLabel.textContent = 'Regenerate votes';
@@ -13481,8 +13698,9 @@
     }
     if (ref.voteMode === 'auto') {
       hint.textContent = 'Votes are generated from party and ideology stances, with a little randomness so results can vary. Party members mostly follow their party, while undecided voters in Maybe parties or with no party lean the way their ideology stands.';
-      var votes = Object.keys(ref.votes).length;
-      summary.textContent = votes > 0 ? votes + ' vote' + (votes === 1 ? '' : 's') + ' generated.' : '';
+      var votes = Object.keys(referendumVotesForElectorate(ref)).length;
+      summary.textContent = votes > 0 ? votes + ' of ' +
+        electorateSizeFor(ref, votes) + ' votes generated.' : '';
       manual.hidden = true;
       draftButton.hidden = true;
     } else {
@@ -13492,6 +13710,7 @@
       draftButton.hidden = false;
       draftLabel.textContent = 'Generate draft votes';
       draftConfirmText.textContent = 'Replace your current votes with generated draft votes? Your hand-made votes will be lost.';
+      ensureManualElectorateSnapshot(ref);
       renderReferendumManualVotes();
     }
   }
@@ -13503,7 +13722,10 @@
     if (!ref) return;
     var container = $('referendumManualVotes');
     container.innerHTML = '';
-    state.islanders.forEach(function (voter) {
+    var eligible = eligibleVoterIdSet(ref);
+    state.islanders.filter(function (voter) {
+      return !!eligible[voter.id];
+    }).forEach(function (voter) {
       var row = document.createElement('div');
       row.className = 'ref-manual-row';
       var who = document.createElement('div');
@@ -13530,6 +13752,7 @@
         input.value = value;
         input.checked = ref.votes[voter.id] === value;
         input.addEventListener('change', function () {
+          ensureManualElectorateSnapshot(ref);
           ref.votes[voter.id] = value;
           save();
           renderReferendumCountArea();
@@ -13548,9 +13771,7 @@
   function renderReferendumCountArea() {
     var ref = getEditingReferendum();
     if (!ref) return;
-    var votes = Object.keys(ref.votes).filter(function (id) {
-      return ref.votes[id] === 'yes' || ref.votes[id] === 'no';
-    }).length;
+    var votes = Object.keys(referendumVotesForElectorate(ref)).length;
     var summary = $('referendumCountSummary');
     var countBtn = $('countReferendumBtn');
     if (ref.result) {
@@ -13563,7 +13784,7 @@
       countBtn.hidden = false;
       countBtn.disabled = votes === 0;
       summary.textContent = votes > 0
-        ? votes + ' vote' + (votes === 1 ? '' : 's') + ' recorded. Yes needs more than 50% to pass. Exactly 50% is not enough.'
+        ? votes + ' of ' + electorateSizeFor(ref, votes) + ' votes recorded. Yes needs more than 50% to pass. Exactly 50% is not enough.'
         : 'No votes yet. Generate or set the votes first.';
     }
   }
@@ -13573,10 +13794,11 @@
   function countReferendum() {
     var ref = getEditingReferendum();
     if (!ref || ref.result) return;
-    var tally = tallyReferendumVotes(ref);
+    var tally = tallyReferendumVotesForElectorate(ref);
     if (tally.yes + tally.no === 0) return;
     ref.result = tally;
     ref.countedAt = Date.now();
+    lockElectorateSnapshotForCount(ref, tally.yes + tally.no, ref.countedAt);
     ref.ideologyBreakdown = referendumIdeologyBreakdown(ref);
     ref.partyBreakdown = referendumPartyBreakdown(ref);
     save();
@@ -13593,7 +13815,9 @@
     IDEOLOGY_LABELS.forEach(function (label, index) {
       var ideology = index - 2;
       var yes = 0, no = 0;
+      var eligible = eligibleVoterIdSet(ref);
       state.islanders.forEach(function (isl) {
+        if (!eligible[isl.id]) return;
         if (normaliseIdeology(isl.ideology) !== ideology) return;
         if (ref.votes[isl.id] === 'yes') yes++;
         else if (ref.votes[isl.id] === 'no') no++;
@@ -13615,12 +13839,14 @@
      membership moves or party deletion do not rewrite the counted
      breakdown. The generic Independent row stays generic. */
   function referendumPartyBreakdown(ref) {
+    var eligible = eligibleVoterIdSet(ref);
     var rows = [];
     state.parties.forEach(function (party) {
       var members = (party.memberIds || []).filter(function (id) {
-        return !!islanderById(id);
+        return !!eligible[id] && !!islanderById(id);
       });
-      if (party.leaderId && islanderById(party.leaderId) &&
+      if (party.leaderId && eligible[party.leaderId] &&
+          islanderById(party.leaderId) &&
           members.indexOf(party.leaderId) === -1) {
         members.unshift(party.leaderId);
       }
@@ -13644,7 +13870,7 @@
       rows.push(row);
     });
     var independents = state.islanders.filter(function (isl) {
-      return !partyForIslander(isl.id);
+      return !!eligible[isl.id] && !partyForIslander(isl.id);
     });
     if (independents.length > 0) {
       var independentRow = {
@@ -13675,6 +13901,7 @@
      legacy counted referendum with no snapshot derives one from
      current parties once, as the best record still available. */
   function normaliseReferendumPartyBreakdown(ref) {
+    var eligible = eligibleVoterIdSet(ref);
     if (!Array.isArray(ref.partyBreakdown)) {
       return referendumPartyBreakdown(ref);
     }
@@ -13710,7 +13937,7 @@
         rows.push(clean);
       }
       (Array.isArray(row.voterIds) ? row.voterIds : []).forEach(function (id) {
-        if (assigned[id]) return;
+        if (!eligible[id] || assigned[id]) return;
         if (ref.votes[id] !== 'yes' && ref.votes[id] !== 'no') return;
         assigned[id] = true;
         clean.voterIds.push(id);
@@ -13722,7 +13949,7 @@
        twice. This only repairs legacy or damaged snapshots; a
        complete snapshot never reaches it. */
     Object.keys(ref.votes).forEach(function (id) {
-      if (assigned[id]) return;
+      if (!eligible[id] || assigned[id]) return;
       if (ref.votes[id] !== 'yes' && ref.votes[id] !== 'no') return;
       var party = partyForIslander(id);
       var partyId = party ? party.id : '';
@@ -13785,7 +14012,11 @@
     detail.textContent = (outcome === 'yes'
       ? 'The motion passes.'
       : (outcome === 'no' ? 'The motion does not pass.' : 'Yes needs more than 50% to pass. Exactly 50% is not enough.')) +
-      ' ' + tally.yes + ' Yes, ' + tally.no + ' No · ' + formatShortDate(ref.countedAt);
+      ' ' + tally.yes + ' Yes, ' + tally.no + ' No · ' + total + ' of ' +
+      electorateSizeFor(ref, total) + ' ballots cast (' +
+      (electorateSizeFor(ref, total) > 0
+        ? (total / electorateSizeFor(ref, total) * 100).toFixed(1) : '0.0') +
+      '% turnout) · ' + formatShortDate(ref.countedAt);
     copy.appendChild(detail);
     card.appendChild(copy);
     area.appendChild(card);
@@ -13983,7 +14214,7 @@
   function recomputeCountTotals(election) {
     if (!election.countResult) return;
     var candidateIds = getCandidateIds(election);
-    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var ballots = electionBallots(election);
     var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
     election.countResult.formal = formal;
     election.countResult.informal = ballots.length - formal;
@@ -14042,7 +14273,7 @@
       var removedVote = ref.votes ? ref.votes[id] : null;
       if (ref.votes) delete ref.votes[id];
       if (ref.result) {
-        ref.result = tallyReferendumVotes(ref);
+        ref.result = tallyReferendumVotesForElectorate(ref);
         /* Keep the counted ideology breakdown in step with the
            recomputed tally when a voter is removed. */
         if (Array.isArray(ref.ideologyBreakdown) && removedIslander &&
@@ -14090,7 +14321,7 @@
         election.resultStale = false;
       }
       election.tieBreaks = {};
-      if (election.voteMode === 'auto') election.votes = generateVotes(election);
+      if (election.voteMode === 'auto') setElectionVotes(election, generateVotes(election), 'generated');
       else {
         Object.keys(election.votes).forEach(function (voterId) {
           election.votes[voterId] = election.votes[voterId].filter(function (candidateId) { return candidateId !== id; });
@@ -14104,7 +14335,7 @@
     leaderlessAutoElections.forEach(function (election) {
       if (removedCandidateFrom.indexOf(election) !== -1) return;
       if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
-      election.votes = generateVotes(election);
+      setElectionVotes(election, generateVotes(election), 'generated');
       election.tieBreaks = {};
     });
     /* A voter removed from a counted election changes its totals. */
@@ -16251,7 +16482,7 @@
         });
       });
     } else {
-      election.votes = generateVotes(election);
+      setElectionVotes(election, generateVotes(election), 'generated');
     }
     if (isCabinetElection(election)) clearGovernmentResult(election);
     election.countResult = null;
@@ -16313,7 +16544,7 @@
     if (election.voteMode === 'auto') {
       hint.textContent = 'Votes are generated mainly from ideology, so islanders favour parties close to their own outlook, plus personality, leader likeability for every voter and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.' +
         (isCabinetElection(election) ? ' The sitting President gets a small incumbency bonus.' : '');
-      var autoBallots = Object.keys(election.votes).map(function (voterId) { return election.votes[voterId]; });
+      var autoBallots = electionBallots(election);
       var formal = autoBallots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
       var informal = autoBallots.length - formal;
       summary.textContent = formal > 0
@@ -16328,6 +16559,7 @@
       draftButton.hidden = false;
       draftLabel.textContent = 'Generate draft votes';
       draftConfirmText.textContent = 'Replace your current rankings with generated draft votes? Your hand-made rankings will be lost.';
+      ensureManualElectorateSnapshot(election);
       renderManualVotes();
     }
   }
@@ -16418,6 +16650,7 @@
 
     function saveRanking(nextRanking, focusCandidateId, focusAction) {
       if (readOnly) return;
+      ensureManualElectorateSnapshot(election);
       votesStore[voter.id] = nextRanking;
       /* A ranking changed after the count: the stored result is
          stale until the count is rerun, and a tie-break choice
@@ -16587,7 +16820,10 @@
       openVoterIds[card.dataset.voterId] = true;
     });
     manual.innerHTML = '';
-    var voters = state.islanders.slice().sort(function (a, b) {
+    var eligible = eligibleVoterIdSet(election);
+    var voters = state.islanders.filter(function (voter) {
+      return !!eligible[voter.id];
+    }).sort(function (a, b) {
       return a.name.localeCompare(b.name, 'en-AU', { sensitivity: 'base' });
     });
     voters.forEach(function (voter, voterIndex) {
@@ -16601,7 +16837,7 @@
     $('countBtn').lastChild.textContent = isCabinetElection(election)
       ? ' Count the vote' : ' Run the election';
     var candidateIds = getCandidateIds(election);
-    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var ballots = electionBallots(election);
     var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
     var countBtn = $('countBtn');
     var ready = candidateIds.length === election.candidateCount && formal > 0;
@@ -16687,7 +16923,9 @@
     winnerCopy.appendChild(w);
     var d = document.createElement('p');
     d.className = 'count-detail';
-    d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '');
+    var cast = (Number(result.formal) || 0) + (Number(result.informal) || 0);
+    d.textContent = election.winnerTitle + ' of ' + election.name + ' · ' + result.formal + ' votes' + (result.informal > 0 ? ' · ' + result.informal + ' informal votes' : '') +
+      ' · ' + cast + ' of ' + electorateSizeFor(election, cast) + ' ballots cast';
     winnerCopy.appendChild(d);
     winnerCard.appendChild(winnerCopy);
     area.appendChild(winnerCard);
@@ -16766,7 +17004,7 @@
     if (!election || electionIsCounted(election)) return;
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
-    var ballots = state.islanders.map(function (v) { return election.votes[v.id]; }).filter(function (b) { return !!b; });
+    var ballots = electionBallots(election);
     var result = countPreferential(ballots, candidateIds, election.tieBreaks,
       lotCountOptions(ballots, candidateIds));
     if (result.status === 'no-ballots') return;
@@ -16963,6 +17201,9 @@
     var winner = islanderById(result.winner);
     election.countResult = result;
     election.countedAt = Date.now();
+    lockElectorateSnapshotForCount(election,
+      (Number(result.formal) || 0) + (Number(result.informal) || 0),
+      election.countedAt);
     election.winnerId = result.winner;
     election.winnerName = winner ? winner.name : (election.winnerName || '');
     election.resultStale = false;
@@ -17113,7 +17354,7 @@
          result no longer matches them. Tie-break choices belong
          to the old votes either way. */
       if (election.voteMode === 'auto') {
-        election.votes = generateVotes(election);
+        setElectionVotes(election, generateVotes(election), 'generated');
         if (isCabinetElection(election)) clearGovernmentResult(election);
         election.countResult = null;
         election.countedAt = null;
@@ -17123,7 +17364,7 @@
       }
       election.tieBreaks = {};
       if (election.voteMode === 'manual' && Object.keys(election.votes).length === 0) {
-        election.votes = generateVotes(election);
+        setElectionVotes(election, generateVotes(election), 'manual');
       }
       save();
       renderVoteMode();
@@ -17156,7 +17397,7 @@
     $('generateDraftConfirm').hidden = true;
     var wasCounted = electionIsCounted(election);
     election.voteMode = 'auto';
-    election.votes = generateVotes(election);
+    setElectionVotes(election, generateVotes(election), 'generated');
     if (isCabinetElection(election)) clearGovernmentResult(election);
     election.countResult = null;
     election.countedAt = null;
@@ -17791,14 +18032,14 @@
       /* Switching to Generate replaces the votes, so any stored
          result no longer matches them. */
       if (ref.voteMode === 'auto') {
-        ref.votes = generateReferendumVotes(ref);
+        setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
         ref.result = null;
         ref.countedAt = null;
         delete ref.ideologyBreakdown;
         delete ref.partyBreakdown;
       }
       if (ref.voteMode === 'manual' && Object.keys(ref.votes).length === 0) {
-        ref.votes = generateReferendumVotes(ref);
+        setReferendumVotes(ref, generateReferendumVotes(ref), 'manual');
       }
       save();
       renderReferendumVoteMode();
@@ -17831,7 +18072,8 @@
     var wasCounted = !!ref.result;
     if (pendingReferendumGenerateSwitch) ref.voteMode = 'auto';
     pendingReferendumGenerateSwitch = false;
-    ref.votes = generateReferendumVotes(ref);
+    setReferendumVotes(ref, generateReferendumVotes(ref),
+      ref.voteMode === 'manual' ? 'manual' : 'generated');
     ref.result = null;
     ref.countedAt = null;
     delete ref.ideologyBreakdown;
