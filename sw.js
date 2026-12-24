@@ -1,11 +1,14 @@
 /* The Political Dream service worker.
-   Site code stays network first, so the live site never goes stale.
-   Offline fallback matches the exact versioned URL, so a new app
-   script can never be paired with an older core script.
+   Site code stays network first and bypasses the browser HTTP
+   cache, so a same-URL copy the browser kept cannot pair a new
+   app script with an older core script. The fallback for a failed
+   request matches the exact versioned URL only, for the same
+   reason, and storing a new version drops older versions of the
+   same file so the site cache cannot grow without bound.
    Portrait and icon images use a separate cache: a fresh cached image
    is served without another request to TomodachiShare, and an older
    cached image is shown straight away while it is refreshed. */
-var SITE_CACHE = 'political-dream-site-v4';
+var SITE_CACHE = 'political-dream-site-v5';
 var IMAGE_CACHE = 'political-dream-images-v1';
 var IMAGE_META_CACHE = 'political-dream-image-meta-v1';
 var IMAGE_CACHE_LIMIT = 200;
@@ -132,19 +135,42 @@ function handleImage(event) {
   });
 }
 
+function cachedSiteAsset(request) {
+  return caches.open(SITE_CACHE).then(function (cache) {
+    return cache.match(request);
+  });
+}
+
+function storeSiteAsset(request, response) {
+  var copy = response.clone();
+  var url = new URL(request.url);
+  return caches.open(SITE_CACHE).then(function (cache) {
+    return cache.put(request, copy).then(function () {
+      return cache.keys();
+    }).then(function (keys) {
+      return Promise.all(keys.map(function (key) {
+        var keyUrl = new URL(key.url);
+        var superseded = keyUrl.origin === url.origin &&
+          keyUrl.pathname === url.pathname && key.url !== request.url;
+        return superseded ? cache.delete(key) : null;
+      }));
+    });
+  }).catch(function () { /* Caching is best effort. */ });
+}
+
 function handleSiteAsset(event) {
-  return fetch(event.request).then(function (response) {
+  return fetch(event.request, { cache: 'no-store' }).then(function (response) {
     if (response && response.ok) {
-      var copy = response.clone();
-      event.waitUntil(caches.open(SITE_CACHE).then(function (cache) {
-        return cache.put(event.request, copy);
-      }).catch(function () { /* Caching is best effort. */ }));
+      event.waitUntil(storeSiteAsset(event.request, response));
+      return response;
     }
-    return response;
+    /* A failed response, such as a half-finished deploy, falls back
+       to the exact version already cached, never another version. */
+    return cachedSiteAsset(event.request).then(function (cached) {
+      return cached || response;
+    });
   }).catch(function () {
-    return caches.open(SITE_CACHE).then(function (cache) {
-      return cache.match(event.request);
-    }).then(function (cached) {
+    return cachedSiteAsset(event.request).then(function (cached) {
       if (cached) return cached;
       throw new Error('Offline and no cached site asset is available.');
     });

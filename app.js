@@ -22,6 +22,74 @@
      used; derivations that read state get thin wrappers that pass
      state in, so call sites are unchanged. */
   var TLPLCore = window.TLPLCore;
+
+  /* A stale cached core.js paired with this newer app.js is the one
+     mismatch that can lose data: a missing helper throws partway
+     through loading, and a missing constant can silently drop saved
+     values on the boot save. Check every export this file needs
+     before touching any state, and stop with a plain reload message
+     instead. isIndependentSlot is the one exception: it has a local
+     fallback below, so an older core without it still loads. When
+     this file starts using a new core export, add it here too. */
+  var REQUIRED_CORE_CONSTANTS = [
+    'PERSONALITIES', 'TYPE_TO_FAMILY', 'FAMILY_PRIORITY',
+    'SWING_INDEPENDENTS_KEY', 'POLL_MIN_PERCENT', 'POLL_MAX_PERCENT',
+    'POLL_STEP_PERCENT', 'POLL_DEFAULT_PERCENT', 'IDEOLOGY_LABELS',
+    'LIKEABILITY_LABELS', 'CABINET_MIN_PORTFOLIOS',
+    'CABINET_MAX_PORTFOLIOS', 'CABINET_DEFAULT_PORTFOLIOS',
+    'PORTFOLIO_SUGGESTIONS', 'PRESIDENT_INCUMBENCY_BONUS'
+  ];
+  var REQUIRED_CORE_FUNCTIONS = [
+    'seededRandom', 'findById', 'inkOn', 'relativeLuminance',
+    'contrastRatio', 'partyColourPasses', 'chartSafeColour',
+    'winningPartyOf', 'referendumStanceFor',
+    'referendumIdeologyStanceFor', 'referendumYesChance',
+    'tallyReferendumVotes', 'referendumOutcome',
+    'referendumOutcomeLabel', 'pollSampleSize',
+    'sampleWithoutReplacement', 'normaliseIdeology', 'ideologyLabel',
+    'generateIdeology', 'generateIdeologySeeded', 'candidateIdeology',
+    'defaultPartyIdeology', 'normaliseLikeability', 'likeabilityLabel',
+    'rankedMemberIds', 'scoreCandidateForVoter', 'orderBallotForVoter',
+    'swingBonus', 'isFormalBallot', 'titleKeyOf', 'governmentPartyKey',
+    'isIndependentPartyKey', 'validateCabinetFormation',
+    'countPreferential', 'officeDisplayTitle', 'retirementFor',
+    'isOfficeEnded', 'currentHolderForTitle', 'currentLeaderForTitle',
+    'countRetirementVacancies', 'transferCandidatesForTitle',
+    'listOffices', 'officesFor', 'getCurrentLeaders',
+    'buildHistoryTerms', 'currentGovernment', 'buildGovernmentHistory',
+    'governmentTransferCandidates', 'governmentPartyMemberIds',
+    'isCabinetElection', 'convertLegacyGovernmentElection',
+    'isFormedGovernment', 'governmentFormedAt', 'electoralSwing',
+    'referendumSwing'
+  ];
+  var coreMismatch = !TLPLCore ||
+    REQUIRED_CORE_CONSTANTS.some(function (name) {
+      return typeof TLPLCore[name] === 'undefined';
+    }) ||
+    REQUIRED_CORE_FUNCTIONS.some(function (name) {
+      return typeof TLPLCore[name] !== 'function';
+    });
+  if (coreMismatch) {
+    var mismatchStatus = document.getElementById('dataStatus');
+    if (mismatchStatus) {
+      mismatchStatus.textContent = 'The site has just updated and this page ' +
+        'is holding an older copy of part of it, so it cannot load safely. ' +
+        'Reload the page to finish updating. Your island data has not ' +
+        'been changed.';
+      mismatchStatus.className = 'data-status is-error';
+      mismatchStatus.hidden = false;
+      var reloadBtn = document.createElement('button');
+      reloadBtn.type = 'button';
+      reloadBtn.className = 'data-status-dismiss';
+      reloadBtn.textContent = 'Reload';
+      reloadBtn.addEventListener('click', function () {
+        window.location.reload();
+      });
+      mismatchStatus.appendChild(reloadBtn);
+    }
+    return;
+  }
+
   var PERSONALITIES = TLPLCore.PERSONALITIES;
   var TYPE_TO_FAMILY = TLPLCore.TYPE_TO_FAMILY;
   var FAMILY_PRIORITY = TLPLCore.FAMILY_PRIORITY;
@@ -318,6 +386,13 @@
   var editingPartyLogoId = 0;
   var editingElectionId = null;
   var electionEditMode = false;
+  /* Main-page Elections and Referendums each show the newest
+     two votes first. Older votes stay behind a SEE MORE button
+     so a long island history does not bury polling below it.
+     Each section remembers its own open state across rerenders;
+     a fresh page load starts collapsed again. */
+  var showOlderElections = false;
+  var showOlderReferendums = false;
   /* Unsaved election names typed in Manage elections, keyed by
      election id, so rebuilding the list for another election does
      not wipe them. Cleared when a name is saved or deleted. */
@@ -1461,6 +1536,15 @@
   var corruptSaveRaw = null;
   var corruptSaveAcknowledged = false;
 
+  /* The exact stored text this tab last read or wrote. If the
+     stored text no longer matches, another tab (or an older build
+     still open) saved in between, and this tab writing its older
+     in-memory island would silently undo that save. save() checks
+     this and refuses, unless the user has just confirmed replacing
+     the island outright, as Load data and the demo do. */
+  var lastKnownStoredRaw = null;
+  var saveBlockedByOtherTab = false;
+
   /* A wizard draft, saved as the user types, so a reload or a
      closed tab does not lose an island that has not been finished
      yet. Only used when no saved island exists. */
@@ -1527,19 +1611,58 @@
     if (notice) notice.hidden = false;
   }
 
+  /* Load errors the user can act on, in plain words. Designed
+     messages pass through; anything else (a raw TypeError from a
+     mismatched build, say) becomes one honest sentence instead of
+     code-speak. */
+  function friendlyLoadMessage(error) {
+    var message = error && error.message ? error.message : '';
+    if (/newer version of the app/.test(message)) {
+      return 'This island was saved by a newer version of the app. ' +
+        'Reload the page to update, then it should load. Nothing ' +
+        'has been changed.';
+    }
+    if (/^(The selected file|That file does not look|The data file|Saved data must)/.test(message)) {
+      return message;
+    }
+    return 'The island data could not be read safely, so nothing ' +
+      'has been changed. Reload the page and try again.';
+  }
+
+  /* A stored save this build cannot load, for any reason, gets the
+     same protection as a damaged one: setup shows, but finishing
+     setup cannot replace the stored island until the user downloads
+     a copy or discards it on purpose. */
+  function protectStoredSave(raw, heading) {
+    corruptSaveRaw = raw;
+    corruptSaveAcknowledged = false;
+    lastKnownStoredRaw = raw;
+    var notice = $('corruptSaveNotice');
+    if (notice) {
+      var text = notice.querySelector('p');
+      if (text) {
+        text.textContent = heading + ' Setup is showing instead. ' +
+          'Download a copy before you finish setup, or it will be replaced.';
+      }
+      $('downloadCorruptSaveBtn').textContent = 'Download a copy';
+      $('discardCorruptSaveBtn').textContent = 'Discard it';
+      notice.hidden = false;
+    }
+  }
+
   $('downloadCorruptSaveBtn').addEventListener('click', function () {
     if (!corruptSaveRaw) return;
     download('tomodachi-political-dream-damaged-' + saveFileTimestamp(new Date()) + '.json', corruptSaveRaw);
     /* A downloaded copy is safe, so finishing setup may now
        replace the damaged save. */
     corruptSaveAcknowledged = true;
-    setDataStatus('Damaged data downloaded. You can finish setup now; the damaged copy is safe in the download.', false);
+    setDataStatus('Copy downloaded. You can finish setup now; the stored island is safe in the download.', false);
   });
   $('discardCorruptSaveBtn').addEventListener('click', function () {
     corruptSaveRaw = null;
     corruptSaveAcknowledged = true;
     $('corruptSaveNotice').hidden = true;
-    setDataStatus('Damaged data discarded. Finishing setup will start a fresh island.', false);
+    setDataStatus('Stored island discarded. Finishing setup will start a fresh island.', false);
   });
 
   function loadSaved() {
@@ -1550,6 +1673,7 @@
       setDataStatus('Browser storage is unavailable. Use Save data to download a backup.', true);
       return null;
     }
+    lastKnownStoredRaw = raw || null;
     if (!raw) return null;
     try {
       var data = JSON.parse(raw);
@@ -1558,10 +1682,9 @@
     } catch (e) {
       /* Keep the raw text: finishing setup would otherwise
          overwrite the only copy. */
-      corruptSaveRaw = raw;
-      corruptSaveAcknowledged = false;
-      setDataStatus('Saved data could not be read: ' + e.message, true);
-      showCorruptSaveNotice();
+      protectStoredSave(raw, 'Your saved island data looks damaged.');
+      setDataStatus('Saved data could not be read safely, so nothing ' +
+        'has been changed.', true);
       return null;
     }
   }
@@ -1594,10 +1717,20 @@
     }
   }
 
-  function save() {
+  function save(force) {
+    saveBlockedByOtherTab = false;
     try {
+      if (!force && localStorage.getItem(STORAGE_KEY) !== lastKnownStoredRaw) {
+        saveBlockedByOtherTab = true;
+        setDataStatus('Your island was changed in another tab, so this ' +
+          'tab has not saved over it. Reload this page to see the ' +
+          'latest island before making more changes.', true);
+        return false;
+      }
       normaliseState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      var raw = JSON.stringify(state);
+      localStorage.setItem(STORAGE_KEY, raw);
+      lastKnownStoredRaw = raw;
       return true;
     } catch (e) {
       setDataStatus('Changes could not be saved in this browser: ' + e.message, true);
@@ -1921,9 +2054,32 @@
     };
     state.elections.push(demoCabinetElection);
     normaliseState();
-    save();
+    /* Replacing the island was confirmed, or there was none. */
+    save(true);
     clearWizardDraft();
     showMainPage();
+  }
+
+  /* If building the demo fails partway, put the previous island
+     back in memory and in storage, the same as a failed load. */
+  function tryLoadDemo() {
+    var previousState = state;
+    var previousStoredRaw = null;
+    try { previousStoredRaw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    try {
+      loadDemo();
+    } catch (e) {
+      state = previousState;
+      try {
+        if (localStorage.getItem(STORAGE_KEY) !== previousStoredRaw) {
+          if (previousStoredRaw === null) localStorage.removeItem(STORAGE_KEY);
+          else localStorage.setItem(STORAGE_KEY, previousStoredRaw);
+        }
+        lastKnownStoredRaw = previousStoredRaw;
+      } catch (restoreError) { /* The message below still stands. */ }
+      setDataStatus('The demo island could not be loaded. ' +
+        friendlyLoadMessage(e), true);
+    }
   }
 
   /* Warnings collected while cleaning a loaded file, so the load
@@ -2333,6 +2489,10 @@
 
     if (!isRecord(state)) throw new Error('The data file must contain a JSON object.');
     if (Number(state.formatVersion) > 1) throw new Error('This data file was made by a newer version of the app.');
+    /* Same downgrade guard for the logo scheme: a newer scheme
+       means logo ids this build would remap wrongly and then stamp
+       back down, so refuse the save instead of rewriting it. */
+    if (Number(state.partyLogoScheme) > 2) throw new Error('This data file was made by a newer version of the app.');
     state.formatVersion = 1;
     if (typeof state.islandName !== 'string') state.islandName = '';
     if (typeof state.createdAt !== 'number' || !isFinite(state.createdAt) || state.createdAt <= 0) state.createdAt = Date.now();
@@ -9755,6 +9915,35 @@
     renderPolling();
   }
 
+  /* The divider button between the newest two main-page votes
+     and the older ones. It stays in place when opened, so the
+     older votes appear below the button the user just pressed
+     and scroll and focus do not jump. */
+  function mainListOlderToggle(kind, olderCount, expanded, controls, onToggle) {
+    var row = document.createElement('li');
+    row.className = 'election-see-more-row';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.id = kind === 'elections'
+      ? 'olderElectionsToggle' : 'olderReferendumsToggle';
+    button.className = 'election-see-more-btn';
+    button.dataset.mainListToggle = kind;
+    button.setAttribute('aria-expanded', String(expanded));
+    button.setAttribute('aria-controls', controls.join(' '));
+    var noun = kind === 'elections'
+      ? (olderCount === 1 ? 'election' : 'elections')
+      : (olderCount === 1 ? 'referendum' : 'referendums');
+    button.setAttribute('aria-label', expanded
+      ? 'See fewer ' + (kind === 'elections' ? 'elections' : 'referendums')
+      : 'See ' + olderCount + ' older ' + noun);
+    button.textContent = expanded
+      ? '- SEE LESS -'
+      : '- SEE MORE (' + olderCount + ' older) -';
+    button.addEventListener('click', onToggle);
+    row.appendChild(button);
+    return row;
+  }
+
   function renderElections() {
     var list = $('electionList');
     var editButton = $('editElectionsBtn');
@@ -9764,18 +9953,38 @@
     editButton.title = editButtonLabel;
     list.innerHTML = '';
     var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    if (sorted.length < 3) showOlderElections = false;
+    var olderElectionCount = Math.max(0, sorted.length - 2);
+    var olderElectionControls = [];
+    for (var olderIndex = 0; olderIndex < olderElectionCount; olderIndex++) {
+      olderElectionControls.push('olderElectionItem' + olderIndex);
+    }
     if (sorted.length === 0 && state.islanders.length > 0) {
       var empty = document.createElement('li');
       empty.className = 'election-empty';
       empty.textContent = 'No elections yet. Add one to run your first vote.';
       list.appendChild(empty);
     }
-    sorted.forEach(function (election) {
+    sorted.forEach(function (election, electionIndex) {
+      if (electionIndex === 2) {
+        list.appendChild(mainListOlderToggle(
+          'elections', olderElectionCount, showOlderElections,
+          olderElectionControls, function () {
+            showOlderElections = !showOlderElections;
+            if (!showOlderElections) pendingDeleteElectionId = null;
+            renderElections();
+          }));
+      }
       var government = isCabinetElection(election);
       var li = document.createElement('li');
       li.className = 'election-item' + (electionEditMode ? ' is-managing' : '') +
         ((election.winnerName || (government && election.formation)) ? ' has-winner' : '') +
         (government ? ' is-government' : '');
+      if (electionIndex >= 2) {
+        li.id = 'olderElectionItem' + (electionIndex - 2);
+        li.classList.add('is-older-main-item');
+        li.hidden = !showOlderElections;
+      }
       var winningParty = winningPartyOf(election);
       if (government && election.formation) {
         setChartColourVars(li, governmentWinnerColour(election));
@@ -9994,15 +10203,34 @@
     var list = $('referendumList');
     list.innerHTML = '';
     var sorted = state.referendums.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    if (sorted.length < 3) showOlderReferendums = false;
+    var olderReferendumCount = Math.max(0, sorted.length - 2);
+    var olderReferendumControls = [];
+    for (var olderRefIndex = 0; olderRefIndex < olderReferendumCount; olderRefIndex++) {
+      olderReferendumControls.push('olderReferendumItem' + olderRefIndex);
+    }
     if (sorted.length === 0 && state.islanders.length > 0) {
       var empty = document.createElement('li');
       empty.className = 'election-empty';
       empty.textContent = 'No referendums yet. Add one to ask your island a question.';
       list.appendChild(empty);
     }
-    sorted.forEach(function (ref) {
+    sorted.forEach(function (ref, referendumIndex) {
+      if (referendumIndex === 2) {
+        list.appendChild(mainListOlderToggle(
+          'referendums', olderReferendumCount, showOlderReferendums,
+          olderReferendumControls, function () {
+            showOlderReferendums = !showOlderReferendums;
+            renderReferendums();
+          }));
+      }
       var li = document.createElement('li');
       li.className = 'election-item';
+      if (referendumIndex >= 2) {
+        li.id = 'olderReferendumItem' + (referendumIndex - 2);
+        li.classList.add('is-older-main-item');
+        li.hidden = !showOlderReferendums;
+      }
       li.addEventListener('click', function (event) {
         if (event.target.closest('button, input, form')) return;
         showReferendumPage(ref.id);
@@ -16764,7 +16992,10 @@
     try {
       normaliseState();
       download('tomodachi-political-dream-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
-      setDataStatus(savedLocally ? 'Backup downloaded.' : 'Backup downloaded, but browser storage is unavailable.', !savedLocally);
+      setDataStatus(savedLocally ? 'Backup downloaded.'
+        : saveBlockedByOtherTab
+          ? 'Backup downloaded. Your island was changed in another tab, so this tab has not saved over it. Reload this page to see the latest island.'
+          : 'Backup downloaded, but browser storage is unavailable.', !savedLocally);
       setNav(false);
     } catch (e) {
       setDataStatus('Could not export data: ' + e.message, true);
@@ -16795,6 +17026,8 @@
     var reader = new FileReader();
     reader.onload = function () {
       var previousState = state;
+      var previousStoredRaw = null;
+      try { previousStoredRaw = localStorage.getItem(STORAGE_KEY); } catch (e) {}
       try {
         var data = JSON.parse(reader.result);
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('The selected file must contain a JSON object.');
@@ -16805,7 +17038,9 @@
            keep this load's warnings before saving. */
         var loadWarnings = normaliseWarnings.slice();
         prefillWizard();
-        var savedLocally = save();
+        /* The user confirmed replacing the island, so this save is
+           allowed past the other-tab check. */
+        var savedLocally = save(true);
         clearWizardDraft();
         showMainPage();
         setNav(false);
@@ -16814,7 +17049,17 @@
         setDataStatus(message, !savedLocally || loadWarnings.length > 0);
       } catch (e) {
         state = previousState;
-        setDataStatus('Could not load data: ' + e.message, true);
+        /* A failure after the new island was already written to
+           storage must not leave storage and this tab disagreeing:
+           put the previous island back. */
+        try {
+          if (localStorage.getItem(STORAGE_KEY) !== previousStoredRaw) {
+            if (previousStoredRaw === null) localStorage.removeItem(STORAGE_KEY);
+            else localStorage.setItem(STORAGE_KEY, previousStoredRaw);
+          }
+          lastKnownStoredRaw = previousStoredRaw;
+        } catch (restoreError) { /* The message below still stands. */ }
+        setDataStatus('Could not load data. ' + friendlyLoadMessage(e), true);
       }
       loadDataFile.value = '';
     };
@@ -16854,6 +17099,7 @@
       setDataStatus('Could not clear saved data from this browser: ' + e.message, true);
       return;
     }
+    lastKnownStoredRaw = null;
     state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], polls: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
     $('clearDataConfirm').hidden = true;
     $('clearDataBtn').hidden = false;
@@ -17332,7 +17578,7 @@
       $('onboardingReplaceText').textContent = 'Try a demo election? This will replace your current island. Use Save data first if you want to keep a copy.';
       $('onboardingReplaceConfirm').hidden = false;
     } else {
-      loadDemo();
+      tryLoadDemo();
     }
   });
   document.getElementById('onboardingLoadBtn').addEventListener('click', function () {
@@ -17352,7 +17598,7 @@
     var action = pendingOnboardingReplace;
     pendingOnboardingReplace = null;
     $('onboardingReplaceConfirm').hidden = true;
-    if (action === 'demo') loadDemo();
+    if (action === 'demo') tryLoadDemo();
     else $('loadDataFile').click();
   });
 
@@ -17391,10 +17637,10 @@
   /* Finish: create the first election only when there is at least one
      islander, then land on the main page. */
   finishBtn.addEventListener('click', function () {
-    /* A damaged save that has not been dealt with must not be
-       overwritten by finishing setup. */
+    /* A stored save that could not be loaded and has not been
+       dealt with must not be overwritten by finishing setup. */
     if (corruptSaveRaw && !corruptSaveAcknowledged) {
-      setDataStatus('Your saved island data looks damaged. Download a copy from the notice at the top before finishing setup.', true);
+      setDataStatus('Your stored island has not been loaded. Download a copy from the notice at the top before finishing setup, or discard it there.', true);
       var notice = $('corruptSaveNotice');
       if (notice) notice.hidden = false;
       return;
@@ -17446,7 +17692,17 @@
     } catch (e) {
       state = initialState;
       saved = null;
-      setDataStatus('Saved data could not be loaded: ' + e.message, true);
+      /* The stored island is still intact. Protect it the same way
+         as a damaged save, so finishing setup cannot replace an
+         island this build simply could not read, such as one saved
+         by a newer version. */
+      if (lastKnownStoredRaw) {
+        protectStoredSave(lastKnownStoredRaw,
+          /newer version of the app/.test(e.message || '')
+            ? 'Your saved island was made by a newer version of the app.'
+            : 'Your saved island could not be loaded safely.');
+      }
+      setDataStatus(friendlyLoadMessage(e), true);
     }
   }
   if (saved && !forceOnboarding) {
