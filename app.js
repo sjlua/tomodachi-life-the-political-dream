@@ -52,7 +52,7 @@
     'rankedMemberIds', 'scoreCandidateForVoter', 'orderBallotForVoter',
     'swingBonus', 'isFormalBallot', 'titleKeyOf', 'governmentPartyKey',
     'isIndependentPartyKey', 'validateCabinetFormation',
-    'countPreferential', 'officeDisplayTitle', 'retirementFor',
+    'countPreferential', 'hypotheticalTcp', 'officeDisplayTitle', 'retirementFor',
     'isOfficeEnded', 'currentHolderForTitle', 'currentLeaderForTitle',
     'countRetirementVacancies', 'transferCandidatesForTitle',
     'listOffices', 'officesFor', 'getCurrentLeaders',
@@ -129,6 +129,7 @@
   var orderBallotForVoter = TLPLCore.orderBallotForVoter;
   var swingBonus = TLPLCore.swingBonus;
   var isFormalBallot = TLPLCore.isFormalBallot;
+  var hypotheticalTcp = TLPLCore.hypotheticalTcp;
   var titleKeyOf = TLPLCore.titleKeyOf;
   var CABINET_MIN_PORTFOLIOS = TLPLCore.CABINET_MIN_PORTFOLIOS;
   var CABINET_MAX_PORTFOLIOS = TLPLCore.CABINET_MAX_PORTFOLIOS;
@@ -3138,11 +3139,25 @@
           firstPrefs: pollNumber(row.firstPrefs),
           share: pollNumber(row.share)
         };
+        if (row.votes !== undefined) clean.votes = pollNumber(row.votes);
         if (typeof row.independentIdentityAuto === 'boolean') {
           clean.independentIdentityAuto = row.independentIdentityAuto;
         }
         return clean;
       });
+    }
+    function cleanPollHypotheticalTcp(pairs) {
+      if (!Array.isArray(pairs)) return [];
+      return pairs.filter(isRecord).map(function (pair) {
+        var rows = cleanPollShareRows(pair.rows);
+        if (rows.length !== 2) return null;
+        return {
+          rows: rows,
+          exhausted: pollNumber(pair.exhausted),
+          informal: pollNumber(pair.informal),
+          total: pollNumber(pair.total)
+        };
+      }).filter(function (pair) { return !!pair; }).slice(0, 12);
     }
     var pollIds = Object.create(null);
     var droppedPolls = 0;
@@ -3213,6 +3228,11 @@
          and stay honestly empty rather than being reconstructed
          from first preferences. */
       poll.tcpShares = cleanPollShareRows(poll.tcpShares);
+      /* Hypothetical pairings are recorded only from the sampled
+         ballots of polls conducted after this was added. Older
+         polls stay empty: pairings are never reconstructed from
+         first-preference or final-two shares. */
+      poll.hypotheticalTcp = cleanPollHypotheticalTcp(poll.hypotheticalTcp);
       poll.yes = pollNumber(poll.yes);
       poll.no = pollNumber(poll.no);
       poll.yesShare = pollNumber(poll.yesShare);
@@ -10684,6 +10704,95 @@
     }).filter(function (row) { return !!row; });
   }
 
+  /* Hypothetical two-candidate-preferred pairings from the same
+     sampled ballots. The pool is the five highest first-preference
+     candidates, plus either actual finalist if preferences carried
+     them into the final two from outside that five. Every pairing
+     in the pool is counted, the actual final two is left to
+     tcpShares, and the strongest other pairings by combined first
+     preferences are kept. Rows are full snapshots, so later party
+     renames, recolours, logo changes or deletion cannot rewrite a
+     saved pairing, and independents stay named individually. */
+  function pollHypotheticalTcp(ballots, candidateIds, candidateRows, count) {
+    if (!candidateRows || candidateRows.length < 3) return [];
+    var ranked = candidateRows.slice().sort(function (a, b) {
+      return b.firstPrefs - a.firstPrefs ||
+        pollPartyDisplayName(a, null).localeCompare(
+          pollPartyDisplayName(b, null));
+    });
+    var pool = ranked.slice(0, 5);
+    var actualIds = [];
+    if (count && count.tcp && Array.isArray(count.tcp.candidates)) {
+      actualIds = count.tcp.candidates.slice();
+    } else if (count && count.tie && count.tie.final &&
+        Array.isArray(count.tie.candidates)) {
+      actualIds = count.tie.candidates.slice();
+    }
+    actualIds.forEach(function (id) {
+      var row = null;
+      candidateRows.forEach(function (candidate) {
+        if (candidate.candidateId === id) row = candidate;
+      });
+      if (row && pool.indexOf(row) === -1) pool.push(row);
+    });
+    function pairKey(a, b) {
+      return [a, b].sort().join('|');
+    }
+    var actualKey = actualIds.length === 2
+      ? pairKey(actualIds[0], actualIds[1]) : '';
+    var pairs = [];
+    for (var i = 0; i < pool.length; i++) {
+      for (var j = i + 1; j < pool.length; j++) {
+        var left = pool[i], right = pool[j];
+        if (pairKey(left.candidateId, right.candidateId) === actualKey) {
+          continue;
+        }
+        var result = hypotheticalTcp(ballots, candidateIds,
+          [left.candidateId, right.candidateId]);
+        if (!result.total) continue;
+        function pairRow(row) {
+          var clean = {
+            partyKey: row.partyKey,
+            partyId: row.partyId,
+            partyName: row.partyName,
+            candidateId: row.candidateId,
+            candidateName: row.candidateName,
+            isIndependent: row.isIndependent,
+            colour: row.colour,
+            logoId: row.logoId,
+            firstPrefs: row.firstPrefs,
+            votes: result.counts[row.candidateId] || 0,
+            share: result.shares[row.candidateId] || 0
+          };
+          if (typeof row.independentIdentityAuto === 'boolean') {
+            clean.independentIdentityAuto = row.independentIdentityAuto;
+          }
+          return clean;
+        }
+        pairs.push({
+          rows: [pairRow(left), pairRow(right)],
+          exhausted: result.exhausted,
+          informal: result.informal,
+          total: result.total,
+          combinedFirstPrefs: left.firstPrefs + right.firstPrefs,
+          margin: Math.abs(result.shares[left.candidateId] -
+            result.shares[right.candidateId])
+        });
+      }
+    }
+    return pairs.sort(function (a, b) {
+      return b.combinedFirstPrefs - a.combinedFirstPrefs ||
+        a.margin - b.margin;
+    }).slice(0, 10).map(function (pair) {
+      return {
+        rows: pair.rows,
+        exhausted: pair.exhausted,
+        informal: pair.informal,
+        total: pair.total
+      };
+    });
+  }
+
   /* Save one conducted poll as a snapshot record. This append is
      the only state change polling makes: the election or
      referendum votes, results, offices and history are untouched. */
@@ -10782,6 +10891,8 @@
         candidates: candidateRows,
         partyShares: aggregatePollPartyShares(candidateRows, sample.length),
         tcpShares: pollTcpShares(count, candidateRows),
+        hypotheticalTcp: pollHypotheticalTcp(ballots, candidateIds,
+          candidateRows, count),
         yes: 0, no: 0, yesShare: 0, noShare: 0
       });
     } else {
@@ -10808,7 +10919,7 @@
           : (no > yes ? 'Projected outcome: No.' : 'Sample tied. No projected outcome.'),
         projectedWinnerId: null, projectedWinnerName: '',
         projectedWinnerPartyName: '',
-        candidates: [], partyShares: [], tcpShares: [],
+        candidates: [], partyShares: [], tcpShares: [], hypotheticalTcp: [],
         yes: yes, no: no,
         yesShare: pollShareValue(yes, yes + no),
         noShare: pollShareValue(no, yes + no)
@@ -10884,12 +10995,12 @@
     return createPartyLogo(colour, logoId, 'small');
   }
 
-  function pollChangeChip(currentShare, previousShare) {
+  function pollChangeChip(currentShare, previousShare, options) {
     var chip = document.createElement('span');
     chip.className = 'polling-change-chip';
     if (previousShare === null || previousShare === undefined) {
       chip.classList.add('is-new');
-      chip.textContent = 'First poll';
+      chip.textContent = options && options.newLabel ? options.newLabel : 'First poll';
       return chip;
     }
     var delta = currentShare - previousShare;
@@ -10901,10 +11012,12 @@
       ? 'Steady'
       : (delta > 0 ? '+' : '-') + formatPollPoints(delta).replace(' points', '').replace(' point', '') + ' pts';
     chip.appendChild(text);
+    var comparison = options && options.comparison
+      ? options.comparison : 'the previous recorded poll';
     chip.setAttribute('aria-label', Math.abs(delta) < 0.05
-      ? 'Unchanged since the previous recorded poll'
+      ? 'Unchanged since ' + comparison
       : (delta > 0 ? 'Up ' : 'Down ') + formatPollPoints(delta) +
-        ' since the previous recorded poll');
+        ' since ' + comparison);
     return chip;
   }
 
@@ -10956,7 +11069,10 @@
         points.push({
           index: index, share: row.share, poll: poll, row: row,
           name: pollPartyDisplayName(row, poll),
-          colour: pollRowColour(row)
+          colour: pollRowColour(row),
+          pairKeys: (poll[shareField] || []).map(function (entry) {
+            return entry.partyKey;
+          }).sort()
         });
       });
       return {
@@ -11003,7 +11119,8 @@
       var labelWidth = 0;
       text.split('').forEach(function (character) {
         labelWidth += character === '%' ? 13.2
-          : (character === '.' ? 4.6 : 8.6);
+          : (character === '.' ? 4.6
+            : (character === ' ' ? 4.5 : 8.6));
       });
       return labelWidth;
     }
@@ -11017,8 +11134,11 @@
         var latest = line.points[line.points.length - 1];
         if (!latest) return;
         var fraction = count === 1 ? 0.5 : latest.index / (count - 1);
+        var labelText = line.inLatestPoll === false
+          ? formatPollDateShort(latest.poll.conductedAt)
+          : formatPollShare(latest.share);
         var labelRight = left + candidatePlotW * fraction + 9 +
-          endLabelWidth(formatPollShare(latest.share)) + 6;
+          endLabelWidth(labelText) + 6;
         if (labelRight - width > worstOverflow) {
           worstOverflow = labelRight - width;
           worstFactor = Math.max(fraction, 0.25);
@@ -11058,7 +11178,11 @@
         return line.name + (line.inLatestPoll === false
           ? ' last recorded ' : ' latest ') +
           (latest ? formatPollShare(latest.share) : 'no polls') +
-          (line.inLatestPoll === false ? ', not in latest poll' : '');
+          (line.inLatestPoll === false
+            ? ' on ' + formatPollDateShort(latest.poll.conductedAt) +
+              (shareKind === 'two-candidate-preferred'
+                ? ', not in latest final two' : ', not in latest poll')
+            : '');
       }).join(', ') + '. Full figures are in the chart data table.'
     });
     var tickStep = maxShare <= 60 ? 10 : 20;
@@ -11130,6 +11254,10 @@
       var latest = line.points[line.points.length - 1];
       return latest ? {
         name: line.name, colour: latest.colour || line.colour, share: latest.share,
+        historical: line.inLatestPoll === false,
+        text: line.inLatestPoll === false
+          ? formatPollDateShort(latest.poll.conductedAt)
+          : formatPollShare(latest.share),
         x: xFor(latest.index) + 9, y: yFor(latest.share) + 4
       } : null;
     }).filter(function (label) { return !!label; })
@@ -11152,8 +11280,10 @@
     endLabels.forEach(function (label) {
       setChartColourVars(el('text', {
         x: label.x, y: label.y,
-        'class': 'polling-chart-endlabel', 'data-party': label.name
-      }, svg, formatPollShare(label.share)), label.colour);
+        'class': 'polling-chart-endlabel' +
+          (label.historical ? ' is-historical' : ''),
+        'data-party': label.name
+      }, svg, label.text), label.colour);
     });
 
     /* Hover, tap and keyboard focus on a point show its exact
@@ -11685,46 +11815,220 @@
     return section;
   }
 
-  function pollChartLegend(series, missingLabel) {
-  var legend = document.createElement('ul');
-  legend.className = 'polling-chart-legend';
-  series.forEach(function (line) {
-    var item = document.createElement('li');
-    item.className = 'polling-legend-item';
-    if (line.logoRow) {
-      item.appendChild(pollPartyLogo(line.logoRow));
-    } else {
-      var swatch = document.createElement('span');
-      swatch.className = 'party-swatch polling-legend-swatch';
-      setChartColourVars(swatch, line.colour);
-      swatch.setAttribute('aria-hidden', 'true');
-      item.appendChild(swatch);
+  /* The main legend is current only. A party absent from the
+     latest recorded poll (or latest final two, for 2PP) keeps its
+     historical line, but its old share must not sit beside current
+     shares as if they were one set adding to 100. Historical
+     parties move to a muted last-recorded list with the date, and
+     no change chip. For 2PP, a change chip compares only with the
+     previous poll where the same two parties made the final two;
+     a new pairing is labelled as such instead of implying the
+     share moved against a different opponent. */
+  function pollChartLegend(series, missingLabel, options) {
+    var isTcp = !!(options && options.tcp);
+    var wrap = document.createElement('div');
+    wrap.className = 'polling-chart-legend-wrap';
+    var legend = document.createElement('ul');
+    legend.className = 'polling-chart-legend';
+    legend.setAttribute('aria-label', isTcp
+      ? 'Latest final two' : 'Latest poll');
+    var historical = [];
+    series.forEach(function (line) {
+      if (line.inLatestPoll === false) {
+        historical.push(line);
+        return;
+      }
+      var item = document.createElement('li');
+      item.className = 'polling-legend-item';
+      if (line.logoRow) {
+        item.appendChild(pollPartyLogo(line.logoRow));
+      } else {
+        var swatch = document.createElement('span');
+        swatch.className = 'party-swatch polling-legend-swatch';
+        setChartColourVars(swatch, line.colour);
+        swatch.setAttribute('aria-hidden', 'true');
+        item.appendChild(swatch);
+      }
+      var legendName = document.createElement('span');
+      legendName.className = 'polling-legend-name';
+      legendName.textContent = line.name;
+      legendName.title = line.name;
+      item.appendChild(legendName);
+      var latestPoint = line.points[line.points.length - 1];
+      var previousPoint = null;
+      if (latestPoint) {
+        for (var i = line.points.length - 2; i >= 0; i--) {
+          var candidate = line.points[i];
+          if (!isTcp ||
+              (candidate.pairKeys && latestPoint.pairKeys &&
+                candidate.pairKeys.join('|') ===
+                  latestPoint.pairKeys.join('|'))) {
+            previousPoint = candidate;
+            break;
+          }
+        }
+      }
+      var legendShare = document.createElement('span');
+      legendShare.className = 'polling-legend-share';
+      legendShare.textContent = latestPoint
+        ? formatPollShare(latestPoint.share) : '';
+      item.appendChild(legendShare);
+      item.appendChild(pollChangeChip(
+        latestPoint ? latestPoint.share : 0,
+        previousPoint ? previousPoint.share : null,
+        isTcp ? {
+          newLabel: line.points.length > 1
+            ? 'New final two' : 'First final two',
+          comparison: 'the previous poll with the same final two'
+        } : null));
+      legend.appendChild(item);
+    });
+    wrap.appendChild(legend);
+    if (historical.length) {
+      var history = document.createElement('div');
+      history.className = 'polling-legend-history';
+      var heading = document.createElement('p');
+      heading.className = 'polling-legend-history-heading';
+      heading.textContent = isTcp
+        ? 'Earlier final-two parties' : 'Earlier in this trend';
+      history.appendChild(heading);
+      var list = document.createElement('ul');
+      list.className = 'polling-legend-history-list';
+      historical.forEach(function (line) {
+        var latestPoint = line.points[line.points.length - 1];
+        var item = document.createElement('li');
+        item.className = 'polling-legend-history-item';
+        if (line.logoRow) item.appendChild(pollPartyLogo(line.logoRow));
+        var text = document.createElement('span');
+        text.textContent = line.name + ' last recorded ' +
+          (latestPoint ? formatPollShare(latestPoint.share) : '') +
+          (latestPoint
+            ? ' on ' + formatPollDateShort(latestPoint.poll.conductedAt)
+            : '') + ' · ' + (missingLabel ||
+              (isTcp ? 'Not in latest final two' : 'Not in latest poll'));
+        item.appendChild(text);
+        list.appendChild(item);
+      });
+      history.appendChild(list);
+      wrap.appendChild(history);
     }
-    var legendName = document.createElement('span');
-    legendName.className = 'polling-legend-name';
-    legendName.textContent = line.name;
-    legendName.title = line.name;
-    item.appendChild(legendName);
-    var latestPoint = line.points[line.points.length - 1];
-    var previousPoint = line.points[line.points.length - 2];
-    var legendShare = document.createElement('span');
-    legendShare.className = 'polling-legend-share';
-    legendShare.textContent = latestPoint ? formatPollShare(latestPoint.share) : '';
-    item.appendChild(legendShare);
-    item.appendChild(pollChangeChip(
-      latestPoint ? latestPoint.share : 0,
-      previousPoint ? previousPoint.share : null));
-    if (line.inLatestPoll === false) {
-      var legendNote = document.createElement('span');
-      legendNote.className = 'polling-legend-note';
-      legendNote.textContent = missingLabel || 'Not in latest poll';
-      legendNote.title = 'Last recorded on ' +
-        formatPollDateTime(latestPoint.poll.conductedAt) + '.';
-      item.appendChild(legendNote);
+    return wrap;
+  }
+
+  /* Detailed pairings under the 2PP graph. The actual final two
+     from the latest recorded 2PP poll comes first, then the
+     hypothetical pairings recorded from that same poll's sampled
+     ballots. Polls saved before hypothetical pairings were
+     recorded show the actual final two and say plainly that the
+     other pairings start from the next poll; nothing is derived
+     from shares alone. */
+  function pollHypotheticalTcpSection(group) {
+    var section = document.createElement('section');
+    section.className = 'polling-hypothetical-tcp';
+    section.setAttribute('aria-label',
+      'Hypothetical two-candidate-preferred results');
+    var heading = document.createElement('h4');
+    heading.className = 'polling-hypothetical-heading';
+    heading.textContent = 'Other possible final twos';
+    section.appendChild(heading);
+    var latestTcpPoll = null;
+    var latestHypoPoll = null;
+    group.polls.forEach(function (poll) {
+      if ((poll.tcpShares || []).length === 2) latestTcpPoll = poll;
+      if ((poll.hypotheticalTcp || []).length) latestHypoPoll = poll;
+    });
+    var detailPoll = latestHypoPoll || latestTcpPoll;
+    if (!detailPoll) {
+      var none = document.createElement('p');
+      none.className = 'field-hint polling-hypothetical-note';
+      none.textContent = 'Hypothetical pairings are recorded from the next poll, using the same sampled ballots as the final two.';
+      section.appendChild(none);
+      return section;
     }
-    legend.appendChild(item);
-  });
-    return legend;
+    var meta = document.createElement('p');
+    meta.className = 'field-hint polling-hypothetical-note';
+    meta.textContent = 'From the poll on ' +
+      formatPollDateTime(detailPoll.conductedAt) + ' · Sample ' +
+      detailPoll.sampleSize + ' of ' + detailPoll.electorateSize +
+      ' islanders. Each pairing adds to 100% before rounding.';
+    section.appendChild(meta);
+    var cards = document.createElement('div');
+    cards.className = 'polling-hypothetical-cards';
+    function pairCard(rows, label, pair) {
+      var card = document.createElement('article');
+      card.className = 'polling-hypothetical-card';
+      var cardHead = document.createElement('p');
+      cardHead.className = 'polling-hypothetical-card-label';
+      cardHead.textContent = label;
+      card.appendChild(cardHead);
+      var sorted = rows.slice().sort(function (a, b) {
+        return b.share - a.share;
+      });
+      sorted.forEach(function (row) {
+        var line = document.createElement('div');
+        line.className = 'polling-hypothetical-row';
+        line.appendChild(pollPartyLogo(row));
+        var name = document.createElement('span');
+        name.className = 'polling-hypothetical-name';
+        name.textContent = pollPartyDisplayName(row, detailPoll);
+        name.title = name.textContent;
+        line.appendChild(name);
+        var share = document.createElement('span');
+        share.className = 'polling-hypothetical-share';
+        share.textContent = formatPollShare(row.share);
+        line.appendChild(share);
+        var bar = document.createElement('span');
+        bar.className = 'polling-hypothetical-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        var fill = document.createElement('span');
+        fill.className = 'polling-hypothetical-fill';
+        fill.style.width = Math.max(0, Math.min(100, row.share)) + '%';
+        setChartColourVars(fill, pollRowColour(row));
+        bar.appendChild(fill);
+        line.appendChild(bar);
+        card.appendChild(line);
+      });
+      var margin = document.createElement('p');
+      margin.className = 'polling-hypothetical-margin';
+      var leader = sorted[0];
+      var runner = sorted[1];
+      if (Math.abs(leader.share - runner.share) < 0.05) {
+        margin.textContent = 'Tied ' + formatPollShare(leader.share) +
+          ' each.';
+      } else {
+        margin.textContent = pollPartyDisplayName(leader, detailPoll) +
+          ' ahead by ' +
+          formatPollPoints(leader.share - runner.share) + '.';
+      }
+      if (pair && (pair.exhausted || pair.informal)) {
+        margin.textContent += ' ' + pair.exhausted +
+          ' exhausted, ' + pair.informal + ' informal excluded.';
+      }
+      card.appendChild(margin);
+      return card;
+    }
+    if ((detailPoll.tcpShares || []).length === 2) {
+      cards.appendChild(pairCard(detailPoll.tcpShares,
+        'Actual final two', null));
+    }
+    var hypothetical = detailPoll.hypotheticalTcp || [];
+    hypothetical.slice(0, 6).forEach(function (pair) {
+      cards.appendChild(pairCard(pair.rows, 'Hypothetical', pair));
+    });
+    section.appendChild(cards);
+    if (!hypothetical.length) {
+      var note = document.createElement('p');
+      note.className = 'field-hint polling-hypothetical-note';
+      note.textContent = 'Other pairings were not recorded for this poll. They are recorded from the next poll, using the same sampled ballots, so no pairing is guessed from these shares.';
+      section.appendChild(note);
+    } else if (hypothetical.length > 6) {
+      var more = document.createElement('p');
+      more.className = 'field-hint polling-hypothetical-note';
+      more.textContent = 'Showing the six pairings with the strongest combined first preferences. ' +
+        hypothetical.length + ' pairings were recorded for this poll.';
+      section.appendChild(more);
+    }
+    return section;
   }
 
   function renderPollingHistory() {
@@ -12159,6 +12463,7 @@
     } else {
       var cards = document.createElement('div');
       cards.className = 'polling-lean-cards';
+      var historicalLean = [];
       partyKeys.map(function (key) {
         var entries = partyEntries[key];
         return {
@@ -12175,6 +12480,10 @@
         var displayName = pollPartyDisplayName(row, entry.latest.poll);
         var inLatestPoll = entry.latest.poll ===
           selectedGroup.polls[selectedGroup.polls.length - 1];
+        if (!inLatestPoll) {
+          historicalLean.push(entry);
+          return;
+        }
         var card = document.createElement('article');
         card.className = 'polling-lean-card' +
           (inLatestPoll ? '' : ' is-not-in-latest');
@@ -12212,6 +12521,31 @@
         cards.appendChild(card);
       });
       latestSection.appendChild(cards);
+      if (historicalLean.length) {
+        var leanHistory = document.createElement('div');
+        leanHistory.className = 'polling-legend-history';
+        var leanHistoryHeading = document.createElement('p');
+        leanHistoryHeading.className = 'polling-legend-history-heading';
+        leanHistoryHeading.textContent = 'Earlier in this trend';
+        leanHistory.appendChild(leanHistoryHeading);
+        var leanHistoryList = document.createElement('ul');
+        leanHistoryList.className = 'polling-legend-history-list';
+        historicalLean.forEach(function (entry) {
+          var item = document.createElement('li');
+          item.className = 'polling-legend-history-item';
+          item.appendChild(pollPartyLogo(entry.latest.row));
+          var text = document.createElement('span');
+          text.textContent = pollPartyDisplayName(
+            entry.latest.row, entry.latest.poll) + ' last recorded ' +
+            formatPollShare(entry.latest.row.share) + ' on ' +
+            formatPollDateShort(entry.latest.poll.conductedAt) +
+            ' · Not in latest poll';
+          item.appendChild(text);
+          leanHistoryList.appendChild(item);
+        });
+        leanHistory.appendChild(leanHistoryList);
+        latestSection.appendChild(leanHistory);
+      }
     }
     historyPanel.appendChild(latestSection);
 
@@ -12459,6 +12793,7 @@
       if (tcpPollCount === 0) {
         tcpNote.textContent = 'No two-candidate-preferred result was recorded for these polls. Polls conducted from now on record the final two after preferences are distributed.';
         tcpCard.appendChild(tcpNote);
+        tcpCard.appendChild(pollHypotheticalTcpSection(selectedGroup));
       } else {
         var tcpHead = document.createElement('div');
         tcpHead.className = 'polling-trend-head';
@@ -12475,7 +12810,18 @@
         tcpCard.appendChild(tcpHead);
         tcpCard.appendChild(pollTrendChart(selectedGroup, tcpSeries,
           { shareKind: 'two-candidate-preferred' }));
+        var latestTcpPoll = selectedGroup.polls.filter(function (poll) {
+          return (poll.tcpShares || []).length === 2;
+        }).pop();
+        var latestTcpText = latestTcpPoll
+          ? ' Latest final two: ' + latestTcpPoll.tcpShares.map(function (row) {
+              return pollPartyDisplayName(row, latestTcpPoll) + ' ' +
+                formatPollShare(row.share);
+            }).join(' and ') +
+            '. Those two add to 100% before rounding; displayed shares may add to 99.9% or 100.1%.'
+          : '';
         tcpNote.textContent = 'Each line is a party that reached the final two in that poll, after preferences were distributed. The final two can change between polls, so a line breaks where a party was not in the final two.' +
+          latestTcpText +
           (tcpPollCount < selectedGroup.polls.length
             ? ' ' + (selectedGroup.polls.length - tcpPollCount) +
               (selectedGroup.polls.length - tcpPollCount === 1
@@ -12484,7 +12830,8 @@
             : '');
         tcpCard.appendChild(tcpNote);
         tcpCard.appendChild(pollChartLegend(tcpSeries,
-          'Not in latest final two'));
+          'Not in latest final two', { tcp: true }));
+        tcpCard.appendChild(pollHypotheticalTcpSection(selectedGroup));
         tcpCard.appendChild(makeChartDataToggle(
           'pollingTwoCandidateChartData'));
         {

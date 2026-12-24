@@ -770,6 +770,62 @@
      ignored on a recount, while results already counted stay as
      recorded. Without the option the count pauses on any tie first
      preferences cannot break, as it always did. */
+  /* Hypothetical two-candidate-preferred count for one named pair,
+     from the same sampled ballots as a poll. A ballot counts for
+     whichever of the pair it ranks first. Ballots with no valid
+     preference for either are exhausted for this pairing; empty,
+     duplicated or unknown-candidate ballots are informal. Shares
+     use only ballots that prefer one of the pair, so the two
+     shares add to 100 before display rounding. */
+  function hypotheticalTcp(ballots, candidateIds, pairIds) {
+    var counts = {};
+    (pairIds || []).forEach(function (id) { counts[id] = 0; });
+    var exhausted = 0;
+    var informal = 0;
+    (ballots || []).forEach(function (ballot) {
+      if (!Array.isArray(ballot) || ballot.length === 0) {
+        informal++;
+        return;
+      }
+      var seen = {};
+      var valid = true;
+      ballot.forEach(function (id) {
+        if (!id || candidateIds.indexOf(id) === -1 || seen[id]) valid = false;
+        seen[id] = true;
+      });
+      if (!valid) {
+        informal++;
+        return;
+      }
+      var choice = null;
+      for (var i = 0; i < ballot.length; i++) {
+        if (pairIds.indexOf(ballot[i]) !== -1) {
+          choice = ballot[i];
+          break;
+        }
+      }
+      if (choice) counts[choice]++;
+      else exhausted++;
+    });
+    var total = (pairIds || []).reduce(function (sum, id) {
+      return sum + (counts[id] || 0);
+    }, 0);
+    var shares = {};
+    (pairIds || []).forEach(function (id) {
+      shares[id] = total ? counts[id] / total * 100 : 0;
+    });
+    return {
+      candidates: (pairIds || []).slice(),
+      counts: counts,
+      shares: shares,
+      total: total,
+      exhausted: exhausted,
+      informal: informal,
+      tied: pairIds && pairIds.length === 2 &&
+        counts[pairIds[0]] === counts[pairIds[1]]
+    };
+  }
+
   function countPreferential(ballots, candidateIds, tieBreaks, nameFor, options) {
     tieBreaks = tieBreaks || {};
     options = options || {};
@@ -2504,6 +2560,7 @@
     convertLegacyGovernmentElection: convertLegacyGovernmentElection,
     isFormalBallot: isFormalBallot,
     countPreferential: countPreferential,
+    hypotheticalTcp: hypotheticalTcp,
     titleKeyOf: titleKeyOf,
     officeDisplayTitle: officeDisplayTitle,
     retirementFor: retirementFor,

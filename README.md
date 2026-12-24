@@ -60,7 +60,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 - Choose what share of islanders MNN polls, from 10% to 70%. More than 70% would give away the result, so that is the cap.
 - Every poll is saved, so sentiment can be followed over time. Removing or renaming a party never rewrites earlier polls.
-- Polling history starts with a small final-result section once the selected vote has been counted. Selecting it opens that election or referendum result, followed by a latest-poll summary, latest lean and one graph at a time. The vote picker sections elections above referendums, latest poll first in each section. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean.
+- Polling history starts with a small final-result section once the selected vote has been counted. Selecting it opens that election or referendum result, followed by a latest-poll summary, latest lean and one graph at a time. The vote picker sections elections above referendums, latest poll first in each section. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean. The two-candidate-preferred graph keeps only the latest final two as current shares, with earlier final-two parties shown as last recorded, and a detail section underneath shows other possible final twos counted from the same sampled ballots.
 - Hover, tap or keyboard-focus any graph point for the exact percentage, date and sample size.
 
 ### History and policy tracking
@@ -132,7 +132,7 @@ Pico CSS and the Fraunces heading font load from CDNs. If a CDN is unavailable t
 | `DESIGN.md` | Design rules, read before changing the interface |
 | `docs/images/` | README screenshots from the demo island |
 
-- Edit the files and reload. Bump the asset version query in `index.html`, such as `app.css?v=155`, when you change a file so browsers fetch the new copy.
+- Edit the files and reload. Bump the asset version query in `index.html`, such as `app.css?v=155`, when you change a file so browsers fetch the new copy, and bump the site cache name in `sw.js` when the worker itself changes. If `app.js` starts using a new `core.js` export, add it to the required-exports check at the top of `app.js` so a stale cached core stops with a reload message instead of failing partway through loading.
 - Behaviour suites run with Node and jsdom, covering counting, ties, polling snapshots, save round trips, cabinet formation, History and contrast-safe colours.
 - Check interface changes rendered at phone, tablet and desktop widths in light and dark. A screenshot alone can show a stale cached stylesheet.
 - Save-format changes need repeated load and save checks. Saved polls and counted results must stay exactly as recorded.
