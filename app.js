@@ -1925,9 +1925,9 @@
      that vote and later departures do not shrink its denominator,
      so ballots cast and turnout describe the vote that happened,
      not the island as it stands now. The snapshot keeps voter ids
-     even after an islander is deleted; deleting a voter still
-     removes their ballot and recomputes the cast totals, but the
-     denominator stays as recorded. Polling is separate: each poll
+     even after an islander is deleted. Deleting a voter removes
+     their live ballot from an uncounted vote; a counted result,
+     its cast totals and its denominator stay as recorded. Polling is separate: each poll
      already snapshots the electorate it sampled. */
   function electorateSnapshotFromIds(voterIds, source, capturedAt) {
     var ids = [];
@@ -3234,8 +3234,8 @@
        No or Maybe, anything else is Maybe, and older saves with
        no ideology stances load as all Maybe. Votes name a real
        islander and are
-       Yes or No. A counted referendum keeps its result, recomputed
-       from the votes that remain so the tally always matches. */
+       Yes or No. A counted referendum keeps its recorded result
+       exactly; later resident deletion does not rewrite history. */
     var referendumIds = Object.create(null);
     var droppedReferendums = 0;
     state.referendums = state.referendums.filter(function (ref) {
@@ -3275,11 +3275,15 @@
       });
       ref.votes = cleanVotes;
       if (isRecord(ref.result) && isFinite(ref.result.yes) && isFinite(ref.result.no)) {
-        ref.result = tallyReferendumVotesForElectorate(ref);
+        ref.result = {
+          yes: Math.max(0, Math.round(ref.result.yes)),
+          no: Math.max(0, Math.round(ref.result.no))
+        };
         if (!ref.countedAt) ref.countedAt = Date.now();
         /* The ideology breakdown as counted, so later ideology
            edits do not rewrite a counted result. Older counted
-           referendums have none and derive it when shown. */
+           referendums have none and derive it once from the
+           votes and islanders that remain. */
         if (Array.isArray(ref.ideologyBreakdown)) {
           ref.ideologyBreakdown = ref.ideologyBreakdown.filter(function (row) {
             return isRecord(row) && normaliseIdeology(row.ideology) !== null &&
@@ -3294,19 +3298,50 @@
           });
           if (ref.ideologyBreakdown.length === 0) delete ref.ideologyBreakdown;
         } else {
-          delete ref.ideologyBreakdown;
+          ref.ideologyBreakdown = referendumIdeologyBreakdown(ref);
+          if (ref.ideologyBreakdown.length === 0) delete ref.ideologyBreakdown;
         }
         /* The party breakdown as counted, with each party identity
            and voter assignment snapshotted. Older counted
            referendums have none, so derive it once from the parties
            and votes that remain; after that, renaming, recolouring,
            deleting a party or moving members cannot rewrite it. */
+        /* The ballots as counted, snapshotted by voter id. The
+           live votes map loses a resident when they are deleted,
+           but the counted result and History leader vote stay as
+           recorded. Older counted referendums derive the snapshot
+           once from the votes and recorded party assignments that
+           remain, without inventing ballots already gone. */
+        var countedVotes = {};
+        if (isRecord(ref.countedVotes)) {
+          Object.keys(ref.countedVotes).forEach(function (voterId) {
+            if (ref.countedVotes[voterId] === 'yes' ||
+                ref.countedVotes[voterId] === 'no') {
+              countedVotes[voterId] = ref.countedVotes[voterId];
+            }
+          });
+        }
+        (Array.isArray(ref.partyBreakdown) ? ref.partyBreakdown : [])
+          .forEach(function (row) {
+            ((row && row.voterIds) || []).forEach(function (voterId) {
+              if (!countedVotes[voterId] &&
+                  (ref.votes[voterId] === 'yes' ||
+                   ref.votes[voterId] === 'no')) {
+                countedVotes[voterId] = ref.votes[voterId];
+              }
+            });
+          });
+        Object.keys(ref.votes).forEach(function (voterId) {
+          if (!countedVotes[voterId]) countedVotes[voterId] = ref.votes[voterId];
+        });
+        ref.countedVotes = countedVotes;
         ref.partyBreakdown = normaliseReferendumPartyBreakdown(ref);
       } else {
         ref.result = null;
         ref.countedAt = null;
         delete ref.ideologyBreakdown;
         delete ref.partyBreakdown;
+        delete ref.countedVotes;
       }
       if (!ref.result && ref.voteMode === 'manual' &&
           !ref.electorateSnapshot) {
@@ -6251,6 +6286,9 @@
           status: status,
           colour: partyColour(government.governingParties[0]),
           person: null,
+          personId: null,
+          personName: null,
+          role: government.leaderTitle,
           policy: null,
           source: government.electionName,
           order: 0
@@ -6279,6 +6317,9 @@
                   ? governmentEndStatus() : 'Current')),
           colour: partyColour(term.party),
           person: term.holderId ? islanderById(term.holderId) : null,
+          personId: term.holderId || null,
+          personName: term.holderName,
+          role: government.leaderTitle,
           policy: null,
           source: term.viaTransfer
             ? 'Took office by transfer from ' + term.transferredFrom
@@ -6321,6 +6362,9 @@
                 : (term.endReason === 'replaced' ? 'Replaced' : 'Current'))),
           colour: partyColour(term.party),
           person: term.winnerId ? islanderById(term.winnerId) : null,
+          personId: term.winnerId || null,
+          personName: term.winnerName || null,
+          role: wing.title,
           policy: term.endReason && term.endReason !== 'transferred'
             ? historyPolicyInfo(term.electionId) : null,
           order: 1
@@ -6341,6 +6385,35 @@
         no: no,
         yesShare: total ? yes / total * 100 : 0,
         noShare: total ? no / total * 100 : 0,
+        votes: (function () {
+          var votes = {};
+          if (ref.countedVotes && typeof ref.countedVotes === 'object') {
+            Object.keys(ref.countedVotes).forEach(function (voterId) {
+              if (ref.countedVotes[voterId] === 'yes' ||
+                  ref.countedVotes[voterId] === 'no') {
+                votes[voterId] = ref.countedVotes[voterId];
+              }
+            });
+          }
+          (Array.isArray(ref.partyBreakdown) ? ref.partyBreakdown : [])
+            .forEach(function (row) {
+              (row.voterIds || []).forEach(function (voterId) {
+                if (!votes[voterId] &&
+                    (ref.votes[voterId] === 'yes' ||
+                     ref.votes[voterId] === 'no')) {
+                  votes[voterId] = ref.votes[voterId];
+                }
+              });
+            });
+          Object.keys(ref.votes || {}).forEach(function (voterId) {
+            if (!votes[voterId] &&
+                (ref.votes[voterId] === 'yes' ||
+                 ref.votes[voterId] === 'no')) {
+              votes[voterId] = ref.votes[voterId];
+            }
+          });
+          return votes;
+        })(),
         chip: yes > no ? 'Yes' : (no > yes ? 'No' : 'Tied'),
         outcome: yes > no ? 'Passed'
           : (no > yes ? 'Did not pass' : 'Tied, did not pass')
@@ -6350,7 +6423,7 @@
       return a.countedAt - b.countedAt ||
         String(a.question).localeCompare(String(b.question));
     });
-    function buildReferendumList(referendums, headingText, emptyText) {
+    function buildReferendumList(referendums, headingText, emptyText, person) {
       var block = document.createElement('div');
       block.className = 'history-term-referendums';
       var head = document.createElement('div');
@@ -6394,6 +6467,17 @@
               formatPollShare(ref.yesShare) + ') · No ' + ref.no +
               ' (' + formatPollShare(ref.noShare) + ')';
             item.appendChild(meta);
+            if (person && person.name) {
+              var leaderVote = person.id ? ref.votes[person.id] : null;
+              var voteLine = document.createElement('span');
+              voteLine.className = 'history-term-referendum-leader-vote' +
+                (leaderVote ? ' is-' + leaderVote : ' is-unrecorded');
+              voteLine.textContent = leaderVote
+                ? person.name + ' voted ' +
+                  (leaderVote === 'yes' ? 'Yes' : 'No')
+                : person.name + ': vote not recorded';
+              item.appendChild(voteLine);
+            }
             list.appendChild(item);
           });
         if (toggle) {
@@ -6492,12 +6576,15 @@
         headingCopy.appendChild(eyebrow);
         var heading = document.createElement('h4');
         heading.className = 'history-timeline-detail-title';
-        heading.textContent = entry.label;
+        heading.textContent = entry.personName || entry.label;
         headingCopy.appendChild(heading);
-        if (entry.sublabel) {
+        var subtitleText = entry.personName
+          ? [entry.role, entry.sublabel].filter(Boolean).join(' · ')
+          : entry.sublabel;
+        if (subtitleText) {
           var subtitle = document.createElement('span');
           subtitle.className = 'history-timeline-detail-subtitle';
-          subtitle.textContent = entry.sublabel;
+          subtitle.textContent = subtitleText;
           headingCopy.appendChild(subtitle);
         }
         head.appendChild(headingCopy);
@@ -6566,7 +6653,9 @@
               ref.countedAt <= periodEnd;
           }),
           'Referendums during this term',
-          'No referendums were counted during this term.'));
+          'No referendums were counted during this term.',
+          entry.personName
+            ? { id: entry.personId, name: entry.personName } : null));
       }
       entries.forEach(function (entry) {
         var row = document.createElement('button');
@@ -6804,12 +6893,27 @@
       name.className = 'history-highlight-name';
       name.textContent = options.name;
       copy.appendChild(name);
+      if (options.role) {
+        var role = document.createElement('span');
+        role.className = 'history-highlight-role';
+        role.textContent = options.role;
+        copy.appendChild(role);
+      }
       if (options.detail) {
         var detail = document.createElement('span');
         detail.className = 'history-highlight-detail';
         detail.textContent = options.detail;
         copy.appendChild(detail);
       }
+      (options.records || []).forEach(function (record) {
+        var line = document.createElement('span');
+        line.className = 'history-highlight-record';
+        var recordLabel = document.createElement('strong');
+        recordLabel.textContent = record.label + ': ';
+        line.appendChild(recordLabel);
+        line.appendChild(document.createTextNode(record.text));
+        copy.appendChild(line);
+      });
       if (options.meta) {
         var meta = document.createElement('span');
         meta.className = 'history-highlight-meta';
@@ -6826,8 +6930,8 @@
         party: person.party,
         colour: partyColour(person.party),
         label: label,
-        detail: person.title + ' · ' +
-          slotPartyDisplayName(person.party, person.name),
+        role: person.title,
+        detail: slotPartyDisplayName(person.party, person.name),
         meta: historyDaysLabel(person.days) +
           (person.terms > 1 ? ' across ' + person.terms + ' terms' : '')
       });
@@ -6848,7 +6952,8 @@
       if (currentGov && currentLeader) {
         govCards.appendChild(personCard({
           id: currentLeader.holderId,
-          name: currentLeader.holderName + ' · ' + currentGov.leaderTitle,
+          name: currentLeader.holderName,
+          role: currentGov.leaderTitle,
           party: currentLeader.party,
           colour: partyColour(currentLeader.party),
           current: true,
@@ -6882,25 +6987,32 @@
             : ''
         }));
       }
+      /* One person, one card: a current leader who is also the
+         longest-serving carries that record on the current
+         government card, across however many terms, instead of
+         appearing twice with the same portrait and party. */
       if (govStats.longestLeader &&
           !(currentLeader &&
             (govStats.longestLeader.id || govStats.longestLeader.name) ===
-              (currentLeader.holderId || currentLeader.holderName) &&
-            govStats.longestLeader.terms === 1)) {
+              (currentLeader.holderId || currentLeader.holderName))) {
         govCards.appendChild(longestCard(
-          govStats.longestLeader, 'Longest-serving government leader'));
+          govStats.longestLeader, 'Longest-serving leader'));
       } else if (govStats.longestLeader && currentLeader) {
         var currentMeta = govCards.querySelector('.history-highlight-meta');
         if (currentMeta) {
-          currentMeta.textContent += ' · Longest-serving government leader';
+          currentMeta.textContent += ' · Longest-serving leader' +
+            (govStats.longestLeader.terms > 1
+              ? ' (' + historyDaysLabel(govStats.longestLeader.days) +
+                ' across ' + govStats.longestLeader.terms + ' terms)'
+              : '');
         }
       }
       govPanel.appendChild(govCards);
       govPanel.appendChild(historyDurationChart(
-        'Time leading government by party',
+        'Leadership time by party',
         govStats.leaderTimeByParty,
         govStats.totalLeaderDays,
-        'Leader time only. Coalition partners and vacant periods are not counted.'));
+        'Leader time only; coalition and vacant time excluded.'));
       glanceGrid.appendChild(govPanel);
     }
 
@@ -6922,13 +7034,19 @@
           setChartColourVars(item, partyColour(office.party));
           var officeCopy = document.createElement('span');
           officeCopy.className = 'history-current-office-copy';
-          var officeName = document.createElement('strong');
-          officeName.textContent = office.title + ' · ' + office.name;
-          officeCopy.appendChild(officeName);
+          var officeTitle = document.createElement('strong');
+          officeTitle.className = 'history-current-office-title';
+          officeTitle.textContent = office.title;
+          officeCopy.appendChild(officeTitle);
+          var officeHolder = document.createElement('span');
+          officeHolder.className = 'history-current-office-holder';
+          officeHolder.textContent = office.name;
+          officeCopy.appendChild(officeHolder);
           var officeParty = document.createElement('span');
+          officeParty.className = 'history-current-office-party';
           officeParty.textContent =
             slotPartyDisplayName(office.party, office.name) +
-            (office.appointed ? ' · Appointed' : '');
+            (office.appointed ? ' · Appointed' : ' · Elected');
           officeCopy.appendChild(officeParty);
           item.appendChild(officeCopy);
           var officeMeta = document.createElement('span');
@@ -6955,28 +7073,66 @@
       }
       var officeCards = document.createElement('div');
       officeCards.className = 'history-highlights';
-      if (stats.longest) {
-        officeCards.appendChild(longestCard(
-          stats.longest, 'Longest-serving office holder'));
-      }
-      if (stats.longestAppointed) {
-        officeCards.appendChild(longestCard(
-          stats.longestAppointed, 'Longest-serving appointed official'));
+      var sameLongest = stats.longest && stats.longestAppointed &&
+        (stats.longest.id || stats.longest.name) ===
+          (stats.longestAppointed.id || stats.longestAppointed.name);
+      if (sameLongest) {
+        officeCards.appendChild(personCard({
+          id: stats.longest.id,
+          name: stats.longest.name,
+          party: stats.longest.party,
+          colour: partyColour(stats.longest.party),
+          label: 'Longest-serving office holder',
+          records: [
+            { label: 'Elected', text: stats.longest.title + ' · ' +
+              slotPartyDisplayName(stats.longest.party, stats.longest.name) +
+              ' · ' + historyDaysLabel(stats.longest.days) },
+            { label: 'Appointed', text: stats.longestAppointed.title +
+              ' · ' + slotPartyDisplayName(
+                stats.longestAppointed.party, stats.longestAppointed.name) +
+              ' · ' + historyDaysLabel(stats.longestAppointed.days) }
+          ]
+        }));
+      } else {
+        if (stats.longest) {
+          officeCards.appendChild(longestCard(
+            stats.longest, 'Longest-serving office holder'));
+        }
+        if (stats.longestAppointed) {
+          officeCards.appendChild(personCard({
+            id: stats.longestAppointed.id,
+            name: stats.longestAppointed.name,
+            party: stats.longestAppointed.party,
+            colour: partyColour(stats.longestAppointed.party),
+            label: 'Longest-serving appointed official',
+            role: stats.longestAppointed.title,
+            detail: slotPartyDisplayName(
+              stats.longestAppointed.party, stats.longestAppointed.name),
+            meta: historyDaysLabel(stats.longestAppointed.days)
+          }));
+        }
       }
       if (officeCards.children.length) officePanel.appendChild(officeCards);
       if (stats.electedTerms > 0) {
         officePanel.appendChild(historyDurationChart(
-          'Time in elected office by party',
+          'Elected office time by party',
           stats.byParty,
           stats.electedDays,
-          'Office-holder days. Overlapping offices count separately.'));
+          null));
       }
       if (stats.appointedTerms > 0) {
         officePanel.appendChild(historyDurationChart(
-          'Time in appointed office by party',
+          'Appointed office time by party',
           stats.appointedByParty,
           stats.appointedDays,
-          'Office-holder days. Overlapping offices count separately.'));
+          null));
+      }
+      if (stats.electedTerms > 0 || stats.appointedTerms > 0) {
+        var officeNote = document.createElement('p');
+        officeNote.className = 'history-duration-note history-glance-note';
+        officeNote.textContent =
+          'Office-holder days; overlapping offices count separately.';
+        officePanel.appendChild(officeNote);
       }
       glanceGrid.appendChild(officePanel);
     }
@@ -14024,6 +14180,13 @@
     lockElectorateSnapshotForCount(ref, tally.yes + tally.no, ref.countedAt);
     ref.ideologyBreakdown = referendumIdeologyBreakdown(ref);
     ref.partyBreakdown = referendumPartyBreakdown(ref);
+    ref.countedVotes = {};
+    Object.keys(ref.votes).forEach(function (voterId) {
+      if (eligibleVoterIdSet(ref)[voterId] &&
+          (ref.votes[voterId] === 'yes' || ref.votes[voterId] === 'no')) {
+        ref.countedVotes[voterId] = ref.votes[voterId];
+      }
+    });
     save();
     renderReferendumPage();
   }
@@ -14118,11 +14281,12 @@
   }
 
   /* Clean a counted party breakdown snapshot without letting
-     current parties rewrite it. Counts are recomputed from the
-     recorded voter assignments and the votes that remain, so
-     removing a voter keeps the tally and breakdown in step. A
-     legacy counted referendum with no snapshot derives one from
-     current parties once, as the best record still available. */
+     current parties or later resident deletion rewrite it. The
+     recorded row counts and voter assignments stand; only a
+     partial legacy snapshot is repaired from counted ballots
+     that were never assigned to a row. A legacy counted
+     referendum with no snapshot derives one from current
+     parties once, as the best record still available. */
   function normaliseReferendumPartyBreakdown(ref) {
     var eligible = eligibleVoterIdSet(ref);
     if (!Array.isArray(ref.partyBreakdown)) {
@@ -14152,28 +14316,51 @@
             isFinite(row.logoId) ? row.logoId : null,
           stance: row.stance === 'yes' || row.stance === 'no'
             ? row.stance : 'maybe',
-          yes: 0,
-          no: 0,
+          yes: isFinite(row.yes) ? Math.max(0, Math.round(row.yes)) : 0,
+          no: isFinite(row.no) ? Math.max(0, Math.round(row.no)) : 0,
           voterIds: []
         };
         byPartyId[partyId] = clean;
         rows.push(clean);
+      } else {
+        if (isFinite(row.yes)) clean.yes += Math.max(0, Math.round(row.yes));
+        if (isFinite(row.no)) clean.no += Math.max(0, Math.round(row.no));
       }
       (Array.isArray(row.voterIds) ? row.voterIds : []).forEach(function (id) {
         if (!eligible[id] || assigned[id]) return;
-        if (ref.votes[id] !== 'yes' && ref.votes[id] !== 'no') return;
         assigned[id] = true;
         clean.voterIds.push(id);
-        clean[ref.votes[id]]++;
       });
     });
     /* Votes missing from a partial snapshot are assigned from the
        parties that remain, rather than being dropped or counted
        twice. This only repairs legacy or damaged snapshots; a
        complete snapshot never reaches it. */
-    Object.keys(ref.votes).forEach(function (id) {
+    /* A legacy row may carry assignments without counts. Derive
+       those counts from the counted ballots; a row whose stored
+       counts exceed its surviving ballots keeps the stored
+       counts, because the missing ballots are already gone. */
+    var snapshotVotes = ref.countedVotes && typeof ref.countedVotes === 'object'
+      ? ref.countedVotes : {};
+    rows.forEach(function (row) {
+      var yes = 0, no = 0;
+      row.voterIds.forEach(function (id) {
+        if (snapshotVotes[id] === 'yes') yes++;
+        else if (snapshotVotes[id] === 'no') no++;
+      });
+      if (row.yes + row.no < yes + no) { row.yes = yes; row.no = no; }
+    });
+    var recordedTotal = ref.result
+      ? (Number(ref.result.yes) || 0) + (Number(ref.result.no) || 0) : 0;
+    var breakdownTotal = rows.reduce(function (sum, row) {
+      return sum + row.yes + row.no;
+    }, 0);
+    var countedVotes = ref.countedVotes && typeof ref.countedVotes === 'object'
+      ? ref.countedVotes : ref.votes;
+    Object.keys(countedVotes).forEach(function (id) {
+      if (breakdownTotal >= recordedTotal) return;
       if (!eligible[id] || assigned[id]) return;
-      if (ref.votes[id] !== 'yes' && ref.votes[id] !== 'no') return;
+      if (countedVotes[id] !== 'yes' && countedVotes[id] !== 'no') return;
       var party = partyForIslander(id);
       var partyId = party ? party.id : '';
       var row = byPartyId[partyId];
@@ -14198,7 +14385,8 @@
       }
       assigned[id] = true;
       row.voterIds.push(id);
-      row[ref.votes[id]]++;
+      row[countedVotes[id]]++;
+      breakdownTotal++;
     });
     return rows;
   }
@@ -14429,18 +14617,23 @@
           ' portfolio. The role will keep ' + name + '\'s name until it is retired or the government is dissolved.');
       });
     }
+    var countedVotes = 0;
+    state.referendums.forEach(function (ref) {
+      if (ref.result && ref.countedVotes &&
+          (ref.countedVotes[id] === 'yes' || ref.countedVotes[id] === 'no')) {
+        countedVotes++;
+      }
+    });
+    state.elections.forEach(function (election) {
+      if (election.countResult && election.votes &&
+          Array.isArray(election.votes[id])) countedVotes++;
+    });
+    if (countedVotes > 0) {
+      lines.push(name + ' voted in ' + countedVotes + ' counted ' +
+        (countedVotes === 1 ? 'result' : 'results') +
+        '. Counted results remain as recorded.');
+    }
     return lines;
-  }
-
-  /* Recompute a counted election's formal/informal totals from the
-     ballots that remain, after a voter is removed. */
-  function recomputeCountTotals(election) {
-    if (!election.countResult) return;
-    var candidateIds = getCandidateIds(election);
-    var ballots = electionBallots(election);
-    var formal = ballots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;
-    election.countResult.formal = formal;
-    election.countResult.informal = ballots.length - formal;
   }
 
   function removeIslander(id) {
@@ -14489,39 +14682,12 @@
       });
       if (election.votes) delete election.votes[id];
     });
-    /* Clean up any referendum that used them as a voter. A counted
-       referendum keeps its result, recomputed from the votes that
-       remain. */
+    /* Clean up any referendum that used them as a voter. An
+       uncounted referendum loses the live vote. A counted
+       referendum is historical: its result, breakdowns, counted
+       ballots and electorate stay exactly as recorded. */
     state.referendums.forEach(function (ref) {
-      var removedVote = ref.votes ? ref.votes[id] : null;
       if (ref.votes) delete ref.votes[id];
-      if (ref.result) {
-        ref.result = tallyReferendumVotesForElectorate(ref);
-        /* Keep the counted ideology breakdown in step with the
-           recomputed tally when a voter is removed. */
-        if (Array.isArray(ref.ideologyBreakdown) && removedIslander &&
-            (removedVote === 'yes' || removedVote === 'no')) {
-          var removedIdeology = normaliseIdeology(removedIslander.ideology);
-          ref.ideologyBreakdown.forEach(function (row) {
-            if (row.ideology === removedIdeology && row[removedVote] > 0) row[removedVote]--;
-          });
-          ref.ideologyBreakdown = ref.ideologyBreakdown.filter(function (row) {
-            return row.yes + row.no > 0;
-          });
-          if (ref.ideologyBreakdown.length === 0) delete ref.ideologyBreakdown;
-        }
-        if (Array.isArray(ref.partyBreakdown) &&
-            (removedVote === 'yes' || removedVote === 'no')) {
-          ref.partyBreakdown.forEach(function (row) {
-            var at = Array.isArray(row.voterIds)
-              ? row.voterIds.indexOf(id) : -1;
-            if (at !== -1) {
-              row.voterIds.splice(at, 1);
-              if (row[removedVote] > 0) row[removedVote]--;
-            }
-          });
-        }
-      }
     });
     /* Repair the votes of elections that lost a candidate. A counted
        election whose winner was removed keeps its result; any other
@@ -14561,10 +14727,9 @@
       setElectionVotes(election, generateVotes(election), 'generated');
       election.tieBreaks = {};
     });
-    /* A voter removed from a counted election changes its totals. */
-    state.elections.forEach(function (election) {
-      if (election.countResult) recomputeCountTotals(election);
-    });
+    /* Counted election totals are historical too: deleting a
+       voter does not decrement formal, informal, first-preference
+       or two-candidate-preferred figures as counted. */
     save();
   }
 
@@ -18260,6 +18425,7 @@
         ref.countedAt = null;
         delete ref.ideologyBreakdown;
         delete ref.partyBreakdown;
+        delete ref.countedVotes;
       }
       if (ref.voteMode === 'manual' && Object.keys(ref.votes).length === 0) {
         setReferendumVotes(ref, generateReferendumVotes(ref), 'manual');
@@ -18301,6 +18467,7 @@
     ref.countedAt = null;
     delete ref.ideologyBreakdown;
     delete ref.partyBreakdown;
+    delete ref.countedVotes;
     save();
     /* A counted referendum needs the whole page rebuilt to
        unlock it. An uncounted one only needs the votes area,

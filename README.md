@@ -50,7 +50,7 @@ No account. No install. Your island is saved on your device only.
 - Candidates in either election type can stand for a party or as an independent. Independent candidates are judged on their own outlook, and each party uses its Independents (all) swing towards them. An independent gets their own seeded colour and logo rather than keeping a party identity, and a colour picked by hand stays put when the candidate changes.
 - Votes can be generated from ideology, personality, party membership, leader likeability, swing and, for President and government elections, sitting-President incumbency, or ranked by hand. Stored generated votes refresh when those inputs change. Party members always put their own party first.
 - Results are MNN stories: headline, reporter, ministry announcement, first preferences, two-candidate-preferred, preference flow, round by round count, and swing against the previous comparable election. A specific independent is always named Independent (Name).
-- **Referendums** are Yes or No questions with party and ideology Yes, Maybe or No stances. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Results break the vote down by party and by ideology as counted, even if a party is later renamed or deleted. A tie means the motion does not pass, and no office changes.
+- **Referendums** are Yes or No questions with party and ideology Yes, Maybe or No stances. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Results break the vote down by party and by ideology as counted, even if a party is later renamed or deleted or a resident who voted is removed. A tie means the motion does not pass, and no office changes.
 - **Appointed positions** let you appoint an official without an election, including filling a vacant office under its renamed title. Retire, transfer, rename and end roles from Manage officials, with the current government always listed first.
 - Candidate lineups and results export as share images, with text wrapped in full.
 
@@ -65,7 +65,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 ### History and policy tracking
 
-- History is an MNN Archive of every government and office term, with portraits, current holders, time-in-office breakdowns by party, longest-serving highlights, a term timeline of governments and offices, with referendums counted during the selected term listed in its detail. A sitting government replaced after an election by different governing parties is marked Lost; if the same governing parties form again it is marked Re-elected, and a government dissolved first stays Dissolved.
+- History is an MNN Archive of every government and office term, with portraits, current holders, time-in-office breakdowns by party, longest-serving highlights, a term timeline of governments and offices, with referendums counted during the selected term listed in its detail, including how that leader or office holder voted. A sitting government replaced after an election by different governing parties is marked Lost; if the same governing parties form again it is marked Re-elected, and a government dissolved first stays Dissolved.
 - Each counted result tracks the winning party's key policy as counted in that election: Not started, In progress, Delivered or Broken.
 - Once a government or office term ends, its tracked policy and final status also appear in History.
 

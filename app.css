@@ -7266,3 +7266,166 @@ input[type="range"]:disabled {
   .history-term-referendum-chip { justify-self: start; }
   .history-term-referendums-toggle { justify-self: stretch; }
 }
+
+/* History glance hierarchy: one section, groups separated by
+   whitespace and alignment rather than nested cards. Political
+   records read portrait, name, role, party, then dates. Groups
+   stack until the page is genuinely wide enough for two columns
+   without squeezing record text. */
+.history-glance-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s4);
+}
+.history-glance-panel {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: var(--s2);
+}
+.history-glance-panel .history-stats-subtitle {
+  padding-bottom: var(--s1);
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 1.35rem;
+}
+.history-glance-panel .history-highlights {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s-mid);
+}
+.history-glance-panel .history-highlight {
+  padding: var(--s-mid) 0 var(--s-mid) var(--s-mid);
+  border: 0;
+  border-left: 4px solid var(--chart-colour, var(--brass));
+  border-radius: 0;
+  background: transparent;
+  align-items: flex-start;
+}
+:root[data-theme="dark"] .history-glance-panel .history-highlight {
+  border-left-color: var(--chart-colour-dark, var(--brass));
+}
+.history-glance-panel .history-highlight .template-avatar {
+  --avatar-size: 56px;
+}
+.history-highlight-label {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.history-highlight-name { font-size: 1.45rem; }
+.history-highlight-role {
+  color: var(--ink);
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+.history-highlight-detail { font-weight: 700; }
+.history-highlight-meta {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.history-highlight-record {
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+.history-highlight-record strong { color: var(--ink); }
+.history-current-offices { gap: var(--s1); }
+.history-current-office-list { gap: 0; }
+.history-current-office {
+  padding: var(--s-mid) 0 var(--s-mid) var(--s-mid);
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  border-left: 4px solid var(--chart-colour, var(--line-soft));
+  border-radius: 0;
+}
+:root[data-theme="dark"] .history-current-office {
+  border-left-color: var(--chart-colour-dark, var(--line-soft));
+}
+.history-current-office-copy {
+  flex: 1 1 auto;
+  /* Shrinkable tracks: in the two-panel layout from 1280px each
+     panel is only about 450px wide, so fixed minimums plus the
+     date meta would overflow the panel. Columns wrap instead. */
+  grid-template-columns:
+    minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: baseline;
+  gap: var(--s-mid);
+}
+.history-current-office-title,
+.history-current-office-holder,
+.history-current-office-party { min-width: 0; overflow-wrap: break-word; }
+.history-current-office-holder { color: var(--ink); font-weight: 800; }
+.history-current-office-meta { white-space: normal; }
+.history-glance-panel .history-chart {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.history-glance-panel .history-chart-title {
+  font-size: 1rem;
+  margin-bottom: var(--s1);
+}
+.history-duration-note {
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.history-glance-note { margin-top: calc(-1 * var(--s1)); }
+@media (min-width: 1280px) {
+  .history-glance-grid[data-panels="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s4);
+  }
+}
+@media (max-width: 760px) {
+  .history-current-office { display: grid; }
+  .history-current-office-copy {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .history-current-office-party { grid-column: 1 / -1; }
+  .history-current-office-meta {
+    text-align: left;
+    white-space: normal;
+  }
+}
+@media (max-width: 480px) {
+  .history-highlight-label { white-space: normal; }
+  .history-current-office-copy { grid-template-columns: minmax(0, 1fr); }
+  .history-glance-panel .history-highlight { padding-left: var(--s1); }
+  .history-current-office { padding-left: var(--s1); }
+}
+
+/* Timeline detail follows the same record order. Eyebrows stay
+   short and quiet; the person name carries the heading. */
+.history-timeline-detail-eyebrow {
+  font-size: 0.85rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.history-term-referendum-leader-vote {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding: 2px 9px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+.history-term-referendum-leader-vote.is-yes {
+  border-color: #0b6e00;
+}
+.history-term-referendum-leader-vote.is-no {
+  border-color: #b3261e;
+}
+.history-term-referendum-leader-vote.is-unrecorded {
+  color: var(--muted);
+  font-weight: 700;
+}
+:root[data-theme="dark"] .history-term-referendum-leader-vote.is-yes {
+  border-color: #8fd694;
+}
+:root[data-theme="dark"] .history-term-referendum-leader-vote.is-no {
+  border-color: #ff8a80;
+}
