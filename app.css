@@ -7429,3 +7429,149 @@ input[type="range"]:disabled {
 :root[data-theme="dark"] .history-term-referendum-leader-vote.is-no {
   border-color: #ff8a80;
 }
+
+/* History at a glance uses the same exhibit system as the rest
+   of History: card surface, line border, 12px radius, blue wing
+   heading rule, plaque-tint record panels, brass portrait frame,
+   chart-safe party accent and the standard history bar track.
+   The hierarchy and data order stay as built; only the surface
+   language changes so the section belongs on the page. */
+.history-glance-grid { gap: var(--s2); }
+.history-glance-panel {
+  padding: var(--s2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+  gap: var(--s-mid);
+}
+.history-glance-panel .history-stats-subtitle {
+  padding-bottom: var(--s1);
+  border-bottom: 2px solid #1565c0;
+  font-size: 1.35rem;
+}
+:root[data-theme="dark"] .history-glance-panel .history-stats-subtitle {
+  border-bottom-color: #90caf9;
+}
+.history-glance-panel .history-highlight {
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--chart-colour, var(--brass));
+  border-radius: 12px;
+  background: var(--plaque-tint);
+  align-items: center;
+}
+:root[data-theme="dark"] .history-glance-panel .history-highlight {
+  border-left-color: var(--chart-colour-dark, var(--brass));
+}
+.history-glance-panel .history-highlight .template-avatar {
+  --avatar-size: 64px;
+  border: 3px solid var(--brass);
+}
+.history-glance-panel .history-highlight-label {
+  color: #1565c0;
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+:root[data-theme="dark"] .history-glance-panel .history-highlight-label {
+  color: #90caf9;
+}
+.history-glance-panel .history-highlight-role { color: #1565c0; }
+:root[data-theme="dark"] .history-glance-panel .history-highlight-role {
+  color: #90caf9;
+}
+.history-current-offices { gap: var(--s-mid); }
+.history-current-offices .history-chart-title,
+.history-glance-panel .history-chart-title {
+  font-size: 1.05rem;
+  margin-bottom: 0;
+}
+.history-current-office-list { gap: var(--s-mid); }
+.history-current-office {
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--chart-colour, var(--line-soft));
+  border-radius: 12px;
+  background: var(--plaque-tint);
+}
+:root[data-theme="dark"] .history-current-office {
+  border-left-color: var(--chart-colour-dark, var(--line-soft));
+}
+.history-current-office-title {
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1.05rem;
+  line-height: 1.2;
+}
+.history-current-office-party { color: var(--muted); font-weight: 700; }
+.history-glance-panel .history-chart {
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--plaque-tint);
+}
+.history-glance-panel .history-bar-track { background: var(--line-soft); }
+.history-duration-empty {
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--plaque-tint);
+  font-weight: 700;
+}
+/* Selected term detail sits in the same exhibit card system:
+   card surface, party accent, brass portrait frame, blue eyebrow
+   and plaque-tint facts panel. */
+.history-timeline-detail {
+  border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--chart-colour, var(--line-soft));
+  border-radius: 12px;
+  background: var(--card);
+}
+:root[data-theme="dark"] .history-timeline-detail {
+  border-left-color: var(--chart-colour-dark, var(--line-soft));
+}
+.history-timeline-detail-head .template-avatar {
+  --avatar-size: 64px;
+  border: 3px solid var(--brass);
+}
+.history-timeline-detail-eyebrow {
+  color: #1565c0;
+  font-size: 0.72rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+:root[data-theme="dark"] .history-timeline-detail-eyebrow { color: #90caf9; }
+.history-timeline-facts {
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--plaque-tint);
+}
+@media (min-width: 1280px) {
+  .history-glance-grid[data-panels="2"] { gap: var(--s2); }
+}
+@media (max-width: 640px) {
+  .history-glance-panel { padding: var(--s-mid); }
+  .history-glance-panel .history-highlight {
+    padding: var(--s-mid);
+    align-items: flex-start;
+  }
+  .history-glance-panel .history-highlight .template-avatar {
+    --avatar-size: 56px;
+  }
+  .history-timeline-detail-head .template-avatar { --avatar-size: 56px; }
+}
+@media (max-width: 480px) {
+  .history-glance-panel .history-highlight { padding-left: var(--s-mid); }
+  .history-current-office { padding-left: var(--s-mid); }
+  .history-highlight-label { white-space: normal; }
+}
+.history-glance-panel .history-highlight .template-avatar-external,
+.history-timeline-detail-head .template-avatar-external {
+  border-width: var(--avatar-ring-width);
+  border-style: solid;
+  border-color: var(--chart-colour, var(--green-ink));
+}
+:root[data-theme="dark"] .history-glance-panel .history-highlight .template-avatar-external,
+:root[data-theme="dark"] .history-timeline-detail-head .template-avatar-external {
+  border-color: var(--chart-colour-dark, var(--green-ink));
+}
