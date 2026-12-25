@@ -790,30 +790,60 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 12px;
   width: 100%;
   max-width: none;
-  min-height: 44px;
+  min-height: 52px;
   margin: 0;
-  padding: 10px 16px;
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  background: var(--card);
-  color: var(--muted);
+  padding: 8px 16px;
+  border: 2px solid var(--line-soft);
+  border-radius: var(--radius-item);
+  background: linear-gradient(180deg, var(--sky-pale), var(--cream));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent);
+  color: var(--ink);
   font: inherit;
-  font-size: 0.85rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  line-height: 1.2;
   text-align: center;
-  overflow-wrap: break-word;
   cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.election-see-more-label {
+  min-width: 0;
+  font-family: "Fraunces", Georgia, "Times New Roman", serif;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.045em;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+.election-see-more-chevron {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-pill);
+  background: var(--card);
+  color: var(--orange-dark);
+}
+.election-see-more-chevron .icon { width: 18px; height: 18px; }
+.election-see-more-btn[aria-expanded="true"] {
+  background: linear-gradient(180deg, var(--cream), var(--sky-pale));
 }
 @media (hover: hover) and (pointer: fine) {
-  .election-see-more-btn:hover { background: var(--cream-dark); color: var(--ink); }
+  .election-see-more-btn:hover {
+    border-color: var(--sky);
+    background: linear-gradient(180deg, var(--cream-dark), var(--sky-pale));
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--card) 72%, transparent), 0 2px 8px color-mix(in srgb, var(--ink) 10%, transparent);
+  }
 }
+.election-see-more-btn:active { background: var(--cream-dark); }
 .election-see-more-btn:focus-visible {
   outline: 3px solid var(--focus-ring, var(--green-ink));
   outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .election-see-more-btn { transition: none; }
 }
 .election-item[hidden] { display: none; }
 /* Name the election as it is created, instead of always starting
@@ -5096,13 +5126,6 @@ textarea,
 
 .history-timeline-section { margin-top: var(--s3); display: grid; gap: 10px; min-width: 0; }
 .history-timeline-chart-wrap { display: grid; gap: 10px; min-width: 0; }
-.history-referendum-timeline { display: grid; gap: 10px; min-width: 0; }
-.history-referendum-timeline-toggle {
-  min-height: 44px; max-width: 100%; justify-self: start;
-  overflow-wrap: break-word;
-}
-.history-referendum-timeline-panel { display: grid; gap: 10px; min-width: 0; }
-.history-referendum-timeline-panel[hidden] { display: none; }
 .history-timeline-empty { margin: 0; }
 .history-timeline-scroll {
   overflow-x: auto; min-width: 0; border: 1px solid var(--line-soft);
@@ -6814,3 +6837,432 @@ input[type="range"]:disabled {
 }
 .polling-slider-field input[type="range"],
 .swing-row input[type="range"] { margin: 0; }
+
+/* History at a glance: current holders and elapsed time, in
+   balanced panels that stay useful as terms accumulate. */
+.history-glance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-mid);
+  align-items: start;
+}
+.history-glance-grid[data-panels="1"] { grid-template-columns: minmax(0, 1fr); }
+.history-glance-panel {
+  display: grid;
+  gap: var(--s-mid);
+  min-width: 0;
+  padding: var(--s2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--card);
+}
+.history-glance-panel .history-stats-subtitle { margin: 0; }
+.history-glance-panel .history-highlights {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  margin-top: 0;
+}
+.history-glance-panel .history-highlight {
+  border-left: 6px solid var(--chart-colour, var(--brass));
+  align-items: flex-start;
+}
+:root[data-theme="dark"] .history-glance-panel .history-highlight {
+  border-left-color: var(--chart-colour-dark, var(--brass));
+}
+.history-highlight-meta {
+  color: var(--muted);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.history-current-offices { display: grid; gap: var(--s-mid); min-width: 0; }
+.history-current-offices .history-chart-title { margin: 0; }
+.history-current-office-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s1);
+}
+.history-current-office {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--s-mid);
+  min-width: 0;
+  padding: var(--s-mid);
+  border: 1px solid var(--line-soft);
+  border-left: 6px solid var(--chart-colour, var(--line-soft));
+  border-radius: 10px;
+}
+:root[data-theme="dark"] .history-current-office {
+  border-left-color: var(--chart-colour-dark, var(--line-soft));
+}
+.history-current-office-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.history-current-office-copy span { color: var(--muted); font-weight: 700; }
+.history-current-office-meta {
+  flex: 0 1 auto;
+  color: var(--muted);
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: break-word;
+}
+.history-duration-chart { display: grid; gap: var(--s-mid); min-width: 0; }
+.history-duration-chart .history-chart-title { margin: 0; }
+.history-duration-note,
+.history-duration-empty {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: break-word;
+}
+.history-duration-chart .history-bar-fill { min-width: 0; }
+
+/* Selected term detail: structured facts and policy, tied to the
+   selected entry by a chart-safe party accent. */
+.history-timeline-detail {
+  gap: var(--s-mid);
+  padding: var(--s2);
+  border-left: 6px solid var(--chart-colour, var(--line-soft));
+}
+:root[data-theme="dark"] .history-timeline-detail {
+  border-left-color: var(--chart-colour-dark, var(--line-soft));
+}
+.history-timeline-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-mid);
+  min-width: 0;
+}
+.history-timeline-detail-head .template-avatar {
+  --avatar-size: 56px;
+  flex: 0 0 auto;
+}
+.history-timeline-detail-heading {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.history-timeline-detail-eyebrow {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+.history-timeline-detail-title {
+  margin: 0;
+  font-size: 1.35rem;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+.history-timeline-detail-subtitle {
+  color: var(--muted);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.history-timeline-detail-status {
+  flex: 0 1 auto;
+  padding: 4px 10px;
+  border: 2px solid var(--chart-colour, var(--line-soft));
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+  overflow-wrap: break-word;
+  text-align: center;
+}
+:root[data-theme="dark"] .history-timeline-detail-status {
+  border-color: var(--chart-colour-dark, var(--line-soft));
+}
+.history-timeline-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--s-mid);
+  margin: 0;
+  padding-top: var(--s-mid);
+  border-top: 1px solid var(--line-soft);
+}
+.history-timeline-fact { min-width: 0; }
+.history-timeline-fact dt {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.history-timeline-fact dd {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.history-timeline-policy {
+  display: grid;
+  gap: var(--s1);
+  min-width: 0;
+  padding-top: var(--s-mid);
+  border-top: 1px solid var(--line-soft);
+}
+.history-timeline-policy-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+.history-timeline-policy-title { overflow-wrap: break-word; }
+.history-timeline-policy-party {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+.history-timeline-policy-text {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+@media (max-width: 900px) {
+  .history-glance-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .history-glance-panel { padding: var(--s-mid); }
+  .history-current-office { display: grid; }
+  .history-current-office-meta { text-align: left; }
+  .history-timeline-detail { padding: var(--s-mid); }
+  .history-timeline-detail-head { flex-wrap: wrap; }
+  .history-timeline-detail-status { margin-left: calc(56px + var(--s-mid)); }
+  .history-timeline-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 420px) {
+  .history-timeline-facts { grid-template-columns: minmax(0, 1fr); }
+  .history-timeline-detail-status { margin-left: 0; }
+}
+
+/* Cabinet card alignment: one row system across results
+   ministry, History cabinet and Manage government. Reserved
+   title and minister rows keep portraits, names and party
+   rows on the same baseline when titles wrap to two lines;
+   subgrid shares those tracks across each visual row where
+   supported, and the reserved rows are the fallback. Party
+   rows sit above a reserved final row instead of floating
+   with each card's content. Generated portraits get the same
+   ring and gap as linked portraits in these contexts, so the
+   inner picture and the outer diameter match exactly. */
+.ministry-grid,
+.gov-history-cabinet,
+.gov-cabinet-grid { align-items: stretch; }
+.ministry-card {
+  height: 100%;
+  grid-template-rows:
+    minmax(2.6em, auto) 72px minmax(2.99rem, auto)
+    1fr auto minmax(1.23rem, auto);
+  align-content: stretch;
+}
+.ministry-portfolio { line-height: 1.3; min-height: 2.6em; }
+.ministry-minister { min-height: 2.99rem; }
+.ministry-party { align-self: end; }
+.ministry-announced { align-self: start; }
+.ministry-card.is-vacant .ministry-vacant { grid-row: 3; }
+.ministry-card.is-vacant .ministry-announced { grid-row: 6; }
+@supports (grid-template-rows: subgrid) {
+  .ministry-card {
+    grid-row: span 6;
+    grid-template-rows: subgrid;
+  }
+}
+.gov-history-portfolio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows:
+    minmax(2.6em, auto) minmax(2.76rem, auto) 1fr
+    minmax(1.5em, auto);
+  align-content: stretch;
+  column-gap: var(--s-mid);
+  row-gap: 2px;
+  height: 100%;
+}
+.gov-history-portfolio:has(> .template-avatar) {
+  grid-template-columns: 56px minmax(0, 1fr);
+}
+.gov-history-portfolio > .template-avatar {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  align-self: start;
+}
+.gov-history-portfolio-copy { display: contents; }
+.gov-history-portfolio-title,
+.gov-history-portfolio-minister,
+.gov-history-portfolio-party,
+.gov-history-portfolio-vacant,
+.gov-history-portfolio-detail { min-width: 0; }
+.gov-history-portfolio:has(> .template-avatar)
+  .gov-history-portfolio-title,
+.gov-history-portfolio:has(> .template-avatar)
+  .gov-history-portfolio-minister,
+.gov-history-portfolio:has(> .template-avatar)
+  .gov-history-portfolio-party,
+.gov-history-portfolio:has(> .template-avatar)
+  .gov-history-portfolio-vacant,
+.gov-history-portfolio:has(> .template-avatar)
+  .gov-history-portfolio-detail { grid-column: 2; }
+.gov-history-portfolio-title {
+  grid-row: 1;
+  line-height: 1.3;
+  min-height: 2.6em;
+}
+.gov-history-portfolio-minister {
+  grid-row: 2;
+  min-height: 2.76rem;
+}
+.gov-history-portfolio-party,
+.gov-history-portfolio-vacant {
+  grid-row: 3;
+  align-self: end;
+}
+.gov-history-portfolio-detail {
+  grid-row: 4;
+  align-self: start;
+}
+@supports (grid-template-rows: subgrid) {
+  .gov-history-portfolio {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+  }
+}
+.gov-cabinet-grid .gov-role-row {
+  height: 100%;
+  grid-template-rows: minmax(2.6em, auto) auto 1fr auto;
+  align-content: stretch;
+}
+.gov-cabinet-grid .gov-role-head {
+  align-content: start;
+  min-height: 2.6em;
+  line-height: 1.3;
+}
+.gov-cabinet-grid .gov-role-profile { align-items: start; }
+.gov-cabinet-grid .gov-role-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gov-cabinet-grid .gov-role-holder { min-height: 2.52rem; }
+.gov-cabinet-grid .gov-role-party { margin-top: 0; }
+.gov-cabinet-grid .gov-role-detail { align-self: end; }
+.ministry-president .template-avatar:not(.template-avatar-external),
+.ministry-card .template-avatar:not(.template-avatar-external),
+.gov-history-portfolio .template-avatar:not(.template-avatar-external),
+.gov-role-profile .template-avatar:not(.template-avatar-external) {
+  box-sizing: border-box;
+  border-style: solid;
+  border-color: var(--chart-colour, var(--green-ink));
+  background: transparent !important;
+}
+:root[data-theme="dark"]
+  .ministry-president .template-avatar:not(.template-avatar-external),
+:root[data-theme="dark"]
+  .ministry-card .template-avatar:not(.template-avatar-external),
+:root[data-theme="dark"]
+  .gov-history-portfolio .template-avatar:not(.template-avatar-external),
+:root[data-theme="dark"]
+  .gov-role-profile .template-avatar:not(.template-avatar-external) {
+  border-color: var(--chart-colour-dark, var(--green-ink));
+}
+.ministry-president .template-avatar:not(.template-avatar-external),
+.ministry-card .template-avatar:not(.template-avatar-external) {
+  border-width: 4px;
+  padding: 3px;
+}
+.gov-history-portfolio .template-avatar:not(.template-avatar-external),
+.gov-role-profile .template-avatar:not(.template-avatar-external) {
+  border-width: 3px;
+  padding: 2px;
+}
+.ministry-president .template-avatar:not(.template-avatar-external) img,
+.ministry-card .template-avatar:not(.template-avatar-external) img,
+.gov-history-portfolio .template-avatar:not(.template-avatar-external) img,
+.gov-role-profile .template-avatar:not(.template-avatar-external) img {
+  border-radius: 50%;
+}
+
+/* Referendums counted during the selected term. */
+.history-term-referendums {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+.history-term-referendums-title { overflow-wrap: break-word; }
+.history-term-referendums-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.history-term-referendum-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.history-term-referendum {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+  background: var(--card);
+}
+.history-term-referendum-question {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.history-term-referendum-chip {
+  align-self: start;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.history-term-referendum-chip.is-yes { background: #0b6e00; color: #fff; }
+.history-term-referendum-chip.is-no { background: #b3261e; color: #fff; }
+.history-term-referendum-chip.is-tied {
+  background: var(--cream-dark);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .history-term-referendum-chip.is-yes {
+  background: #8fd694;
+  color: #10240f;
+}
+:root[data-theme="dark"] .history-term-referendum-chip.is-no {
+  background: #ff8a80;
+  color: #2b0d0b;
+}
+.history-term-referendum-meta {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  overflow-wrap: break-word;
+}
+.history-term-referendums-toggle {
+  justify-self: start;
+  min-height: 44px;
+  white-space: normal;
+}
+@media (max-width: 420px) {
+  .history-term-referendum { grid-template-columns: minmax(0, 1fr); }
+  .history-term-referendum-chip { justify-self: start; }
+  .history-term-referendums-toggle { justify-self: stretch; }
+}

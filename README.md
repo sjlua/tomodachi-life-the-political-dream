@@ -65,7 +65,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 ### History and policy tracking
 
-- History is an MNN Archive of every government and office term, with portraits, party breakdowns, longest-serving highlights, a term timeline of governments and offices, and a separate referendum timeline underneath, collapsed by default. A sitting government replaced after an election by different governing parties is marked Lost; if the same governing parties form again it is marked Re-elected, and a government dissolved first stays Dissolved.
+- History is an MNN Archive of every government and office term, with portraits, current holders, time-in-office breakdowns by party, longest-serving highlights, a term timeline of governments and offices, with referendums counted during the selected term listed in its detail. A sitting government replaced after an election by different governing parties is marked Lost; if the same governing parties form again it is marked Re-elected, and a government dissolved first stays Dissolved.
 - Each counted result tracks the winning party's key policy as counted in that election: Not started, In progress, Delivered or Broken.
 - Once a government or office term ends, its tracked policy and final status also appear in History.
 
