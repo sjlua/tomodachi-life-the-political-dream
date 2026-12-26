@@ -464,8 +464,14 @@
     if (isIndependentSlot(slot) || (!slot.partyId && !slot.deletedPartyId &&
         (!slot.name || /^Independent \(/.test(slot.name)))) {
       var person = findById(state.islanders, slot.leaderId);
+      var recorded = typeof slot.candidateName === 'string' &&
+        slot.candidateName.trim() && slot.candidateName.trim() !== 'Independent'
+        ? slot.candidateName.trim() : '';
+      var fromName = String(slot.name || '')
+        .replace(/^Independent \(|\)$/g, '');
       return 'Independent (' + (person ? person.name :
-        String(slot.name || '').replace(/^Independent \(|\)$/g, '') || 'Candidate') + ')';
+        recorded || (fromName && fromName !== 'Independent'
+          ? fromName : 'Candidate')) + ')';
     }
     return slot.name || 'Party';
   }
@@ -1149,7 +1155,9 @@
         leaderId: snapshot.leaderId || '',
         memberIds: Array.isArray(snapshot.memberIds) ? snapshot.memberIds.slice() : [],
         slogan: snapshot.slogan || '',
-        policy: snapshot.policy || ''
+        policy: snapshot.policy || '',
+        candidateName: typeof snapshot.candidateName === 'string'
+          ? snapshot.candidateName : ''
       };
     }
     (formation.governingParties || []).forEach(add);
@@ -1164,7 +1172,8 @@
         leaderId: isIndependentPartyKey(entry.ministerPartyKey)
           ? entry.ministerPartyKey.slice('independent:'.length) : '',
         memberIds: isIndependentPartyKey(entry.ministerPartyKey)
-          ? [entry.ministerPartyKey.slice('independent:'.length)] : []
+          ? [entry.ministerPartyKey.slice('independent:'.length)] : [],
+        candidateName: entry.ministerName || ''
       });
     });
     (election.parties || []).forEach(function (slot) {
@@ -1178,7 +1187,9 @@
         leaderId: slot.leaderId || '',
         memberIds: slot.memberIds || [],
         slogan: slot.slogan || '',
-        policy: slot.policy || ''
+        policy: slot.policy || '',
+        candidateName: typeof slot.candidateName === 'string'
+          ? slot.candidateName : ''
       });
     });
     return byKey;

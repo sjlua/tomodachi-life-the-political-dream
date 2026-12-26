@@ -511,6 +511,50 @@
     return person ? displayName(person) : '';
   }
 
+  /* A counted election snapshots each candidate's name on their
+     slot (slot.candidateName) at count time, the same way the
+     winner's name is kept on the election. Deleting any named
+     candidate afterwards, winner or not, leaves the counted
+     result standing with the recorded name, so display code
+     reads the live islander first and falls back to the
+     snapshot instead of showing a blank or a raw id. Older
+     counted saves gain the snapshot on load while the candidate
+     still exists. */
+  function recordedCandidateName(election, candidateId) {
+    if (!election || !candidateId) return '';
+    var found = '';
+    (election.parties || []).forEach(function (slot) {
+      if (slot && slot.leaderId === candidateId &&
+          typeof slot.candidateName === 'string' &&
+          slot.candidateName.trim()) {
+        found = slot.candidateName.trim();
+      }
+    });
+    if (found) return found;
+    if (candidateId === election.winnerId && election.winnerName) {
+      return election.winnerName;
+    }
+    return '';
+  }
+  function candidateNameForElection(election, candidateId) {
+    var person = islanderById(candidateId);
+    if (person) return displayName(person);
+    return recordedCandidateName(election, candidateId);
+  }
+  function candidatePersonForElection(election, candidateId) {
+    var person = islanderById(candidateId);
+    if (person) return person;
+    var name = recordedCandidateName(election, candidateId);
+    return name ? { id: candidateId, name: name } : null;
+  }
+  function snapshotCountedCandidateNames(election) {
+    (election.parties || []).forEach(function (slot) {
+      var person = slot && slot.leaderId
+        ? islanderById(slot.leaderId) : null;
+      if (person) slot.candidateName = person.name;
+    });
+  }
+
   /* A specific independent is always named, as Independent
      (Name), so two independents never read as the same party in
      a coalition, tally, chart or history record. Generic
@@ -541,12 +585,14 @@
     return independentDisplayName(name);
   }
   function slotPartyDisplayName(slot, personName) {
+    var recorded = slot && typeof slot.candidateName === 'string'
+      ? slot.candidateName : '';
     if (isIndependentSlot(slot)) {
-      return independentDisplayName(personName ||
+      return independentDisplayName(personName || recorded ||
         (slot.leaderId ? displayNameForId(slot.leaderId) : ''));
     }
     if (slot && slot.name && slot.name !== 'Independent') return slot.name;
-    return independentDisplayName(personName ||
+    return independentDisplayName(personName || recorded ||
       (slot && slot.leaderId ? displayNameForId(slot.leaderId) : ''));
   }
   function governingPartyDisplayName(government, party) {
@@ -1846,7 +1892,9 @@
         memberIds: [personId],
         slogan: '',
         policy: '',
-        candidateName: person ? person.name : ''
+        candidateName: person ? person.name :
+          (slot && typeof slot.candidateName === 'string'
+            ? slot.candidateName : '')
       };
       if (slot && typeof slot.independentIdentityAuto === 'boolean') {
         snapshot.independentIdentityAuto = slot.independentIdentityAuto;
@@ -1871,6 +1919,9 @@
         memberIds: rankedMemberIds(party.memberIds || [], party.leaderId),
         slogan: (electionSlot && electionSlot.slogan) || party.slogan || '',
         policy: (electionSlot && electionSlot.policy) || party.policy || '',
+        candidateName: electionSlot &&
+          typeof electionSlot.candidateName === 'string'
+          ? electionSlot.candidateName : ''
       };
     }
     return {
@@ -1884,7 +1935,10 @@
       leaderId: electionSlot ? electionSlot.leaderId : '',
       memberIds: electionSlot ? (electionSlot.memberIds || []).slice() : [],
       slogan: electionSlot ? (electionSlot.slogan || '') : '',
-      policy: electionSlot ? (electionSlot.policy || '') : ''
+      policy: electionSlot ? (electionSlot.policy || '') : '',
+      candidateName: electionSlot &&
+        typeof electionSlot.candidateName === 'string'
+        ? electionSlot.candidateName : ''
     };
   }
 
@@ -2894,6 +2948,80 @@
       party.swing = swing;
     });
 
+    /* The recorded name for a counted candidate who is no
+       longer an islander, from wherever this save still holds
+       it: the winner name, a formation snapshot or cabinet
+       entry, converted seat results, or a saved poll row.
+       Nothing is invented when the save holds no name. */
+    function recoveredCandidateName(election, candidateId) {
+      if (!candidateId) return '';
+      if (candidateId === election.winnerId && election.winnerName) {
+        return election.winnerName;
+      }
+      if (isRecord(election.countResult) &&
+          election.countResult.winner === candidateId &&
+          election.winnerName) {
+        return election.winnerName;
+      }
+      var formation = isRecord(election.formation)
+        ? election.formation : null;
+      if (formation) {
+        if (formation.presidentId === candidateId &&
+            formation.presidentName) return formation.presidentName;
+        var fromFormation = '';
+        (Array.isArray(formation.cabinet) ? formation.cabinet : [])
+          .forEach(function (entry) {
+            if (!fromFormation && isRecord(entry) &&
+                entry.ministerId === candidateId &&
+                entry.ministerName) fromFormation = entry.ministerName;
+          });
+        (Array.isArray(formation.governingParties)
+          ? formation.governingParties : []).forEach(function (party) {
+          if (!fromFormation && isRecord(party) &&
+              party.leaderId === candidateId &&
+              party.candidateName) fromFormation = party.candidateName;
+        });
+        if (fromFormation) return fromFormation;
+      }
+      var fromSeats = '';
+      (Array.isArray(election.convertedSeatResults)
+        ? election.convertedSeatResults : []).forEach(function (seat) {
+        if (!isRecord(seat)) return;
+        if (!fromSeats && seat.winnerId === candidateId &&
+            seat.winnerName) fromSeats = seat.winnerName;
+        (Array.isArray(seat.candidates) ? seat.candidates : [])
+          .forEach(function (candidate) {
+            if (!fromSeats && isRecord(candidate) &&
+                candidate.candidateId === candidateId &&
+                candidate.candidateName) {
+              fromSeats = candidate.candidateName;
+            }
+          });
+      });
+      if (fromSeats) return fromSeats;
+      var fromPolls = '';
+      (Array.isArray(state.polls) ? state.polls : [])
+        .forEach(function (poll) {
+          if (!isRecord(poll) || poll.itemId !== election.id) return;
+          ['candidates', 'partyShares', 'tcpShares',
+            'hypotheticalTcp'].forEach(function (key) {
+            var rows = Array.isArray(poll[key]) ? poll[key] : [];
+            rows.forEach(function (row) {
+              var shareRows = isRecord(row) && Array.isArray(row.rows)
+                ? row.rows : [row];
+              shareRows.forEach(function (shareRow) {
+                if (isRecord(shareRow) &&
+                    shareRow.candidateId === candidateId &&
+                    shareRow.candidateName) {
+                  fromPolls = shareRow.candidateName;
+                }
+              });
+            });
+          });
+        });
+      return fromPolls;
+    }
+
     var electionIds = Object.create(null);
     var droppedElections = 0;
     state.elections = state.elections.filter(function (election) {
@@ -2995,24 +3123,46 @@
             if (!slot.policy && linkedParty.policy) slot.policy = linkedParty.policy;
           }
         }
-        /* A counted election keeps its winner even after that
-           islander is deleted: the winner's name stays on the
-           result and in history, as a former islander. The slot
-           keeps the id so the stored rounds still match. */
-        var isPreservedWinner = ((election.countResult && isRecord(election.countResult) &&
-          typeof election.countResult.winner === 'string' &&
-          election.countResult.winner === slot.leaderId) ||
-          (election.kind === 'cabinet' && election.convertedFromSeats &&
-            election.countedAt && election.winnerId === slot.leaderId)) &&
-          !islanderIds[slot.leaderId];
-        if (typeof slot.leaderId !== 'string' || (!islanderIds[slot.leaderId] && !isPreservedWinner) || usedLeaderIds[slot.leaderId]) slot.leaderId = '';
+        /* A counted election is fully historical: every named
+           candidate keeps their slot after that islander is
+           deleted, winner, runner-up, eliminated, independent
+           or party candidate alike. The slot keeps the id so
+           the stored rounds, totals and two-candidate-preferred
+           figures still match, and candidateName keeps the
+           recorded name for display. An older counted save with
+           no snapshot gains one here while the candidate still
+           exists; a candidate already gone keeps whatever name
+           the save recorded elsewhere (winner name, formation,
+           converted seat results or saved polls). Uncounted
+           slots stay live: a deleted candidate clears the slot
+           and no snapshot is kept. */
+        if (typeof slot.leaderId !== 'string' ||
+            (!islanderIds[slot.leaderId] && !slotCounted) ||
+            usedLeaderIds[slot.leaderId]) slot.leaderId = '';
         if (slot.leaderId) {
           usedLeaderIds[slot.leaderId] = true;
           candidateIds.push(slot.leaderId);
         }
+        if (slotCounted && slot.leaderId) {
+          var countedCandidate = islanderById(slot.leaderId);
+          if (countedCandidate) {
+            slot.candidateName = countedCandidate.name;
+          } else if (typeof slot.candidateName !== 'string' ||
+              !slot.candidateName.trim()) {
+            slot.candidateName = recoveredCandidateName(
+              election, slot.leaderId);
+            if (!slot.candidateName) delete slot.candidateName;
+          } else {
+            slot.candidateName = slot.candidateName.trim();
+          }
+        } else {
+          delete slot.candidateName;
+        }
         ensureArray(slot, 'memberIds', 'Election party members');
         slot.memberIds = slot.memberIds.filter(function (id, memberIndex, members) {
-          return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
+          return typeof id === 'string' && !!id &&
+            (slotCounted || !!islanderIds[id]) &&
+            members.indexOf(id) === memberIndex;
         });
         if (typeof slot.candidateExplicit !== 'boolean') {
           var explicitParty = slot.partyId ? partyById(slot.partyId) : null;
@@ -3105,10 +3255,66 @@
         if (slot.partyId || slot.isIndependent) slot.isDraft = false;
       });
 
+      /* An older save may hold a counted result whose candidate
+         slot was already cleared when that candidate was
+         deleted under the old rules, while the rounds still
+         name them. When exactly one candidate is missing and
+         exactly one slot is empty, the pairing is unambiguous:
+         restore that candidate to the empty slot so the result
+         stands, with their name recovered where the save still
+         holds it. Anything more ambiguous is left to the
+         result validation below, as before. */
+      if (isRecord(election.countResult) &&
+          Array.isArray(election.countResult.rounds)) {
+        var missingCandidateIds = [];
+        election.countResult.rounds.forEach(function (round) {
+          (isRecord(round) && Array.isArray(round.remaining)
+            ? round.remaining : []).forEach(function (id) {
+            if (typeof id === 'string' && id &&
+                candidateIds.indexOf(id) === -1 &&
+                missingCandidateIds.indexOf(id) === -1) {
+              missingCandidateIds.push(id);
+            }
+          });
+        });
+        if (typeof election.countResult.winner === 'string' &&
+            election.countResult.winner &&
+            candidateIds.indexOf(election.countResult.winner) === -1 &&
+            missingCandidateIds.indexOf(election.countResult.winner) === -1) {
+          missingCandidateIds.push(election.countResult.winner);
+        }
+        var emptySlots = election.parties.filter(function (slot) {
+          return !slot.leaderId;
+        });
+        if (missingCandidateIds.length === 1 && emptySlots.length === 1) {
+          var restoredSlot = emptySlots[0];
+          restoredSlot.leaderId = missingCandidateIds[0];
+          candidateIds.push(restoredSlot.leaderId);
+          var restoredName = recoveredCandidateName(
+            election, restoredSlot.leaderId);
+          if (restoredName) restoredSlot.candidateName = restoredName;
+          restoredSlot.memberIds = rankedMemberIds(
+            restoredSlot.memberIds,
+            restoredSlot.partyId ? restoredSlot.partyLeaderId
+              : restoredSlot.leaderId);
+          restoredSlot.isIndependent = isIndependentSlot(restoredSlot);
+          if (restoredSlot.isIndependent) {
+            restoredSlot.name = 'Independent';
+          }
+        }
+      }
+
       if (!isRecord(election.votes)) election.votes = {};
+      var electionCounted = !!(election.countResult || election.countedAt);
       var normalizedVotes = {};
       Object.keys(election.votes).forEach(function (voterId) {
-        if (!islanderIds[voterId] || !Array.isArray(election.votes[voterId])) return;
+        /* Counted ballots are historical: a deleted voter's
+           ballot and rankings naming a deleted candidate stay
+           as recorded, so turnout, breakdowns and preference
+           flow describe the count that happened. Uncounted
+           ballots stay live and lose deleted voters. */
+        if ((!electionCounted && !islanderIds[voterId]) ||
+            !Array.isArray(election.votes[voterId])) return;
         normalizedVotes[voterId] = election.votes[voterId].slice(0, election.candidateCount).map(function (id) {
           return typeof id === 'string' && candidateIds.indexOf(id) !== -1 ? id : '';
         });
@@ -3164,10 +3370,12 @@
         election.winnerName = null;
         election.countedAt = null;
         /* A result that did not survive leaves no preserved
-           winner: any slot leader who is no longer an islander
-           is cleared so the lineup can be rebuilt. */
+           candidate: any slot leader who is no longer an
+           islander is cleared so the lineup can be rebuilt,
+           and no counted name snapshot is kept. */
         election.parties.forEach(function (slot) {
           if (slot.leaderId && !islanderIds[slot.leaderId]) slot.leaderId = '';
+          delete slot.candidateName;
         });
       }
       if (!election.countResult) election.resultStale = false;
@@ -7776,7 +7984,8 @@
     var totalVotes = Number(result.formal) || 0;
     var ranked = getCandidateIds(election).map(function (id) {
       var person = islanderById(id);
-      var name = person ? person.name : 'Candidate';
+      var name = person ? person.name
+        : (recordedCandidateName(election, id) || 'Candidate');
       return { id: id, name: name, nameLines: wrapShareText(name, 62),
         votes: Number(firstCounts[id]) || 0,
         party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
@@ -7820,8 +8029,10 @@
         a: tcpA, b: tcpB,
         votesA: Number(result.tcp.counts[tcpA]) || 0,
         votesB: Number(result.tcp.counts[tcpB]) || 0,
-        nameALines: wrapShareText(personA ? personA.name : 'Winner', 34),
-        nameBLines: wrapShareText(personB ? personB.name : 'Runner-up', 34),
+        nameALines: wrapShareText(personA ? personA.name
+          : (recordedCandidateName(election, tcpA) || 'Winner'), 34),
+        nameBLines: wrapShareText(personB ? personB.name
+          : (recordedCandidateName(election, tcpB) || 'Runner-up'), 34),
         partyA: election.parties.filter(function (party) { return party.leaderId === tcpA; })[0],
         partyB: election.parties.filter(function (party) { return party.leaderId === tcpB; })[0]
       };
@@ -7869,7 +8080,8 @@
     var totalVotes = Number(result.formal) || 0;
     var ranked = getCandidateIds(election).map(function (id) {
       var person = islanderById(id);
-      var name = person ? person.name : 'Candidate';
+      var name = person ? person.name
+        : (recordedCandidateName(election, id) || 'Candidate');
       return { id: id, name: name, nameLines: wrapShareText(name, 62),
         votes: Number(firstCounts[id]) || 0,
         party: election.parties.filter(function (slot) { return slot.leaderId === id; })[0] || null };
@@ -7913,8 +8125,10 @@
         a: tcpA, b: tcpB,
         votesA: Number(result.tcp.counts[tcpA]) || 0,
         votesB: Number(result.tcp.counts[tcpB]) || 0,
-        nameALines: wrapShareText(personA ? personA.name : 'Winner', 34),
-        nameBLines: wrapShareText(personB ? personB.name : 'Runner-up', 34),
+        nameALines: wrapShareText(personA ? personA.name
+          : (recordedCandidateName(election, tcpA) || 'Winner'), 34),
+        nameBLines: wrapShareText(personB ? personB.name
+          : (recordedCandidateName(election, tcpB) || 'Runner-up'), 34),
         partyA: election.parties.filter(function (party) { return party.leaderId === tcpA; })[0],
         partyB: election.parties.filter(function (party) { return party.leaderId === tcpB; })[0]
       };
@@ -8032,8 +8246,9 @@
   function lineupShareModel(election) {
     var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
       var leader = islanderById(party.leaderId);
-      var name = leader ? leader.name : 'Candidate';
-      var partyName = slotPartyDisplayName(party, leader ? leader.name : '');
+      var name = leader ? leader.name
+        : (party.candidateName || 'Candidate');
+      var partyName = slotPartyDisplayName(party, leader ? leader.name : name);
       return {
         number: index + 1, name: name, partyName: partyName,
         nameLines: wrapShareText(name, 26),
@@ -8910,7 +9125,9 @@
     candidates.forEach(function (candidate) { metaById[candidate.id] = candidate; });
     function candidateMeta(id) {
       return metaById[id] || {
-        id: id, name: id, partyName: 'Independent',
+        id: id,
+        name: candidateNameForElection(options.election, id) || id,
+        partyName: 'Independent',
         colour: DEFAULT_PARTY_COLOURS[0], person: islanderById(id)
       };
     }
@@ -9862,7 +10079,8 @@
     if (result.tcp && result.tcp.candidates && result.tcp.candidates.length === 2) {
       runnerId = result.tcp.candidates[0] === result.winner ? result.tcp.candidates[1] : result.tcp.candidates[0];
     }
-    var runner = runnerId ? islanderById(runnerId) : null;
+    var runner = runnerId
+      ? candidatePersonForElection(election, runnerId) : null;
     var lede;
     if (isCabinetElection(election) && election.formation) {
       lede = (winner ? winner.name : election.winnerName) + ' has won ' + election.name +
@@ -9910,6 +10128,7 @@
     var swingData = electoralSwingFor(election);
     var ordered = buildVoteStatistics({
       title: 'How the vote landed',
+      election: election,
       result: result,
       candidates: candidateIds.map(function (id) {
         var person = islanderById(id);
@@ -9919,9 +10138,11 @@
         });
         return {
           id: id,
-          name: person ? displayName(person) : (id === result.winner ? election.winnerName : id),
+          name: person ? displayName(person)
+            : (recordedCandidateName(election, id) || id),
           partyName: slotPartyDisplayName(slot,
-            person ? displayName(person) : (id === result.winner ? election.winnerName : '')),
+            person ? displayName(person)
+              : recordedCandidateName(election, id)),
           colour: slot ? partyColour(slot) : DEFAULT_PARTY_COLOURS[0],
           person: person
         };
@@ -9961,9 +10182,9 @@
     }
     var reactPool = [];
     candidateIds.forEach(function (id) {
-      /* A deleted winner is kept as a former islander, so their
-         reaction still shows with the stored name. */
-      var cand = islanderById(id) || (id === result.winner ? { id: id, name: election.winnerName || 'Winner' } : null);
+      /* A deleted candidate is kept as a former islander, so
+         their reaction still shows with the recorded name. */
+      var cand = candidatePersonForElection(election, id);
       if (!cand) return;
       var fin = candidateFinish(id);
       var line;
@@ -9992,7 +10213,8 @@
       if (!eligibleVoters[voter.id]) return;
       if (candidateIds.indexOf(voter.id) !== -1) return;
       var ranking = election.votes[voter.id] || [];
-      var pick = ranking[0] ? islanderById(ranking[0]) : null;
+      var pick = ranking[0]
+        ? candidatePersonForElection(election, ranking[0]) : null;
       if (!pick) return;
       var winnerRank = ranking.indexOf(result.winner);
       var runnerRank = runnerId ? ranking.indexOf(runnerId) : -1;
@@ -10004,8 +10226,10 @@
       var line2;
       var reactionKind;
       var reactionIcon;
-      if (transferredToWinner && winner && runner) {
-        line2 = REACTION_LINES.transferred(voter, pick, winner, runner);
+      var winnerPerson = winner ||
+        candidatePersonForElection(election, result.winner);
+      if (transferredToWinner && winnerPerson && runner) {
+        line2 = REACTION_LINES.transferred(voter, pick, winnerPerson, runner);
         reactionKind = 'transfer';
         reactionIcon = 'chart';
       } else {
@@ -10206,7 +10430,8 @@
         btn.type = 'button';
         btn.className = 'btn btn-secondary';
         btn.textContent =
-          (cand ? displayName(cand) : (id === election.winnerId ? election.winnerName : id)) + ' wins';
+          (cand ? displayName(cand)
+            : (recordedCandidateName(election, id) || id)) + ' wins';
         btn.addEventListener('click', function () {
           if (!election.tieBreaks) election.tieBreaks = {};
           election.tieBreaks[String(resultsTie.round)] = { winner: id };
@@ -10291,6 +10516,7 @@
       !!election.formation;
     if (cabinetWinnerChanged) clearGovernmentResult(election);
     election.countResult = result;
+    snapshotCountedCandidateNames(election);
     election.countedAt = Date.now();
     lockElectorateSnapshotForCount(election,
       (Number(result.formal) || 0) + (Number(result.informal) || 0),
@@ -11438,7 +11664,8 @@
           slot.name !== 'Independent');
         var candidateRow = {
           candidateId: id,
-          candidateName: person ? displayName(person) : id,
+          candidateName: person ? displayName(person)
+            : (recordedCandidateName(election, id) || id),
           partyId: slotPartyId,
           partyKey: slotPartyId ||
             (namedParty ? 'named-party:' + id : 'independent:' + id),
@@ -12130,6 +12357,8 @@
         election.winnerName) return election.winnerName;
     var person = islanderById(candidateId);
     if (person) return displayName(person);
+    var recorded = recordedCandidateName(election, candidateId);
+    if (recorded) return recorded;
     var found = '';
     (group.polls || []).forEach(function (poll) {
       (poll.candidates || []).concat(poll.partyShares || [],
@@ -14570,7 +14799,7 @@
             ' will no longer be an islander. The role can then be retired and a replacement appointed.');
         } else if (ministerEntry) {
           lines.push(name + ' is ' + ministerEntry.title + ' in the government from ' +
-            election.name + '. The ministry and history will keep ' + name +
+            election.name + '. The result, ministry and history will keep ' + name +
             '\'s name, but ' + name + ' will no longer be an islander. ' +
             'The portfolio can then be retired and a replacement appointed.');
         } else if (isWinner && election.countedAt) {
@@ -14579,8 +14808,10 @@
             'The result will keep ' + name + '\'s name, but ' + name +
             ' will no longer be an islander.');
         } else if (isCandidate && election.countedAt) {
-          lines.push(name + ' is a candidate in ' + election.name +
-            '. Deleting ' + name + ' will erase that election\'s result, any government formed and its history entries.');
+          lines.push(name + ' was a candidate in ' + election.name +
+            '. The result' + (formation ? ', government' : '') +
+            ' and history will keep ' + name + '\'s name, but ' + name +
+            ' will no longer be an islander.');
         } else if (isCandidate) {
           lines.push(name + ' is standing for ' + (election.winnerTitle || 'President') +
             ' in ' + election.name + '.');
@@ -14588,7 +14819,7 @@
         return;
       }
       if (isWinner) lines.push(name + ' is the winner of ' + election.name + '. The result will keep ' + name + '\'s name, but ' + name + ' will no longer be an islander.');
-      else if (isCandidate && election.countResult) lines.push(name + ' is a candidate in ' + election.name + '. Deleting ' + name + ' will erase that election\'s result.');
+      else if (isCandidate && election.countResult) lines.push(name + ' was a candidate in ' + election.name + '. The result and history will keep ' + name + '\'s name, but ' + name + ' will no longer be an islander.');
       else if (isCandidate) lines.push(name + ' is a candidate in ' + election.name + '.');
     });
     officesFor().forEach(function (office) {
@@ -14647,7 +14878,10 @@
     var leaderlessAutoElections = [];
     state.elections.forEach(function (election) {
       election.parties.forEach(function (p) {
-        if (p.leaderId === id) removedCandidateFrom.push(election);
+        if (p.leaderId === id &&
+            !(election.countResult || election.countedAt)) {
+          removedCandidateFrom.push(election);
+        }
         if (p.partyLeaderId === id && p.leaderId !== id &&
             !(election.countResult || election.countedAt) &&
             election.voteMode !== 'manual' &&
@@ -14663,24 +14897,34 @@
       if (party.leaderId === id) party.leaderId = '';
       party.memberIds = (party.memberIds || []).filter(function (m) { return m !== id; });
     });
-    /* Clean up any election that used them as a leader or a voter. */
+    /* Clean up any election that used them as a leader or a voter.
+       A counted election is fully historical: every named
+       candidate keeps their slot and recorded name, the member
+       list and ballots stay as counted, and the result,
+       government and history stand. Regenerating the votes is
+       the route to rerun it. An uncounted election stays live:
+       the slot clears and the ballot goes. */
     state.elections.forEach(function (election) {
+      var counted = !!(election.countResult || election.countedAt);
       election.parties.forEach(function (p) {
-        /* A counted election keeps its winner's slot so the result
-           survives; normaliseState preserves the winner as a
-           former islander. A formed government's President and
-           ministers keep their formation snapshots either way. */
-        if (p.leaderId === id && !(election.winnerId === id &&
-            (election.countResult || election.countedAt))) p.leaderId = '';
+        if (p.leaderId === id) {
+          if (counted) {
+            if (removedIslander) p.candidateName = removedIslander.name;
+          } else {
+            p.leaderId = '';
+            delete p.candidateName;
+          }
+        }
         /* An uncounted slot whose party leader was removed is
            leaderless from now on, so the old leader likeability
            stops applying straight away. Counted slots keep their
            recorded snapshot. */
-        if (p.partyLeaderId === id &&
-            !(election.countResult || election.countedAt)) p.partyLeaderId = '';
-        p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
+        if (p.partyLeaderId === id && !counted) p.partyLeaderId = '';
+        if (!counted) {
+          p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
+        }
       });
-      if (election.votes) delete election.votes[id];
+      if (election.votes && !counted) delete election.votes[id];
     });
     /* Clean up any referendum that used them as a voter. An
        uncounted referendum loses the live vote. A counted
@@ -14689,26 +14933,11 @@
     state.referendums.forEach(function (ref) {
       if (ref.votes) delete ref.votes[id];
     });
-    /* Repair the votes of elections that lost a candidate. A counted
-       election whose winner was removed keeps its result; any other
-       counted election loses its result when its lineup changes. */
+    /* Repair the votes of uncounted elections that lost a
+       candidate, so the remaining ballots stay usable. Counted
+       elections never reach this list: their result stands
+       until the votes are regenerated. */
     removedCandidateFrom.forEach(function (election) {
-      if (election.winnerId === id && (election.countResult || election.countedAt)) return;
-      if (isCabinetElection(election) && election.countedAt && election.formation) {
-        /* A minister or other counted candidate leaving does not
-           erase a formed government: the ministry snapshot keeps
-           their name and the portfolio can be refilled. */
-        return;
-      }
-      if (election.countResult || (isCabinetElection(election) && election.countedAt)) {
-        if (isCabinetElection(election)) clearGovernmentResult(election);
-        election.countResult = null;
-        election.countedAt = null;
-        election.winnerName = null;
-        election.winnerId = null;
-        election.tieBreaks = {};
-        election.resultStale = false;
-      }
       election.tieBreaks = {};
       if (election.voteMode === 'auto') setElectionVotes(election, generateVotes(election), 'generated');
       else {
@@ -16236,17 +16465,20 @@
       slotLabel.className = 'party-card-slot-label';
       slotLabel.textContent = (independentSlot ? 'Candidate ' : 'Party ') + (i + 1);
       titleText.appendChild(slotLabel);
-      if (leader) {
+      var leaderDisplayName = leader ? leader.name
+        : (typeof party.candidateName === 'string'
+          ? party.candidateName : '');
+      if (leaderDisplayName) {
         var candidateName = document.createElement('span');
         candidateName.className = 'party-card-candidate-name';
-        candidateName.textContent = leader.name;
+        candidateName.textContent = leaderDisplayName;
         titleText.appendChild(document.createTextNode(' '));
         titleText.appendChild(candidateName);
         if (party.name) {
           var partyName = document.createElement('span');
           partyName.className = 'party-card-party-name';
           partyName.textContent = independentSlot
-            ? independentDisplayName(leader.name)
+            ? independentDisplayName(leaderDisplayName)
             : 'of the ' + party.name;
           titleText.appendChild(document.createTextNode(' '));
           titleText.appendChild(partyName);
@@ -16283,7 +16515,7 @@
       removeSlotBtn.disabled = election.parties.length <= MIN_CANDIDATE_COUNT;
       removeSlotBtn.setAttribute('aria-label',
         'Remove candidate slot ' + (i + 1) +
-        (leader ? ' (' + leader.name + ')' : '') +
+        (leaderDisplayName ? ' (' + leaderDisplayName + ')' : '') +
         (election.parties.length <= MIN_CANDIDATE_COUNT
           ? '. An election needs at least 2 candidates.' : ''));
       removeSlotBtn.addEventListener('click', function () {
@@ -17075,8 +17307,10 @@
     function makeCandidateRow(candidateId, rankIndex) {
       var candidate = islanderById(candidateId);
       var candidateParty = election.parties.filter(function (party) { return party.leaderId === candidateId; })[0];
+      var candidateRecordedName = candidate ? candidate.name
+        : recordedCandidateName(election, candidateId);
       var candidatePartyName = slotPartyDisplayName(candidateParty,
-          candidate ? displayName(candidate) : '');
+          candidate ? displayName(candidate) : candidateRecordedName);
       var row = document.createElement('li');
       row.className = 'voter-rank-item';
       row.dataset.candidateId = candidateId;
@@ -17091,7 +17325,7 @@
       candidateCopy.className = 'voter-candidate-copy';
       var candidateName = document.createElement('span');
       candidateName.className = 'voter-candidate-name';
-      candidateName.textContent = candidate ? candidate.name : 'Unknown candidate';
+      candidateName.textContent = candidateRecordedName || 'Unknown candidate';
       var candidatePartyLabel = document.createElement('span');
       candidatePartyLabel.className = 'voter-candidate-party';
       if (candidateParty) {
@@ -17119,7 +17353,7 @@
         var addButton = document.createElement('button');
         addButton.type = 'button';
         addButton.className = 'voter-add-rank-btn';
-        addButton.setAttribute('aria-label', 'Add ' + (candidate ? candidate.name : 'candidate') + ' to the ranking');
+        addButton.setAttribute('aria-label', 'Add ' + (candidateRecordedName || 'candidate') + ' to the ranking');
         addButton.appendChild(svgIcon('plus', 'icon-small'));
         addButton.addEventListener('click', function () {
           var next = ranking.concat([candidateId]);
@@ -17133,7 +17367,7 @@
           moveButton.className = 'voter-move-btn';
           moveButton.dataset.move = direction;
           moveButton.disabled = readOnly || (direction === 'up' ? rankIndex === 0 : rankIndex === ranking.length - 1);
-          moveButton.setAttribute('aria-label', 'Move ' + (candidate ? candidate.name : 'candidate') + ' ' + direction);
+          moveButton.setAttribute('aria-label', 'Move ' + (candidateRecordedName || 'candidate') + ' ' + direction);
           moveButton.appendChild(svgIcon('back', direction === 'up' ? 'icon-up' : 'icon-down'));
           moveButton.addEventListener('click', function () {
             var next = ranking.slice();
@@ -17341,7 +17575,8 @@
       if (round.eliminated) {
         var eliminated = document.createElement('span');
         eliminated.className = 'count-eliminated';
-        eliminated.textContent = ((islanderById(round.eliminated) || {}).name || 'Candidate') + ' eliminated';
+        eliminated.textContent = (candidateNameForElection(
+          election, round.eliminated) || 'Candidate') + ' eliminated';
         roundHeader.appendChild(eliminated);
       }
       if (round.majority) {
@@ -17359,7 +17594,8 @@
         voteRow.className = 'count-round-vote';
         var candidateName = document.createElement('span');
         candidateName.className = 'count-round-candidate';
-        candidateName.textContent = cand ? cand.name : id;
+        candidateName.textContent = cand ? cand.name
+          : (recordedCandidateName(election, id) || id);
         var candidateVotes = document.createElement('span');
         candidateVotes.className = 'count-round-vote-total';
         candidateVotes.textContent = String(round.counts[id] || 0);
@@ -17472,7 +17708,8 @@
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn-secondary';
-      btn.textContent = (cand ? cand.name : id) + ' wins';
+      btn.textContent = (cand ? cand.name
+        : (recordedCandidateName(election, id) || id)) + ' wins';
       btn.addEventListener('click', function () {
         if (!election.tieBreaks) election.tieBreaks = {};
         election.tieBreaks[String(tie.round)] = { winner: id };
@@ -17588,6 +17825,7 @@
     }
     var winner = islanderById(result.winner);
     election.countResult = result;
+    snapshotCountedCandidateNames(election);
     election.countedAt = Date.now();
     lockElectorateSnapshotForCount(election,
       (Number(result.formal) || 0) + (Number(result.informal) || 0),
