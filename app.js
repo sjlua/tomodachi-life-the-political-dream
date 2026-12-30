@@ -3599,6 +3599,20 @@
         return clean;
       });
     }
+    function cleanPollPreferenceFlow(matrix) {
+      if (!isRecord(matrix)) return {};
+      var clean = {};
+      Object.keys(matrix).slice(0, 40).forEach(function (fromKey) {
+        if (!isRecord(matrix[fromKey])) return;
+        var row = {};
+        Object.keys(matrix[fromKey]).slice(0, 40).forEach(function (toKey) {
+          var count = pollNumber(matrix[fromKey][toKey]);
+          if (count > 0 && toKey !== fromKey) row[toKey] = count;
+        });
+        if (Object.keys(row).length) clean[fromKey] = row;
+      });
+      return clean;
+    }
     function cleanPollHypotheticalTcp(pairs) {
       if (!Array.isArray(pairs)) return [];
       return pairs.filter(isRecord).map(function (pair) {
@@ -3686,6 +3700,11 @@
          polls stay empty: pairings are never reconstructed from
          first-preference or final-two shares. */
       poll.hypotheticalTcp = cleanPollHypotheticalTcp(poll.hypotheticalTcp);
+      /* Inbound preference flow is recorded only from the sampled
+         ballots of polls conducted after this was added. Older
+         polls stay empty: next preferences are never reconstructed
+         from first-preference or final-two shares. */
+      poll.preferenceFlow = cleanPollPreferenceFlow(poll.preferenceFlow);
       poll.yes = pollNumber(poll.yes);
       poll.no = pollNumber(poll.no);
       poll.yesShare = pollNumber(poll.yesShare);
@@ -11616,6 +11635,130 @@
     });
   }
 
+  /* Inbound preference flow from the same sampled ballots, kept
+     deliberately small in the save: a count matrix keyed by
+     group index, like {"1":{"0":2}}, where each index is a
+     party group in the order of the poll's existing party share
+     snapshot (independents share one group). Names, colours and
+     first-preference totals come from that snapshot, so nothing
+     is repeated here. Existing poll data cannot yield this on
+     its own: shares, final-two and hypothetical pairings are
+     aggregates with no next-preference breakdown, and sampled
+     ballots are not stored. For each first-preference party,
+     the count is how many of its voters put each other party
+     next, counting the next distinct party on the ballot. Zero
+     pairs are omitted; a missing pair means no recorded flow. */
+  function pollFlowGroups(partyShares) {
+    var groups = [];
+    var indexByKey = {};
+    (partyShares || []).forEach(function (row) {
+      var key = pollRowIsIndependent(row)
+        ? 'independents:all' : (row.partyKey || row.partyId);
+      if (indexByKey[key] === undefined) {
+        indexByKey[key] = groups.length;
+        groups.push({
+          key: key,
+          identity: key === 'independents:all' ? {
+            partyKey: key, partyId: '',
+            partyName: 'Independents (all)',
+            isIndependent: true, colour: '#6b7280'
+          } : row,
+          voters: 0
+        });
+      }
+      groups[indexByKey[key]].voters += row.firstPrefs || 0;
+    });
+    return { groups: groups, indexByKey: indexByKey };
+  }
+
+  function pollPreferenceFlow(ballots, candidateRows, partyShares) {
+    var grouped = pollFlowGroups(partyShares);
+    var indexByCandidate = {};
+    (candidateRows || []).forEach(function (row) {
+      var key = pollRowIsIndependent(row)
+        ? 'independents:all' : (row.partyKey || row.partyId);
+      indexByCandidate[row.candidateId] = grouped.indexByKey[key];
+    });
+    var matrix = {};
+    (ballots || []).forEach(function (ballot) {
+      if (!Array.isArray(ballot) || !ballot.length) return;
+      var sequence = [];
+      ballot.forEach(function (candidateId) {
+        var index = indexByCandidate[candidateId];
+        if (index !== undefined &&
+            sequence[sequence.length - 1] !== index) {
+          sequence.push(index);
+        }
+      });
+      if (sequence.length < 2) return;
+      var source = String(sequence[0]);
+      var target = String(sequence[1]);
+      if (!matrix[source]) matrix[source] = {};
+      matrix[source][target] = (matrix[source][target] || 0) + 1;
+    });
+    return matrix;
+  }
+
+  /* Recent preference flow for the Manage parties cards: the
+     last three polls of the most recently polled election that
+     recorded flow, added together so a small sample does not
+     swing the percentages on one or two ballots. Polls of other
+     elections are not mixed in, because their candidate fields
+     differ. Source totals and identities come from each poll's
+     existing party share snapshot. Returns null when no poll
+     has recorded flow yet. */
+  function recentPreferenceFlow() {
+    var recorded = (state.polls || []).filter(function (poll) {
+      return poll.kind !== 'referendum' &&
+        poll.preferenceFlow &&
+        typeof poll.preferenceFlow === 'object' &&
+        !Array.isArray(poll.preferenceFlow) &&
+        Object.keys(poll.preferenceFlow).length > 0;
+    }).sort(function (a, b) { return b.conductedAt - a.conductedAt; });
+    if (!recorded.length) return null;
+    var latest = recorded[0];
+    var polls = recorded.filter(function (poll) {
+      return poll.itemId === latest.itemId && poll.kind === latest.kind;
+    }).slice(0, 3);
+    var sources = {};
+    var targets = {};
+    var sampledBallots = 0;
+    polls.forEach(function (poll) {
+      sampledBallots += poll.sampleSize || 0;
+      var grouped = pollFlowGroups(poll.partyShares);
+      grouped.groups.forEach(function (group) {
+        if (!sources[group.key]) {
+          sources[group.key] = {
+            identity: group.identity, voters: 0, flowTo: {}
+          };
+        }
+        sources[group.key].voters += group.voters;
+        if (!targets[group.key]) targets[group.key] = group.identity;
+      });
+      Object.keys(poll.preferenceFlow).forEach(function (sourceIndex) {
+        var sourceGroup = grouped.groups[Number(sourceIndex)];
+        if (!sourceGroup) return;
+        Object.keys(poll.preferenceFlow[sourceIndex])
+          .forEach(function (targetIndex) {
+            var targetGroup = grouped.groups[Number(targetIndex)];
+            if (!targetGroup) return;
+            var source = sources[sourceGroup.key];
+            source.flowTo[targetGroup.key] =
+              (source.flowTo[targetGroup.key] || 0) +
+              (poll.preferenceFlow[sourceIndex][targetIndex] || 0);
+          });
+      });
+    });
+    return {
+      polls: polls,
+      itemName: latest.itemName,
+      latestAt: latest.conductedAt,
+      sampledBallots: sampledBallots,
+      sources: sources,
+      targets: targets
+    };
+  }
+
   /* Save one conducted poll as a snapshot record. This append is
      the only state change polling makes: the election or
      referendum votes, results, offices and history are untouched. */
@@ -11696,6 +11839,8 @@
         count: count,
         manual: election.voteMode === 'manual'
       };
+      var partyShareRows =
+        aggregatePollPartyShares(candidateRows, sample.length);
       savePollRecord({
         id: uid('poll'), conductedAt: conductedAt, kind: item.kind,
         itemId: item.id, itemName: item.name, percent: pollPercent,
@@ -11713,10 +11858,12 @@
         projectedWinnerPartyName: winnerRow
           ? pollPartyDisplayName(winnerRow, null) : '',
         candidates: candidateRows,
-        partyShares: aggregatePollPartyShares(candidateRows, sample.length),
+        partyShares: partyShareRows,
         tcpShares: pollTcpShares(count, candidateRows),
         hypotheticalTcp: pollHypotheticalTcp(ballots, candidateIds,
           candidateRows, count),
+        preferenceFlow: pollPreferenceFlow(ballots, candidateRows,
+          partyShareRows),
         yes: 0, no: 0, yesShare: 0, noShare: 0
       });
     } else {
@@ -11744,6 +11891,7 @@
         projectedWinnerId: null, projectedWinnerName: '',
         projectedWinnerPartyName: '',
         candidates: [], partyShares: [], tcpShares: [], hypotheticalTcp: [],
+        preferenceFlow: {},
         yes: yes, no: no,
         yesShare: pollShareValue(yes, yes + no),
         noShare: pollShareValue(no, yes + no)
@@ -15292,14 +15440,13 @@
 
   /* ---------- Party management ---------- */
 
-  /* Leader likeability views, split at Sean's request: the
-     general party opinions graph (leader likeability against
-     latest recorded polling share) stays in Manage parties,
-     while the per-party leader likeability and swing cards live
-     in the MNN Polling section. Both show association only:
-     polling also moves with ideology, membership, swing and
-     the sample, so a liked leader beside a high share does
-     not prove the leader caused it. */
+  /* Leader likeability and preference flow cards in Manage
+     parties. Flow is inbound and recorded: the share of each
+     other party's first-preference voters in recent MNN polls
+     whose next distinct party preference was this party. Swing
+     stays editable in each party's Relationships section; the
+     cards show its combined effect in polling instead of the
+     raw sliders. Association only, never causation. */
   function latestPollShareForParty(partyId) {
     var entries = [];
     (state.polls || []).forEach(function (poll) {
@@ -15347,16 +15494,17 @@
     container.appendChild(note);
   }
 
-  /* Per-party leader likeability and swing cards, in Manage
-     parties below the party list. No scatter graph, and no
-     duplicate in the polling section. */
+  /* Per-party leader likeability and preference flow cards, in
+     Manage parties below the party list. No scatter graph, and
+     no duplicate in the polling section. */
   function renderPartyVisualiser() {
     var container = $('partyVisualiser');
     if (!container) return;
     container.innerHTML = '';
     if (!state.parties.length) return;
-    visualiserHeading(container, 'Leader likeability and swing',
-      'Each party with its leader rating, latest recorded polling share, and swing toward other parties. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share.');
+    var flowData = recentPreferenceFlow();
+    visualiserHeading(container, 'Leader likeability and preference flow',
+      'Each party with its leader rating, latest recorded polling share, and where preferences flow to it in recent MNN polling. Flow is the share of each other party\'s first-preference voters whose next party preference was this party. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share.');
     var partyData = partyVisualiserData();
     var cards = document.createElement('div');
     cards.className = 'party-visualiser-cards';
@@ -15457,55 +15605,97 @@
         card.appendChild(pollRow);
       }
 
-      var swingTitle = document.createElement('p');
-      swingTitle.className = 'party-visualiser-swing-title';
-      swingTitle.textContent = 'Swing toward';
-      swingTitle.title = 'How this party leans toward each other party when its members rank further preferences. Strongly against to strongly favourable.';
-      card.appendChild(swingTitle);
-      var swingList = document.createElement('div');
-      swingList.className = 'party-visualiser-swing-list';
-      var targets = state.parties.filter(function (other) {
-        return other.id !== party.id;
-      }).map(function (other) {
-        return { key: other.id, name: other.name, colour: partyColour(other) };
-      });
-      targets.push({
-        key: SWING_INDEPENDENTS_KEY, name: 'Independents (all)',
-        colour: '#6b7280'
-      });
-      targets.forEach(function (target) {
-        var value = party.swing &&
-          typeof party.swing[target.key] === 'number'
-          ? Math.max(-2, Math.min(2, Math.round(party.swing[target.key])))
-          : 0;
-        var row = document.createElement('div');
-        row.className = 'party-visualiser-swing-row';
-        var targetName = document.createElement('span');
-        targetName.className = 'party-visualiser-swing-name';
-        targetName.textContent = target.name;
-        targetName.title = target.name;
-        row.appendChild(targetName);
-        var track = document.createElement('span');
-        track.className = 'party-visualiser-swing-track';
-        track.setAttribute('role', 'img');
-        track.setAttribute('aria-label', party.name + ' swing toward ' +
-          target.name + ': ' + swingWord(value));
-        track.title = swingWord(value);
-        var swingFill = document.createElement('span');
-        swingFill.className = 'party-visualiser-swing-fill ' +
-          (value < 0 ? 'is-against' : (value > 0 ? 'is-favourable' : 'is-neutral'));
-        swingFill.style.left = value < 0
-          ? (50 + value * 25) + '%' : '50%';
-        swingFill.style.width = Math.abs(value) * 25 + '%';
-        track.appendChild(swingFill);
-        row.appendChild(track);
-        var swingValue = document.createElement('span');
-        swingValue.className = 'party-visualiser-swing-value';
-        swingValue.textContent = swingWord(value);
-        row.appendChild(swingValue);
-        swingList.appendChild(row);
-      });
-      card.appendChild(swingList);
+      var flowTitle = document.createElement('p');
+      flowTitle.className = 'party-visualiser-flow-title';
+      flowTitle.textContent = 'Preferences flow to ' +
+        (party.name || 'this party') + ' from';
+      flowTitle.title = 'Share of each other party\'s first-preference voters in recent MNN polls whose next party preference was ' + (party.name || 'this party') + '.';
+      card.appendChild(flowTitle);
+      if (!flowData) {
+        var flowEmpty = document.createElement('p');
+        flowEmpty.className = 'field-hint party-visualiser-flow-empty';
+        flowEmpty.textContent = 'Preference flow starts recording from the next MNN poll. Older polls did not record next preferences.';
+        card.appendChild(flowEmpty);
+      } else {
+        var targetKey = null;
+        Object.keys(flowData.targets).forEach(function (key) {
+          var target = flowData.targets[key];
+          if (target.partyId === party.id || key === party.id) {
+            targetKey = key;
+          }
+        });
+        var flowBasis = document.createElement('p');
+        flowBasis.className = 'field-hint party-visualiser-flow-basis';
+        flowBasis.textContent = 'Last ' + flowData.polls.length +
+          (flowData.polls.length === 1 ? ' poll' : ' polls') + ' · ' +
+          flowData.itemName + ' · latest ' +
+          formatPollDateShort(flowData.latestAt) + ' · ' +
+          flowData.sampledBallots + ' sampled ballots';
+        card.appendChild(flowBasis);
+        if (!targetKey) {
+          var flowAbsent = document.createElement('p');
+          flowAbsent.className = 'field-hint party-visualiser-flow-empty';
+          flowAbsent.textContent = 'This party was not in the recent polls used here.';
+          card.appendChild(flowAbsent);
+        } else {
+          var flowRows = Object.keys(flowData.sources)
+            .filter(function (sourceKey) {
+              return sourceKey !== targetKey &&
+                flowData.sources[sourceKey].voters > 0;
+            })
+            .map(function (sourceKey) {
+              var source = flowData.sources[sourceKey];
+              var flow = source.flowTo[targetKey] || 0;
+              return {
+                identity: source.identity,
+                voters: source.voters,
+                flow: flow,
+                share: source.voters ? flow / source.voters * 100 : 0
+              };
+            })
+            .sort(function (a, b) {
+              return b.share - a.share || b.flow - a.flow ||
+                (a.identity.partyName || '').localeCompare(
+                  b.identity.partyName || '');
+            });
+          var flowList = document.createElement('div');
+          flowList.className = 'party-visualiser-flow-list';
+          flowRows.forEach(function (rowData) {
+            var row = document.createElement('div');
+            row.className = 'party-visualiser-flow-row' +
+              (rowData.flow === 0 ? ' is-zero' : '');
+            setChartColourVars(row, rowData.identity.colour);
+            var sourceName = document.createElement('span');
+            sourceName.className = 'party-visualiser-flow-name';
+            sourceName.textContent =
+              rowData.identity.partyName || 'Unnamed party';
+            sourceName.title = sourceName.textContent;
+            row.appendChild(sourceName);
+            var track = document.createElement('span');
+            track.className = 'party-visualiser-flow-track';
+            track.setAttribute('role', 'img');
+            track.setAttribute('aria-label',
+              rowData.flow + ' of ' + rowData.voters + ' ' +
+              sourceName.textContent +
+              ' first-preference voters put ' +
+              (party.name || 'this party') + ' next (' +
+              formatPollShare(rowData.share) + ')');
+            var flowFill = document.createElement('span');
+            flowFill.className = 'party-visualiser-flow-fill';
+            flowFill.style.width =
+              Math.max(0, Math.min(100, rowData.share)) + '%';
+            track.appendChild(flowFill);
+            row.appendChild(track);
+            var flowValue = document.createElement('span');
+            flowValue.className = 'party-visualiser-flow-value';
+            flowValue.textContent = formatPollShare(rowData.share) +
+              ' · ' + rowData.flow + ' of ' + rowData.voters;
+            row.appendChild(flowValue);
+            flowList.appendChild(row);
+          });
+          card.appendChild(flowList);
+        }
+      }
       cards.appendChild(card);
     });
     container.appendChild(cards);

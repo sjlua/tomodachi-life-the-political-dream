@@ -89,9 +89,9 @@ Ties for last place are broken by first preferences, then by lot, with the count
 
 *The History term timeline, headlining the President with governing parties underneath.*
 
-![Manage parties leader likeability and swing cards](docs/images/manage-parties.svg)
+![Manage parties leader likeability and preference flow cards](docs/images/manage-parties.svg)
 
-*Leader likeability and swing cards in Manage parties.*
+*Leader likeability and preference flow cards in Manage parties.*
 
 <p align="center">
   <img src="docs/images/main-phone.svg" alt="The Political Dream main page on a phone, showing Demo Island, the current government and manage cards" width="360">

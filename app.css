@@ -4960,7 +4960,7 @@ textarea,
   .appoint-official-open { justify-self: stretch; }
 }
 
-/* Leader likeability and swing cards (Manage parties),
+/* Leader likeability and preference flow cards (Manage parties),
    policy tracker (results), term timeline (History). Party
    colours arrive as --poll-colour / --poll-colour-dark, adjusted
    to pass 4.5:1 on the card in each theme. */
@@ -5017,66 +5017,55 @@ textarea,
 }
 :root[data-theme="dark"] .party-visualiser-bar-fill { background: var(--poll-colour-dark); }
 .party-visualiser-source { margin: 0; overflow-wrap: break-word; }
-.party-visualiser-swing-title { font-weight: 700; margin: 4px 0 0; }
-.party-visualiser-swing-list { display: grid; gap: 6px; min-width: 0; }
-.party-visualiser-swing-row {
+".party-visualiser-flow-title { font-weight: 700; margin: 4px 0 0; overflow-wrap: break-word; }
+.party-visualiser-flow-basis,
+.party-visualiser-flow-empty { margin: 0; overflow-wrap: break-word; }
+.party-visualiser-flow-list { display: grid; gap: 6px; min-width: 0; }
+.party-visualiser-flow-row {
   display: grid; gap: 8px; align-items: center; min-width: 0;
   grid-template-columns: minmax(120px, 1fr) minmax(100px, 1.1fr) auto;
 }
-.party-visualiser-swing-name {
+.party-visualiser-flow-row.is-zero { opacity: 0.65; }
+.party-visualiser-flow-name {
   overflow-wrap: break-word; word-break: normal; hyphens: none;
   min-width: 0;
 }
-.party-visualiser-swing-track {
+.party-visualiser-flow-track {
   position: relative; height: 12px; border-radius: 6px; display: block;
   background: color-mix(in srgb, var(--ink) 12%, var(--card));
-  min-width: 0;
+  min-width: 0; overflow: hidden;
 }
-.party-visualiser-swing-track::after {
-  content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px;
-  width: 2px; background: var(--muted);
+.party-visualiser-flow-fill {
+  display: block; height: 100%; border-radius: 6px;
+  background: var(--poll-colour);
 }
-/* Diverging fill: square where it meets the flat centre
-   divider, rounded only at the outer end, matching the track
-   ends. A pill rounded at the divider looked detached. */
-.party-visualiser-swing-fill {
-  position: absolute; top: 0; height: 100%;
-  display: block;
-}
-.party-visualiser-swing-fill.is-against {
-  background: #b3261e; border-radius: 6px 0 0 6px;
-}
-.party-visualiser-swing-fill.is-favourable {
-  background: #0b6e00; border-radius: 0 6px 6px 0;
-}
-:root[data-theme="dark"] .party-visualiser-swing-fill.is-against { background: #ff8a80; }
-:root[data-theme="dark"] .party-visualiser-swing-fill.is-favourable { background: #7ee787; }
-.party-visualiser-swing-value { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
-/* Narrow cards stack each swing row: party name full width,
+:root[data-theme="dark"] .party-visualiser-flow-fill { background: var(--poll-colour-dark); }
+.party-visualiser-flow-value { color: var(--muted); font-size: 0.88rem; white-space: nowrap; }
+/* Narrow cards stack each flow row: party name full width,
    then the bar and its value label on one row. Keyed to card
    width, so a narrow card in a wide window stacks too, and
    names wrap at word boundaries instead of breaking mid-word
    in a squeezed column. The media query is the fallback for
    browsers without container queries. */
 @container (max-width: 520px) {
-  .party-visualiser-swing-row {
+  .party-visualiser-flow-row {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 4px;
   }
-  .party-visualiser-swing-name { grid-column: 1 / -1; grid-row: 1; }
-  .party-visualiser-swing-track { grid-column: 1; grid-row: 2; }
-  .party-visualiser-swing-value { grid-column: 2; grid-row: 2; }
+  .party-visualiser-flow-name { grid-column: 1 / -1; grid-row: 1; }
+  .party-visualiser-flow-track { grid-column: 1; grid-row: 2; }
+  .party-visualiser-flow-value { grid-column: 2; grid-row: 2; }
   .party-visualiser-row-label { min-width: 0; }
   .party-visualiser-bar { flex-basis: 90px; min-width: 64px; }
 }
 @media (max-width: 640px) {
-  .party-visualiser-swing-row {
+  .party-visualiser-flow-row {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 4px;
   }
-  .party-visualiser-swing-name { grid-column: 1 / -1; grid-row: 1; }
-  .party-visualiser-swing-track { grid-column: 1; grid-row: 2; }
-  .party-visualiser-swing-value { grid-column: 2; grid-row: 2; }
+  .party-visualiser-flow-name { grid-column: 1 / -1; grid-row: 1; }
+  .party-visualiser-flow-track { grid-column: 1; grid-row: 2; }
+  .party-visualiser-flow-value { grid-column: 2; grid-row: 2; }
   .party-visualiser-row-label { min-width: 0; }
   .party-visualiser-bar { flex-basis: 90px; min-width: 64px; }
 }
