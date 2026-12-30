@@ -10793,8 +10793,8 @@
     var label = document.createElement('span');
     label.className = 'election-see-more-label';
     label.textContent = expanded
-      ? '- SEE LESS -'
-      : '- SEE MORE (' + olderCount + ' older) -';
+      ? 'SEE LESS'
+      : 'SEE MORE (' + olderCount + ' older)';
     button.appendChild(label);
     var chevron = document.createElement('span');
     chevron.className = 'election-see-more-chevron';
@@ -10828,7 +10828,7 @@
       list.appendChild(empty);
     }
     sorted.forEach(function (election, electionIndex) {
-      if (electionIndex === 2) {
+      if (electionIndex === 3 && olderElectionCount > 0) {
         list.appendChild(mainListOlderToggle(
           'elections', olderElectionCount, showOlderElections,
           olderElectionControls, function () {
