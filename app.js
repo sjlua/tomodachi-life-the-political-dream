@@ -15504,7 +15504,17 @@
     if (!state.parties.length) return;
     var flowData = recentPreferenceFlow();
     visualiserHeading(container, 'Leader likeability and preference flow',
-      'Each party with its leader rating, latest recorded polling share, and where preferences flow to it in recent MNN polling. Flow is the share of each other party\'s first-preference voters whose next party preference was this party. A liked leader beside a high share may go together, but polling also moves with ideology, membership, swing and the sample, so this does not show that the leader caused the share.');
+      'Leader rating, latest poll share and inbound preferences for each party. Preferences from shows the share of another party\'s first-preference voters whose next preference was this party. Association only: polling also moves with ideology, membership, swing and the sample.');
+    if (flowData) {
+      var flowBasis = document.createElement('p');
+      flowBasis.className = 'field-hint party-visualiser-flow-basis';
+      flowBasis.textContent = 'Based on the last ' + flowData.polls.length +
+        (flowData.polls.length === 1 ? ' poll' : ' polls') + ' of ' +
+        flowData.itemName + ' (' +
+        formatPollDateShort(flowData.latestAt) + ', ' +
+        flowData.sampledBallots + ' sampled ballots).';
+      container.appendChild(flowBasis);
+    }
     var partyData = partyVisualiserData();
     var cards = document.createElement('div');
     cards.className = 'party-visualiser-cards';
@@ -15525,7 +15535,8 @@
       var leaderLine = document.createElement('span');
       leaderLine.className = 'party-visualiser-leader';
       leaderLine.textContent = entry.leader
-        ? 'Leader: ' + displayName(entry.leader) : 'No leader';
+        ? displayName(entry.leader) : 'No leader';
+      if (entry.leader) leaderLine.title = 'Party leader';
       headCopy.appendChild(leaderLine);
       head.appendChild(headCopy);
       if (entry.leader) {
@@ -15535,11 +15546,7 @@
       card.appendChild(head);
 
       var likeRow = document.createElement('div');
-      likeRow.className = 'party-visualiser-row';
-      var likeLabel = document.createElement('span');
-      likeLabel.className = 'party-visualiser-row-label';
-      likeLabel.textContent = 'Likeability';
-      likeRow.appendChild(likeLabel);
+      likeRow.className = 'party-visualiser-like-row';
       var scale = document.createElement('span');
       scale.className = 'party-visualiser-scale';
       scale.setAttribute('role', 'img');
@@ -15562,21 +15569,22 @@
       likeValue.textContent = entry.leader
         ? likeabilityLabel(entry.likeability) : 'Not rated';
       likeRow.appendChild(likeValue);
-      card.appendChild(likeRow);
+      headCopy.appendChild(likeRow);
 
       var pollRow = document.createElement('div');
       pollRow.className = 'party-visualiser-row';
-      var pollLabel = document.createElement('span');
-      pollLabel.className = 'party-visualiser-row-label';
-      pollLabel.textContent = 'Latest poll';
-      pollRow.appendChild(pollLabel);
+      pollRow.title = 'Latest recorded poll share';
       if (entry.poll) {
         var bar = document.createElement('span');
         bar.className = 'party-visualiser-bar';
         bar.setAttribute('role', 'img');
         bar.setAttribute('aria-label', 'Latest recorded share ' +
           formatPollShareExact(entry.poll.latest.row.share) + ' in ' +
-          entry.poll.latest.poll.itemName);
+          entry.poll.latest.poll.itemName + ', ' +
+          formatPollDateShort(entry.poll.latest.poll.conductedAt));
+        pollRow.title = 'Latest poll: ' +
+          entry.poll.latest.poll.itemName + ', ' +
+          formatPollDateShort(entry.poll.latest.poll.conductedAt);
         var fill = document.createElement('span');
         fill.className = 'party-visualiser-bar-fill';
         fill.style.width =
@@ -15592,29 +15600,23 @@
           entry.poll.latest.row.share,
           entry.poll.previous ? entry.poll.previous.row.share : null));
         card.appendChild(pollRow);
-        var pollSource = document.createElement('p');
-        pollSource.className = 'field-hint party-visualiser-source';
-        pollSource.textContent = entry.poll.latest.poll.itemName + ' · ' +
-          formatPollDateShort(entry.poll.latest.poll.conductedAt);
-        card.appendChild(pollSource);
       } else {
         var noPoll = document.createElement('span');
         noPoll.className = 'party-visualiser-row-value';
-        noPoll.textContent = 'No polling recorded';
+        noPoll.textContent = 'No polling yet';
         pollRow.appendChild(noPoll);
         card.appendChild(pollRow);
       }
 
       var flowTitle = document.createElement('p');
       flowTitle.className = 'party-visualiser-flow-title';
-      flowTitle.textContent = 'Preferences flow to ' +
-        (party.name || 'this party') + ' from';
+      flowTitle.textContent = 'Preferences from';
       flowTitle.title = 'Share of each other party\'s first-preference voters in recent MNN polls whose next party preference was ' + (party.name || 'this party') + '.';
       card.appendChild(flowTitle);
       if (!flowData) {
         var flowEmpty = document.createElement('p');
         flowEmpty.className = 'field-hint party-visualiser-flow-empty';
-        flowEmpty.textContent = 'Preference flow starts recording from the next MNN poll. Older polls did not record next preferences.';
+        flowEmpty.textContent = 'No preference flow recorded yet. It starts with the next MNN poll.';
         card.appendChild(flowEmpty);
       } else {
         var targetKey = null;
@@ -15624,18 +15626,10 @@
             targetKey = key;
           }
         });
-        var flowBasis = document.createElement('p');
-        flowBasis.className = 'field-hint party-visualiser-flow-basis';
-        flowBasis.textContent = 'Last ' + flowData.polls.length +
-          (flowData.polls.length === 1 ? ' poll' : ' polls') + ' · ' +
-          flowData.itemName + ' · latest ' +
-          formatPollDateShort(flowData.latestAt) + ' · ' +
-          flowData.sampledBallots + ' sampled ballots';
-        card.appendChild(flowBasis);
         if (!targetKey) {
           var flowAbsent = document.createElement('p');
           flowAbsent.className = 'field-hint party-visualiser-flow-empty';
-          flowAbsent.textContent = 'This party was not in the recent polls used here.';
+          flowAbsent.textContent = 'Not in the recent polls used here.';
           card.appendChild(flowAbsent);
         } else {
           var flowRows = Object.keys(flowData.sources)
@@ -15665,6 +15659,14 @@
             row.className = 'party-visualiser-flow-row' +
               (rowData.flow === 0 ? ' is-zero' : '');
             setChartColourVars(row, rowData.identity.colour);
+            row.title = rowData.flow + ' of ' + rowData.voters + ' ' +
+              (rowData.identity.partyName || 'Unnamed party') +
+              ' first-preference voters put ' +
+              (party.name || 'this party') + ' next';
+            var sourceDot = document.createElement('span');
+            sourceDot.className = 'party-visualiser-flow-dot';
+            sourceDot.setAttribute('aria-hidden', 'true');
+            row.appendChild(sourceDot);
             var sourceName = document.createElement('span');
             sourceName.className = 'party-visualiser-flow-name';
             sourceName.textContent =
@@ -15688,8 +15690,7 @@
             row.appendChild(track);
             var flowValue = document.createElement('span');
             flowValue.className = 'party-visualiser-flow-value';
-            flowValue.textContent = formatPollShare(rowData.share) +
-              ' · ' + rowData.flow + ' of ' + rowData.voters;
+            flowValue.textContent = formatPollShare(rowData.share);
             row.appendChild(flowValue);
             flowList.appendChild(row);
           });
