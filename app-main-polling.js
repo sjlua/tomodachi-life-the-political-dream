@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['main-polling'] = 192;
+window.__tlplParts['main-polling'] = 193;
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -366,7 +366,7 @@ window.__tlplParts['main-polling'] = 192;
           ' · ' + electionDateLabel +
           (govRecord ? ' · ' + joinNames(governingPartyNames(govRecord)) : '') +
           (govRecord && govRecord.endAt
-            ? ' · ' + governmentEndLabel(govRecord) : '') +
+            ? ' · ' + TLPLDomain.governmentEndLabel(govRecord) : '') +
           (govRecord && govRecord.isCurrent && !govRecord.president.holder
             ? (govRecord.president.terms.length === 0
               ? ' · Leader to be appointed'

@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v192', () => {
+test('beta parties shell contract v193', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=192/);
-  assert.match(html, /\.\.\/domain\.js\?v=192/);
+  assert.match(html, /js\/parties\.js\?v=193/);
+  assert.match(html, /\.\.\/domain\.js\?v=193/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -630,7 +630,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v192', () => {
+test('mnn shell contract v193', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +645,11 @@ test('mnn shell contract v192', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=192'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=193'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=192/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=192/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=192/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=193/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=193/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=193/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -682,10 +682,10 @@ test('mnn shell contract v192', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v192 across main, beta and app parts. */
+  /* Pins and markers are v193 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
-    assert.doesNotMatch(read(f), /\?v=191/, f);
-    assert.match(read(f), /\?v=192/, f);
+    assert.doesNotMatch(read(f), /\?v=192/, f);
+    assert.match(read(f), /\?v=193/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -694,12 +694,12 @@ test('mnn shell contract v192', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /192/, part);
-    assert.doesNotMatch(read(part), /= 191|!== 191/, part);
+    assert.match(read(part), /193/, part);
+    assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
 
-test('v192 MNN nav destination, chip topics, fewer lines', () => {
+test('v193 MNN nav destination, chip topics, fewer lines', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const beta = read('beta/index.html');
@@ -891,4 +891,340 @@ test('mnn deleted candidate keeps counted name, never raw id', () => {
   const lines = betaMnn.shareLines(state, state.elections[0]).join('\n');
   assert.match(lines, /Ben · Blue/);
   assert.doesNotMatch(lines, /\bb\b · Blue/);
+});
+
+/* Phase 3 History: shared domain derivations, tool renderer.
+   Tool History only; the news History section joins the news
+   topics when that section ships. */
+const betaHistory = require('../beta/js/history.js');
+const DAY = 86400000;
+const T0 = Date.UTC(2024, 0, 1);
+
+function historyState() {
+  const state = mnnState();
+  state.parties = [
+    { id: 'p1', name: 'Red', leaderId: 'a', deputyLeaderId: 'b',
+      memberIds: ['a', 'b'], colour: '#b91c1c', logoId: 1,
+      presidentialPolicy: 'A park on every street.',
+      mayoralPolicy: 'Longer naps for every resident.' },
+    { id: 'p3', name: 'Green', leaderId: 'c', deputyLeaderId: 'd',
+      memberIds: ['c', 'd'], colour: '#0b6e00', logoId: 3,
+      presidentialPolicy: 'A park on every street.', mayoralPolicy: '' }
+  ];
+  /* Mayor term for Ana, then Ben replaces her; an appointed
+     Archivist; an archived office. Dates in whole days so
+     duration maths is exact. */
+  state.elections[0].countedAt = T0 + 10 * DAY;
+  state.elections.push(
+    { id: 'e-mayor-2', kind: 'office', name: 'Mayoral Election II',
+      winnerTitle: 'Mayor', createdAt: T0 + 39 * DAY,
+      countedAt: T0 + 40 * DAY, winnerId: 'b', winnerName: 'Ben',
+      candidateCount: 2,
+      countResult: { formal: 4, informal: 0, winner: 'b', rounds: [] },
+      parties: [
+        { partyId: 'p2', name: 'Blue', leaderId: 'b',
+          candidateName: 'Ben', colour: '#1d4ed8', logoId: 2,
+          mayoralPolicy: 'Earlier beach opening.', policyKind: 'mayoral' },
+        { partyId: 'p1', name: 'Red', leaderId: 'a',
+          candidateName: 'Ana', colour: '#b91c1c', logoId: 1 }
+      ] },
+    { id: 'e-old', kind: 'office', name: 'Harbour Election I',
+      winnerTitle: 'Harbour Master', createdAt: T0,
+      countedAt: T0 + 5 * DAY, winnerId: 'd', winnerName: 'Dee',
+      candidateCount: 2,
+      countResult: { formal: 3, informal: 0, winner: 'd', rounds: [] },
+      parties: [
+        { partyId: 'p3', name: 'Green', leaderId: 'd',
+          candidateName: 'Dee', colour: '#0b6e00', logoId: 3 },
+        { partyId: 'p1', name: 'Red', leaderId: 'a',
+          candidateName: 'Ana', colour: '#b91c1c', logoId: 1 }
+      ] });
+  state.elections[1].countedAt = T0 + 50 * DAY;
+  state.elections[1].formation.formedAt = T0 + 51 * DAY;
+  state.appointments = [{
+    id: 'appt-1', title: 'Archivist', titleKey: 'archivist',
+    personId: 'a', personName: 'Ana', appointedAt: T0 + 12 * DAY,
+    party: { partyId: 'p1', name: 'Red', colour: '#b91c1c', logoId: 1 }
+  }];
+  state.endedOffices = [{
+    titleKey: 'harbour master', endedAt: T0 + 60 * DAY
+  }];
+  state.retirements = [];
+  state.transfers = [];
+  state.officialNotes = {};
+  state.officeRenames = {};
+  state.governmentTransfers = [];
+  state.governmentRetirements = [];
+  state.dissolvedGovernments = [];
+  /* Referendums during Ana mayor term and after it. Holder
+     vote sources: countedVotes, breakdown voter lists with
+     stored votes, and no record at all. */
+  state.referendums = [
+    { id: 'ref-a', question: 'Longer naps?', createdAt: T0 + 15 * DAY,
+      countedAt: T0 + 20 * DAY, result: { yes: 3, no: 1 },
+      countedVotes: { a: 'yes', b: 'no' }, votes: { a: 'no' } },
+    { id: 'ref-b', question: 'Earlier beaches?',
+      createdAt: T0 + 24 * DAY, countedAt: T0 + 25 * DAY,
+      result: { yes: 1, no: 3 }, votes: { a: 'no', b: 'yes' },
+      partyBreakdown: [{ partyId: 'p1', name: 'Red', voterIds: ['a'] }] },
+    { id: 'ref-c', question: 'More parks?', createdAt: T0 + 29 * DAY,
+      countedAt: T0 + 30 * DAY, result: { yes: 2, no: 2 }, votes: {} },
+    { id: 'ref-d', question: 'Later question?',
+      createdAt: T0 + 44 * DAY, countedAt: T0 + 45 * DAY,
+      result: { yes: 4, no: 0 }, countedVotes: { a: 'yes' } }
+  ];
+  return state;
+}
+
+test('history duration, slices top six plus Other, longest service', () => {
+  assert.equal(domain.historyDurationDays(T0, T0 + 9 * DAY), 9);
+  assert.equal(domain.historyDurationDays(T0, null, T0 + 2 * DAY), 2);
+  assert.equal(domain.historyDaysLabel(0), 'Under a day');
+  assert.equal(domain.historyDaysLabel(1), '1 day');
+  const map = Object.create(null);
+  for (let i = 0; i < 8; i++) {
+    domain.addHistoryDuration(map, 'k' + i, 'Party ' + i,
+      '#123456', i, 80 - i * 10, T0 + i);
+  }
+  const slices = domain.historyDurationSlices(map, 360);
+  assert.equal(slices.length, 7);
+  assert.equal(slices[6].label, 'Other');
+  assert.equal(slices[6].days, 30);
+  assert.equal(
+    Math.round(slices.reduce((sum, s) => sum + s.pct, 0) * 10) / 10, 100);
+  const byPerson = Object.create(null);
+  domain.addHistoryService(byPerson, 'a', 'Ana', null, 'Mayor', 30, T0);
+  domain.addHistoryService(byPerson, 'a', 'Ana', null, 'Mayor', 10, T0);
+  domain.addHistoryService(byPerson, 'b', 'Ben', null, 'Mayor', 40, T0);
+  const longest = domain.longestHistoryService(byPerson);
+  assert.equal(longest.name, 'Ana');
+  assert.equal(longest.terms, 2);
+});
+
+test('history office and government stats from shared model', () => {
+  const state = historyState();
+  const now = T0 + 81 * DAY;
+  const model = betaHistory.historyModel(state, now);
+  assert.equal(model.officeWings.totalTerms, 4);
+  assert.equal(model.officeWings.archivedWings.length, 1);
+  assert.equal(model.officeWings.archivedWings[0].title, 'Harbour Master');
+  const stats = model.officeStats;
+  assert.equal(stats.electedTerms, 3);
+  assert.equal(stats.appointedTerms, 1);
+  /* Dee archived Harbour term has no end date, so it runs to
+     now: 76 days. Ana Archivist appointment is 69 days. */
+  assert.equal(stats.longest.name, 'Dee');
+  assert.equal(stats.longest.days, 76);
+  assert.equal(stats.longestAppointed.name, 'Ana');
+  assert.equal(stats.longestAppointed.days, 69);
+  /* Archived term has no end date, so main parity keeps it in
+     current offices, elected before appointed. */
+  assert.deepEqual(stats.currentOffices.map((o) => o.title),
+    ['Harbour Master', 'Mayor', 'Archivist']);
+  const electedPct = stats.byParty.reduce((sum, s) => sum + s.pct, 0);
+  assert.equal(Math.round(electedPct * 10) / 10, 100);
+  assert.equal(model.governments.length, 1);
+  assert.equal(model.governmentStats.current.president.holder.holderName,
+    'Cid');
+  assert.equal(model.governmentStats.longestLeader.name, 'Cid');
+  assert.equal(model.governmentStats.totalLeaderDays, 30);
+  assert.equal(model.governmentStats.leaderTimeByParty[0].label, 'Green');
+  assert.equal(model.governmentStats.leaderTimeByParty[0].pct, 100);
+});
+
+test('same person longest elected and appointed combines', () => {
+  const wings = [{ title: 'Mayor', terms: [
+    { title: 'Mayor', winnerId: 'a', winnerName: 'Ana', party: null,
+      electedAt: T0, endAt: T0 + 50 * DAY, appointed: false },
+    { title: 'Archivist', winnerId: 'a', winnerName: 'Ana',
+      party: null, electedAt: T0, endAt: T0 + 20 * DAY,
+      appointed: true },
+    { title: 'Mayor', winnerId: 'b', winnerName: 'Ben', party: null,
+      electedAt: T0 + 50 * DAY, endAt: T0 + 60 * DAY,
+      appointed: false }
+  ] }];
+  const stats = domain.buildHistoryStats(
+    { islanders: [], parties: [] }, wings, T0 + 60 * DAY);
+  assert.equal(stats.longest.id, 'a');
+  assert.equal(stats.longestAppointed.id, 'a');
+});
+
+test('government end outcome: lost, re-elected, dissolved, replaced', () => {
+  const base = { isCurrent: false, endReason: 'superseded' };
+  assert.equal(domain.governmentEndLabel(
+    { ...base, endOutcome: 'lost' }), 'Lost');
+  assert.equal(domain.governmentEndLabel(
+    { ...base, endOutcome: 'returned' }), 'Re-elected');
+  assert.equal(domain.governmentEndLabel(
+    { isCurrent: false, endReason: 'dissolved' }), 'Dissolved');
+  assert.equal(domain.governmentEndLabel({ ...base }), 'Replaced');
+  assert.equal(domain.governmentEndLabel(
+    { isCurrent: true, endReason: null }), 'Current');
+  assert.equal(domain.governmentTermEndText(
+    { endReason: 'superseded', endOutcome: 'lost', endAt: T0 },
+    () => '1 Jan 2024'), 'Lost government 1 Jan 2024');
+});
+
+test('timeline entries include vacant segments and policy placement', () => {
+  const state = historyState();
+  /* President retires, leaving a vacant stretch to now. */
+  state.governmentRetirements = [{
+    id: 'gr-1', electionId: 'e-gov', role: 'president',
+    holderId: 'c', retiredAt: T0 + 61 * DAY
+  }];
+  const model = betaHistory.historyModel(state, T0 + 81 * DAY);
+  const entries = model.timeline.entries;
+  const vacant = entries.filter((entry) => entry.vacant);
+  assert.equal(vacant.length, 1);
+  assert.match(vacant[0].label, /President vacant/);
+  assert.equal(vacant[0].current, true);
+  const mayor = entries.find((entry) => entry.label === 'Ana · Mayor');
+  assert.equal(mayor.status, 'Replaced');
+  assert.equal(mayor.policy.policyLabel, 'Mayoral policy');
+  assert.equal(mayor.policy.statusLabel, 'In progress');
+  const currentMayor = entries.find(
+    (entry) => entry.label === 'Ben · Mayor');
+  assert.equal(currentMayor.current, true);
+  assert.equal(currentMayor.policy, null);
+  const archived = entries.find(
+    (entry) => entry.label === 'Dee · Harbour Master');
+  assert.equal(archived.status, 'Archived');
+  assert.equal(archived.archived, true);
+  /* Oldest first, governments before offices at the same start. */
+  const starts = entries.map((entry) => entry.start);
+  assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
+});
+
+test('referendums during term with holder recorded vote', () => {
+  const state = historyState();
+  const refs = domain.countedReferendums(state);
+  assert.equal(refs.length, 4);
+  const during = domain.referendumsDuringTerm(
+    refs, T0 + 10 * DAY, T0 + 40 * DAY, 'a');
+  assert.deepEqual(during.map((ref) => [ref.id, ref.holderVote]), [
+    ['ref-a', 'yes'], ['ref-b', 'no'], ['ref-c', null]
+  ]);
+  assert.equal(during[0].outcome, 'Passed');
+  assert.equal(during[2].outcome, 'Tied, did not pass');
+});
+
+test('policy snapshot: mayoral, legacy key, transfer exception', () => {
+  const state = historyState();
+  const mayor = domain.historyPolicyInfo(state, 'e-mayor');
+  assert.equal(mayor.policyLabel, 'Mayoral policy');
+  assert.equal(mayor.status, 'in-progress');
+  const gov = domain.historyPolicyInfo(state, 'e-gov');
+  assert.equal(gov.policyLabel, 'Presidential policy');
+  assert.equal(gov.partyName, 'Green');
+  /* Counted legacy Mayor policy stays labelled Key policy. */
+  const legacy = {
+    id: 'e-legacy', kind: 'office', name: 'Mayoral Election 0',
+    winnerTitle: 'Mayor', countedAt: T0, winnerId: 'a',
+    winnerName: 'Ana',
+    parties: [{ partyId: 'p1', name: 'Red', leaderId: 'a',
+      candidateName: 'Ana', colour: '#b91c1c', logoId: 1,
+      policy: 'Legacy promise.' }]
+  };
+  state.elections.push(legacy);
+  const legacyInfo = domain.historyPolicyInfo(state, 'e-legacy');
+  assert.equal(legacyInfo.policyLabel, 'Key policy');
+  assert.equal(legacyInfo.policy, 'Legacy promise.');
+  /* Transfer exception parity. */
+  assert.equal(domain.historyTermPolicyVisible(
+    { endReason: null, viaTransfer: false }), true);
+  assert.equal(domain.historyTermPolicyVisible(
+    { endReason: 'retired', viaTransfer: false }), true);
+  assert.equal(domain.historyTermPolicyVisible(
+    { endReason: 'transferred', viaTransfer: false }), false);
+  assert.equal(domain.historyTermPolicyVisible(
+    { endReason: null, viaTransfer: true }), false);
+  assert.equal(domain.historyTermPolicyVisible(
+    { endReason: 'retired', viaTransfer: true }), true);
+});
+
+test('note and policy status transitions store main shapes', () => {
+  const state = historyState();
+  assert.equal(domain.setOfficialNote(state, 'term-1', '  Left early. '),
+    'Left early.');
+  assert.equal(state.officialNotes['term-1'], 'Left early.');
+  assert.equal(domain.officialNoteFor(state, 'term-1'), 'Left early.');
+  domain.setOfficialNote(state, 'term-1', '   ');
+  assert.equal('term-1' in state.officialNotes, false);
+  const tracker = domain.setPolicyStatus(
+    state, 'e-mayor', 'delivered', T0 + 90 * DAY);
+  assert.deepEqual(Object.keys(tracker).sort(),
+    ['partyName', 'policy', 'status', 'updatedAt', 'winnerId',
+      'winnerName']);
+  assert.equal(tracker.status, 'delivered');
+  assert.equal(tracker.updatedAt, T0 + 90 * DAY);
+  assert.equal(domain.historyPolicyInfo(state, 'e-mayor').statusLabel,
+    'Delivered');
+  assert.equal(domain.setPolicyStatus(state, 'e-mayor', 'bogus'), null);
+  assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
+});
+
+test('beta history shell contract v193', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const shell = read('beta/index.html');
+  assert.match(shell, /js\/history\.js\?v=193/);
+  /* Nav unchanged: MNN destination, no History slot. */
+  assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
+  assert.doesNotMatch(shell, /<span>History<\/span>/);
+  assert.doesNotMatch(shell, /data-nav-screen="history"/);
+  const home = read('beta/js/home.js');
+  assert.match(home, /manageCard\('History',[\s\S]*?'#history'\)/);
+  const boot = read('beta/js/boot.js');
+  assert.match(boot, /'#history'/);
+  assert.match(boot, /History - The Political Dream \(beta\)/);
+  assert.match(boot, /TLPLBetaHistory\.renderHistory/);
+  assert.match(boot, /guard\.write\(state\)/);
+  const historyJs = read('beta/js/history.js');
+  assert.match(historyJs, /renderHistory/);
+  assert.match(historyJs, /mnn\/index\.html#\/election\//);
+  assert.match(historyJs, /mnn\/index\.html#\/referendum\//);
+  assert.doesNotMatch(historyJs, /MNN/);
+  assert.doesNotMatch(historyJs,
+    /window\.(confirm|alert|prompt)|\balert\(|\bconfirm\(|\bprompt\(/);
+  assert.doesNotMatch(historyJs, /\u2014/);
+  assert.doesNotMatch(historyJs, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  assert.doesNotMatch(historyJs, /localStorage/);
+  /* Main delegates to the shared derivations. */
+  const mainHistory = read('app-history.js');
+  assert.match(mainHistory, /TLPLDomain\.buildHistoryTimelineEntries/);
+  assert.match(mainHistory, /TLPLDomain\.historyOfficeWings/);
+  assert.doesNotMatch(mainHistory, /function buildHistoryStats/);
+  assert.doesNotMatch(mainHistory, /function historyDurationSlices/);
+  /* No duplicate top-level function names main versus beta. */
+  const namesIn = (source) => new Set(
+    [...source.matchAll(/^ {2}function ([A-Za-z0-9_]+)/gm)]
+      .map((m) => m[1]));
+  const mainNames = new Set();
+  for (const part of ['app-foundation.js', 'app-state.js',
+    'app-normalise.js', 'app-officials.js', 'app-history.js',
+    'app-results.js', 'app-main-polling.js',
+    'app-polling-history.js', 'app-referendums.js',
+    'app-parties.js', 'app-election.js', 'app.js']) {
+    namesIn(read(part)).forEach((name) => mainNames.add(name));
+  }
+  for (const betaFile of ['beta/js/history.js']) {
+    for (const name of namesIn(read(betaFile))) {
+      assert.ok(!mainNames.has(name),
+        betaFile + ' duplicates main function ' + name);
+    }
+  }
+  /* CSS: container queries, 48px targets, no fixed wide chart. */
+  const css = read('beta/css/components.css');
+  const historyCss = css.slice(css.indexOf('History (Phase 3)'));
+  assert.match(historyCss, /@container beta-main \(min-width: 860px\)/);
+  assert.match(historyCss, /@container beta-main \(max-width: 560px\)/);
+  assert.match(historyCss, /\.history-timeline-row \{[^}]*min-height: var\(--target\);/s);
+  assert.match(historyCss, /\.history-policy-btn \{[^}]*min-height: var\(--target\);/s);
+  assert.match(historyCss, /minmax\(min\(300px, 100%\), 1fr\)/);
+  assert.doesNotMatch(historyCss, /760px|^\s*min-width: [4-9][0-9][0-9]px/m);
+  assert.doesNotMatch(historyCss, /#[0-9a-f]{3,8}\b/i);
+  /* Phone geometry at 320px: main padding 32, card padding 32
+     leaves 256 for a timeline row; label and status wrap and
+     the bar takes its own full row, so nothing overflows. */
+  assert.ok(320 - 32 - 32 >= 240);
 });

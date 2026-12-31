@@ -317,7 +317,7 @@
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
     manageHead.appendChild(el('p', 'section-note',
-      'Parties opens in beta. Other screens open in the current site while beta grows.'));
+      'Parties and History open in beta. Other screens open in the current site while beta grows.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {
@@ -375,7 +375,7 @@
         (offices.length === 1 ? '' : 's'), null, 'crown');
     manageCard('History',
       'Every official and government, elected and retired', null,
-      'book');
+      'book', '#history');
     manageCard('Polling',
       state.polls.length + ' saved poll' +
         (state.polls.length === 1 ? '' : 's'), null, 'chart');

@@ -10,13 +10,15 @@
     TLPLStorage: ['migrateSave', 'exportEnvelope', 'validateState'],
     TLPLDomain: ['generateElectionBallots', 'tallyElection',
       'saveParty', 'removeParty', 'moveParty',
-      'recentPreferenceFlow'],
+      'recentPreferenceFlow', 'buildHistoryGlance',
+      'setOfficialNote', 'setPolicyStatus'],
     TLPLStore: ['createStore', 'createResizePreserver'],
     TLPLIdentity: ['createTemplateAvatar', 'createPartyLogo',
       'createIslandFlag'],
     TLPLBetaSave: ['createSaveGuard'],
     TLPLBetaHome: ['renderHome'],
-    TLPLBetaParties: ['renderParties', 'newDraft', 'reconcileDraft']
+    TLPLBetaParties: ['renderParties', 'newDraft', 'reconcileDraft'],
+    TLPLBetaHistory: ['renderHistory', 'historyModel']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -89,6 +91,14 @@
   } catch (e) { /* keep single leader */ }
 
   var partyDraft = null;
+  /* History screen state lives here so in-place rerenders keep
+     the selected timeline entry, archived toggle, referendum
+     expansion and unsaved note text. */
+  var historySelectedEntryId = null;
+  var historyArchivedOpen = false;
+  var historyReferendumEntryId = null;
+  var historyReferendumsExpanded = false;
+  var historyNoteDraft = null;
   var partyConfirmDeleteId = null;
   var partySortMode = 'custom';
   try {
@@ -96,7 +106,9 @@
       sessionStorage.getItem('tlpl-beta-party-sort') || 'custom';
   } catch (e) { /* custom order */ }
   function currentScreen() {
-    return window.location.hash === '#parties' ? 'parties' : 'home';
+    if (window.location.hash === '#parties') return 'parties';
+    if (window.location.hash === '#history') return 'history';
+    return 'home';
   }
   function syncNav() {
     var screen = currentScreen();
@@ -110,7 +122,9 @@
       });
     document.title = screen === 'parties'
       ? 'Parties - The Political Dream (beta)'
-      : 'The Political Dream - Beta redesign';
+      : screen === 'history'
+        ? 'History - The Political Dream (beta)'
+        : 'The Political Dream - Beta redesign';
   }
 
   function showBanner(text, readonly) {
@@ -289,6 +303,86 @@
       if (anchor) restoreAnchor(anchor);
       return;
     }
+    if (currentScreen() === 'history') {
+      mount.appendChild(window.TLPLBetaHistory.renderHistory(
+        document, state, {
+          writesEnabled: guard.writesEnabled(),
+          selectedEntryId: historySelectedEntryId,
+          archivedOpen: historyArchivedOpen,
+          referendumEntryId: historyReferendumEntryId,
+          referendumsExpanded: historyReferendumsExpanded,
+          noteDraft: historyNoteDraft,
+          onSelectEntry: function (entryId, focusKey) {
+            historySelectedEntryId = entryId;
+            render({ focusKey: focusKey, scrollY: window.scrollY });
+          },
+          onToggleArchived: function (info) {
+            historyArchivedOpen = !historyArchivedOpen;
+            render({
+              focusKey: info ? info.focusKey : 'archived-toggle',
+              toggleTop: info ? info.toggleTop : null,
+              scrollY: window.scrollY
+            });
+          },
+          onToggleReferendums: function (entryId, info) {
+            if (historyReferendumEntryId === entryId) {
+              historyReferendumsExpanded = !historyReferendumsExpanded;
+            } else {
+              historyReferendumEntryId = entryId;
+              historyReferendumsExpanded = true;
+            }
+            render({
+              focusKey: info ? info.focusKey : null,
+              toggleTop: info ? info.toggleTop : null,
+              scrollY: window.scrollY
+            });
+          },
+          onNoteOpen: function (termId, value) {
+            historyNoteDraft = { termId: termId, value: value || '' };
+            render({
+              focusKey: 'note-input-' + termId,
+              scrollY: window.scrollY
+            });
+          },
+          onNoteDraft: function (termId, value) {
+            historyNoteDraft = { termId: termId, value: value };
+          },
+          onNoteCancel: function (termId) {
+            historyNoteDraft = null;
+            render({
+              focusKey: 'note-add-' + termId,
+              scrollY: window.scrollY
+            });
+          },
+          onNoteSave: function (termId, value) {
+            if (!guard.writesEnabled()) return;
+            window.TLPLDomain.setOfficialNote(state, termId, value);
+            try { guard.write(state); } catch (e) {
+              showBanner(e.message, true);
+              return;
+            }
+            historyNoteDraft = null;
+            showBanner('', false);
+            render({
+              focusKey: 'note-add-' + termId,
+              scrollY: window.scrollY
+            });
+          },
+          onPolicyStatus: function (electionId, status, focusKey) {
+            if (!guard.writesEnabled()) return;
+            if (!window.TLPLDomain.setPolicyStatus(
+                state, electionId, status)) return;
+            try { guard.write(state); } catch (e) {
+              showBanner(e.message, true);
+              return;
+            }
+            showBanner('', false);
+            render({ focusKey: focusKey, scrollY: window.scrollY });
+          }
+        }));
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
     mount.appendChild(window.TLPLBetaHome.renderHome(
       document, state, {
         multiLeadership: multiLeadership,
@@ -350,7 +444,17 @@
      without scrolling. */
   function restoreAnchor(anchor) {
     function settle() {
-      if (typeof anchor.scrollY === 'number') {
+      if (anchor.focusKey &&
+          typeof anchor.toggleTop === 'number') {
+        var toggle = document.querySelector(
+          '[data-focus-key="' + anchor.focusKey + '"]');
+        if (toggle) {
+          window.scrollTo({ top: window.TLPLBetaHome.anchoredScrollY(
+            window.scrollY, anchor.toggleTop,
+            toggle.getBoundingClientRect().top),
+            behavior: 'instant' });
+        }
+      } else if (typeof anchor.scrollY === 'number') {
         window.scrollTo({ top: anchor.scrollY, behavior: 'instant' });
       }
       if (anchor.focusKey) {
@@ -369,6 +473,7 @@
 
   window.addEventListener('hashchange', function () {
     partyConfirmDeleteId = null;
+    historyNoteDraft = null;
     render();
     var title = document.querySelector('[data-screen-title]');
     if (title) title.focus({ preventScroll: true });
@@ -487,6 +592,11 @@
       }
       state = migrated.state;
       partyDraft = null;
+      historySelectedEntryId = null;
+      historyArchivedOpen = false;
+      historyReferendumEntryId = null;
+      historyReferendumsExpanded = false;
+      historyNoteDraft = null;
       partyConfirmDeleteId = null;
       store = window.TLPLStore.createStore(state);
       loaded = { state: state, warnings: migrated.warnings,

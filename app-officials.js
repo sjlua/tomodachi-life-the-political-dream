@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 192;
+window.__tlplParts['officials'] = 193;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -663,15 +663,11 @@ window.__tlplParts['officials'] = 192;
   var pendingGovAction = null;
 
   function joinNames(names) {
-    if (names.length <= 1) return names.join('');
-    if (names.length === 2) return names[0] + ' and ' + names[1];
-    return names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    return TLPLDomain.joinNames(names);
   }
 
   function governingPartyNames(government) {
-    return government.governingParties.map(function (party) {
-      return governingPartyDisplayName(government, party);
-    });
+    return TLPLDomain.governingPartyNames(state, government);
   }
 
   function governmentSummaryText(government) {

@@ -5,20 +5,14 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['history'] = 192;
+window.__tlplParts['history'] = 193;
   /* A free-text note per official (per term), keyed by the term id.
      The note explains why an official left office or any other
-     context. It is stored on state, so save() keeps it. */
-  function officialNoteFor(termId) {
-    var notes = state.officialNotes || {};
-    return typeof notes[termId] === 'string' ? notes[termId] : '';
-  }
-
+     context. It is stored on state, so save() keeps it. Reading
+     and writing go through the shared domain transition, so the
+     beta History screen stores notes identically. */
   function saveOfficialNote(termId, value) {
-    if (!state.officialNotes || typeof state.officialNotes !== 'object' || Array.isArray(state.officialNotes)) state.officialNotes = {};
-    var note = String(value == null ? '' : value).trim();
-    if (note) state.officialNotes[termId] = note;
-    else delete state.officialNotes[termId];
+    TLPLDomain.setOfficialNote(state, termId, value);
     pendingNoteTermId = null;
     pendingNoteDraft = null;
     save();
@@ -34,206 +28,9 @@ window.__tlplParts['history'] = 192;
     if (btn) focusWithoutScroll(btn);
   }
 
-  /* History at a glance is about time and who holds office now,
-     not cumulative counts that grow forever. Government leader
-     time is attributed only to the leader's party or named
-     independent, never to every coalition partner. Office time
-     sums office-holder days, so overlapping offices count
-     separately. Archived offices remain included. */
-  function historyDurationDays(start, end) {
-    return Math.max(0, Math.floor(((end || Date.now()) - start) / 86400000));
-  }
-  function historyDaysLabel(days) {
-    if (days < 1) return 'Under a day';
-    return days + (days === 1 ? ' day' : ' days');
-  }
-  function historyDurationSlices(map, totalDays) {
-    var slices = Object.keys(map).map(function (key) { return map[key]; })
-      .sort(function (a, b) {
-        return b.days - a.days || a.label.localeCompare(b.label);
-      });
-    if (slices.length > 6) {
-      var other = { label: 'Other', colour: '#757575', logoId: null, days: 0 };
-      slices.slice(6).forEach(function (slice) { other.days += slice.days; });
-      slices = slices.slice(0, 6).concat([other]);
-    }
-    slices.forEach(function (slice) {
-      slice.pct = totalDays ? Math.round(slice.days / totalDays * 1000) / 10 : 0;
-    });
-    if (totalDays && slices.length > 1) {
-      var sum = slices.reduce(function (total, slice) { return total + slice.pct; }, 0);
-      slices[0].pct = Math.round((slices[0].pct + 100 - sum) * 10) / 10;
-    }
-    return slices;
-  }
-  function addHistoryDuration(map, key, label, colour, logoId, days, at) {
-    if (!map[key]) {
-      map[key] = { label: label, colour: colour || '#757575',
-        logoId: typeof logoId === 'number' ? logoId : null,
-        days: 0, latestAt: at || 0 };
-    }
-    var slice = map[key];
-    slice.days += days;
-    if ((at || 0) >= slice.latestAt) {
-      slice.latestAt = at || 0;
-      slice.label = label;
-      slice.colour = colour || slice.colour;
-      if (typeof logoId === 'number') slice.logoId = logoId;
-    }
-  }
-  function longestHistoryService(serviceByPerson) {
-    var longest = null;
-    Object.keys(serviceByPerson).forEach(function (key) {
-      var entry = serviceByPerson[key];
-      if (!longest || entry.days > longest.days ||
-          (entry.days === longest.days &&
-            entry.name.localeCompare(longest.name) < 0)) {
-        longest = entry;
-      }
-    });
-    return longest;
-  }
-  function addHistoryService(map, id, name, party, title, days, at) {
-    var key = id || name;
-    if (!map[key]) {
-      map[key] = { name: name, id: id, party: party, title: title,
-        days: 0, terms: 0, latestAt: at || 0 };
-    }
-    var entry = map[key];
-    entry.days += days;
-    entry.terms += 1;
-    if ((at || 0) >= entry.latestAt) {
-      entry.latestAt = at || 0;
-      entry.name = name;
-      entry.party = party;
-      entry.title = title;
-    }
-  }
-
-  function buildHistoryStats(wings) {
-    var allTerms = [];
-    wings.forEach(function (wing) {
-      wing.terms.forEach(function (term) { allTerms.push(term); });
-    });
-    var electedTerms = allTerms.filter(function (term) { return !term.appointed; });
-    var appointedTerms = allTerms.filter(function (term) { return term.appointed; });
-    function summarise(terms) {
-      var byParty = Object.create(null);
-      var byPerson = Object.create(null);
-      var totalDays = 0;
-      terms.forEach(function (term) {
-        var days = historyDurationDays(term.electedAt, term.endAt);
-        totalDays += days;
-        var label = slotPartyDisplayName(term.party, term.winnerName);
-        var partyKey = term.party && term.party.partyId
-          ? 'party:' + term.party.partyId
-          : (term.party && term.party.isIndependent
-            ? 'independent:' + (term.winnerId || term.winnerName)
-            : 'label:' + label);
-        addHistoryDuration(byParty, partyKey, label,
-          term.party ? partyColour(term.party) : '#757575',
-          term.party ? term.party.logoId : null, days, term.electedAt);
-        addHistoryService(byPerson, term.winnerId, term.winnerName,
-          term.party, term.title, days, term.electedAt);
-      });
-      return {
-        totalDays: totalDays,
-        byParty: historyDurationSlices(byParty, totalDays),
-        longest: longestHistoryService(byPerson)
-      };
-    }
-    var elected = summarise(electedTerms);
-    var appointed = summarise(appointedTerms);
-    var currentOffices = allTerms.filter(function (term) { return !term.endAt; })
-      .map(function (term) {
-        return {
-          title: term.title,
-          name: term.winnerName,
-          id: term.winnerId,
-          party: term.party,
-          appointed: !!term.appointed,
-          since: term.electedAt,
-          days: historyDurationDays(term.electedAt, null)
-        };
-      }).sort(function (a, b) {
-        return (a.appointed === b.appointed ? 0 : a.appointed ? 1 : -1) ||
-          a.title.localeCompare(b.title) || a.name.localeCompare(b.name);
-      });
-    return {
-      electedTerms: electedTerms.length,
-      appointedTerms: appointedTerms.length,
-      electedDays: elected.totalDays,
-      appointedDays: appointed.totalDays,
-      byParty: elected.byParty,
-      appointedByParty: appointed.byParty,
-      longest: elected.longest,
-      longestAppointed: appointed.longest,
-      currentOffices: currentOffices
-    };
-  }
-
-  /* The plain-language outcome of a formed government. Core
-     derives lost versus returned from the successor election:
-     lost means an election counted while this government was
-     sitting formed a different set of governing parties, and
-     returned means exactly the same governing parties formed
-     again. Dissolved stays dissolved, and replaced is only the
-     neutral fallback for records that cannot prove that election
-     timing. Office terms keep their own Replaced label. */
-  function governmentEndOutcome(government) {
-    if (!government || government.isCurrent || !government.endReason) {
-      return 'current';
-    }
-    if (government.endReason === 'dissolved') return 'dissolved';
-    if (government.endOutcome === 'lost' ||
-        government.endOutcome === 'returned' ||
-        government.endOutcome === 'replaced') {
-      return government.endOutcome;
-    }
-    return 'replaced';
-  }
-
-  function governmentEndLabel(government) {
-    var outcome = governmentEndOutcome(government);
-    if (outcome === 'lost') return 'Lost';
-    if (outcome === 'returned') return 'Re-elected';
-    if (outcome === 'dissolved') return 'Dissolved';
-    if (outcome === 'replaced') return 'Replaced';
-    return 'Current';
-  }
-
-  function buildGovernmentHistoryStats(governments) {
-    var byParty = Object.create(null);
-    var byLeader = Object.create(null);
-    var totalLeaderDays = 0;
-    governments.forEach(function (government) {
-      government.president.terms.forEach(function (term) {
-        var days = historyDurationDays(term.startedAt,
-          term.endAt || government.endAt);
-        totalLeaderDays += days;
-        addHistoryDuration(byParty,
-          term.partyKey || ('label:' + partyDisplayName(term.party, term.holderName)),
-          partyDisplayName(term.party, term.holderName),
-          partyColour(term.party),
-          term.party ? term.party.logoId : null,
-          days, term.startedAt);
-        addHistoryService(byLeader, term.holderId, term.holderName,
-          term.party, government.leaderTitle, days, term.startedAt);
-      });
-    });
-    var current = governments.filter(function (government) {
-      return government.isCurrent;
-    })[0] || null;
-    var latest = governments[0] || null;
-    return {
-      current: current,
-      latest: latest,
-      longestLeader: longestHistoryService(byLeader),
-      totalLeaderDays: totalLeaderDays,
-      leaderTimeByParty: historyDurationSlices(byParty, totalLeaderDays)
-    };
-  }
-
+  /* History at a glance statistics, duration slices, longest
+     service and government end outcomes are pure derivations in
+     domain.js, shared with beta History. This file renders them. */
   /* A compact duration breakdown. Rows state days and share in
      text, so bar length is never the only way to read the data.
      One decimal place keeps small shares honest while the
@@ -273,7 +70,7 @@ window.__tlplParts['history'] = 192;
       head.appendChild(label);
       var value = document.createElement('span');
       value.className = 'history-bar-value';
-      value.textContent = historyDaysLabel(slice.days) +
+      value.textContent = TLPLDomain.historyDaysLabel(slice.days) +
         (totalDays ? ' · ' + slice.pct.toFixed(1) + '%' : '');
       head.appendChild(value);
       item.appendChild(head);
@@ -305,27 +102,6 @@ window.__tlplParts['history'] = 192;
      merge. Result reports keep the original formation; this is
      where handovers, retirements, appointments, dissolutions
      and replacements are recorded. */
-  function governmentTermEndText(term) {
-    if (!term.endReason) return 'Currently in office';
-    if (term.endReason === 'retired') return 'Retired ' + formatShortDate(term.endAt);
-    if (term.endReason === 'transferred') {
-      return 'Transferred ' + formatShortDate(term.endAt) + ' to ' + term.transferredTo;
-    }
-    if (term.endReason === 'dissolved') {
-      return 'Government dissolved ' + formatShortDate(term.endAt);
-    }
-    if (term.endReason === 'superseded') {
-      if (term.endOutcome === 'lost') {
-        return 'Lost government ' + formatShortDate(term.endAt);
-      }
-      if (term.endOutcome === 'returned') {
-        return 'Government re-elected ' + formatShortDate(term.endAt);
-      }
-      return 'Replaced by a new government ' + formatShortDate(term.endAt);
-    }
-    return formatShortDate(term.endAt);
-  }
-
   /* Tracked policy for a government or office term in History,
      current terms included so a current card carries the same
      flat policy section as an ended one instead of empty space.
@@ -362,12 +138,12 @@ window.__tlplParts['history'] = 192;
       var card = document.createElement('article');
       card.className = 'gov-history-card';
       card.setAttribute('data-election-id', government.electionId);
-      var statusText = governmentEndLabel(government);
+      var statusText = TLPLDomain.governmentEndLabel(government);
       var badge = document.createElement('span');
       badge.className = 'history-status gov-history-status history-status-' +
         (government.isCurrent ? 'current'
-          : governmentEndOutcome(government) === 'dissolved' ? 'retired'
-          : governmentEndOutcome(government));
+          : TLPLDomain.governmentEndOutcome(government) === 'dissolved' ? 'retired'
+          : TLPLDomain.governmentEndOutcome(government));
       badge.textContent = statusText;
       card.appendChild(badge);
       var heading = document.createElement('h4');
@@ -382,7 +158,7 @@ window.__tlplParts['history'] = 192;
         government.cabinet.length +
         (government.cabinet.length === 1 ? ' portfolio' : ' portfolios') +
         (government.endAt
-          ? ' · ' + governmentEndLabel(government) + ' ' +
+          ? ' · ' + TLPLDomain.governmentEndLabel(government) + ' ' +
             formatShortDate(government.endAt)
           : ' · In office');
       card.appendChild(summary);
@@ -429,8 +205,8 @@ window.__tlplParts['history'] = 192;
           plaqueLine('Formed government', formatShortDate(term.startedAt) +
             ' · ' + government.electionName);
         }
-        plaqueLine('Status', governmentTermEndText(term));
-        var termNote = officialNoteFor(term.termId);
+        plaqueLine('Status', TLPLDomain.governmentTermEndText(term, formatShortDate));
+        var termNote = TLPLDomain.officialNoteFor(state, term.termId);
         var noteDt = document.createElement('dt');
         noteDt.textContent = 'Note';
         plaque.appendChild(noteDt);
@@ -529,13 +305,13 @@ window.__tlplParts['history'] = 192;
         var govPolicy = buildHistoryPolicy(government.electionId,
           government.isCurrent
             ? 'This government is currently in office.'
-            : governmentEndOutcome(government) === 'lost'
+            : TLPLDomain.governmentEndOutcome(government) === 'lost'
             ? 'This government lost the election and left office on ' +
               formatShortDate(government.endAt) + '.'
-            : governmentEndOutcome(government) === 'returned'
+            : TLPLDomain.governmentEndOutcome(government) === 'returned'
               ? 'This government was re-elected and formed again on ' +
                 formatShortDate(government.endAt) + '.'
-              : governmentEndOutcome(government) === 'dissolved'
+              : TLPLDomain.governmentEndOutcome(government) === 'dissolved'
                 ? 'This government was dissolved on ' +
                   formatShortDate(government.endAt) + '.'
                 : 'This government was replaced on ' +
@@ -635,188 +411,15 @@ window.__tlplParts['history'] = 192;
      button that expands its detail below its chart. Charts
      scroll sideways inside their card on phones, so the
      page itself never overflows. */
-  function historyPolicyInfo(electionId) {
-    if (!electionId) return null;
-    var election = electionById(electionId);
-    if (!election) return null;
-    var trackerState = policyTrackerState(election);
-    if (!trackerState) return null;
-    return {
-      status: trackerState.status,
-      statusLabel: policyStatusLabel(trackerState.status),
-      partyName: trackerState.snapshot.partyName,
-      policy: trackerState.snapshot.policy,
-      policyKind: trackerState.snapshot.policyKind || 'key',
-      colour: trackerState.snapshot.colour
-    };
-  }
-
   var selectedTimelineEntryId = null;
   function buildHistoryTimeline(governments, allWings) {
-    var leaderEntries = [];
-    governments.slice().reverse().forEach(function (government) {
-      var governingNames = joinNames(governingPartyNames(government));
-      var governmentEnd = government.endAt || Date.now();
-      var segments = [];
-      var cursor = government.formedAt;
-      function governmentEndStatus() {
-        return governmentEndLabel(government);
-      }
-      function pushVacantSegment(start, end, status) {
-        if (!(end > start)) return;
-        segments.push({
-          id: 'government:' + government.electionId + ':vacant:' + start,
-          kind: 'Government',
-          label: government.leaderTitle +
-            (start === government.formedAt &&
-              !government.president.terms.some(function (term) {
-                return term.startedAt <= start;
-              }) ? ' to be appointed' : ' vacant'),
-          sublabel: governingNames,
-          detail: governingNames + ' · ' + government.electionName,
-          start: start,
-          end: end,
-          current: !government.endAt && end >= governmentEnd,
-          status: status,
-          colour: partyColour(government.governingParties[0]),
-          person: null,
-          personId: null,
-          personName: null,
-          role: government.leaderTitle,
-          policy: null,
-          source: government.electionName,
-          order: 0
-        });
-      }
-      government.president.terms.forEach(function (term) {
-        if (term.startedAt > cursor) {
-          pushVacantSegment(cursor, term.startedAt, 'Vacant');
-        }
-        var termEnd = term.endAt || governmentEnd;
-        segments.push({
-          id: 'government:' + government.electionId + ':' + term.termId,
-          kind: 'Government',
-          label: term.holderName + ' · ' + government.leaderTitle,
-          sublabel: governingNames,
-          detail: governingNames + ' · ' + government.electionName +
-            (term.viaTransfer ? ' · Took office by transfer'
-              : (term.viaAppointment ? ' · Took office by appointment' : '')),
-          start: term.startedAt,
-          end: termEnd,
-          current: !term.endAt && !government.endAt,
-          status: term.endReason === 'retired' ? 'Retired'
-            : (term.endReason === 'transferred' ? 'Transferred'
-              : (term.endReason === 'dissolved' ||
-                  term.endReason === 'superseded'
-                  ? governmentEndStatus() : 'Current')),
-          colour: partyColour(term.party),
-          person: term.holderId ? islanderById(term.holderId) : null,
-          personId: term.holderId || null,
-          personName: term.holderName,
-          role: government.leaderTitle,
-          policy: null,
-          source: term.viaTransfer
-            ? 'Took office by transfer from ' + term.transferredFrom
-            : (term.viaAppointment
-              ? 'Took office by appointment'
-              : government.electionName),
-          order: 0
-        });
-        cursor = Math.max(cursor, termEnd);
-      });
-      if (cursor < governmentEnd || !segments.length) {
-        pushVacantSegment(cursor, governmentEnd,
-          government.endAt ? governmentEndStatus() : 'Vacant');
-      }
-      if (government.endAt && segments.length) {
-        segments[segments.length - 1].policy =
-          historyPolicyInfo(government.electionId);
-      }
-      leaderEntries = leaderEntries.concat(segments);
-    });
-    allWings.forEach(function (wing) {
-      wing.terms.forEach(function (term) {
-        leaderEntries.push({
-          id: 'term:' + term.termId,
-          kind: term.appointed ? 'Appointed office' : 'Office',
-          label: (term.winnerName || 'Vacant') + ' · ' + wing.title,
-          sublabel: slotPartyDisplayName(term.party, term.winnerName),
-          detail: slotPartyDisplayName(term.party, term.winnerName) +
-            (wing.ended ? ' · Archived office' : ''),
-          source: term.viaTransfer
-            ? 'Took office by transfer from ' + term.transferredFrom
-            : (term.appointed ? 'Appointed' : term.electionName),
-          archived: !!wing.ended,
-          start: term.electedAt,
-          end: term.endAt || Date.now(),
-          current: !term.endAt,
-          status: wing.ended ? 'Archived'
-            : (term.endReason === 'retired' ? 'Retired'
-              : (term.endReason === 'transferred' ? 'Transferred'
-                : (term.endReason === 'replaced' ? 'Replaced' : 'Current'))),
-          colour: partyColour(term.party),
-          person: term.winnerId ? islanderById(term.winnerId) : null,
-          personId: term.winnerId || null,
-          personName: term.winnerName || null,
-          role: wing.title,
-          policy: term.endReason && term.endReason !== 'transferred'
-            ? historyPolicyInfo(term.electionId) : null,
-          order: 1
-        });
-      });
-    });
-    var countedReferendums = [];
-    (state.referendums || []).forEach(function (ref) {
-      if (!ref.countedAt || !ref.result) return;
-      var yes = Number(ref.result.yes) || 0;
-      var no = Number(ref.result.no) || 0;
-      var total = yes + no;
-      countedReferendums.push({
-        id: ref.id,
-        question: ref.question,
-        countedAt: ref.countedAt,
-        yes: yes,
-        no: no,
-        yesShare: total ? yes / total * 100 : 0,
-        noShare: total ? no / total * 100 : 0,
-        votes: (function () {
-          var votes = {};
-          if (ref.countedVotes && typeof ref.countedVotes === 'object') {
-            Object.keys(ref.countedVotes).forEach(function (voterId) {
-              if (ref.countedVotes[voterId] === 'yes' ||
-                  ref.countedVotes[voterId] === 'no') {
-                votes[voterId] = ref.countedVotes[voterId];
-              }
-            });
-          }
-          (Array.isArray(ref.partyBreakdown) ? ref.partyBreakdown : [])
-            .forEach(function (row) {
-              (row.voterIds || []).forEach(function (voterId) {
-                if (!votes[voterId] &&
-                    (ref.votes[voterId] === 'yes' ||
-                     ref.votes[voterId] === 'no')) {
-                  votes[voterId] = ref.votes[voterId];
-                }
-              });
-            });
-          Object.keys(ref.votes || {}).forEach(function (voterId) {
-            if (!votes[voterId] &&
-                (ref.votes[voterId] === 'yes' ||
-                 ref.votes[voterId] === 'no')) {
-              votes[voterId] = ref.votes[voterId];
-            }
-          });
-          return votes;
-        })(),
-        chip: yes > no ? 'Yes' : (no > yes ? 'No' : 'Tied'),
-        outcome: yes > no ? 'Passed'
-          : (no > yes ? 'Did not pass' : 'Tied, did not pass')
-      });
-    });
-    countedReferendums.sort(function (a, b) {
-      return a.countedAt - b.countedAt ||
-        String(a.question).localeCompare(String(b.question));
-    });
+    /* Entries, vacant segments, policy snapshots and counted
+       referendums come from the shared domain derivation, so
+       beta History shows the same timeline records. */
+    var timelineData = TLPLDomain.buildHistoryTimelineEntries(
+      state, governments, allWings);
+    var leaderEntries = timelineData.entries;
+    var countedReferendums = timelineData.countedReferendums;
     function buildReferendumList(referendums, headingText, emptyText, person) {
       var block = document.createElement('div');
       block.className = 'history-term-referendums';
@@ -862,7 +465,7 @@ window.__tlplParts['history'] = 192;
               ' (' + formatPollShare(ref.noShare) + ')';
             item.appendChild(meta);
             if (person && person.name) {
-              var leaderVote = person.id ? ref.votes[person.id] : null;
+              var leaderVote = ref.holderVote || null;
               var voteLine = document.createElement('span');
               voteLine.className = 'history-term-referendum-leader-vote' +
                 (leaderVote ? ' is-' + leaderVote : ' is-unrecorded');
@@ -896,15 +499,6 @@ window.__tlplParts['history'] = 192;
       renderRows();
       return block;
     }
-    function sortEntries(entries) {
-      return entries.filter(function (entry) {
-        return typeof entry.start === 'number' && isFinite(entry.start);
-      }).sort(function (a, b) {
-        return a.start - b.start || a.order - b.order ||
-          a.label.localeCompare(b.label);
-      });
-    }
-    leaderEntries = sortEntries(leaderEntries);
     if (!leaderEntries.length && !countedReferendums.length) return null;
 
     /* One chart: axis, rows and the detail line below it.
@@ -1006,8 +600,8 @@ window.__tlplParts['history'] = 192;
         {
           fact('Term', formatShortDate(entry.start) + ' to ' +
             (entry.current ? 'present' : formatShortDate(entry.end)));
-          fact('Duration', historyDaysLabel(
-            historyDurationDays(entry.start, entry.current ? null : entry.end)));
+          fact('Duration', TLPLDomain.historyDaysLabel(
+            TLPLDomain.historyDurationDays(entry.start, entry.current ? null : entry.end)));
           fact('Source', entry.source);
           if (entry.archived) fact('Office', 'Archived office');
         }
@@ -1042,10 +636,9 @@ window.__tlplParts['history'] = 192;
         }
         var periodEnd = entry.current ? Date.now() : entry.end;
         detail.appendChild(buildReferendumList(
-          countedReferendums.filter(function (ref) {
-            return ref.countedAt >= entry.start &&
-              ref.countedAt <= periodEnd;
-          }),
+          TLPLDomain.referendumsDuringTerm(
+            countedReferendums, entry.start, periodEnd,
+            entry.personId),
           'Referendums during this term',
           'No referendums were counted during this term.',
           entry.personName
@@ -1160,24 +753,13 @@ window.__tlplParts['history'] = 192;
   function renderHistoryPage() {
     var content = $('historyContent');
     content.innerHTML = '';
-    /* Wings come from the shared officesFor derivation, in the same
-       most-recent-activity order buildHistoryTerms produced. */
-    var allWings = officesFor()
-      .filter(function (office) { return office.terms.length > 0; })
-      .sort(function (a, b) { return a.historyOrder - b.historyOrder; })
-      .map(function (office) {
-        return { title: office.historyTitle, titleKey: office.titleKey, terms: office.terms, latestAt: office.latestAt, ended: !!office.ended };
-      });
-    /* Elected office wings before appointed-only wings;
-       archived offices stay at the bottom. */
-    var wings = allWings.filter(function (wing) { return !wing.ended; })
-      .sort(function (a, b) {
-        var aAppointedOnly = a.terms.every(function (term) { return term.appointed; });
-        var bAppointedOnly = b.terms.every(function (term) { return term.appointed; });
-        if (aAppointedOnly !== bAppointedOnly) return aAppointedOnly ? 1 : -1;
-        return 0;
-      });
-    var archivedWings = allWings.filter(function (wing) { return wing.ended; });
+    /* Wings come from the shared domain derivation over
+       officesFor, in most-recent-activity order, elected wings
+       before appointed-only wings, archived at the bottom. */
+    var officeWings = TLPLDomain.historyOfficeWings(state);
+    var allWings = officeWings.allWings;
+    var wings = officeWings.wings;
+    var archivedWings = officeWings.archivedWings;
 
     var header = document.createElement('div');
     header.className = 'mnn-broadcast-header';
@@ -1203,17 +785,9 @@ window.__tlplParts['history'] = 192;
     header.appendChild(banner);
     content.appendChild(header);
 
-    var totalTerms = 0;
-    var officials = Object.create(null);
-    var firstElected = null;
-    allWings.forEach(function (wing) {
-      wing.terms.forEach(function (term) {
-        totalTerms++;
-        officials[term.winnerId || term.winnerName] = true;
-        if (!firstElected || term.electedAt < firstElected) firstElected = term.electedAt;
-      });
-    });
-    var totalOfficials = Object.keys(officials).length;
+    var totalTerms = officeWings.totalTerms;
+    var totalOfficials = officeWings.totalOfficials;
+    var firstElected = officeWings.firstElected;
 
     var governments = buildGovernmentHistory();
 
@@ -1221,7 +795,7 @@ window.__tlplParts['history'] = 192;
     intro.className = 'history-intro';
     var headline = document.createElement('h3');
     headline.className = 'history-headline';
-    var hasAppointedTerms = allWings.some(function (wing) { return wing.terms.some(function (term) { return term.appointed; }); });
+    var hasAppointedTerms = officeWings.hasAppointedTerms;
     headline.textContent = (hasAppointedTerms ? 'The Officials of ' : 'The Elected Officials of ') + (state.islandName || 'the island');
     intro.appendChild(headline);
     var lede = document.createElement('p');
@@ -1326,7 +900,7 @@ window.__tlplParts['history'] = 192;
         label: label,
         role: person.title,
         detail: slotPartyDisplayName(person.party, person.name),
-        meta: historyDaysLabel(person.days) +
+        meta: TLPLDomain.historyDaysLabel(person.days) +
           (person.terms > 1 ? ' across ' + person.terms + ' terms' : '')
       });
     }
@@ -1337,7 +911,7 @@ window.__tlplParts['history'] = 192;
       (governments.length ? 1 : 0) + (totalTerms > 0 ? 1 : 0));
 
     if (governments.length) {
-      var govStats = buildGovernmentHistoryStats(governments);
+      var govStats = TLPLDomain.buildGovernmentHistoryStats(state, governments);
       var govPanel = glancePanel('governments', 'Governments');
       var govCards = document.createElement('div');
       govCards.className = 'history-highlights';
@@ -1354,8 +928,8 @@ window.__tlplParts['history'] = 192;
           label: 'Current government',
           detail: joinNames(governingPartyNames(currentGov)),
           meta: 'Since ' + formatShortDate(currentLeader.startedAt) +
-            ' · ' + historyDaysLabel(
-              historyDurationDays(currentLeader.startedAt, null)) +
+            ' · ' + TLPLDomain.historyDaysLabel(
+              TLPLDomain.historyDurationDays(currentLeader.startedAt, null)) +
             ' in office'
         }));
       } else if (currentGov) {
@@ -1376,7 +950,7 @@ window.__tlplParts['history'] = 192;
           detail: govStats.latest
             ? joinNames(governingPartyNames(govStats.latest)) : '',
           meta: govStats.latest && govStats.latest.endAt
-            ? governmentEndLabel(govStats.latest) + ' ' +
+            ? TLPLDomain.governmentEndLabel(govStats.latest) + ' ' +
               formatShortDate(govStats.latest.endAt)
             : ''
         }));
@@ -1396,7 +970,7 @@ window.__tlplParts['history'] = 192;
         if (currentMeta) {
           currentMeta.textContent += ' · Longest-serving leader' +
             (govStats.longestLeader.terms > 1
-              ? ' (' + historyDaysLabel(govStats.longestLeader.days) +
+              ? ' (' + TLPLDomain.historyDaysLabel(govStats.longestLeader.days) +
                 ' across ' + govStats.longestLeader.terms + ' terms)'
               : '');
         }
@@ -1411,7 +985,7 @@ window.__tlplParts['history'] = 192;
     }
 
     if (totalTerms > 0) {
-      var stats = buildHistoryStats(allWings);
+      var stats = TLPLDomain.buildHistoryStats(state, allWings);
       var officePanel = glancePanel('offices', 'Offices');
       if (stats.currentOffices.length) {
         var currentBox = document.createElement('div');
@@ -1446,7 +1020,7 @@ window.__tlplParts['history'] = 192;
           var officeMeta = document.createElement('span');
           officeMeta.className = 'history-current-office-meta';
           officeMeta.textContent = 'Since ' + formatShortDate(office.since) +
-            ' · ' + historyDaysLabel(office.days);
+            ' · ' + TLPLDomain.historyDaysLabel(office.days);
           item.appendChild(officeMeta);
           currentList.appendChild(item);
         });
@@ -1480,11 +1054,11 @@ window.__tlplParts['history'] = 192;
           records: [
             { label: 'Elected', text: stats.longest.title + ' · ' +
               slotPartyDisplayName(stats.longest.party, stats.longest.name) +
-              ' · ' + historyDaysLabel(stats.longest.days) },
+              ' · ' + TLPLDomain.historyDaysLabel(stats.longest.days) },
             { label: 'Appointed', text: stats.longestAppointed.title +
               ' · ' + slotPartyDisplayName(
                 stats.longestAppointed.party, stats.longestAppointed.name) +
-              ' · ' + historyDaysLabel(stats.longestAppointed.days) }
+              ' · ' + TLPLDomain.historyDaysLabel(stats.longestAppointed.days) }
           ]
         }));
       } else {
@@ -1502,7 +1076,7 @@ window.__tlplParts['history'] = 192;
             role: stats.longestAppointed.title,
             detail: slotPartyDisplayName(
               stats.longestAppointed.party, stats.longestAppointed.name),
-            meta: historyDaysLabel(stats.longestAppointed.days)
+            meta: TLPLDomain.historyDaysLabel(stats.longestAppointed.days)
           }));
         }
       }
@@ -1594,7 +1168,7 @@ window.__tlplParts['history'] = 192;
         card.appendChild(partyLine);
         var termDates = document.createElement('p');
         termDates.className = 'history-exhibit-dates';
-        var termDays = Math.max(0, Math.floor(((term.endAt || Date.now()) - term.electedAt) / 86400000));
+        var termDays = TLPLDomain.historyDurationDays(term.electedAt, term.endAt);
         termDates.textContent = formatShortDate(term.electedAt) + ' to ' +
           (term.endAt ? formatShortDate(term.endAt) : 'present') + ' · ' +
           termDays + (termDays === 1 ? ' day' : ' days');
@@ -1622,7 +1196,7 @@ window.__tlplParts['history'] = 192;
         /* The note is a plaque row like the others, after Formal
            votes. It only shows text when the official has a note;
            otherwise the row offers a small Add a note button. */
-        var termNote = officialNoteFor(term.termId);
+        var termNote = TLPLDomain.officialNoteFor(state, term.termId);
         var noteDt = document.createElement('dt');
         noteDt.textContent = 'Note';
         plaque.appendChild(noteDt);

@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 192 };
+window.__tlplParts = { foundation: 193 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -79,6 +79,11 @@ window.__tlplParts = { foundation: 192 };
     typeof TLPLDomain.generateReferendumBallots !== 'function' ||
     typeof TLPLDomain.saveParty !== 'function' ||
     typeof TLPLDomain.syncAllElectionsFromManagedParties !== 'function' ||
+    typeof TLPLDomain.buildHistoryGlance !== 'function' ||
+    typeof TLPLDomain.buildHistoryStats !== 'function' ||
+    typeof TLPLDomain.policyTrackerState !== 'function' ||
+    typeof TLPLDomain.setOfficialNote !== 'function' ||
+    typeof TLPLDomain.setPolicyStatus !== 'function' ||
     typeof TLPLStore.createStore !== 'function' ||
     typeof TLPLIdentity.createTemplateAvatar !== 'function' ||
     typeof TLPLIdentity.createPartyLogo !== 'function' ||
@@ -375,11 +380,10 @@ window.__tlplParts = { foundation: 192 };
     return TLPLDomain.electionPolicyKind(election);
   }
   function policyKindLabel(kind) {
-    return kind === 'mayoral' ? 'Mayoral policy'
-      : kind === 'key' ? 'Key policy' : 'Presidential policy';
+    return TLPLDomain.policyKindLabel(kind);
   }
   function policyFieldForKind(kind) {
-    return kind === 'mayoral' ? 'mayoralPolicy' : 'presidentialPolicy';
+    return TLPLDomain.policyFieldForKind(kind);
   }
   /* A party has two named candidates. The Leader is its
      Presidential candidate. The Deputy Leader is its Mayoral
@@ -425,27 +429,10 @@ window.__tlplParts = { foundation: 192 };
     return TLPLDomain.slotLikeabilityInfo(slot, election);
   }
   function recordPolicyText(record, kind) {
-    if (!record) return '';
-    var field = policyFieldForKind(kind);
-    if (typeof record[field] === 'string') return record[field];
-    if (kind === 'presidential' && typeof record.policy === 'string') {
-      return record.policy;
-    }
-    return '';
+    return TLPLDomain.recordPolicyText(record, kind);
   }
   function slotPolicyInfo(slot, election) {
-    var kind = electionPolicyKind(election);
-    if (!slot) return { text: '', kind: kind, label: policyKindLabel(kind) };
-    var field = policyFieldForKind(kind);
-    if (typeof slot[field] === 'string' ||
-        slot.policyKind === 'presidential' || slot.policyKind === 'mayoral') {
-      return { text: typeof slot[field] === 'string' ? slot[field] : '',
-        kind: kind, label: policyKindLabel(kind) };
-    }
-    if (typeof slot.policy === 'string' && slot.policy) {
-      return { text: slot.policy, kind: 'key', label: 'Key policy' };
-    }
-    return { text: '', kind: kind, label: policyKindLabel(kind) };
+    return TLPLDomain.slotPolicyInfo(slot, election);
   }
   function refreshSlotPolicy(slot, election) {
     if (!slot || slot.isIndependent) return;
@@ -640,43 +627,7 @@ window.__tlplParts = { foundation: 192 };
      and slots copied before a party filled these in otherwise
      hide text that is present in the save. */
   function partyInfoWithFallback(snapshot, election) {
-    var info = {};
-    Object.keys(snapshot || {}).forEach(function (key) { info[key] = snapshot[key]; });
-    var partyId = info.partyId || (info.key && !isIndependentPartyKey(info.key) ? info.key : '');
-    var slot = null;
-    if (election && partyId) {
-      (election.parties || []).forEach(function (entry) {
-        if (entry.partyId === partyId) slot = entry;
-      });
-    }
-    var party = partyId ? partyById(partyId) : null;
-    if (!info.slogan && slot && slot.slogan) info.slogan = slot.slogan;
-    if (!info.slogan && party && party.slogan) info.slogan = party.slogan;
-    if (typeof info.slogan !== 'string') info.slogan = '';
-    /* Policy fallback stays inside the election's own kind. A
-       mayoral snapshot with no mayoral policy never borrows the
-       Presidential Policy; a counted legacy snapshot keeps its
-       recorded key policy under that label. */
-    var kind = electionPolicyKind(election);
-    var slotInfo = slot ? slotPolicyInfo(slot, election) : null;
-    if (typeof info[policyFieldForKind(kind)] === 'string' ||
-        info.policyKind === 'presidential' || info.policyKind === 'mayoral') {
-      info.policy = recordPolicyText(info, kind);
-      info.policyKind = kind;
-    } else if (typeof info.policy === 'string' && info.policy) {
-      info.policyKind = kind === 'mayoral' ? 'key' : 'presidential';
-    } else if (slotInfo && slotInfo.text) {
-      info.policy = slotInfo.text;
-      info.policyKind = slotInfo.kind;
-    } else if (party) {
-      info.policy = recordPolicyText(party, kind);
-      info.policyKind = kind;
-    } else {
-      info.policy = '';
-      info.policyKind = kind;
-    }
-    info.policyLabel = policyKindLabel(info.policyKind);
-    return info;
+    return TLPLDomain.partyInfoWithFallback(state, snapshot, election);
   }
 
   function isValidCandidateCount(count) {
@@ -773,63 +724,17 @@ window.__tlplParts = { foundation: 192 };
      a coalition, tally, chart or history record. Generic
      references to independents as a group stay generic. */
   function independentDisplayName(name) {
-    var clean = String(name || '').trim();
-    return clean ? 'Independent (' + clean + ')' : 'Independent';
+    return TLPLDomain.independentDisplayName(name);
   }
   function partyDisplayName(party, personName) {
-    if (!party) return independentDisplayName(personName);
-    var raw = String(party.partyName || party.name || '').trim();
-    var key = String(party.key || party.partyKey || '');
-    var independent = !!party.isIndependent ||
-      key.indexOf('independent:') === 0 || raw === 'Independent' ||
-      (!party.partyId && !raw);
-    if (!independent) return raw || 'Unnamed party';
-    var name = personName || party.candidateName || party.winnerName || '';
-    if (!name && key.indexOf('independent:') === 0) {
-      name = displayNameForId(key.slice('independent:'.length));
-    }
-    if (!name && party.leaderId) name = displayNameForId(party.leaderId);
-    if (!name && Array.isArray(party.memberIds) && party.memberIds.length === 1) {
-      name = displayNameForId(party.memberIds[0]);
-    }
-    if (!name && Array.isArray(party.winnerIds) && party.winnerIds.length === 1) {
-      name = displayNameForId(party.winnerIds[0]);
-    }
-    return independentDisplayName(name);
+    return TLPLDomain.partyDisplayName(state, party, personName);
   }
   function slotPartyDisplayName(slot, personName) {
-    var recorded = slot && typeof slot.candidateName === 'string'
-      ? slot.candidateName : '';
-    if (isIndependentSlot(slot)) {
-      return independentDisplayName(personName || recorded ||
-        (slot.leaderId ? displayNameForId(slot.leaderId) : ''));
-    }
-    if (slot && slot.name && slot.name !== 'Independent') return slot.name;
-    return independentDisplayName(personName || recorded ||
-      (slot && slot.leaderId ? displayNameForId(slot.leaderId) : ''));
+    return TLPLDomain.slotPartyDisplayName(state, slot, personName);
   }
   function governingPartyDisplayName(government, party) {
-    if (!party) return 'Independent';
-    var personName = party.candidateName || party.winnerName || '';
-    if (!personName && government) {
-      var terms = (government.president ? government.president.terms : [])
-        .concat((government.cabinet || []).reduce(function (all, entry) {
-          return all.concat(entry.terms || []);
-        }, []));
-      terms.forEach(function (term) {
-        if (!personName && term.partyKey === party.key) {
-          personName = term.holderName || '';
-        }
-      });
-      if (!personName && government.election && government.election.formation) {
-        (government.election.formation.cabinet || []).forEach(function (entry) {
-          if (!personName && entry.ministerPartyKey === party.key) {
-            personName = entry.ministerName || '';
-          }
-        });
-      }
-    }
-    return partyDisplayName(party, personName);
+    return TLPLDomain.governingPartyDisplayName(
+      state, government, party);
   }
 
   var onboardingEl = $('onboarding');

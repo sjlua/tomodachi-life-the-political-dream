@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 192;
+window.__tlplParts['results'] = 193;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -900,11 +900,7 @@ window.__tlplParts['results'] = 192;
   var formationDrafts = {};
 
   function presidentSlotOf(election) {
-    var slot = null;
-    (election.parties || []).forEach(function (entry) {
-      if (entry.leaderId === election.winnerId) slot = entry;
-    });
-    return slot;
+    return TLPLDomain.presidentSlotOf(election);
   }
 
   function presidentPartyKeyOf(election) {
@@ -1326,11 +1322,11 @@ window.__tlplParts['results'] = 192;
       return 'This government was dissolved on ' + formatShortDate(record.endAt) + '.';
     }
     if (record.endReason === 'superseded') {
-      if (governmentEndOutcome(record) === 'lost') {
+      if (TLPLDomain.governmentEndOutcome(record) === 'lost') {
         return 'This government lost the election and left office on ' +
           formatShortDate(record.endAt) + '.';
       }
-      if (governmentEndOutcome(record) === 'returned') {
+      if (TLPLDomain.governmentEndOutcome(record) === 'returned') {
         return 'This government was re-elected and formed again on ' +
           formatShortDate(record.endAt) + '.';
       }
@@ -2015,64 +2011,15 @@ window.__tlplParts['results'] = 192;
      tracker stores its own snapshot of the policy, party and
      winner, so it survives party edits and deletion. A recount
      that changes the winner or policy starts a fresh tracker. */
-  var POLICY_STATUSES = [
-    ['not-started', 'Not started'],
-    ['in-progress', 'In progress'],
-    ['delivered', 'Delivered'],
-    ['broken', 'Broken']
-  ];
+  var POLICY_STATUSES = TLPLDomain.POLICY_STATUSES;
   function policyStatusLabel(status) {
-    var found = 'Not started';
-    POLICY_STATUSES.forEach(function (entry) {
-      if (entry[0] === status) found = entry[1];
-    });
-    return found;
+    return TLPLDomain.policyStatusLabel(status);
   }
   function winningPolicySnapshot(election) {
-    var slot = null;
-    if (isCabinetElection(election) && election.formation) {
-      var governing = election.formation.governingParties || [];
-      governing.forEach(function (party) {
-        if (party.key === election.formation.presidentPartyKey) slot = party;
-      });
-      if (!slot) slot = presidentSlotOf(election);
-    } else {
-      (election.parties || []).forEach(function (party) {
-        if (party.leaderId && party.leaderId === election.winnerId) {
-          slot = party;
-        }
-      });
-      if (!slot && isCabinetElection(election)) {
-        slot = presidentSlotOf(election);
-      }
-    }
-    if (!slot) return null;
-    var info = partyInfoWithFallback(slot, election);
-    if (info.isIndependent || !info.policy) return null;
-    return {
-      policy: info.policy,
-      policyKind: info.policyKind || electionPolicyKind(election),
-      partyName: info.name ||
-        slotPartyDisplayName(slot, election.winnerName),
-      winnerId: election.winnerId || '',
-      winnerName: election.winnerName || '',
-      colour: partyColour(slot)
-    };
+    return TLPLDomain.winningPolicySnapshot(state, election);
   }
   function policyTrackerState(election) {
-    var snapshot = winningPolicySnapshot(election);
-    if (!snapshot) return null;
-    var tracker = election.policyTracker &&
-      typeof election.policyTracker === 'object'
-      ? election.policyTracker : null;
-    var matches = tracker && tracker.policy === snapshot.policy &&
-      tracker.winnerId === snapshot.winnerId;
-    return {
-      snapshot: snapshot,
-      status: matches ? tracker.status : 'not-started',
-      updatedAt: matches ? tracker.updatedAt : null,
-      recorded: !!matches
-    };
+    return TLPLDomain.policyTrackerState(state, election);
   }
   /* Options: history true renders the flat History version,
      with a status badge and correction controls that rerender
@@ -2147,14 +2094,7 @@ window.__tlplParts['results'] = 192;
         String(trackerState.status === entry[0]));
       button.textContent = entry[1];
       button.addEventListener('click', function () {
-        election.policyTracker = {
-          status: entry[0],
-          policy: snapshot.policy,
-          partyName: snapshot.partyName,
-          winnerId: snapshot.winnerId,
-          winnerName: snapshot.winnerName,
-          updatedAt: Date.now()
-        };
+        TLPLDomain.setPolicyStatus(state, election.id, entry[0]);
         save();
         if (options.history) renderHistoryPage();
         else renderResultsPage();
