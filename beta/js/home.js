@@ -269,102 +269,6 @@
       'Same island, new look'));
     heroTop.appendChild(heroCopy);
 
-    /* Create lives behind one prominent plus button. Home
-       stays clean: no create forms here. The popover anchors
-       to the right edge under the button and opens in place,
-       so scroll position is preserved. Choices open the
-       existing Elections creator, anchored to the right form. */
-    var createWrap = el('div', 'home-create');
-    var createBtn = el('button', 'btn btn-primary home-create-btn');
-    createBtn.type = 'button';
-    createBtn.disabled = !writes;
-    createBtn.setAttribute('aria-haspopup', 'dialog');
-    createBtn.setAttribute('aria-expanded', 'false');
-    createBtn.setAttribute('aria-controls', 'homeCreatePopover');
-    createBtn.setAttribute('aria-label',
-      'Create an election or referendum');
-    createBtn.setAttribute('data-focus-key', 'home-create');
-    createBtn.appendChild(icon('plus', 'icon icon-lg'));
-    createBtn.appendChild(el('span', '', 'Create'));
-    createWrap.appendChild(createBtn);
-    var popover = el('div', 'home-create-popover card');
-    popover.id = 'homeCreatePopover';
-    popover.setAttribute('role', 'dialog');
-    popover.setAttribute('aria-label', 'Create');
-    popover.hidden = true;
-    var choiceLinks = [];
-    function closePopover(returnFocus) {
-      if (popover.hidden) return;
-      popover.hidden = true;
-      createBtn.setAttribute('aria-expanded', 'false');
-      if (doc.removeEventListener) {
-        doc.removeEventListener('pointerdown', onOutside, true);
-      }
-      if (returnFocus && createBtn.focus) {
-        createBtn.focus({ preventScroll: true });
-      }
-    }
-    function onOutside(event) {
-      if (!createWrap.isConnected) {
-        if (doc.removeEventListener) {
-          doc.removeEventListener('pointerdown', onOutside, true);
-        }
-        return;
-      }
-      if (event.target && !createWrap.contains(event.target)) {
-        closePopover(false);
-      }
-    }
-    [['election', 'Create election', 'vote',
-      'Single office, Mayoral, or President and government'],
-     ['referendum', 'Create referendum', 'scale',
-      'Ask the island a Yes or No question']
-    ].forEach(function (choice) {
-      var link = el('a', 'home-create-choice');
-      link.href = '#elections';
-      link.setAttribute('data-create-kind', choice[0]);
-      link.appendChild(iconTile(choice[2], 'manage-icon'));
-      var choiceCopy = el('span', 'home-create-choice-copy');
-      choiceCopy.appendChild(el('strong', '', choice[1]));
-      choiceCopy.appendChild(el('span', '', choice[3]));
-      link.appendChild(choiceCopy);
-      link.addEventListener('click', function (event) {
-        closePopover(false);
-        if (options.onCreate) {
-          if (event && event.preventDefault) {
-            event.preventDefault();
-          }
-          options.onCreate(choice[0]);
-        }
-      });
-      choiceLinks.push(link);
-      popover.appendChild(link);
-    });
-    createBtn.addEventListener('click', function (event) {
-      if (!popover.hidden) {
-        closePopover(false);
-        return;
-      }
-      popover.hidden = false;
-      createBtn.setAttribute('aria-expanded', 'true');
-      if (doc.addEventListener) {
-        doc.addEventListener('pointerdown', onOutside, true);
-      }
-      /* Keyboard activation (detail 0) moves focus into the
-         popover; pointer activation leaves focus and scroll
-         exactly where they are. */
-      if ((!event || event.detail === 0) && choiceLinks[0]) {
-        choiceLinks[0].focus({ preventScroll: true });
-      }
-    });
-    createWrap.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !popover.hidden) {
-        if (event.preventDefault) event.preventDefault();
-        closePopover(true);
-      }
-    });
-    createWrap.appendChild(popover);
-    heroTop.appendChild(createWrap);
     hero.appendChild(heroTop);
     if (ui.flagOpen) {
       var flagGrid = el('div', 'island-flag-grid');
@@ -591,6 +495,28 @@
       section.id = kind;
       var head = el('div', 'section-head');
       head.appendChild(el('h2', 'section-title', title));
+      /* Creation starts from the plus beside each title,
+         straight into that creator. No generic Create
+         button or chooser on Home, and no create forms
+         here. The plus stays in empty states too. */
+      var createBtn = el('button', 'icon-btn vote-create-btn');
+      createBtn.type = 'button';
+      createBtn.disabled = !writes;
+      createBtn.setAttribute('aria-label',
+        kind === 'referendums'
+          ? 'Create referendum' : 'Create election');
+      createBtn.setAttribute('data-create-kind',
+        kind === 'referendums' ? 'referendum' : 'election');
+      createBtn.setAttribute('data-focus-key',
+        'home-create-' + kind);
+      createBtn.appendChild(icon('plus', 'icon icon-lg'));
+      createBtn.addEventListener('click', function () {
+        if (options.onCreate) {
+          options.onCreate(kind === 'referendums'
+            ? 'referendum' : 'election');
+        }
+      });
+      head.appendChild(createBtn);
       section.appendChild(head);
       var sorted = sortByOccurrence(items);
       if (!sorted.length) {
@@ -634,7 +560,7 @@
 
     fragment.appendChild(voteSection(
       'elections', 'Elections', state.elections,
-      'No elections yet. Open Elections to create your first vote.',
+      'No elections yet. Use the plus button to create your first vote.',
       function (election) {
         var isGov = core.isCabinetElection(election);
         var counted = !!(election.winnerName ||
@@ -691,7 +617,7 @@
 
     fragment.appendChild(voteSection(
       'referendums', 'Referendums', state.referendums,
-      'No referendums yet. Open Referendums to ask your island a question.',
+      'No referendums yet. Use the plus button to ask your island a question.',
       function (ref) {
         var row = el('li', 'vote-row');
         row.appendChild(iconTile('scale', 'vote-row-icon'));

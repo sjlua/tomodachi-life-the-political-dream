@@ -3204,60 +3204,16 @@ button.vote-row:hover { background: var(--surface-hover); }
 .island-flag-option { display:grid; place-items:center; min-height:var(--target); padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); cursor:pointer; }
 .island-flag-option[aria-pressed="true"] { outline:3px solid var(--accent-ink); outline-offset:-3px; }
 
-/* ---------- Home create plus and popover ---------- */
-/* One prominent plus button at the right of the hero top row.
-   The popover anchors to its right edge, directly under it,
-   and opens in place so scroll is preserved. No create forms
-   on Home itself. */
-.home-create {
-  position: relative;
-  margin-left: auto;
-  flex: none;
-}
-.home-create-btn {
-  min-height: calc(var(--target) + var(--space-2));
-  padding-inline: var(--space-5);
-  border-radius: var(--radius-md);
-  font-size: var(--text-md);
-}
-.home-create-popover {
-  position: absolute;
-  z-index: 60;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  display: grid;
-  gap: var(--space-1);
-  width: min(340px, calc(100vw - (2 * var(--space-4))));
-  padding: var(--space-2);
-  box-shadow: var(--shadow-raised);
-}
-.home-create-popover[hidden] { display: none; }
-.home-create-choice {
-  display: flex;
+/* ---------- Home section create plus ---------- */
+/* One plus beside each Home vote title, starting that
+   creator directly. Title wraps at word boundaries and
+   the 48px plus never squeezes it. */
+.vote-section .section-head {
+  justify-content: flex-start;
   align-items: center;
-  gap: var(--space-3);
-  min-height: var(--target);
-  padding: var(--space-3);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  text-decoration: none;
 }
-.home-create-choice:hover { background: var(--surface-hover); }
-.home-create-choice-copy {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.home-create-choice-copy span {
-  color: var(--ink-muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-snug);
-  overflow-wrap: break-word;
-}
-@container beta-main (max-width: 419px) {
-  .home-create { margin-left: 0; }
-  .home-create-popover { right: auto; left: 0; }
-}
+.vote-section .section-title { min-width: 0; margin: 0; }
+.vote-create-btn { flex: none; }
 
 /* ---------- Corrupt save emergency panel ---------- */
 .emergency-panel {
