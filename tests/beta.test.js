@@ -375,12 +375,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v199', () => {
+test('beta parties shell contract v200', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=199/);
-  assert.match(html, /\.\.\/domain\.js\?v=199/);
+  assert.match(html, /js\/parties\.js\?v=200/);
+  assert.match(html, /\.\.\/domain\.js\?v=200/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -631,7 +631,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v199', () => {
+test('mnn shell contract v200', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -646,11 +646,11 @@ test('mnn shell contract v199', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=199'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=200'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=199/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=199/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=199/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=200/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=200/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=200/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -688,10 +688,10 @@ test('mnn shell contract v199', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v199 across main, beta and app parts. */
+  /* Pins and markers are v200 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=199/, f);
+    assert.match(read(f), /\?v=200/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -700,7 +700,7 @@ test('mnn shell contract v199', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /199/, part);
+    assert.match(read(part), /200/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
@@ -1187,11 +1187,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v199', () => {
+test('beta history shell contract v200', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=199/);
+  assert.match(shell, /js\/history\.js\?v=200/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -2093,7 +2093,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=199/);
+  assert.match(shell, /js\/editors\.js\?v=200/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2619,4 +2619,40 @@ test('phase6 beta shell, routes, dialogs and nav highlight', () => {
   assert.match(css, /@container beta-main \(min-width:680px\) \{[^}]*people-cabinet-grid/s);
   assert.match(css, /\.beta-dialog \{ border-radius:var\(--radius-lg\); \}/);
   assert.match(css, /\.people-name \{ overflow-wrap:anywhere;/);
+});
+
+test('v200 islander add form anchored under family heading', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const islanders = read('beta/js/islanders.js');
+  /* Plus opens the form immediately under the heading, before
+     the resident list, never appended after the whole card. */
+  const headAt = islanders.indexOf('section.appendChild(familyHead)');
+  const formAt = islanders.indexOf("addForm.classList.add('people-add-form')");
+  const listAt = islanders.indexOf("el('ul', 'people-list')");
+  assert.ok(headAt > -1 && formAt > headAt && listAt > formAt,
+    'add form between heading and list');
+  assert.doesNotMatch(islanders,
+    /section\.appendChild\(renderForm\(\)\)/);
+  /* Edit form stays in place of its row. */
+  assert.match(islanders, /people-form-row/);
+  const css = read('beta/css/components.css');
+  /* One heading row, compact nested padding. */
+  assert.match(css, /\.family-card \{ padding:var\(--space-3\); gap:var\(--space-3\); \}/);
+  assert.match(css, /\.family-head \{[^}]*flex-wrap:nowrap;[^}]*min-height:var\(--target\);/s);
+  assert.match(css, /\.family-add \{[^}]*width:var\(--target\); height:var\(--target\);/s);
+  /* Row geometry: 48px portrait column, shrinkable copy,
+     actions column; chip wraps inside copy, no overlap.
+     Phone inner width about 320px: 48 + 8 + copy + 8 +
+     (48 + 4 + 48) + 16 padding leaves copy at least 132px. */
+  assert.match(css, /\.people-row \{[^}]*grid-template-columns:var\(--target\) minmax\(0,1fr\) auto;[^}]*padding:var\(--space-2\);/s);
+  assert.match(css, /\.people-row \.template-avatar \{ --avatar-size:var\(--target\); \}/);
+  assert.match(css, /\.people-actions \.icon-btn \{[^}]*width:var\(--target\); height:var\(--target\);/s);
+  assert.match(css, /\.ideology-badge \{[^}]*max-width:100%;[^}]*white-space:normal;[^}]*overflow-wrap:anywhere;/s);
+  assert.match(css, /\.people-list \{[^}]*gap:var\(--space-2\);/s);
+  assert.match(css, /@container beta-main \(min-width:900px\) \{[^}]*\.people-list \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/s);
+  /* Officials and party rows audited to the same scale. */
+  assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
+  assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=200/);
 });

@@ -302,6 +302,17 @@
       add.classList.add('family-add');
       familyHead.appendChild(add);
       section.appendChild(familyHead);
+      /* Add form opens immediately under the family heading,
+         anchored to the plus button that opened it. Appending
+         it after the whole list put the focused name field far
+         below the viewport and broke the scroll position. */
+      if (ui.form && !ui.form.id &&
+          ui.form.family === group.family) {
+        var addForm = renderForm();
+        addForm.classList.add('people-add-form');
+        addForm.setAttribute('data-family-form', group.family);
+        section.appendChild(addForm);
+      }
 
       if (!group.members.length) {
         section.appendChild(h.emptyNote(
@@ -367,10 +378,6 @@
           }
         });
         section.appendChild(list);
-      }
-      if (ui.form && !ui.form.id &&
-          ui.form.family === group.family) {
-        section.appendChild(renderForm());
       }
       screen.appendChild(section);
     });
