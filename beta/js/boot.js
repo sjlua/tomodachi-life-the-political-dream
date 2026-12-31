@@ -18,7 +18,8 @@
     TLPLBetaSave: ['createSaveGuard'],
     TLPLBetaHome: ['renderHome'],
     TLPLBetaParties: ['renderParties', 'newDraft', 'reconcileDraft'],
-    TLPLBetaHistory: ['renderHistory', 'historyModel']
+    TLPLBetaHistory: ['renderHistory', 'historyModel'],
+    TLPLBetaEditors: ['renderEditors', 'parseRoute']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -100,6 +101,7 @@
   var historyReferendumsExpanded = false;
   var historyNoteDraft = null;
   var partyConfirmDeleteId = null;
+  var editorUi = {};
   var partySortMode = 'custom';
   try {
     partySortMode =
@@ -108,6 +110,9 @@
   function currentScreen() {
     if (window.location.hash === '#parties') return 'parties';
     if (window.location.hash === '#history') return 'history';
+    if (window.TLPLBetaEditors.parseRoute(window.location.hash)) {
+      return 'elections';
+    }
     return 'home';
   }
   function syncNav() {
@@ -124,6 +129,8 @@
       ? 'Parties - The Political Dream (beta)'
       : screen === 'history'
         ? 'History - The Political Dream (beta)'
+        : screen === 'elections'
+          ? 'Elections - The Political Dream (beta)'
         : 'The Political Dream - Beta redesign';
   }
 
@@ -303,6 +310,45 @@
       if (anchor) restoreAnchor(anchor);
       return;
     }
+    if (currentScreen() === 'elections') {
+      var editorRoute = window.TLPLBetaEditors.parseRoute(
+        window.location.hash);
+      if (editorRoute && editorRoute.name === 'election' &&
+          state && state.activeElectionId !== editorRoute.id &&
+          guard.writesEnabled() &&
+          (state.elections || []).some(function (election) {
+            return election.id === editorRoute.id;
+          })) {
+        state.activeElectionId = editorRoute.id;
+        try { guard.write(state); } catch (e) { /* banner on edit */ }
+      }
+      mount.appendChild(window.TLPLBetaEditors.renderEditors(
+        document, state, {
+          writesEnabled: guard.writesEnabled(),
+          route: window.TLPLBetaEditors.parseRoute(
+            window.location.hash),
+          ui: editorUi,
+          makeId: function (prefix) {
+            return (prefix || 'e') + Date.now().toString(36) +
+              Math.random().toString(36).slice(2, 7);
+          },
+          onUi: function (ui) { editorUi = ui; },
+          onRerender: function (focusKey) {
+            render({ focusKey: focusKey, scrollY: window.scrollY });
+          },
+          onPersist: function (focusKey) {
+            try {
+              guard.write(state);
+              showBanner('', false);
+            } catch (e) {
+              showBanner(e.message, true);
+            }
+            render({ focusKey: focusKey, scrollY: window.scrollY });
+          }
+        }));
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
     if (currentScreen() === 'history') {
       mount.appendChild(window.TLPLBetaHistory.renderHistory(
         document, state, {
@@ -474,6 +520,7 @@
   window.addEventListener('hashchange', function () {
     partyConfirmDeleteId = null;
     historyNoteDraft = null;
+    editorUi = {};
     render();
     var title = document.querySelector('[data-screen-title]');
     if (title) title.focus({ preventScroll: true });

@@ -75,6 +75,7 @@
      other key. The tool shell uses the default writing guard. */
   function createSaveGuard(store, options) {
     var neverWrite = !!(options && options.readOnly);
+    var deferLastGood = !!(options && options.deferLastGood);
     var readOnly = neverWrite;
     var readOnlyReason = '';
     var writesEnabled = false;
@@ -146,7 +147,7 @@
       } else if (neverWrite) {
         readOnlyReason = '';
       }
-      keepLastGood();
+      if (!deferLastGood) keepLastGood();
       writesEnabled = !readOnly && !backupOfferNeeded();
       return { state: migrated.state, warnings: warnings,
         readOnly: readOnly, reason: readOnlyReason, hasSave: true };

@@ -317,7 +317,7 @@
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
     manageHead.appendChild(el('p', 'section-note',
-      'Parties and History open in beta. Other screens open in the current site while beta grows.'));
+      'Parties, History and election editors open in beta. Other screens open in the current site while beta grows.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {
@@ -429,7 +429,7 @@
 
     fragment.appendChild(voteSection(
       'elections', 'Elections', state.elections,
-      'No elections yet. Add one in the current site to run your first vote.',
+      'No elections yet. Open Elections to create your first vote.',
       function (election) {
         var isGov = core.isCabinetElection(election);
         var counted = !!(election.winnerName ||
@@ -479,10 +479,7 @@
         } else {
           action.appendChild(el('span', 'status-chip', 'Not run yet'));
           var edit = el('a', 'btn btn-outline-primary vote-btn', 'Edit');
-          edit.href = mainHref;
-          edit.addEventListener('click', function () {
-            onOpenElection(election.id);
-          });
+          edit.href = '#elections/election/' + encodeURIComponent(election.id);
           action.appendChild(edit);
         }
         row.appendChild(action);
@@ -491,7 +488,7 @@
 
     fragment.appendChild(voteSection(
       'referendums', 'Referendums', state.referendums,
-      'No referendums yet. Add one in the current site to ask your island a question.',
+      'No referendums yet. Open Elections to ask your island a question.',
       function (ref) {
         var row = el('li', 'vote-row');
         row.appendChild(iconTile('scale', 'vote-row-icon'));
@@ -515,7 +512,7 @@
         } else {
           action.appendChild(el('span', 'status-chip', 'Not run yet'));
           var edit = el('a', 'btn btn-outline-primary vote-btn', 'Edit');
-          edit.href = mainHref;
+          edit.href = '#elections/referendum/' + encodeURIComponent(ref.id);
           action.appendChild(edit);
         }
         row.appendChild(action);

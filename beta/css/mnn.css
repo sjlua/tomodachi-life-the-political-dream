@@ -121,11 +121,16 @@ img, svg { max-width: 100%; }
   border-bottom: 1px solid var(--mnn-line);
 }
 
+/* One 48px row: hamburger and Sections, the labelled way
+   back to Atrium, then the current section and Beta. The
+   controls keep a 48px hit area without a filled pill
+   filling the whole bar. */
 .mnn-topbar-inner {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   max-width: var(--mnn-max);
+  min-width: 0;
   min-height: calc(var(--mnn-target) + env(safe-area-inset-top, 0px));
   margin-inline: auto;
   padding: env(safe-area-inset-top, 0px) 16px 0;
@@ -137,22 +142,29 @@ img, svg { max-width: 100%; }
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-height: var(--mnn-target);
-  padding: 8px 12px;
+  padding: 0 8px;
   border: 0;
   border-radius: 999px;
-  background: var(--mnn-chip);
+  background: transparent;
   color: var(--mnn-ink);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: 0.875rem;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.mnn-menu-button:hover {
-  background: var(--mnn-ink);
-  color: var(--mnn-paper);
+.mnn-menu-button .mnn-icon {
+  width: 19px;
+  height: 19px;
+}
+
+.mnn-menu-button:hover,
+.mnn-menu-button[aria-expanded="true"] {
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
 }
 
 .mnn-masthead-inner {
@@ -163,42 +175,60 @@ img, svg { max-width: 100%; }
   padding-right: calc(16px + env(safe-area-inset-right, 0px));
 }
 
+/* The label stays visible at every width: a bare chevron
+   does not say where it goes. */
 .mnn-back-link {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   min-height: var(--mnn-target);
-  padding-inline: 4px;
+  padding-inline: 2px;
   color: var(--mnn-ink-soft);
   font-size: 0.875rem;
   font-weight: 700;
   text-decoration: none;
+  white-space: nowrap;
+}
+
+.mnn-back-link .mnn-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .mnn-back-link:hover { color: var(--mnn-red-ink); text-decoration: underline; }
 
-.mnn-current-section {
+.mnn-topbar-status {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
   margin-left: auto;
+}
+
+.mnn-current-section {
+  min-width: 0;
   color: var(--mnn-muted);
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
   text-transform: uppercase;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
   text-align: right;
 }
 
 .mnn-beta-marker {
   flex: none;
-  padding: 3px 9px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: var(--mnn-chip);
   color: var(--mnn-muted);
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+  line-height: 1.4;
   text-transform: uppercase;
 }
 
@@ -912,6 +942,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-tracker {
+  margin-top: 32px;
   padding: 18px;
   border-radius: 18px;
   background: var(--mnn-paper-soft);
@@ -1934,6 +1965,55 @@ img, svg { max-width: 100%; }
   .mnn-poll-segment { flex-basis: 100%; }
 }
 
+/* ---------- One divider between blocks ---------- */
+/* A section head carries the rule above its heading, except
+   where the block before it already ends in one: the lead
+   card before More counted results, the framed byline
+   before a referendum result, and the downloads under that
+   byline before the ministry. Those heads keep the spacing
+   and drop their own rule, so the pair reads as one line. */
+.mnn-lead-card + .mnn-section-head,
+.mnn-byline + section > .mnn-section-head:first-child,
+.mnn-downloads + section:not(.mnn-tracker) > .mnn-section-head:first-child {
+  margin-top: 24px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The tracker panel is its own separation, so its heading
+   gets no rule or section spacing inside the panel. */
+.mnn-tracker > .mnn-section-head:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* List rows rule between rows only, never after the last
+   one: the following section head, heading or footer then
+   supplies the single section rule instead of a second
+   line trailing the list. Saved rows before a day heading
+   are not last, so they keep the rule above that heading. */
+.mnn-breakdown-row:last-child,
+.mnn-poll-history-item:last-child,
+.mnn-poll-legend-item:last-child,
+.mnn-poll-saved-row:last-child,
+.mnn-table tbody tr:last-child th,
+.mnn-table tbody tr:last-child td,
+.mnn-poll-table tbody tr:last-child th,
+.mnn-poll-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Story cards keep their bottom rule as the last line on
+   the page, so the footer does not repeat it. Content
+   ending any other way keeps the footer's rule. */
+#mnnMain:has(> section > .mnn-card-grid:last-child,
+  > section > .mnn-lead-card:last-child) + .mnn-footer {
+  margin-top: 36px;
+  padding-top: 0;
+  border-top: 0;
+}
+
 /* ---------- Wide and phone ---------- */
 
 @media (min-width: 900px) {
@@ -1947,10 +2027,42 @@ img, svg { max-width: 100%; }
   .mnn-flag { width: 48px; }
   .mnn-flag svg { width: 48px; }
   .mnn-wordmark { gap: 10px; }
-  .mnn-topbar-inner { gap: 4px; }
-  .mnn-menu-button { padding-inline: 10px; }
-  .mnn-back-link span { display: none; }
-  .mnn-current-section { font-size: 0.78rem; }
+  /* Still one 48px row, with the label kept: Sections and
+     Back to Atrium on the left, current section over Beta
+     on the right instead of crowding all four across. */
+  .mnn-topbar-inner {
+    gap: 5px;
+    padding-left: calc(12px + env(safe-area-inset-left, 0px));
+    padding-right: calc(12px + env(safe-area-inset-right, 0px));
+  }
+  .mnn-menu-button {
+    gap: 5px;
+    padding-inline: 6px;
+    font-size: 0.82rem;
+  }
+  .mnn-menu-button .mnn-icon { width: 18px; height: 18px; }
+  .mnn-back-link {
+    gap: 1px;
+    padding-inline: 0;
+    font-size: 0.8rem;
+  }
+  .mnn-back-link .mnn-icon { width: 16px; height: 16px; }
+  .mnn-topbar-status {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 2px;
+  }
+  .mnn-current-section {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+  }
+  .mnn-beta-marker {
+    padding: 1px 6px;
+    font-size: 0.65rem;
+    line-height: 1.35;
+  }
   .mnn-section-menu { margin-left: 16px; }
   .mnn-bar-head { align-items: flex-start; }
   .mnn-bar-figure { font-size: 0.92rem; }
@@ -1981,4 +2093,139 @@ img, svg { max-width: 100%; }
     color: Highlight;
     box-shadow: inset 4px 0 0 Highlight;
   }
+}
+
+/* Back to Atrium lives in the Sections menu, not the top bar. */
+.mnn-back-link { display: none; }
+.mnn-section-menu-foot {
+  border-top: 1px solid var(--mnn-rule);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.mnn-section-menu-back {
+  align-items: center;
+  border-radius: 12px;
+  color: var(--mnn-ink);
+  display: flex;
+  font-weight: 700;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+  text-decoration: none;
+}
+.mnn-section-menu-back:hover,
+.mnn-section-menu-back:focus-visible {
+  background: var(--mnn-chip);
+  color: var(--mnn-red-ink);
+}
+.mnn-section-menu-back .mnn-icon { width: 20px; height: 20px; flex: none; }
+
+/* Live count reveal. */
+.mnn-live .mnn-download-btn { min-height: 48px; }
+.mnn-live-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.mnn-live-error { color: var(--mnn-red-ink); font-weight: 700; }
+.mnn-live-progress {
+  background: var(--mnn-chip);
+  border-radius: 999px;
+  height: 8px;
+  margin: 24px 0 8px;
+  overflow: hidden;
+}
+.mnn-live-progress-fill {
+  background: var(--mnn-red);
+  display: block;
+  height: 100%;
+  transition: width 300ms ease;
+}
+.mnn-live-row {
+  align-items: center;
+  border-bottom: 1px solid var(--mnn-rule);
+  display: flex;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 0;
+}
+.mnn-live-row:last-of-type { border-bottom: 0; }
+.mnn-live-copy { display: grid; flex: 1 1 auto; min-width: 0; }
+.mnn-live-copy strong, .mnn-live-copy span { overflow-wrap: anywhere; }
+.mnn-live-copy span { color: var(--mnn-muted); }
+.mnn-live-votes { font-size: 1.5rem; font-weight: 900; }
+@media (prefers-reduced-motion: reduce) {
+  .mnn-live-progress-fill { transition: none; }
+}
+
+/* Results bottom: candidate progression, compact tracker. */
+.mnn-round-progress { display: grid; gap: 0; }
+.mnn-round-candidate {
+  border-bottom: 1px solid var(--mnn-line);
+  padding: 14px 0;
+  min-width: 0;
+}
+.mnn-round-candidate:last-child { border-bottom: 0; padding-bottom: 2px; }
+.mnn-round-candidate.is-winner {
+  background: var(--mnn-paper-soft);
+  border-bottom: 0;
+  border-left: 4px solid var(--party-colour, var(--mnn-red));
+  border-radius: 14px;
+  padding: 14px;
+}
+.mnn-round-candidate-head {
+  align-items: center;
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+.mnn-round-candidate-copy { display: grid; flex: 1 1 auto; min-width: 0; }
+.mnn-round-candidate-copy strong,
+.mnn-round-candidate-copy span { overflow-wrap: anywhere; }
+.mnn-round-candidate-copy span { color: var(--mnn-muted); font-size: 0.9rem; }
+.mnn-round-outcome {
+  background: var(--mnn-chip);
+  border-radius: 999px;
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.is-winner .mnn-round-outcome {
+  background: var(--party-colour, var(--mnn-red));
+  color: #ffffff;
+}
+.mnn-round-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.mnn-round-step {
+  align-items: baseline;
+  background: var(--mnn-paper-soft);
+  border-radius: 999px;
+  display: inline-flex;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 12px;
+}
+.is-winner .mnn-round-step { background: var(--mnn-paper); }
+.mnn-round-step-label { color: var(--mnn-muted); font-size: 0.8rem; font-weight: 800; }
+.mnn-round-step.is-final { outline: 2px solid var(--party-colour, var(--mnn-red)); }
+.mnn-tracker { margin-top: 24px; padding: 16px; }
+.mnn-tracker .mnn-section-head {
+  border-top: 0;
+  margin: 0 0 10px;
+  padding-top: 0;
+}
+.mnn-tracker-status { margin: 0; }
+.mnn-tracker-policy { margin-top: 10px; }
+.mnn-tracker .mnn-text-link { margin-top: 6px; }
+.mnn-download-status:empty { display: none; }
+.mnn-footer { margin-top: 40px; padding-top: 16px; }
+@media (max-width: 560px) {
+  .mnn-round-candidate-head { align-items: flex-start; }
+  .mnn-round-outcome { white-space: normal; text-align: center; }
+  .mnn-downloads { gap: 8px; }
+  .mnn-download-btn { padding-inline: 14px; }
 }

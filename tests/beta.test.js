@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v195', () => {
+test('beta parties shell contract v196', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=195/);
-  assert.match(html, /\.\.\/domain\.js\?v=195/);
+  assert.match(html, /js\/parties\.js\?v=196/);
+  assert.match(html, /\.\.\/domain\.js\?v=196/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -630,7 +630,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v195', () => {
+test('mnn shell contract v196', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +645,11 @@ test('mnn shell contract v195', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=195'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=196'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=195/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=195/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=195/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=196/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=196/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=196/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -666,8 +666,13 @@ test('mnn shell contract v195', () => {
     .map((m) => m[1]);
   for (const name of dynamic) assert.ok(symbols.has(name), name);
   /* No writes, no native dialogs, no em dashes or emoji. */
-  assert.doesNotMatch(mnnJs, /localStorage\.setItem|guard\.write|markBackupOffered\(\)/);
-  assert.match(mnnJs, /createSaveGuard\(\s*localStorage, \{ readOnly: true \}\)/);
+  assert.doesNotMatch(mnnJs, /localStorage\.setItem|markBackupOffered\(\)/);
+  assert.match(mnnJs, /deferLastGood: true/);
+  assert.match(mnnJs, /commitElectionCount/);
+  /* Back to Atrium is in the Sections menu, not the top bar. */
+  assert.doesNotMatch(shell, /class="mnn-back-link"/);
+  assert.match(shell,
+    /mnn-section-menu-foot[\s\S]*mnn-section-menu-back[\s\S]*Back to Atrium/);
   for (const source of [shell, mnnJs, read('beta/css/mnn.css')]) {
     assert.doesNotMatch(source, /window\.(confirm|alert|prompt)|\balert\(|\bconfirm\(|\bprompt\(/);
     assert.doesNotMatch(source, /\u2014/);
@@ -682,10 +687,10 @@ test('mnn shell contract v195', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v195 across main, beta and app parts. */
+  /* Pins and markers are v196 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=195/, f);
+    assert.match(read(f), /\?v=196/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -694,7 +699,7 @@ test('mnn shell contract v195', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /195/, part);
+    assert.match(read(part), /196/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
@@ -1178,11 +1183,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v195', () => {
+test('beta history shell contract v196', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=195/);
+  assert.match(shell, /js\/history\.js\?v=196/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -1570,7 +1575,9 @@ test('mnn polling desk shell, route and read-only contract', () => {
   assert.match(mnnJs, /aria-haspopup', 'dialog'/);
   /* Read-only: no conducting, deleting or writing polls. */
   assert.doesNotMatch(mnnJs,
-    /conductPoll|localStorage\.setItem|guard\.write|state\.polls\s*=/);
+    /conductPoll|localStorage\.setItem|state\.polls\s*=/);
+  /* The only MNN write is a finished live count. */
+  assert.equal((mnnJs.match(/guard\.write\(/g) || []).length, 2);
   assert.doesNotMatch(mnnJs, /Delete (saved )?poll/);
   const css = read('beta/css/mnn.css');
   const pollingCss = css.slice(css.indexOf('Polling desk'));
@@ -1596,4 +1603,511 @@ test('mnn polling desk shell, route and read-only contract', () => {
      so nothing overflows. */
   assert.ok(320 - 32 >= 280);
   assert.ok(320 - 32 >= 220);
+});
+
+/* Phase 5 Elections and Referendums: shared domain transitions. */
+function phase5State() {
+  return {
+    islandName: 'Synthetic Island',
+    islanders: [
+      { id: 'a', name: 'Ana', type: 'Leader', family: 'Confident', ideology: -1 },
+      { id: 'b', name: 'Ben', type: 'Optimist', family: 'Easy-going', ideology: -1 },
+      { id: 'c', name: 'Cid', type: 'Charmer', family: 'Energetic', ideology: 1 },
+      { id: 'd', name: 'Dee', type: 'Thinker', family: 'Reserved', ideology: 1 },
+      { id: 'e', name: 'Eli', type: 'Dreamer', family: 'Easy-going', ideology: 0 },
+      { id: 'f', name: 'Fay', type: 'Busy Bee', family: 'Confident', ideology: 2 }
+    ],
+    parties: [
+      { id: 'p1', name: 'Red', leaderId: 'a', deputyLeaderId: 'b',
+        memberIds: ['a', 'b'], slogan: 'Together.',
+        presidentialPolicy: 'Build a library.',
+        mayoralPolicy: 'Fix the paths.', colour: '#b91c1c', logoId: 1,
+        ideology: -1, leaderLikeability: 2, deputyLeaderLikeability: -1,
+        swing: { p2: 1 } },
+      { id: 'p2', name: 'Blue', leaderId: 'c', deputyLeaderId: 'd',
+        memberIds: ['c', 'd'], slogan: 'Forward.',
+        presidentialPolicy: 'Open the hall.',
+        mayoralPolicy: 'Light the streets.', colour: '#1d4ed8', logoId: 2,
+        ideology: 1, leaderLikeability: -1, deputyLeaderLikeability: 2,
+        swing: {} }
+    ],
+    elections: [], referendums: [], polls: [], retirements: [],
+    endedOffices: [], officialNotes: {}, officeRenames: {},
+    transfers: [], appointments: [], governmentTransfers: [],
+    governmentRetirements: [], dissolvedGovernments: [],
+    activeElectionId: null, formatVersion: 1
+  };
+}
+
+let phase5IdNext = 0;
+function phase5Ids() {
+  return (prefix) => prefix + '-phase5-' + (++phase5IdNext);
+}
+
+function manualElection(state, title, winnerId, loserId) {
+  const created = domain.createElection(state,
+    { kind: 'office', name: title + ' Election', candidateCount: 2,
+      winnerTitle: title, now: 1000 }, phase5Ids());
+  const election = created.election;
+  domain.setCandidateSlot(state, election.id, 0,
+    { type: 'independent', candidateId: winnerId }, 1100);
+  domain.setCandidateSlot(state, election.id, 1,
+    { type: 'independent', candidateId: loserId }, 1100);
+  domain.setElectionVoteMode(state, election.id, 'manual', 1200);
+  for (const voter of state.islanders) {
+    domain.setManualRanking(state, election.id, voter.id,
+      voter.id === loserId ? [loserId, winnerId] : [winnerId, loserId],
+      1200);
+  }
+  return election;
+}
+
+function formedGovernmentState() {
+  const state = phase5State();
+  state.elections.push({
+    id: 'e-gov', kind: 'cabinet', name: 'Presidential Election I',
+    winnerTitle: 'President', createdAt: 100, countedAt: 200,
+    winnerId: 'a', winnerName: 'Ana', candidateCount: 2,
+    parties: [
+      { partyId: 'p1', name: 'Red', leaderId: 'a', candidateName: 'Ana',
+        colour: '#b91c1c', logoId: 1, memberIds: ['a', 'b'] },
+      { partyId: 'p2', name: 'Blue', leaderId: 'c', candidateName: 'Cid',
+        colour: '#1d4ed8', logoId: 2, memberIds: ['c', 'd'] }
+    ],
+    voteMode: 'manual', votes: {}, tieBreaks: {},
+    countResult: { status: 'done', winner: 'a', formal: 6, informal: 0,
+      rounds: [], notes: [], tcp: null, tie: null },
+    formation: {
+      formedAt: 300, presidentId: 'a', presidentName: 'Ana',
+      presidentPartyKey: 'p1', partyKeys: ['p1'],
+      governingParties: [{
+        key: 'p1', partyId: 'p1', name: 'Red', candidateName: 'Ana',
+        colour: '#b91c1c', logoId: 1, leaderId: 'a', deputyLeaderId: 'b',
+        memberIds: ['a', 'b'], presidentialPolicy: 'Build a library.',
+        mayoralPolicy: 'Fix the paths.', policyKind: 'presidential'
+      }],
+      cabinet: [{
+        id: 'port-1', title: 'Treasurer', ministerId: 'c',
+        ministerName: 'Cid', ministerPartyKey: 'p2',
+        ministerPartyName: 'Blue', colour: '#1d4ed8', logoId: 2
+      }]
+    }
+  });
+  state.activeElectionId = 'e-gov';
+  return state;
+}
+
+test('phase5 creator kinds, mayoral numbering and prefilled slots', () => {
+  const state = phase5State();
+  state.elections.push(
+    { id: 'e-mayor-1', kind: 'office', name: 'Mayoral Election I',
+      winnerTitle: 'Mayor', createdAt: 1, countedAt: 2, parties: [] },
+    { id: 'e-east', kind: 'office', name: 'East Mayor Election',
+      winnerTitle: 'East Mayor', createdAt: 3, countedAt: 4, parties: [] });
+  const makeId = phase5Ids();
+
+  const mayoral = domain.createElection(state,
+    { kind: 'mayoral', now: 2000 }, makeId).election;
+  assert.equal(mayoral.name, 'Mayoral Election II');
+  assert.equal(mayoral.kind, 'office');
+  assert.deepEqual(mayoral.parties.map((slot) => slot.leaderId), ['b', 'd']);
+  assert.deepEqual(mayoral.parties.map((slot) => slot.partyLeaderId),
+    ['a', 'c']);
+  assert.deepEqual(mayoral.parties.map((slot) => slot.policy),
+    ['Fix the paths.', 'Light the streets.']);
+  assert.equal(mayoral.parties[0].deputyLeaderLikeability, -1);
+  assert.equal(Object.keys(mayoral.votes).length, 6);
+  assert.equal(mayoral.electorateSnapshot.source, 'generated');
+  assert.equal(mayoral.electorateSnapshot.capturedAt, 2000);
+
+  const cabinet = domain.createElection(state,
+    { kind: 'cabinet', now: 3000 }, makeId).election;
+  assert.equal(cabinet.kind, 'cabinet');
+  assert.equal(cabinet.winnerTitle, 'President');
+  assert.equal(cabinet.formation, null);
+  assert.deepEqual(cabinet.parties.map((slot) => slot.leaderId), ['a', 'c']);
+  assert.deepEqual(cabinet.parties.map((slot) => slot.policy),
+    ['Build a library.', 'Open the hall.']);
+  assert.equal(Object.keys(cabinet.votes).length, 6);
+
+  /* candidateCount sizes a single-office field; a prefilled
+     mayoral race is sized by the parties standing, as in main. */
+  const roomy = domain.createElection(state,
+    { kind: 'mayoral', candidateCount: 4, now: 4000 }, makeId).election;
+  assert.equal(roomy.parties.length, 2);
+  assert.equal(Object.keys(roomy.votes).length, 6);
+
+  const single = domain.createElection(state,
+    { kind: 'office', now: 1000 }, makeId).election;
+  assert.equal(single.kind, 'office');
+  assert.equal(single.winnerTitle, 'Mayor');
+  assert.equal(single.candidateCount, 4);
+  assert.equal(single.parties.length, 4);
+  assert.deepEqual(single.votes, {});
+  assert.equal(state.activeElectionId, single.id);
+  assert.match(domain.createElection(state, { kind: 'seats' }).error,
+    /single office, Mayoral, or President/);
+});
+
+test('phase5 slot editor syncs party, retitle, independent and draft', () => {
+  const state = phase5State();
+  const election = domain.createElection(state,
+    { kind: 'office', candidateCount: 2, now: 1000 },
+    phase5Ids()).election;
+  domain.setCandidateSlot(state, election.id, 0, 'p1', 1100);
+  assert.equal(election.parties[0].leaderId, 'b');
+  domain.setCandidateSlot(state, election.id, 1,
+    { type: 'independent', candidateId: 'e' }, 1100);
+  assert.equal(election.parties[1].name, 'Independent');
+  assert.equal(election.parties[1].independentIdentityAuto, true);
+  assert.match(domain.updateCandidateSlot(state, election.id, 1,
+    { candidateId: 'b' }).error, /already stands/);
+
+  domain.updateElection(state, election.id, { winnerTitle: 'Governor' });
+  assert.equal(election.parties[0].leaderId, 'a');
+  assert.equal(election.parties[0].policy, 'Build a library.');
+  domain.updateElection(state, election.id, { winnerTitle: 'Mayor' });
+  assert.equal(election.parties[0].leaderId, 'b');
+  assert.equal(election.parties[0].policy, 'Fix the paths.');
+
+  /* An explicit candidate stays through retitling. */
+  domain.updateCandidateSlot(state, election.id, 0,
+    { candidateId: 'c' }, 1200);
+  assert.equal(election.parties[0].candidateExplicit, true);
+  domain.updateElection(state, election.id, { winnerTitle: 'Governor' });
+  domain.updateElection(state, election.id, { winnerTitle: 'Mayor' });
+  assert.equal(election.parties[0].leaderId, 'c');
+
+  /* Linked fields write through to Manage parties. */
+  domain.updateCandidateSlot(state, election.id, 0, {
+    mayoralPolicy: 'Mend the hall roof.', deputyLeaderLikeability: 1
+  }, 1300);
+  assert.equal(state.parties[0].mayoralPolicy, 'Mend the hall roof.');
+  assert.equal(state.parties[0].deputyLeaderLikeability, 1);
+  assert.equal(election.parties[0].policy, 'Mend the hall roof.');
+
+  /* A draft slot saves to Manage parties with its candidate as
+     Leader and rank 2 as Deputy Leader. */
+  domain.setCandidateSlot(state, election.id, 1, '__new__', 1400);
+  domain.updateCandidateSlot(state, election.id, 1, {
+    name: 'Green', candidateId: 'f', memberIds: ['f', 'e'],
+    colour: '#0b6e00', ideology: 0,
+    presidentialPolicy: 'Plant trees.', mayoralPolicy: 'Plant paths.'
+  }, 1400);
+  const saved = domain.saveCandidateSlotToParties(
+    state, election.id, 1, phase5Ids());
+  assert.equal(saved.error, undefined);
+  assert.equal(saved.party.leaderId, 'f');
+  assert.equal(saved.party.deputyLeaderId, 'e');
+  assert.equal(election.parties[1].partyId, saved.party.id);
+  assert.equal(election.parties[1].isDraft, false);
+
+  /* Add and remove keep the minimum of two. */
+  domain.addCandidateSlot(state, election.id, 1500);
+  assert.equal(election.candidateCount, 3);
+  domain.removeCandidateSlot(state, election.id, 2, 1500);
+  assert.equal(election.candidateCount, 2);
+  assert.match(domain.removeCandidateSlot(state, election.id, 0).error,
+    /at least 2/);
+});
+
+test('phase5 manual rankings, count snapshots, lock and regenerate', () => {
+  const state = phase5State();
+  const election = domain.createElection(state,
+    { kind: 'office', candidateCount: 2, winnerTitle: 'Governor',
+      now: 1000 }, phase5Ids()).election;
+  domain.setCandidateSlot(state, election.id, 0, 'p1', 1100);
+  domain.setCandidateSlot(state, election.id, 1, 'p2', 1100);
+  domain.setElectionVoteMode(state, election.id, 'manual', 1200);
+  /* Switching from generated votes keeps the generated
+     electorate snapshot, as in main. */
+  assert.equal(election.electorateSnapshot.source, 'generated');
+  const rankings = {
+    a: ['a', 'c'], b: ['a', 'c'], c: ['c', 'a'],
+    d: ['a', 'c'], e: ['c'], f: []
+  };
+  for (const [voterId, ranking] of Object.entries(rankings)) {
+    domain.setManualRanking(state, election.id, voterId, ranking, 1200);
+  }
+  state.islanders.push({ id: 'g', name: 'Gus', type: 'Thinker',
+    family: 'Reserved', ideology: 0 });
+  assert.match(domain.setManualRanking(
+    state, election.id, 'g', ['a', 'c']).error, /electorate/);
+
+  election.reporterId = 'e';
+  election.reporterName = 'Eli';
+  election.reporterCountedAt = 10;
+  const preview = domain.previewElectionCount(state, election.id);
+  assert.equal(preview.error, undefined);
+  assert.equal(preview.result.winner, 'a');
+  assert.equal(preview.formal, 4);
+  assert.equal(preview.informal, 2);
+  assert.equal(preview.electorateSize, 6);
+  assert.deepEqual(preview.conflicts, []);
+
+  const committed = domain.commitElectionCount(
+    state, election.id, preview.result, 5000);
+  assert.equal(committed.error, undefined);
+  assert.equal(election.countedAt, 5000);
+  assert.equal(election.winnerName, 'Ana');
+  assert.deepEqual(election.parties.map((slot) => slot.candidateName),
+    ['Ana', 'Cid']);
+  assert.equal(election.electorateSnapshot.size, 6);
+  assert.equal(election.reporterName, undefined);
+
+  assert.match(domain.updateElection(state, election.id,
+    { name: 'Renamed' }).error, /counted and is locked/);
+  assert.match(domain.setCandidateSlot(state, election.id, 0, 'p2').error,
+    /counted and is locked/);
+  assert.match(domain.setManualRanking(
+    state, election.id, 'a', ['c', 'a']).error, /counted and is locked/);
+  assert.match(domain.addCandidateSlot(state, election.id).error,
+    /counted and is locked/);
+
+  domain.regenerateElectionVotes(state, election.id, 6000);
+  assert.equal(election.voteMode, 'auto');
+  assert.equal(election.countResult, null);
+  assert.equal(election.countedAt, null);
+  assert.equal(Object.keys(election.votes).length, 7);
+});
+
+test('phase5 final-two tie needs a choice before commit', () => {
+  const state = phase5State();
+  const election = manualElection(state, 'Governor', 'a', 'c');
+  domain.setManualRanking(state, election.id, 'b', ['c', 'a']);
+  domain.setManualRanking(state, election.id, 'd', ['c', 'a']);
+  const preview = domain.previewElectionCount(state, election.id);
+  assert.equal(preview.result.status, 'tie');
+  assert.match(domain.commitElectionCount(
+    state, election.id, preview.result, 5000).error, /final two are tied/);
+  domain.setElectionTieBreak(state, election.id,
+    preview.result.tie.round, 'c');
+  const settled = domain.previewElectionCount(state, election.id);
+  assert.equal(settled.result.winner, 'c');
+  assert.equal(domain.commitElectionCount(
+    state, election.id, settled.result, 5000).error, undefined);
+  assert.equal(election.winnerId, 'c');
+});
+
+test('phase5 Mayor win vacates President and minister, restore is safe', () => {
+  const state = formedGovernmentState();
+  const mayor = manualElection(state, 'Mayor', 'a', 'e');
+  const preview = domain.previewElectionCount(state, mayor.id);
+  assert.equal(preview.conflicts.length, 1);
+  assert.match(preview.conflicts[0].text, /government will be dissolved/);
+  const committed = domain.commitElectionCount(
+    state, mayor.id, preview.result, 5000);
+  assert.equal(committed.vacated.type, 'dissolved');
+  assert.equal(core.currentGovernment(state), null);
+  assert.equal(state.dissolvedGovernments[0].vacatedFor.electionId,
+    mayor.id);
+
+  const regenerated = domain.regenerateElectionVotes(state, mayor.id, 6000);
+  assert.deepEqual(regenerated.restored, ['government']);
+  assert.equal(core.currentGovernment(state).president.holder.holderId, 'a');
+
+  const ministerMayor = manualElection(state, 'Mayor', 'c', 'e');
+  const ministerPreview = domain.previewElectionCount(
+    state, ministerMayor.id);
+  assert.match(ministerPreview.conflicts[0].text,
+    /leave that portfolio/);
+  const ministerCommit = domain.commitElectionCount(
+    state, ministerMayor.id, ministerPreview.result, 7000);
+  assert.equal(ministerCommit.vacated.type, 'portfolio-retired');
+  let government = core.currentGovernment(state);
+  assert.equal(government.president.holder.holderId, 'a');
+  assert.equal(government.cabinet[0].holder, null);
+
+  const deleted = domain.deleteElection(state, ministerMayor.id, 8000);
+  assert.deepEqual(deleted.restored, ['portfolio']);
+  government = core.currentGovernment(state);
+  assert.equal(government.cabinet[0].holder.holderId, 'c');
+
+  /* Once a replacement minister sits, deleting the Mayor
+     election that vacated the portfolio restores nothing. */
+  const secondMayor = manualElection(state, 'Mayor', 'c', 'e');
+  domain.commitElectionCount(state, secondMayor.id,
+    domain.previewElectionCount(state, secondMayor.id).result, 9000);
+  state.governmentTransfers.push({
+    id: 'gt-1', electionId: 'e-gov', formedAt: 300, role: 'portfolio',
+    portfolioId: 'port-1', appointment: true, fromId: 'c',
+    fromName: 'Cid', toId: 'e', toName: 'Eli',
+    partyKey: 'independent:e', transferredAt: 9500
+  });
+  const blocked = domain.deleteElection(state, secondMayor.id, 10000);
+  assert.deepEqual(blocked.restored, []);
+  assert.equal(state.governmentRetirements.length, 1);
+  assert.equal(core.currentGovernment(state).cabinet[0].holder.holderId,
+    'e');
+});
+
+test('phase5 dissolved government stays dissolved under successor Mayor', () => {
+  const state = formedGovernmentState();
+  const mayor = manualElection(state, 'Mayor', 'a', 'e');
+  domain.commitElectionCount(state, mayor.id,
+    domain.previewElectionCount(state, mayor.id).result, 5000);
+  assert.equal(core.currentGovernment(state), null);
+  /* The Treasurer wins the next mayoralty. Regenerating the
+     first Mayor election must not restore a government in
+     which the sitting Mayor is a minister. */
+  const successor = manualElection(state, 'Mayor', 'c', 'e');
+  domain.commitElectionCount(state, successor.id,
+    domain.previewElectionCount(state, successor.id).result, 6000);
+  const regenerated = domain.regenerateElectionVotes(state, mayor.id, 7000);
+  assert.deepEqual(regenerated.restored, []);
+  assert.equal(core.currentGovernment(state), null);
+  assert.equal(core.currentLeaderForTitle(state, 'mayor').winnerId, 'c');
+});
+
+test('phase5 delete government election purges lifecycle, restores Mayor', () => {
+  const state = formedGovernmentState();
+  state.elections[0].formation.cabinet[0].ministerId = 'e';
+  state.elections[0].formation.cabinet[0].ministerName = 'Eli';
+  state.elections.push({
+    id: 'e-mayor', kind: 'office', name: 'Mayoral Election I',
+    winnerTitle: 'Mayor', createdAt: 50, countedAt: 60,
+    winnerId: 'e', winnerName: 'Eli', candidateCount: 2,
+    parties: [{ name: 'Independent', leaderId: 'e', isIndependent: true },
+      { name: 'Independent', leaderId: 'f', isIndependent: true }],
+    voteMode: 'manual', votes: {}, tieBreaks: {},
+    countResult: { status: 'done', winner: 'e', formal: 6, informal: 0,
+      rounds: [], notes: [], tcp: null, tie: null }
+  });
+  state.retirements.push({
+    termId: 'election:e-mayor', title: 'Mayor', titleKey: 'mayor',
+    holderId: 'e', holderName: 'Eli', retiredAt: 300,
+    vacatedFor: { kind: 'government-formation', electionId: 'e-gov' }
+  });
+  state.governmentTransfers.push({ id: 'gt-9', electionId: 'e-gov' });
+  state.governmentRetirements.push({ id: 'gr-9', electionId: 'e-gov' });
+  state.dissolvedGovernments.push({ id: 'gd-9', electionId: 'e-gov' });
+  state.officialNotes = {
+    'government-president:e-gov:300': 'note',
+    'government-transfer:gt-9': 'note',
+    'election:e-mayor': 'kept'
+  };
+  const deleted = domain.deleteElection(state, 'e-gov', 5000);
+  assert.deepEqual(deleted.restored, ['mayoralty']);
+  assert.deepEqual(state.governmentTransfers, []);
+  assert.deepEqual(state.governmentRetirements, []);
+  assert.deepEqual(state.dissolvedGovernments, []);
+  assert.deepEqual(Object.keys(state.officialNotes), ['election:e-mayor']);
+  assert.equal(state.activeElectionId, 'e-mayor');
+  assert.equal(core.currentLeaderForTitle(state, 'mayor').winnerId, 'e');
+});
+
+test('phase5 referendum stances, manual votes, count snapshots, regenerate', () => {
+  const state = phase5State();
+  const ref = domain.createReferendum(state,
+    { question: 'Should naps be longer?', now: 1000 },
+    phase5Ids()).referendum;
+  assert.equal(Object.keys(ref.votes).length, 6);
+  assert.equal(ref.electorateSnapshot.source, 'generated');
+  domain.updateReferendum(state, ref.id,
+    { question: 'Should naps be much longer?' });
+  domain.setReferendumStance(state, ref.id, 'p1', 'yes', 1100);
+  assert.equal(Object.keys(ref.votes).length, 6);
+  assert.equal(ref.electorateSnapshot.source, 'generated');
+  domain.setReferendumIdeologyStance(state, ref.id, 0, 'yes', 1100);
+  assert.equal(ref.ideologyStances['0'], 'yes');
+
+  domain.setReferendumVoteMode(state, ref.id, 'manual', 1200);
+  const votes = { a: 'yes', b: 'yes', c: 'no', d: 'no', e: 'yes', f: '' };
+  for (const [voterId, vote] of Object.entries(votes)) {
+    domain.setReferendumManualVote(state, ref.id, voterId, vote, 1200);
+  }
+  state.islanders.push({ id: 'g', name: 'Gus', type: 'Thinker',
+    family: 'Reserved', ideology: 0 });
+  assert.match(domain.setReferendumManualVote(
+    state, ref.id, 'g', 'yes').error, /electorate/);
+
+  const counted = domain.countReferendum(state, ref.id, 5000);
+  assert.equal(counted.error, undefined);
+  assert.deepEqual(counted.result, { yes: 3, no: 2 });
+  assert.equal(counted.outcome, 'yes');
+  assert.equal(counted.electorateSize, 6);
+  assert.deepEqual(ref.countedVotes,
+    { a: 'yes', b: 'yes', c: 'no', d: 'no', e: 'yes' });
+  assert.deepEqual(ref.partyBreakdown.map((row) =>
+    [row.name, row.yes, row.no, row.voterIds]),
+  [['Red', 2, 0, ['a', 'b']], ['Blue', 0, 2, ['c', 'd']],
+    ['Independent', 1, 0, ['e']]]);
+  assert.deepEqual(ref.ideologyBreakdown.map((row) =>
+    [row.ideology, row.yes, row.no]),
+  [[-1, 2, 0], [0, 1, 0], [1, 0, 2]]);
+  assert.match(domain.setReferendumStance(
+    state, ref.id, 'p1', 'no').error, /counted/);
+  assert.match(domain.updateReferendum(state, ref.id,
+    { question: 'Changed?' }).error, /counted/);
+
+  domain.regenerateReferendumVotes(state, ref.id, 6000);
+  assert.equal(ref.voteMode, 'auto');
+  assert.equal(ref.result, null);
+  assert.equal(ref.countedAt, null);
+  assert.equal(ref.partyBreakdown, undefined);
+  assert.equal(ref.countedVotes, undefined);
+  assert.equal(Object.keys(ref.votes).length, 7);
+  assert.equal(domain.deleteReferendum(state, ref.id).error, undefined);
+  assert.equal(state.referendums.length, 0);
+});
+
+test('phase5 referendum manual seed and exactly half does not pass', () => {
+  const state = phase5State();
+  const ref = domain.createReferendum(state, {}, phase5Ids()).referendum;
+  assert.equal(ref.question, 'Referendum 1');
+  /* A legacy auto referendum with no votes seeds editable
+     generated votes when switched to Manual. */
+  ref.votes = {};
+  delete ref.electorateSnapshot;
+  domain.setReferendumVoteMode(state, ref.id, 'manual', 1000);
+  assert.equal(ref.electorateSnapshot.source, 'manual');
+  assert.equal(Object.keys(ref.votes).length, 6);
+  for (const voterId of ['a', 'b', 'c']) {
+    domain.setReferendumManualVote(state, ref.id, voterId, 'yes');
+  }
+  for (const voterId of ['d', 'e', 'f']) {
+    domain.setReferendumManualVote(state, ref.id, voterId, 'no');
+  }
+  const counted = domain.countReferendum(state, ref.id, 2000);
+  assert.deepEqual(counted.result, { yes: 3, no: 3 });
+  assert.equal(counted.outcome, 'tied');
+  assert.match(counted.outcomeLabel, /no majority/);
+});
+
+
+test('phase 5 editors and live count contract', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const editors = require('../beta/js/editors.js');
+  assert.deepEqual(editors.parseRoute('#elections'), { name: 'list' });
+  assert.deepEqual(editors.parseRoute('#elections/election/e1'),
+    { name: 'election', id: 'e1' });
+  assert.deepEqual(editors.parseRoute('#elections/referendum/r1'),
+    { name: 'referendum', id: 'r1' });
+  assert.equal(editors.parseRoute('#parties'), null);
+  assert.deepEqual(betaMnn.parseRoute('#/live/e1'),
+    { name: 'live', id: 'e1' });
+  const shell = read('beta/index.html');
+  assert.match(shell, /data-nav-screen="elections"/);
+  assert.match(shell, /js\/editors\.js\?v=196/);
+  const boot = read('beta/js/boot.js');
+  assert.match(boot, /TLPLBetaEditors/);
+  assert.match(boot, /guard\.write\(state\)/);
+  const home = read('beta/js/home.js');
+  assert.match(home, /#elections\/election\//);
+  assert.match(home, /#elections\/referendum\//);
+  const js = read('beta/js/editors.js');
+  for (const fn of ['createElection', 'createReferendum',
+    'updateCandidateSlot', 'setManualRanking',
+    'mayoralCountConflicts', 'setReferendumStance',
+    'setReferendumManualVote', 'countReferendum']) {
+    assert.match(js, new RegExp(fn), fn);
+  }
+  assert.match(js, /mnn\/index\.html#\/live\//);
+  assert.doesNotMatch(js, /window\.(confirm|alert|prompt)/);
+  assert.doesNotMatch(js, /\u2014/);
+  const mnnJs = read('beta/js/mnn.js');
+  assert.match(mnnJs, /Skip to result/);
+  assert.match(mnnJs, /nothing is committed until it finishes/);
+  assert.match(mnnJs, /final two are tied/);
 });

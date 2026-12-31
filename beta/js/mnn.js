@@ -2,8 +2,11 @@
    A separate destination with its own editorial design: it
    publishes counted election and referendum results as stories
    and saved poll snapshots on the polling desk.
-   Read-only by design. This file never writes the save, never
-   settles a reporter, and never changes a counted result: the
+   Stories and polling are read-only. The live count route is
+   the one exception: it previews a count, reveals it round by
+   round, and commits through the shared domain transition and
+   save guard only when the reveal finishes. It never settles
+   a reporter and never changes a counted result: the
    byline is the stored reporterName for that count, or the
    MNN Newsroom when none was stored. Counted names, colours
    and breakdowns come from the snapshots recorded at count
@@ -113,7 +116,8 @@ function (root, core, domain, identity) {
       return { name: 'polling' };
     }
     if (parts.length === 2 &&
-        (parts[0] === 'election' || parts[0] === 'referendum')) {
+        (parts[0] === 'election' || parts[0] === 'referendum' ||
+        parts[0] === 'live')) {
       var id = parts[1];
       try { id = decodeURIComponent(parts[1]); } catch (e) { id = parts[1]; }
       return { name: parts[0], id: id };
@@ -714,7 +718,9 @@ function (root, core, domain, identity) {
               };
             }),
             eliminatedName: eliminated ? eliminated.name : '',
+            eliminatedId: round.eliminated || '',
             winner: !!round.winner,
+            winnerId: round.winner || '',
             majorityName: round.majority
               ? (rows.filter(function (row) {
                   return row.id === round.majority;
@@ -2338,6 +2344,9 @@ function (root, core, domain, identity) {
 
   /* ---------- Rendering ---------- */
 
+  var mnnLiveUi = { id: '', stage: 'ready', roundIndex: 0,
+    confirmed: false, error: '', committing: false };
+
   function mnnRender(doc, state, route, options) {
     options = options || {};
     function mnnEl(tag, className, text) {
@@ -2590,6 +2599,15 @@ function (root, core, domain, identity) {
       return fragment;
     }
 
+    if (route.name === 'live') {
+      fragment.appendChild(mnnLiveNode(doc, state, route.id, {
+        el: mnnEl, icon: mnnIcon, accent: mnnAccent,
+        avatar: mnnAvatar, logo: mnnLogo,
+        sectionHead: mnnSectionHead
+      }, options));
+      return fragment;
+    }
+
     if (route.name === 'election') {
       var election = null;
       (state.elections || []).forEach(function (item) {
@@ -2631,6 +2649,237 @@ function (root, core, domain, identity) {
     }
 
     return fragment;
+  }
+
+
+  function mnnLiveNode(doc, state, electionId, helpers, options) {
+    var mnnEl = helpers.el;
+    var section = mnnEl('section', 'mnn-story mnn-live');
+    var election = null;
+    (state.elections || []).forEach(function (item) {
+      if (item.id === electionId) election = item;
+    });
+    section.appendChild(mnnEl('p', 'mnn-kicker', 'MNN live count'));
+    var heading = mnnEl('h1', 'mnn-headline',
+      election ? election.name : 'Election not found');
+    heading.setAttribute('tabindex', '-1');
+    heading.setAttribute('data-mnn-title', '');
+    section.appendChild(heading);
+    function toolLink(label) {
+      var link = mnnEl('a', 'mnn-text-link', label);
+      link.href = '../index.html#elections/election/' +
+        encodeURIComponent(electionId);
+      return link;
+    }
+    if (!election) {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        'This election no longer exists.'));
+      section.appendChild(toolLink('Back to Elections'));
+      return section;
+    }
+    if (mnnIsCountedElection(election)) {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        'This result is already counted and locked.'));
+      var story = mnnEl('a', 'mnn-text-link', 'Read the result story');
+      story.href = mnnElectionHref(election);
+      section.appendChild(story);
+      return section;
+    }
+    if (mnnLiveUi.id !== electionId) {
+      mnnLiveUi = { id: electionId, stage: 'ready', roundIndex: 0,
+        confirmed: false, error: '', committing: false };
+    }
+    if (!options.writesEnabled) {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        options.backupNeeded
+          ? 'Finish the backup step in the tool before MNN ' +
+            'can commit this count. Nothing has been changed.'
+          : 'Beta is read-only, so this count cannot be ' +
+            'committed. Nothing has been changed.'));
+      section.appendChild(toolLink('Open the election editor'));
+      return section;
+    }
+    var preview = domain.previewElectionCount
+      ? domain.previewElectionCount(state, electionId) : null;
+    if (!preview || (preview.error && !preview.result)) {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        preview && preview.error
+          ? preview.error : 'This count is not ready yet.'));
+      section.appendChild(toolLink('Back to the election editor'));
+      return section;
+    }
+    var result = preview.result;
+    var conflicts = preview.conflicts || [];
+    if (conflicts.length && !mnnLiveUi.confirmed) {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        conflicts.map(function (entry) { return entry.text; })
+          .join(' ')));
+      var confirm = mnnEl('button', 'mnn-download-btn',
+        'I understand, start the count');
+      confirm.type = 'button';
+      confirm.addEventListener('click', function () {
+        mnnLiveUi.confirmed = true;
+        if (options.rerender) options.rerender('live-start');
+      });
+      section.appendChild(confirm);
+      return section;
+    }
+    var slotsById = {};
+    (election.parties || []).forEach(function (slot) {
+      if (slot.leaderId) slotsById[slot.leaderId] = slot;
+    });
+    function nameFor(id) {
+      var person = mnnIslanderById(state, id);
+      return person ? person.name
+        : (slotsById[id] && slotsById[id].candidateName) || 'Candidate';
+    }
+    function finish() {
+      if (mnnLiveUi.committing) return;
+      if (result.status === 'tie' && result.tie) {
+        mnnLiveUi.stage = 'tie';
+        if (options.rerender) options.rerender('live-tie');
+        return;
+      }
+      if (result.status !== 'done' || !result.winner) {
+        mnnLiveUi.stage = 'ready';
+        mnnLiveUi.error = 'No formal votes yet.';
+        if (options.rerender) options.rerender('live-start');
+        return;
+      }
+      mnnLiveUi.committing = true;
+      var committed = options.onCommit
+        ? options.onCommit(electionId, result) : { error: 'Unavailable.' };
+      if (committed && committed.error) {
+        mnnLiveUi.committing = false;
+        mnnLiveUi.stage = 'ready';
+        mnnLiveUi.error = committed.error;
+        if (options.rerender) options.rerender('live-start');
+        return;
+      }
+      mnnLiveUi.stage = 'done';
+      if (typeof window !== 'undefined') {
+        window.location.hash = mnnElectionHref(election);
+      }
+    }
+    if (mnnLiveUi.error) {
+      section.appendChild(mnnEl('p', 'mnn-live-error', mnnLiveUi.error));
+    }
+    if (mnnLiveUi.stage === 'ready') {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        preview.formal + ' formal votes, ' + preview.informal +
+        ' informal. The count reveals round by round and ' +
+        'nothing is committed until it finishes.'));
+      var start = mnnEl('button', 'mnn-download-btn', 'Start live count');
+      start.type = 'button';
+      start.setAttribute('data-mnn-focus', 'live-start');
+      start.addEventListener('click', function () {
+        mnnLiveUi.error = '';
+        mnnLiveUi.stage = 'revealing';
+        mnnLiveUi.roundIndex = 0;
+        if (options.rerender) options.rerender('live-skip');
+      });
+      section.appendChild(start);
+      return section;
+    }
+    if (mnnLiveUi.stage === 'tie' && result.tie) {
+      section.appendChild(mnnEl('p', 'mnn-lede',
+        'The final two are tied. Choose the winner to finish ' +
+        'the count.'));
+      var tieActions = mnnEl('div', 'mnn-live-actions');
+      result.tie.candidates.forEach(function (id) {
+        var choice = mnnEl('button', 'mnn-download-btn',
+          nameFor(id) + ' wins');
+        choice.type = 'button';
+        choice.setAttribute('data-mnn-focus', 'live-tie');
+        choice.addEventListener('click', function () {
+          var settled = options.onTieBreak
+            ? options.onTieBreak(electionId, result.tie.round, id)
+            : { error: 'Unavailable.' };
+          if (settled && settled.error) {
+            mnnLiveUi.error = settled.error;
+            mnnLiveUi.stage = 'ready';
+          } else {
+            mnnLiveUi.stage = 'revealing';
+            mnnLiveUi.roundIndex =
+              Math.max(0, (result.rounds || []).length - 1);
+          }
+          if (options.rerender) options.rerender('live-skip');
+        });
+        tieActions.appendChild(choice);
+      });
+      section.appendChild(tieActions);
+      return section;
+    }
+    var rounds = result.rounds || [];
+    var shown = Math.min(rounds.length, mnnLiveUi.roundIndex + 1);
+    var progress = mnnEl('div', 'mnn-live-progress');
+    progress.setAttribute('role', 'progressbar');
+    progress.setAttribute('aria-valuemin', '0');
+    progress.setAttribute('aria-valuemax', String(rounds.length));
+    progress.setAttribute('aria-valuenow', String(shown));
+    progress.setAttribute('aria-label', 'Count reveal progress');
+    var fill = mnnEl('span', 'mnn-live-progress-fill');
+    fill.style.width = (rounds.length
+      ? shown / rounds.length * 100 : 100) + '%';
+    progress.appendChild(fill);
+    section.appendChild(progress);
+    rounds.slice(0, shown).forEach(function (round) {
+      var block = mnnEl('section', 'mnn-results-block mnn-live-round');
+      block.appendChild(helpers.sectionHead(
+        'Round ' + round.round, 'vote'));
+      (round.remaining || Object.keys(round.counts || {}))
+        .slice().sort(function (a, b) {
+          return (round.counts[b] || 0) - (round.counts[a] || 0);
+        }).forEach(function (id) {
+          var slot = slotsById[id] || {};
+          var row = mnnEl('div', 'mnn-live-row');
+          helpers.accent(row, slot.colour || MNN_DEFAULT_COLOUR);
+          var person = mnnIslanderById(state, id);
+          var avatar = helpers.avatar(person, 'small', slot.colour);
+          if (avatar) row.appendChild(avatar);
+          if (!core.isIndependentSlot(slot)) {
+            var logo = helpers.logo(slot.colour, slot.logoId, 'small');
+            if (logo) row.appendChild(logo);
+          }
+          var copy = mnnEl('span', 'mnn-live-copy');
+          copy.appendChild(mnnEl('strong', '', nameFor(id)));
+          copy.appendChild(mnnEl('span', '',
+            core.isIndependentSlot(slot)
+              ? 'Independent (' + nameFor(id) + ')'
+              : (slot.name || 'Party')));
+          row.appendChild(copy);
+          row.appendChild(mnnEl('span', 'mnn-live-votes',
+            String(round.counts[id] || 0)));
+          block.appendChild(row);
+        });
+      if (round.eliminated) {
+        block.appendChild(mnnEl('p', 'mnn-note',
+          nameFor(round.eliminated) + ' eliminated.'));
+      }
+      if (round.majority) {
+        block.appendChild(mnnEl('p', 'mnn-note',
+          nameFor(round.majority) + ' reached a majority.'));
+      }
+      section.appendChild(block);
+    });
+    var skip = mnnEl('button', 'mnn-download-btn', 'Skip to result');
+    skip.type = 'button';
+    skip.setAttribute('data-mnn-focus', 'live-skip');
+    skip.addEventListener('click', finish);
+    section.appendChild(skip);
+    if (typeof window !== 'undefined' && options.rerender) {
+      window.setTimeout(function () {
+        if (mnnLiveUi.id !== electionId ||
+            mnnLiveUi.stage !== 'revealing') return;
+        if (mnnLiveUi.roundIndex + 1 < rounds.length) {
+          mnnLiveUi.roundIndex += 1;
+          options.rerender('live-skip');
+        } else {
+          finish();
+        }
+      }, 3500);
+    }
+    return section;
   }
 
   function mnnNotCountedNode(doc, mnnEl, title) {
@@ -2850,44 +3099,75 @@ function (root, core, domain, identity) {
         var roundsSection = mnnEl('section', 'mnn-results-block');
         roundsSection.appendChild(
           helpers.sectionHead('Round by round', 'list'));
-        var wrap = mnnEl('div', 'mnn-table-wrap');
-        wrap.setAttribute('tabindex', '0');
-        wrap.setAttribute('role', 'region');
-        wrap.setAttribute('aria-label', 'Round by round results');
-        var table = mnnEl('table', 'mnn-table');
-        var thead = mnnEl('thead', '');
-        var headRow = mnnEl('tr', '');
-        var roundHead = mnnEl('th', '', 'Round');
-        roundHead.setAttribute('scope', 'col');
-        headRow.appendChild(roundHead);
-        model.firstPreferences.forEach(function (row) {
-          var th = mnnEl('th', 'mnn-num', row.name);
-          th.setAttribute('scope', 'col');
-          headRow.appendChild(th);
-        });
-        var eliminatedHead = mnnEl('th', '', 'Eliminated');
-        eliminatedHead.setAttribute('scope', 'col');
-        headRow.appendChild(eliminatedHead);
-        thead.appendChild(headRow);
-        table.appendChild(thead);
-        var tbody = mnnEl('tbody', '');
+        var eliminatedRound = {};
         model.rounds.forEach(function (round) {
-          var tr = mnnEl('tr', '');
-          tr.appendChild(mnnEl('td', '', String(round.round)));
-          round.counts.forEach(function (count) {
-            tr.appendChild(mnnEl('td', 'mnn-num',
-              count.votes === null ? '-' : String(count.votes)));
-          });
-          tr.appendChild(mnnEl('td', '',
-            round.eliminatedName ||
-            (round.winner ? 'Winner' : '')));
-          tbody.appendChild(tr);
+          if (round.eliminatedId) {
+            eliminatedRound[round.eliminatedId] = round.round;
+          }
         });
-        table.appendChild(tbody);
-        wrap.appendChild(table);
-        roundsSection.appendChild(wrap);
-        roundsSection.appendChild(mnnEl('p', 'mnn-note',
-          'Scroll sideways to see every candidate.'));
+        var progression = model.firstPreferences.map(function (row) {
+          var steps = [];
+          model.rounds.forEach(function (round) {
+            round.counts.forEach(function (count) {
+              if (count.id === row.id && count.votes !== null) {
+                steps.push({ round: round.round, votes: count.votes });
+              }
+            });
+          });
+          return { row: row, steps: steps,
+            eliminatedAt: eliminatedRound[row.id] || null,
+            finalVotes: steps.length
+              ? steps[steps.length - 1].votes : row.votes };
+        }).sort(function (a, b) {
+          if (a.row.elected !== b.row.elected) {
+            return a.row.elected ? -1 : 1;
+          }
+          var aOut = a.eliminatedAt || 999;
+          var bOut = b.eliminatedAt || 999;
+          if (aOut !== bOut) return bOut - aOut;
+          return b.finalVotes - a.finalVotes ||
+            b.row.votes - a.row.votes;
+        });
+        var progressionList = mnnEl('div', 'mnn-round-progress');
+        progression.forEach(function (entry) {
+          var row = entry.row;
+          var item = mnnEl('div', 'mnn-round-candidate' +
+            (row.elected ? ' is-winner' : ''));
+          helpers.accent(item, row.colour);
+          var head = mnnEl('div', 'mnn-round-candidate-head');
+          var avatar = helpers.avatar(row.person, 'small', row.colour);
+          if (avatar) head.appendChild(avatar);
+          if (!row.isIndependent) {
+            var logo = helpers.logo(row.colour, row.logoId, 'small');
+            if (logo) head.appendChild(logo);
+          }
+          var copy = mnnEl('span', 'mnn-round-candidate-copy');
+          copy.appendChild(mnnEl('strong', '', row.name));
+          copy.appendChild(mnnEl('span', '', row.partyName));
+          head.appendChild(copy);
+          head.appendChild(mnnEl('span', 'mnn-round-outcome',
+            row.elected ? 'Elected'
+              : entry.eliminatedAt
+                ? 'Out in round ' + entry.eliminatedAt
+                : 'Finalist'));
+          item.appendChild(head);
+          var steps = mnnEl('ol', 'mnn-round-steps');
+          steps.setAttribute('aria-label', row.name +
+            ' votes by round: ' + entry.steps.map(function (step) {
+              return 'round ' + step.round + ', ' + step.votes;
+            }).join('; '));
+          entry.steps.forEach(function (step, index) {
+            var chip = mnnEl('li', 'mnn-round-step' +
+              (index === entry.steps.length - 1 ? ' is-final' : ''));
+            chip.appendChild(mnnEl('span', 'mnn-round-step-label',
+              'R' + step.round));
+            chip.appendChild(mnnEl('strong', '', String(step.votes)));
+            steps.appendChild(chip);
+          });
+          item.appendChild(steps);
+          progressionList.appendChild(item);
+        });
+        roundsSection.appendChild(progressionList);
         model.rounds.forEach(function (round) {
           if (round.majorityName) {
             roundsSection.appendChild(mnnEl('p', 'mnn-note',
@@ -2924,12 +3204,9 @@ function (root, core, domain, identity) {
         model.tracker.partyName + ' ' +
         model.tracker.policyLabel.toLowerCase() + ': ' +
         model.tracker.policy));
-      trackerSection.appendChild(mnnEl('p', 'mnn-note',
-        'For ' + model.name + ' only, as counted. MNN is ' +
-        'read-only, so update the status in the tool.'));
       var trackerLink = mnnEl('a', 'mnn-text-link',
-        'Update the policy status on the current site');
-      trackerLink.href = '../../index.html';
+        'Update status in History');
+      trackerLink.href = '../index.html#history';
       trackerSection.appendChild(trackerLink);
       article.appendChild(trackerSection);
     }
@@ -3123,7 +3400,8 @@ function (root, core, domain, identity) {
   }
 
   /* Browser boot for beta/mnn/index.html. Reads the shared save
-     through the beta guard in never-write mode, renders the
+     through the beta guard with the last-good copy deferred
+     until a live count commits, renders the
      current hash route, and re-renders on hash change. Theme
      follows the saved tlpl-theme preference and is never
      written from here. */
@@ -3140,6 +3418,8 @@ function (root, core, domain, identity) {
       [core, 'countPreferential'], [core, 'buildGovernmentHistory'],
       [core, 'referendumOutcome'], [domain, 'electionPolicyKind'],
       [domain, 'buildPollingDeskModel'],
+      [domain, 'previewElectionCount'],
+      [domain, 'commitElectionCount'],
       [identity, 'createTemplateAvatar'],
       [root.TLPLBetaSave, 'createSaveGuard'],
       [root.TLPLStorage, 'migrateSave']
@@ -3167,7 +3447,7 @@ function (root, core, domain, identity) {
       themeQuery.addEventListener('change', mnnApplyTheme);
     }
     var guard = root.TLPLBetaSave.createSaveGuard(
-      localStorage, { readOnly: true });
+      localStorage, { deferLastGood: true });
     var loaded = guard.load();
     var state = loaded.state;
     var islandNode = document.getElementById('mnnIsland');
@@ -3245,6 +3525,24 @@ function (root, core, domain, identity) {
       var route = mnnParseRoute(window.location.hash);
       mount.innerHTML = '';
       mount.appendChild(mnnRender(document, state, route, {
+        writesEnabled: guard.writesEnabled(),
+        backupNeeded: guard.backupOfferNeeded(),
+        onCommit: function (electionId, result) {
+          var committed = domain.commitElectionCount(
+            state, electionId, result);
+          if (committed.error) return committed;
+          try { guard.write(state); }
+          catch (e) { return { error: e.message }; }
+          return committed;
+        },
+        onTieBreak: function (electionId, round, winnerId) {
+          var settled = domain.setElectionTieBreak(
+            state, electionId, round, winnerId);
+          if (settled.error) return settled;
+          try { guard.write(state); }
+          catch (e) { return { error: e.message }; }
+          return settled;
+        },
         rerender: function (focusKey) {
           var scrollY = window.scrollY;
           mnnRenderRoute(false);
@@ -3260,7 +3558,7 @@ function (root, core, domain, identity) {
         document.querySelectorAll('[data-mnn-nav]'),
         function (link) {
           var active = link.getAttribute('data-mnn-nav') === route.name ||
-            (route.name === 'election' &&
+            ((route.name === 'election' || route.name === 'live') &&
               link.getAttribute('data-mnn-nav') === 'elections') ||
             (route.name === 'referendum' &&
               link.getAttribute('data-mnn-nav') === 'referendums');
@@ -3268,10 +3566,13 @@ function (root, core, domain, identity) {
           if (active) link.setAttribute('aria-current', 'page');
           else link.removeAttribute('aria-current');
           if (active && currentSection) {
-            currentSection.textContent = link.textContent.trim();
+            currentSection.textContent = route.name === 'live'
+              ? 'Live count' : link.textContent.trim();
           }
         });
-      document.title = route.name === 'polling'
+      document.title = route.name === 'live'
+        ? 'Live count - MNN'
+        : route.name === 'polling'
         ? 'Polling desk - MNN'
         : route.name === 'front'
         ? 'MNN - ' + (state ? mnnIslandName(state) : 'The Political Dream')

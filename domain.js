@@ -277,7 +277,7 @@
       left.every(function (id, i) { return id === right[i]; });
   }
 
-  function setGeneratedVotes(state, item, votes) {
+  function setGeneratedVotes(state, item, votes, source, now) {
     var ids = [];
     (state.islanders || []).forEach(function (person) {
       if (person.id && ids.indexOf(person.id) === -1) ids.push(person.id);
@@ -286,7 +286,10 @@
     if (ids.length) {
       item.electorateSnapshot = {
         voterIds: ids, size: ids.length,
-        capturedAt: Date.now(), source: 'generated'
+        capturedAt: typeof now === 'number' && isFinite(now) && now > 0
+          ? now : Date.now(),
+        source: ['generated', 'manual', 'counted', 'derived']
+          .indexOf(source) !== -1 ? source : 'generated'
       };
     } else {
       delete item.electorateSnapshot;
@@ -312,7 +315,7 @@
     });
   }
 
-  function regenerateUncountedAutoReferendumVotes(state) {
+  function regenerateUncountedAutoReferendumVotes(state, now) {
     ((state && state.referendums) || []).forEach(function (ref) {
       if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
       setGeneratedVotes(state, ref, generateReferendumBallots({
@@ -321,7 +324,7 @@
         partyForIslander: function (id) {
           return partyForIslander(state, id);
         }
-      }));
+      }), 'generated', now);
     });
   }
 
@@ -2548,6 +2551,2071 @@
     return election.policyTracker;
   }
 
+  /* ---------- Phase 5: elections and referendums ----------
+
+     Shared write transitions for the main and beta shells.
+     Every transition mutates the supplied state object for the
+     caller to persist through its own save path, and returns
+     an object describing what changed, or {error} when the
+     change is not allowed and nothing was changed. Counted
+     elections and referendums are locked snapshots: the only
+     ways back are regenerate (which clears the result) and
+     delete. Confirmation prompts stay with the caller, exactly
+     as in main: setElectionVoteMode, regenerateElectionVotes,
+     setReferendumVoteMode and regenerateReferendumVotes do
+     the replacing when called, and previewElectionCount plus
+     mayoralCountConflicts give the caller the dual-office
+     warning text to confirm before a Mayor count is committed. */
+
+  var DEFAULT_CANDIDATE_COUNT = 4;
+  var MIN_CANDIDATE_COUNT = 2;
+  var PARTY_LOGO_COUNT = 96;
+  var DEFAULT_PARTY_COLOURS = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
+  var MAYOR_TITLE_KEY = 'mayor';
+
+  function transitionError(message, extra) {
+    var result = { error: message };
+    Object.keys(extra || {}).forEach(function (key) {
+      result[key] = extra[key];
+    });
+    return result;
+  }
+
+  function ensureStateArrays(state) {
+    if (!state || typeof state !== 'object' || Array.isArray(state)) {
+      return false;
+    }
+    ['islanders', 'parties', 'elections', 'referendums', 'polls',
+      'retirements', 'endedOffices', 'transfers', 'appointments',
+      'governmentTransfers', 'governmentRetirements',
+      'dissolvedGovernments'].forEach(function (key) {
+      if (!Array.isArray(state[key])) state[key] = [];
+    });
+    if (!state.officialNotes || typeof state.officialNotes !== 'object' ||
+        Array.isArray(state.officialNotes)) {
+      state.officialNotes = {};
+    }
+    return true;
+  }
+
+  function nowValue(value) {
+    if (value && typeof value === 'object') {
+      return nowValue(value.now != null ? value.now : value.at);
+    }
+    return typeof value === 'number' && isFinite(value) && value > 0
+      ? value : Date.now();
+  }
+
+  function domainUid(prefix, makeId) {
+    if (typeof makeId === 'function') {
+      var made = makeId(prefix);
+      if (typeof made === 'string' && made) return made;
+    }
+    return (prefix || 'x') + Date.now().toString(36) +
+      Math.random().toString(36).slice(2, 6);
+  }
+
+  function islanderInState(state, id) {
+    return ((state && state.islanders) || []).filter(function (person) {
+      return person.id === id;
+    })[0] || null;
+  }
+
+  function partyInState(state, id) {
+    return ((state && state.parties) || []).filter(function (party) {
+      return party.id === id;
+    })[0] || null;
+  }
+
+  function electionInState(state, id) {
+    return ((state && state.elections) || []).filter(function (election) {
+      return election.id === id;
+    })[0] || null;
+  }
+
+  function referendumInState(state, id) {
+    return ((state && state.referendums) || []).filter(function (ref) {
+      return ref.id === id;
+    })[0] || null;
+  }
+
+  function partyColourValue(party) {
+    return party && typeof party.colour === 'string' && party.colour
+      ? party.colour : DEFAULT_PARTY_COLOURS[0];
+  }
+
+  function defaultPartyLogoIdValue(seed) {
+    var value = String(seed || 'party');
+    var hash = 2166136261;
+    for (var i = 0; i < value.length; i++) {
+      hash ^= value.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0) % PARTY_LOGO_COUNT;
+  }
+
+  function independentColourValue(candidateId, colour) {
+    if (colour && colour !== DEFAULT_PARTY_COLOURS[0]) return colour;
+    return DEFAULT_PARTY_COLOURS[Math.floor(
+      core.seededRandom('independent|' + candidateId) *
+        DEFAULT_PARTY_COLOURS.length)];
+  }
+
+  function assignIndependentIdentity(slot, election, slotIndex) {
+    var seed = slot.leaderId ||
+      ((election && election.id ? election.id : 'election') +
+        '-slot-' + slotIndex);
+    slot.colour = independentColourValue(seed, '');
+    slot.logoId = defaultPartyLogoIdValue('independent:' + seed);
+    slot.independentIdentityAuto = true;
+  }
+
+  function normalisedOfficeTitle(title) {
+    return String(title || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
+  function isMayoralElection(election) {
+    return !!election && !core.isCabinetElection(election) &&
+      normalisedOfficeTitle(election.winnerTitle) === 'mayor';
+  }
+
+  function romanNumeral(value) {
+    var table = [
+      [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'],
+      [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'],
+      [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']
+    ];
+    var out = '';
+    var remaining = Math.max(1, Math.floor(value) || 1);
+    table.forEach(function (pair) {
+      while (remaining >= pair[0]) {
+        out += pair[1];
+        remaining -= pair[0];
+      }
+    });
+    return out;
+  }
+
+  function romanValue(text) {
+    var values = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+    var total = 0;
+    var previous = 0;
+    String(text || '').toUpperCase().split('').reverse()
+      .forEach(function (letter) {
+        var value = values[letter] || 0;
+        total += value < previous ? -value : value;
+        previous = Math.max(previous, value);
+      });
+    return total;
+  }
+
+  /* The next mayoral name continues the existing run, counting
+     both how many mayoral elections exist and the highest
+     numeral already used, so deleting Mayoral Election I does
+     not restart the numbering. Legacy single-office Mayor
+     elections count, East and West Mayor do not. */
+  function nextMayoralElectionName(state) {
+    var mayoral = ((state && state.elections) || [])
+      .filter(isMayoralElection);
+    var highest = mayoral.length;
+    mayoral.forEach(function (election) {
+      var match = /^\s*mayoral election\s+([ivxlcdm]+)\s*$/i
+        .exec(String(election.name || ''));
+      if (match) highest = Math.max(highest, romanValue(match[1]));
+    });
+    return 'Mayoral Election ' + romanNumeral(highest + 1);
+  }
+
+  function defaultElectionName(state, kind) {
+    return kind === 'mayoral'
+      ? nextMayoralElectionName(state)
+      : 'Election ' + (((state && state.elections) || []).length + 1);
+  }
+
+  function blankCandidateSlot(index) {
+    return {
+      partyId: '', name: '', leaderId: '', partyLeaderId: '',
+      partyDeputyLeaderId: '', candidateExplicit: false, slogan: '',
+      policy: '', presidentialPolicy: '', mayoralPolicy: '',
+      policyKind: 'mayoral', memberIds: [], colour: '',
+      logoId: Math.max(0, index || 0) % PARTY_LOGO_COUNT, swing: {},
+      ideology: null, leaderLikeability: 0,
+      deputyLeaderLikeability: 0, isIndependent: false, isDraft: false
+    };
+  }
+
+  /* A slot linked to a saved party. The candidate is the Leader,
+     or the Deputy Leader in a mayoral election with the Leader
+     as fallback, and both likeability ratings and both policies
+     ride along so the election uses exactly the one it needs. */
+  function slotFromParty(party, election) {
+    var policyKind = electionPolicyKind(election);
+    var leaderLikeability = core.normaliseLikeability(
+      party.leaderLikeability);
+    var deputyLikeability = core.normaliseLikeability(
+      party.deputyLeaderLikeability);
+    return {
+      partyId: party.id,
+      name: party.name,
+      leaderId: partyCandidateIdForElection(party, election),
+      partyLeaderId: partyLeaderId(party),
+      partyDeputyLeaderId: partyDeputyLeaderId(party),
+      candidateExplicit: false,
+      partyDeleted: false,
+      deletedPartyId: '',
+      slogan: party.slogan || '',
+      presidentialPolicy: party.presidentialPolicy || '',
+      mayoralPolicy: party.mayoralPolicy || '',
+      policy: historyRecordPolicyText(party, policyKind),
+      policyKind: policyKind,
+      memberIds: core.rankedMemberIds(party.memberIds || [],
+        partyLeaderId(party), partyDeputyLeaderId(party)),
+      colour: partyColourValue(party),
+      logoId: party.logoId,
+      swing: Object.assign({}, party.swing || {}),
+      ideology: core.normaliseIdeology(party.ideology),
+      leaderLikeability: leaderLikeability === null ? 0 : leaderLikeability,
+      deputyLeaderLikeability:
+        deputyLikeability === null ? 0 : deputyLikeability,
+      isIndependent: false,
+      isDraft: false
+    };
+  }
+
+  /* ---------- Electorate snapshots ----------
+
+     The electorate is who could vote when ballots were
+     generated, manual voting started, or the count landed.
+     Later arrivals do not join and later departures do not
+     shrink the denominator. */
+
+  function electorateSnapshotFromIds(voterIds, source, capturedAt) {
+    var ids = [];
+    (voterIds || []).forEach(function (id) {
+      if (typeof id === 'string' && id && ids.indexOf(id) === -1) {
+        ids.push(id);
+      }
+    });
+    if (!ids.length) return null;
+    return {
+      voterIds: ids,
+      size: ids.length,
+      capturedAt: typeof capturedAt === 'number' &&
+        isFinite(capturedAt) && capturedAt > 0 ? capturedAt : null,
+      source: ['generated', 'manual', 'counted', 'derived']
+        .indexOf(source) !== -1 ? source : 'derived'
+    };
+  }
+
+  function cleanElectorateSnapshot(value, fallbackIds, fallbackSize,
+      fallbackAt, fallbackSource) {
+    var record = value && typeof value === 'object' &&
+      !Array.isArray(value) ? value : null;
+    var ids = [];
+    ((record && Array.isArray(record.voterIds)) ? record.voterIds
+      : (fallbackIds || [])).forEach(function (id) {
+      if (typeof id === 'string' && id && ids.indexOf(id) === -1) {
+        ids.push(id);
+      }
+    });
+    var storedSize = record && typeof record.size === 'number' &&
+      isFinite(record.size) ? Math.max(0, Math.floor(record.size)) : 0;
+    var size = Math.max(ids.length, storedSize,
+      record ? 0 : Math.max(0, Math.floor(Number(fallbackSize) || 0)));
+    if (!size) return null;
+    var capturedAt = record && typeof record.capturedAt === 'number' &&
+      isFinite(record.capturedAt) && record.capturedAt > 0
+      ? record.capturedAt
+      : (typeof fallbackAt === 'number' && isFinite(fallbackAt) &&
+        fallbackAt > 0 ? fallbackAt : null);
+    var source = record && ['generated', 'manual', 'counted', 'derived']
+      .indexOf(record.source) !== -1 ? record.source
+      : (['generated', 'manual', 'counted', 'derived']
+        .indexOf(fallbackSource) !== -1 ? fallbackSource : 'derived');
+    return { voterIds: ids, size: size, capturedAt: capturedAt,
+      source: source };
+  }
+
+  function electorateSnapshotFor(item, cast) {
+    if (!item) return null;
+    var snapshot = cleanElectorateSnapshot(item.electorateSnapshot,
+      Object.keys(item.votes || {}), cast, item.countedAt || null,
+      'derived');
+    if (!snapshot) return null;
+    var castCount = Math.max(0, Math.floor(Number(cast) || 0));
+    if (snapshot.size < castCount) snapshot.size = castCount;
+    return snapshot;
+  }
+
+  function eligibleVoterIdsFor(item) {
+    var snapshot = electorateSnapshotFor(item, 0);
+    return snapshot ? snapshot.voterIds.slice() : [];
+  }
+
+  function eligibleVoterIdSet(item) {
+    var set = Object.create(null);
+    eligibleVoterIdsFor(item).forEach(function (id) { set[id] = true; });
+    return set;
+  }
+
+  function electionBallotsFor(election) {
+    var votes = election && election.votes ? election.votes : {};
+    return eligibleVoterIdsFor(election)
+      .map(function (voterId) { return votes[voterId]; })
+      .filter(function (ballot) { return Array.isArray(ballot); });
+  }
+
+  function referendumVotesForElectorate(ref) {
+    var eligible = eligibleVoterIdSet(ref);
+    var votes = {};
+    Object.keys((ref && ref.votes) || {}).forEach(function (voterId) {
+      if (eligible[voterId] &&
+          (ref.votes[voterId] === 'yes' || ref.votes[voterId] === 'no')) {
+        votes[voterId] = ref.votes[voterId];
+      }
+    });
+    return votes;
+  }
+
+  function ensureManualElectorateSnapshot(state, item, now) {
+    if (!item) return null;
+    var existing = cleanElectorateSnapshot(item.electorateSnapshot,
+      [], 0, null, 'manual');
+    if (existing) {
+      item.electorateSnapshot = existing;
+      return existing;
+    }
+    item.electorateSnapshot = electorateSnapshotFromIds(
+      state.islanders.map(function (person) { return person.id; }),
+      'manual', nowValue(now));
+    if (!item.electorateSnapshot) delete item.electorateSnapshot;
+    return item.electorateSnapshot || null;
+  }
+
+  function lockElectorateSnapshotForCount(item, cast, countedAt) {
+    if (!item) return null;
+    var snapshot = electorateSnapshotFor(item, cast);
+    if (!snapshot) {
+      snapshot = cleanElectorateSnapshot(null,
+        Object.keys(item.votes || {}), cast, countedAt, 'counted');
+    }
+    if (snapshot) {
+      if (!snapshot.capturedAt) snapshot.capturedAt = countedAt;
+      item.electorateSnapshot = snapshot;
+    }
+    return snapshot;
+  }
+
+  function generateReferendumVotesFor(state, ref) {
+    return generateReferendumBallots({
+      referendum: ref,
+      voters: state.islanders,
+      partyForIslander: function (id) {
+        return partyForIslander(state, id);
+      }
+    });
+  }
+
+  /* ---------- Government lifecycle and the dual-office rule ---------- */
+
+  function sittingPresidentId(state) {
+    var government = core.currentGovernment(state);
+    return government && government.president.holder
+      ? government.president.holder.holderId : '';
+  }
+
+  /* Stored uncounted auto ballots for the next President and
+     government election carry the sitting President incumbency
+     bonus, so a change of President rebuilds them. Manual and
+     counted elections, and single offices, stay untouched. */
+  function refreshCabinetAutoVotesAfterGovernmentChange(state,
+      presidentBefore, now) {
+    if (sittingPresidentId(state) === (presidentBefore || '')) {
+      return false;
+    }
+    var changed = false;
+    (state.elections || []).forEach(function (election) {
+      if (!core.isCabinetElection(election) ||
+          electionIsCounted(election) ||
+          election.voteMode === 'manual') return;
+      if (candidateIdsFor(election).length < MIN_CANDIDATE_COUNT) return;
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'generated', nowValue(now));
+      election.tieBreaks = {};
+      changed = true;
+    });
+    return changed;
+  }
+
+  /* Removing or rerunning a government election takes its
+     lifecycle records and their official notes with it. */
+  function purgeGovernmentLifecycle(state, electionId) {
+    if (!ensureStateArrays(state)) return false;
+    var removedTransferIds = {};
+    state.governmentTransfers.forEach(function (transfer) {
+      if (transfer.electionId === electionId) {
+        removedTransferIds[transfer.id] = true;
+      }
+    });
+    state.governmentTransfers = state.governmentTransfers
+      .filter(function (transfer) {
+        return transfer.electionId !== electionId;
+      });
+    state.governmentRetirements = state.governmentRetirements
+      .filter(function (retirement) {
+        return retirement.electionId !== electionId;
+      });
+    state.dissolvedGovernments = state.dissolvedGovernments
+      .filter(function (entry) {
+        return entry.electionId !== electionId;
+      });
+    Object.keys(state.officialNotes).forEach(function (key) {
+      if (key.indexOf('government-president:' + electionId + ':') === 0 ||
+          key.indexOf('government-portfolio:' + electionId + ':') === 0 ||
+          (key.indexOf('government-transfer:') === 0 &&
+            removedTransferIds[key.slice('government-transfer:'.length)])) {
+        delete state.officialNotes[key];
+      }
+    });
+    return true;
+  }
+
+  /* Clearing a cabinet result clears the government with it:
+     formation, lifecycle records and conversion marks. */
+  function clearGovernmentResult(state, election, now) {
+    if (!election) return false;
+    var presidentBefore = sittingPresidentId(state);
+    purgeGovernmentLifecycle(state, election.id);
+    election.formation = null;
+    delete election.convertedFromSeats;
+    delete election.convertedSeatResults;
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, now);
+    return true;
+  }
+
+  function mayorOfficeRecord(state) {
+    var found = null;
+    core.officesFor(state).forEach(function (office) {
+      if (office.titleKey === MAYOR_TITLE_KEY) found = office;
+    });
+    return found;
+  }
+
+  function currentMayorHolder(state) {
+    if (core.isOfficeEnded(state, MAYOR_TITLE_KEY)) return null;
+    return core.currentLeaderForTitle(state, MAYOR_TITLE_KEY);
+  }
+
+  function mayorDisplayTitle(state) {
+    var office = mayorOfficeRecord(state);
+    return office ? office.displayTitle : 'Mayor';
+  }
+
+  /* The government role one person currently holds, if any:
+     the presidency first, then a portfolio. Only the sitting
+     government counts. */
+  function governmentRoleOf(state, personId) {
+    if (!personId || !ensureStateArrays(state)) return null;
+    var government = core.currentGovernment(state);
+    if (!government) return null;
+    if (government.president.holder &&
+        government.president.holder.holderId === personId) {
+      return { kind: 'president', government: government,
+        holder: government.president.holder, entry: null };
+    }
+    var found = null;
+    government.cabinet.forEach(function (entry) {
+      if (!found && entry.holder &&
+          entry.holder.holderId === personId) {
+        found = { kind: 'portfolio', government: government,
+          holder: entry.holder, entry: entry };
+      }
+    });
+    return found;
+  }
+
+  /* Plain words for what taking the Mayor office would do to
+     the government role this person holds, or '' when they
+     hold none. The confirmation helper: callers show this
+     before a Mayor count, naming every candidate it could
+     apply to so the winner is not given away. */
+  function mayorWinConsequence(state, personId, personName) {
+    var role = governmentRoleOf(state, personId);
+    if (!role) return '';
+    var name = personName || role.holder.holderName;
+    if (role.kind === 'president') {
+      return name + ' is the current ' + role.government.leaderTitle +
+        '. If ' + name + ' becomes ' + mayorDisplayTitle(state) +
+        ', the government will be dissolved and every minister ' +
+        'will leave office.';
+    }
+    return name + ' currently holds the ' + role.entry.displayTitle +
+      ' portfolio. If ' + name + ' becomes ' +
+      mayorDisplayTitle(state) + ', ' + name +
+      ' will leave that portfolio and it will be vacant.';
+  }
+
+  function mayoralCountConflicts(state, election) {
+    if (!isMayoralElection(election)) return [];
+    var conflicts = [];
+    candidateIdsFor(election).forEach(function (personId) {
+      var person = islanderInState(state, personId);
+      var role = governmentRoleOf(state, personId);
+      var text = mayorWinConsequence(state, personId,
+        person ? person.name : '');
+      if (text) {
+        conflicts.push({
+          personId: personId,
+          personName: person ? person.name : role.holder.holderName,
+          roleKind: role.kind,
+          governmentElectionId: role.government.electionId,
+          portfolioId: role.entry ? role.entry.portfolioId : null,
+          text: text
+        });
+      }
+    });
+    return conflicts;
+  }
+
+  /* Vacate the government role of someone who has just taken
+     the Mayor office. The record carries a vacatedFor tag
+     naming the causing election, so regenerating or deleting
+     that election can put things back while nothing has
+     replaced what was vacated. */
+  function vacateGovernmentRoleForMayor(state, personId, at, cause) {
+    var role = governmentRoleOf(state, personId);
+    if (!role) return null;
+    var government = role.government;
+    if (role.kind === 'president') {
+      var already = state.dissolvedGovernments.some(function (entry) {
+        return entry.electionId === government.electionId;
+      });
+      if (already) return null;
+      var dissolution = {
+        id: domainUid('gd'),
+        electionId: government.electionId,
+        formedAt: government.formedAt,
+        dissolvedAt: at,
+        presidentId: role.holder.holderId,
+        presidentName: role.holder.holderName,
+        vacatedFor: cause
+      };
+      state.dissolvedGovernments.push(dissolution);
+      return { type: 'dissolved',
+        governmentElectionId: government.electionId,
+        record: dissolution };
+    }
+    var retirement = {
+      id: domainUid('gr'),
+      electionId: government.electionId,
+      formedAt: government.formedAt,
+      role: 'portfolio',
+      portfolioId: role.entry.portfolioId,
+      termId: role.holder.termId,
+      holderId: role.holder.holderId,
+      holderName: role.holder.holderName,
+      partyKey: role.holder.partyKey,
+      retiredAt: at,
+      vacatedFor: cause
+    };
+    state.governmentRetirements.push(retirement);
+    return { type: 'portfolio-retired',
+      governmentElectionId: government.electionId,
+      entry: role.entry, record: retirement };
+  }
+
+  function applyDualOfficeRuleAfterMayoralWin(state, election) {
+    if (!isMayoralElection(election) || !election.winnerId) return null;
+    return vacateGovernmentRoleForMayor(state, election.winnerId,
+      election.countedAt || Date.now(),
+      { kind: 'mayor-election', electionId: election.id });
+  }
+
+  function vacatedForElection(record, electionId) {
+    return !!(record && record.vacatedFor &&
+      record.vacatedFor.electionId === electionId);
+  }
+
+  function hasVacatedRecordsForElection(state, electionId) {
+    return (state.dissolvedGovernments || []).some(function (entry) {
+        return vacatedForElection(entry, electionId);
+      }) ||
+      (state.governmentRetirements || []).some(function (entry) {
+        return vacatedForElection(entry, electionId);
+      }) ||
+      (state.retirements || []).some(function (entry) {
+        return vacatedForElection(entry, electionId);
+      });
+  }
+
+  function vacatedRestorationNote(state, electionId) {
+    if (!hasVacatedRecordsForElection(state, electionId)) return '';
+    return ' This election vacated another office. That office ' +
+      'will be restored only if it is still vacant and has not ' +
+      'been filled or replaced since; otherwise the vacancy stays.';
+  }
+
+  /* Put back what one election vacated, after that election
+     has been regenerated (result cleared) or deleted. Each
+     record is removed only while restoring it cannot create
+     a dual holder or overwrite a successor: a dissolved
+     government returns only while it is still the latest
+     government and its President is not Mayor again, a retired
+     portfolio only while still vacant in the sitting
+     government, and a retired mayoralty only while that term
+     is still the latest Mayor term with nobody in it and its
+     holder holds no government role. Returns short names of
+     what was restored. */
+  function restoreVacatedOfficesForElection(state, electionId) {
+    var restored = [];
+    if (!ensureStateArrays(state)) return restored;
+    state.dissolvedGovernments.slice().forEach(function (entry) {
+      if (!vacatedForElection(entry, electionId) ||
+          entry.vacatedFor.kind !== 'mayor-election') return;
+      var latest = core.buildGovernmentHistory(state)[0] || null;
+      if (!latest || latest.electionId !== entry.electionId ||
+          latest.endReason !== 'dissolved') return;
+      var mayor = currentMayorHolder(state);
+      if (mayor && mayor.winnerId === entry.presidentId) return;
+      /* A successor Mayor who held a role in the dissolved
+         government would hold both sides if it returned. */
+      if (mayor && [latest.president].concat(latest.cabinet || [])
+        .some(function (role) {
+          return (role.terms || []).some(function (term) {
+            return term.holderId === mayor.winnerId &&
+              term.endReason === 'dissolved';
+          });
+        })) return;
+      state.dissolvedGovernments = state.dissolvedGovernments
+        .filter(function (other) { return other !== entry; });
+      restored.push('government');
+    });
+    state.governmentRetirements.slice().forEach(function (entry) {
+      if (!vacatedForElection(entry, electionId) ||
+          entry.vacatedFor.kind !== 'mayor-election') return;
+      var government = core.currentGovernment(state);
+      if (!government || government.electionId !== entry.electionId) {
+        return;
+      }
+      var portfolio = null;
+      government.cabinet.forEach(function (item) {
+        if (item.portfolioId === entry.portfolioId) portfolio = item;
+      });
+      if (!portfolio || portfolio.holder) return;
+      if (!portfolio.lastHolder ||
+          portfolio.lastHolder.termId !== entry.termId) return;
+      var mayor = currentMayorHolder(state);
+      if (mayor && mayor.winnerId === entry.holderId) return;
+      if (governmentRoleOf(state, entry.holderId)) return;
+      state.governmentRetirements = state.governmentRetirements
+        .filter(function (other) { return other !== entry; });
+      restored.push('portfolio');
+    });
+    state.retirements.slice().forEach(function (entry) {
+      if (!vacatedForElection(entry, electionId) ||
+          ['government-formation', 'government-appointment',
+            'government-transfer'].indexOf(entry.vacatedFor.kind) === -1) {
+        return;
+      }
+      var lastHolder = core.currentHolderForTitle(state, MAYOR_TITLE_KEY);
+      if (!lastHolder || lastHolder.termId !== entry.termId) return;
+      if (currentMayorHolder(state)) return;
+      if (governmentRoleOf(state, entry.holderId)) return;
+      state.retirements = state.retirements
+        .filter(function (other) { return other !== entry; });
+      restored.push('mayoralty');
+    });
+    return restored;
+  }
+
+  function clearReporterSnapshot(item) {
+    /* Main picks the MNN reporter lazily when a counted result
+       is first shown and stores reporterId, reporterName and
+       reporterCountedAt then. A cleared or recounted result
+       must not keep the old byline, so the fields go with the
+       result and the next showing picks afresh. */
+    delete item.reporterId;
+    delete item.reporterName;
+    delete item.reporterCountedAt;
+  }
+
+  function clearElectionResult(state, election, now) {
+    if (core.isCabinetElection(election)) {
+      clearGovernmentResult(state, election, now);
+    }
+    election.countResult = null;
+    election.countedAt = null;
+    election.winnerName = null;
+    election.winnerId = null;
+    election.resultStale = false;
+    election.tieBreaks = {};
+    clearReporterSnapshot(election);
+  }
+
+  /* Lineup changes keep votes matching the candidates: manual
+     rankings keep the candidates who stay, in order, and a new
+     candidate starts unranked; generated votes rebuild. Any
+     counted result is already locked out by the callers, so
+     this only clears stale result fields on an open election. */
+  function refreshElectionVotesAfterLineupChange(state, election, now) {
+    if (!election || electionIsCounted(election)) return false;
+    if (election.voteMode === 'manual') {
+      var ids = candidateIdsFor(election);
+      if (!election.votes || typeof election.votes !== 'object') {
+        election.votes = {};
+      }
+      Object.keys(election.votes).forEach(function (voterId) {
+        election.votes[voterId] = (Array.isArray(election.votes[voterId])
+          ? election.votes[voterId] : [])
+          .filter(function (candidateId) {
+            return ids.indexOf(candidateId) !== -1;
+          });
+      });
+    } else {
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'generated', nowValue(now));
+    }
+    clearElectionResult(state, election, now);
+    return true;
+  }
+
+  function countedElectionError(election) {
+    return transitionError(
+      'This election has been counted and is locked. ' +
+      'Regenerate the votes to run it again.',
+      { election: election, counted: true });
+  }
+
+  function findElectionForTransition(state, id) {
+    if (!ensureStateArrays(state)) {
+      return { failure: transitionError('No island state to change.') };
+    }
+    var election = electionInState(state, id);
+    if (!election) {
+      return { failure: transitionError('That election no longer exists.') };
+    }
+    if (!Array.isArray(election.parties)) election.parties = [];
+    return { election: election };
+  }
+
+  /* ---------- Election creator and editor ---------- */
+
+  /* Create an election and open it. kind is 'office' (single
+     office), 'mayoral' (the Mayor preset: an ordinary
+     single-office election with winner title Mayor, Deputy
+     Leaders prefilled) or 'cabinet' (President and government,
+     Leaders prefilled). Prefilled races with a complete lineup
+     start with generated votes; a single-office election starts
+     with blank slots. */
+  function createElection(state, options, makeId) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    options = options || {};
+    if (typeof options === 'string') options = { kind: options };
+    var kind = String(options.kind || 'office').toLowerCase();
+    if (kind === 'single' || kind === 'single-office') kind = 'office';
+    if (kind === 'president' || kind === 'government' ||
+        kind === 'president-and-government') kind = 'cabinet';
+    if (['office', 'mayoral', 'cabinet'].indexOf(kind) === -1) {
+      return transitionError('Choose a single office, Mayoral, or ' +
+        'President and government election.');
+    }
+    var now = nowValue(options.now != null ? options.now
+      : options.createdAt);
+    var name = String(options.name || '').trim() ||
+      defaultElectionName(state, kind);
+    var explicitCount = Number.isInteger(options.candidateCount) &&
+      options.candidateCount >= MIN_CANDIDATE_COUNT
+      ? options.candidateCount : null;
+    var election = {
+      id: domainUid('e', makeId),
+      kind: kind === 'cabinet' ? 'cabinet' : 'office',
+      name: name,
+      candidateCount: explicitCount || DEFAULT_CANDIDATE_COUNT,
+      createdAt: now,
+      countedAt: null,
+      winnerName: null,
+      winnerTitle: kind === 'cabinet'
+        ? (String(options.winnerTitle || '').trim() || 'President')
+        : kind === 'mayoral' ? 'Mayor'
+        : (String(options.winnerTitle || '').trim() || 'Mayor'),
+      parties: [],
+      voteMode: 'auto',
+      votes: {},
+      tieBreaks: {},
+      countResult: null
+    };
+    if (kind === 'cabinet') {
+      election.formation = null;
+      election.resultStale = false;
+    }
+    var standing = [];
+    if (kind !== 'office') {
+      /* Main sizes a prefilled race from the parties standing,
+         up to four, rather than from a requested field size:
+         candidateCount is the single-office field size, and a
+         mayoral or cabinet race with two parties starts with
+         two complete slots and generated votes, not blanks. */
+      standing = state.parties.filter(function (party) {
+        return !!islanderInState(state,
+          partyCandidateIdForElection(party, election));
+      }).slice(0, DEFAULT_CANDIDATE_COUNT);
+      election.candidateCount = Math.max(
+        MIN_CANDIDATE_COUNT, standing.length);
+    }
+    for (var i = 0; i < election.candidateCount; i++) {
+      election.parties.push(blankCandidateSlot(i));
+    }
+    standing.forEach(function (party, index) {
+      election.parties[index] = slotFromParty(party, election);
+    });
+    var complete = election.parties.every(function (slot) {
+      return !!islanderInState(state, slot.leaderId);
+    });
+    if (kind !== 'office' && complete &&
+        election.candidateCount >= MIN_CANDIDATE_COUNT) {
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'generated', now);
+    }
+    state.elections.push(election);
+    state.activeElectionId = election.id;
+    return { election: election };
+  }
+
+  /* Rename or retitle an uncounted election. The winner title
+     decides which party policy and which party candidate the
+     election uses, so retitling to Mayor switches default
+     candidates to Deputy Leaders and slots to Mayoral Policy,
+     and retitling away switches both back. An explicit
+     candidate stays chosen. */
+  function updateElection(state, id, patch) {
+    var found = findElectionForTransition(state, id);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    patch = patch || {};
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (patch.kind != null) {
+      var wanted = String(patch.kind).toLowerCase();
+      var current = core.isCabinetElection(election)
+        ? 'cabinet' : isMayoralElection(election) ? 'mayoral' : 'office';
+      if (wanted !== current) {
+        return transitionError(
+          'An election keeps the type it was created with.',
+          { election: election });
+      }
+    }
+    if (patch.name != null) {
+      var name = String(patch.name).trim();
+      if (!name) {
+        return transitionError('Give the election a name.',
+          { election: election, field: 'name' });
+      }
+      election.name = name;
+    }
+    var titlePatch = patch.winnerTitle != null ? patch.winnerTitle
+      : patch.title;
+    if (titlePatch != null) {
+      election.winnerTitle = String(titlePatch).trim() ||
+        (core.isCabinetElection(election) ? 'President' : 'Mayor');
+      election.parties.forEach(function (slot) {
+        if (!slot || core.isIndependentSlot(slot)) return;
+        var info = historySlotPolicyInfo(slot, election);
+        if (info.kind !== 'key') {
+          slot.policy = info.text;
+          slot.policyKind = info.kind;
+        }
+      });
+      syncElectionFromManagedParties(state, election);
+    }
+    return { election: election };
+  }
+
+  function addCandidateSlot(state, electionId, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    var slot = blankCandidateSlot(election.parties.length);
+    election.parties.push(slot);
+    election.candidateCount = election.parties.length;
+    refreshElectionVotesAfterLineupChange(state, election, now);
+    return { election: election, slot: slot,
+      index: election.parties.length - 1 };
+  }
+
+  function removeCandidateSlot(state, electionId, index, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (election.parties.length <= MIN_CANDIDATE_COUNT) {
+      return transitionError(
+        'An election needs at least 2 candidates.',
+        { election: election });
+    }
+    if (!Number.isInteger(index) || index < 0 ||
+        index >= election.parties.length) {
+      return transitionError('That candidate slot no longer exists.',
+        { election: election });
+    }
+    var removed = election.parties.splice(index, 1)[0];
+    election.candidateCount = election.parties.length;
+    refreshElectionVotesAfterLineupChange(state, election, now);
+    return { election: election, slot: removed, index: index };
+  }
+
+  function clearSlotPartyDetails(slot) {
+    slot.partyId = '';
+    slot.slogan = '';
+    slot.policy = '';
+    slot.presidentialPolicy = '';
+    slot.mayoralPolicy = '';
+    delete slot.policyKind;
+    slot.swing = {};
+    slot.ideology = null;
+    slot.leaderLikeability = 0;
+    slot.deputyLeaderLikeability = 0;
+    slot.partyDeleted = false;
+    slot.deletedPartyId = '';
+    slot.candidateExplicit = false;
+    slot.partyLeaderId = '';
+    slot.partyDeputyLeaderId = '';
+    delete slot.candidateName;
+  }
+
+  /* Choose what stands in a slot: a saved party (its Leader, or
+     Deputy Leader for Mayor, becomes the candidate and the slot
+     then mirrors Manage parties), a new draft party to type in
+     here, or an independent (the current candidate stands, or
+     choice.candidateId). Party details never carry into an
+     independent slot; it gets a seeded identity of its own. */
+  function setCandidateSlot(state, electionId, index, choice, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (!Number.isInteger(index) || index < 0 ||
+        index >= election.parties.length) {
+      return transitionError('That candidate slot no longer exists.',
+        { election: election });
+    }
+    var slot = election.parties[index];
+    var type = '';
+    var partyId = '';
+    var candidateId = null;
+    if (typeof choice === 'string') {
+      if (choice === '__independent__') type = 'independent';
+      else if (choice === '__new__') type = 'draft';
+      else if (choice === '') type = 'blank';
+      else { type = 'party'; partyId = choice; }
+    } else if (choice && typeof choice === 'object') {
+      type = String(choice.type || '').toLowerCase();
+      partyId = choice.partyId || '';
+      candidateId = choice.candidateId != null ? choice.candidateId
+        : choice.leaderId;
+      if (!type && partyId) type = 'party';
+      if (!type && choice.independent) type = 'independent';
+      if (type === 'new') type = 'draft';
+    }
+    if (type === 'party') {
+      var party = partyInState(state, partyId);
+      if (!party) {
+        return transitionError('That party no longer exists.',
+          { election: election, slot: slot });
+      }
+      var usedElsewhere = election.parties.some(function (other, j) {
+        return j !== index && other.partyId === party.id;
+      });
+      if (usedElsewhere) {
+        return transitionError(
+          party.name + ' already stands in this election.',
+          { election: election, slot: slot });
+      }
+      var defaultCandidate = partyCandidateIdForElection(party, election);
+      if (!islanderInState(state, defaultCandidate)) {
+        return transitionError(
+          party.name + ' has no candidate for this election yet.',
+          { election: election, slot: slot });
+      }
+      var duplicate = election.parties.some(function (other, j) {
+        return j !== index && other.leaderId === defaultCandidate;
+      });
+      if (duplicate) {
+        var dupPerson = islanderInState(state, defaultCandidate);
+        return transitionError(
+          (dupPerson ? dupPerson.name : 'That islander') +
+          ' already stands in this election. ' +
+          'Choose a different candidate.',
+          { election: election, slot: slot });
+      }
+      var fresh = slotFromParty(party, election);
+      Object.keys(slot).forEach(function (key) {
+        if (!(key in fresh)) delete slot[key];
+      });
+      Object.assign(slot, fresh);
+    } else if (type === 'independent') {
+      var keepLeaderId = candidateId != null
+        ? String(candidateId || '') : (slot.leaderId || '');
+      if (keepLeaderId && !islanderInState(state, keepLeaderId)) {
+        return transitionError('Choose a candidate who is on the island.',
+          { election: election, slot: slot });
+      }
+      var duplicateIndex = -1;
+      election.parties.forEach(function (other, j) {
+        if (j !== index && keepLeaderId &&
+            other.leaderId === keepLeaderId) duplicateIndex = j;
+      });
+      if (duplicateIndex !== -1) {
+        var person = islanderInState(state, keepLeaderId);
+        return transitionError(
+          (person ? person.name : 'That islander') +
+          ' already stands in this election. ' +
+          'Choose a different candidate.',
+          { election: election, slot: slot });
+      }
+      clearSlotPartyDetails(slot);
+      slot.name = 'Independent';
+      slot.leaderId = keepLeaderId;
+      slot.memberIds = keepLeaderId ? [keepLeaderId] : [];
+      assignIndependentIdentity(slot, election, index);
+      slot.isIndependent = true;
+      slot.isDraft = false;
+    } else if (type === 'draft') {
+      clearSlotPartyDetails(slot);
+      slot.name = '';
+      slot.leaderId = '';
+      slot.memberIds = [];
+      slot.colour = '';
+      slot.logoId = defaultPartyLogoIdValue(election.id + '-' + index);
+      slot.isDraft = true;
+      slot.isIndependent = false;
+      delete slot.independentIdentityAuto;
+    } else if (type === 'blank') {
+      var blank = blankCandidateSlot(index);
+      Object.keys(slot).forEach(function (key) {
+        if (!(key in blank)) delete slot[key];
+      });
+      Object.assign(slot, blank);
+    } else {
+      return transitionError(
+        'Choose a saved party, a new party, or an independent.',
+        { election: election, slot: slot });
+    }
+    refreshElectionVotesAfterLineupChange(state, election, now);
+    return { election: election, slot: slot, index: index };
+  }
+
+  /* Edit one slot. Linked party fields write through to Manage
+     parties and sync back to every uncounted election, so the
+     election and Manage parties cannot drift apart. The
+     candidate is this election's choice: choosing someone other
+     than the party default marks the slot explicit and they
+     stay while party details update around them. Ideology,
+     likeability, swing and candidate changes rebuild or remap
+     the votes; name, colour, slogan and policy do not. */
+  function updateCandidateSlot(state, electionId, index, patch, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (!Number.isInteger(index) || index < 0 ||
+        index >= election.parties.length) {
+      return transitionError('That candidate slot no longer exists.',
+        { election: election });
+    }
+    patch = patch || {};
+    var slot = election.parties[index];
+    var independent = core.isIndependentSlot(slot);
+    var linkedParty = slot.partyId
+      ? partyInState(state, slot.partyId) : null;
+
+    var candidatePatch = patch.candidateId != null ? patch.candidateId
+      : patch.leaderId;
+    var nextCandidateId = candidatePatch != null
+      ? String(candidatePatch || '') : null;
+    if (nextCandidateId) {
+      if (!islanderInState(state, nextCandidateId)) {
+        return transitionError('Choose a candidate who is on the island.',
+          { election: election, slot: slot, field: 'candidate' });
+      }
+      var duplicateIndex = -1;
+      election.parties.forEach(function (other, j) {
+        if (j !== index && other.leaderId === nextCandidateId) {
+          duplicateIndex = j;
+        }
+      });
+      if (duplicateIndex !== -1) {
+        var dupPerson = islanderInState(state, nextCandidateId);
+        var dupIndependent = core.isIndependentSlot(
+          election.parties[duplicateIndex]);
+        return transitionError(
+          (dupPerson ? dupPerson.name : 'That islander') +
+          (dupIndependent
+            ? ' already stands in Candidate ' + (duplicateIndex + 1) + '.'
+            : ' already stands for Party ' + (duplicateIndex + 1) + '.') +
+          ' Choose a different candidate.',
+          { election: election, slot: slot, field: 'candidate' });
+      }
+    }
+    if (patch.colour != null &&
+        !core.partyColourPasses(String(patch.colour))) {
+      return transitionError(
+        'That colour does not have enough contrast for its text. ' +
+        'Choose a darker or lighter colour.',
+        { election: election, slot: slot, field: 'colour' });
+    }
+    var nextIdeology;
+    if (patch.ideology !== undefined) {
+      nextIdeology = patch.ideology === null
+        ? null : core.normaliseIdeology(patch.ideology);
+      if (patch.ideology !== null && nextIdeology === null) {
+        return transitionError('Choose the party ideology.',
+          { election: election, slot: slot, field: 'ideology' });
+      }
+    }
+    var likeabilityPatches = {};
+    ['leaderLikeability', 'deputyLeaderLikeability'].forEach(
+      function (field) {
+        if (patch[field] === undefined) return;
+        var value = core.normaliseLikeability(patch[field]);
+        if (value === null) {
+          likeabilityPatches[field] = 'invalid';
+        } else {
+          likeabilityPatches[field] = value;
+        }
+      });
+    if (patch.likeability !== undefined) {
+      var info = slotLikeabilityInfo(slot, election);
+      var roleField = info.field || 'leaderLikeability';
+      var roleValue = core.normaliseLikeability(patch.likeability);
+      likeabilityPatches[roleField] =
+        roleValue === null ? 'invalid' : roleValue;
+    }
+    var invalidLikeability = Object.keys(likeabilityPatches)
+      .some(function (field) {
+        return likeabilityPatches[field] === 'invalid';
+      });
+    if (invalidLikeability) {
+      return transitionError('Choose a likeability rating.',
+        { election: election, slot: slot, field: 'likeability' });
+    }
+    if (patch.logoId !== undefined &&
+        (!Number.isInteger(patch.logoId) || patch.logoId < 0 ||
+          patch.logoId >= PARTY_LOGO_COUNT)) {
+      return transitionError('Choose a party emblem.',
+        { election: election, slot: slot, field: 'logoId' });
+    }
+    if (patch.memberIds !== undefined && linkedParty) {
+      return transitionError(
+        'Party members are edited in Manage parties.',
+        { election: election, slot: slot, field: 'members' });
+    }
+    if (independent && (patch.name !== undefined ||
+        patch.slogan !== undefined ||
+        patch.presidentialPolicy !== undefined ||
+        patch.mayoralPolicy !== undefined ||
+        patch.policy !== undefined ||
+        patch.ideology !== undefined ||
+        patch.leaderLikeability !== undefined ||
+        patch.deputyLeaderLikeability !== undefined ||
+        patch.likeability !== undefined ||
+        patch.swing !== undefined ||
+        patch.memberIds !== undefined)) {
+      return transitionError(
+        'Independent candidates are judged on their own outlook.',
+        { election: election, slot: slot });
+    }
+
+    var votesAffected = false;
+    function writeThrough(field, value) {
+      slot[field] = value;
+      if (linkedParty) linkedParty[field] = value;
+    }
+    if (patch.name !== undefined) {
+      writeThrough('name', String(patch.name || '').trim());
+    }
+    if (patch.colour !== undefined) {
+      writeThrough('colour', String(patch.colour));
+      if (independent) slot.independentIdentityAuto = false;
+    }
+    if (patch.logoId !== undefined) {
+      writeThrough('logoId', patch.logoId);
+      if (independent) slot.independentIdentityAuto = false;
+    }
+    if (patch.slogan !== undefined) {
+      writeThrough('slogan', String(patch.slogan || '').trim());
+    }
+    ['presidentialPolicy', 'mayoralPolicy'].forEach(function (field) {
+      if (patch[field] !== undefined) {
+        writeThrough(field, String(patch[field] || '').trim());
+      }
+    });
+    if (patch.policy !== undefined) {
+      writeThrough(historyPolicyFieldForKind(electionPolicyKind(election)),
+        String(patch.policy || '').trim());
+    }
+    if (patch.presidentialPolicy !== undefined ||
+        patch.mayoralPolicy !== undefined || patch.policy !== undefined) {
+      var policyInfo = historySlotPolicyInfo(slot, election);
+      if (policyInfo.kind !== 'key') {
+        slot.policy = policyInfo.text;
+        slot.policyKind = policyInfo.kind;
+      }
+    }
+    if (patch.ideology !== undefined) {
+      writeThrough('ideology', nextIdeology);
+      votesAffected = true;
+    }
+    Object.keys(likeabilityPatches).forEach(function (field) {
+      writeThrough(field, likeabilityPatches[field]);
+      votesAffected = true;
+    });
+    if (patch.swing !== undefined) {
+      var swing = {};
+      Object.keys(patch.swing || {}).forEach(function (targetId) {
+        var value = parseInt(patch.swing[targetId], 10);
+        if (value) swing[targetId] = Math.max(-2, Math.min(2, value));
+      });
+      writeThrough('swing', swing);
+      votesAffected = true;
+    }
+    if (patch.memberIds !== undefined) {
+      var members = [];
+      (patch.memberIds || []).forEach(function (memberId) {
+        if (islanderInState(state, memberId) &&
+            members.indexOf(memberId) === -1) members.push(memberId);
+      });
+      slot.memberIds = members;
+    }
+    if (nextCandidateId !== null &&
+        nextCandidateId !== (slot.leaderId || '')) {
+      slot.leaderId = nextCandidateId;
+      delete slot.candidateName;
+      if (independent) {
+        slot.memberIds = nextCandidateId ? [nextCandidateId] : [];
+        slot.candidateExplicit = false;
+        slot.partyLeaderId = '';
+        slot.partyDeputyLeaderId = '';
+        if (slot.independentIdentityAuto === true &&
+            patch.colour === undefined) {
+          assignIndependentIdentity(slot, election, index);
+        }
+      } else if (linkedParty) {
+        slot.partyLeaderId = partyLeaderId(linkedParty);
+        slot.partyDeputyLeaderId = partyDeputyLeaderId(linkedParty);
+        slot.candidateExplicit = !!(nextCandidateId &&
+          nextCandidateId !==
+            partyCandidateIdForElection(linkedParty, election));
+      } else {
+        slot.candidateExplicit = false;
+      }
+      votesAffected = true;
+    }
+    if (linkedParty) syncAllElectionsFromManagedParties(state);
+    if (votesAffected) {
+      refreshElectionVotesAfterLineupChange(state, election, now);
+    }
+    return { election: election, slot: slot, index: index };
+  }
+
+  /* Save a draft slot to Manage parties, or save a linked
+     slot's edits back. Saving a linked slot must not turn its
+     candidate into the party Leader: in a mayoral election that
+     candidate is normally the Deputy Leader, and an explicit
+     candidate may be neither role. Only a new draft takes its
+     candidate as Leader. */
+  function saveCandidateSlotToParties(state, electionId, index, makeId) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (!Number.isInteger(index) || index < 0 ||
+        index >= election.parties.length) {
+      return transitionError('That candidate slot no longer exists.',
+        { election: election });
+    }
+    var slot = election.parties[index];
+    if (core.isIndependentSlot(slot)) {
+      return transitionError(
+        'Independent candidates are not saved as parties.',
+        { election: election, slot: slot });
+    }
+    var name = String(slot.name || '').trim();
+    var savedParty = slot.partyId ? partyInState(state, slot.partyId) : null;
+    if (!name) {
+      return transitionError('Give the party a name before saving.',
+        { election: election, slot: slot, field: 'name' });
+    }
+    if (!savedParty && !slot.leaderId) {
+      return transitionError('Choose a Leader before saving.',
+        { election: election, slot: slot, field: 'leader' });
+    }
+    if (core.normaliseIdeology(slot.ideology) === null) {
+      return transitionError('Choose the party ideology before saving.',
+        { election: election, slot: slot, field: 'ideology' });
+    }
+    if (!core.partyColourPasses(partyColourValue(slot))) {
+      return transitionError(
+        'Choose a darker or lighter colour. This one does not ' +
+        'have enough contrast for its text.',
+        { election: election, slot: slot, field: 'colour' });
+    }
+    var savedLeaderId = savedParty
+      ? partyLeaderId(savedParty) : slot.leaderId;
+    var savedDeputyLeaderId = savedParty
+      ? partyDeputyLeaderId(savedParty) : '';
+    var memberIds = core.rankedMemberIds(
+      slot.memberIds || [], savedLeaderId, savedDeputyLeaderId);
+    if (!savedParty && memberIds.length > 1) {
+      savedDeputyLeaderId = memberIds[1];
+      memberIds = core.rankedMemberIds(
+        memberIds, savedLeaderId, savedDeputyLeaderId);
+    }
+    var previousMemberIds = savedParty
+      ? (savedParty.memberIds || []).slice() : [];
+    var conflict = findPartyConflict(
+      state, savedLeaderId, memberIds, savedParty ? savedParty.id : null);
+    if (conflict) {
+      var person = islanderInState(state, conflict.personId);
+      return transitionError(
+        (person ? person.name : 'That person') + ' is already in ' +
+        conflict.otherPartyName +
+        '. A person can only be in one party.',
+        { election: election, slot: slot, field: 'members' });
+    }
+    var isNew = !savedParty;
+    var fields = {
+      name: name,
+      leaderId: savedLeaderId,
+      deputyLeaderId: savedDeputyLeaderId,
+      slogan: slot.slogan || '',
+      presidentialPolicy: slot.presidentialPolicy || '',
+      mayoralPolicy: slot.mayoralPolicy || '',
+      colour: partyColourValue(slot),
+      logoId: slot.logoId,
+      memberIds: memberIds,
+      ideology: core.normaliseIdeology(slot.ideology),
+      leaderLikeability:
+        core.normaliseLikeability(slot.leaderLikeability) || 0,
+      deputyLeaderLikeability:
+        core.normaliseLikeability(slot.deputyLeaderLikeability) || 0
+    };
+    if (isNew) {
+      savedParty = Object.assign(
+        { id: domainUid('p', makeId), swing: {} }, fields);
+      state.parties.push(savedParty);
+    } else {
+      Object.assign(savedParty, fields);
+      delete savedParty.policy;
+    }
+    slot.partyId = savedParty.id;
+    slot.isDraft = false;
+    slot.isIndependent = false;
+    delete slot.independentIdentityAuto;
+    slot.partyDeleted = false;
+    slot.deletedPartyId = '';
+    slot.partyLeaderId = partyLeaderId(savedParty);
+    slot.partyDeputyLeaderId = partyDeputyLeaderId(savedParty);
+    slot.candidateExplicit = !!(slot.leaderId &&
+      slot.leaderId !== partyCandidateIdForElection(savedParty, election));
+    slot.swing = Object.assign({}, savedParty.swing || {});
+    syncAllElectionsFromManagedParties(state);
+    if (!sameMemberSet(previousMemberIds, memberIds)) {
+      regenerateUncountedAutoReferendumVotes(state);
+    }
+    return { election: election, slot: slot, party: savedParty,
+      isNew: isNew };
+  }
+
+  /* ---------- Election votes and count ---------- */
+
+  function normaliseVoteMode(mode) {
+    var value = String(mode || '').toLowerCase();
+    if (value === 'auto' || value === 'generate' ||
+        value === 'generated') return 'auto';
+    if (value === 'manual') return 'manual';
+    return '';
+  }
+
+  /* Switch between Generate and Manual. The caller confirms
+     first when Manual rankings would be replaced, as in main.
+     Switching to Generate replaces the votes and clears any
+     result and government; switching to Manual with no votes
+     seeds editable generated rankings and fixes the electorate. */
+  function setElectionVoteMode(state, electionId, mode, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    var nextMode = normaliseVoteMode(mode);
+    if (!nextMode) {
+      return transitionError('Choose Generate or Manual votes.',
+        { election: election });
+    }
+    var at = nowValue(now);
+    election.voteMode = nextMode;
+    if (nextMode === 'auto') {
+      var presidentBefore = sittingPresidentId(state);
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'generated', at);
+      clearElectionResult(state, election, at);
+      var restored = restoreVacatedOfficesForElection(state, election.id);
+      refreshCabinetAutoVotesAfterGovernmentChange(
+        state, presidentBefore, at);
+      return { election: election, restored: restored };
+    }
+    if (!election.votes || typeof election.votes !== 'object') {
+      election.votes = {};
+    }
+    if (Object.keys(election.votes).length === 0) {
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'manual', at);
+    } else {
+      ensureManualElectorateSnapshot(state, election, at);
+    }
+    election.tieBreaks = {};
+    return { election: election };
+  }
+
+  /* Set one voter's manual ranking. Partial rankings are kept
+     as incomplete ballots; only a full ranking of every
+     candidate counts as formal. */
+  function setManualRanking(state, electionId, voterId, ranking, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (election.voteMode !== 'manual') {
+      return transitionError('Switch to Manual votes first.',
+        { election: election });
+    }
+    if (!islanderInState(state, voterId)) {
+      return transitionError('That voter is not on the island.',
+        { election: election });
+    }
+    ensureManualElectorateSnapshot(state, election, now);
+    if (!eligibleVoterIdSet(election)[voterId]) {
+      return transitionError(
+        'That voter was not in this election electorate.',
+        { election: election });
+    }
+    var ids = candidateIdsFor(election);
+    var clean = [];
+    (Array.isArray(ranking) ? ranking : []).forEach(function (id) {
+      if (ids.indexOf(id) !== -1 && clean.indexOf(id) === -1) {
+        clean.push(id);
+      }
+    });
+    if (!election.votes || typeof election.votes !== 'object') {
+      election.votes = {};
+    }
+    election.votes[voterId] = clean;
+    election.tieBreaks = {};
+    return { election: election, voterId: voterId, ranking: clean };
+  }
+
+  /* Regenerate votes from scratch. This is the way back from a
+     counted result: the result, any government formed and its
+     lifecycle records clear, and whatever this election
+     vacated is restored while nothing has replaced it. The
+     caller confirms first, as in main. */
+  function regenerateElectionVotes(state, electionId, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    var at = nowValue(now);
+    var presidentBefore = sittingPresidentId(state);
+    election.voteMode = 'auto';
+    setGeneratedVotes(state, election,
+      generateVotesFor(state, election), 'generated', at);
+    clearElectionResult(state, election, at);
+    var restored = restoreVacatedOfficesForElection(state, election.id);
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, at);
+    return { election: election, restored: restored };
+  }
+
+  function lotCountOptions(ballots, ids) {
+    var key = 'lot|' + ids.join(',') + '|' + ballots.map(
+      function (ballot) { return ballot.join('>'); }).join(';');
+    var draw = 0;
+    return {
+      eliminationTieByLot: true,
+      randomFn: function () {
+        draw += 1;
+        return core.seededRandom(key + '|' + draw);
+      }
+    };
+  }
+
+  function recordedCandidateName(election, candidateId) {
+    var foundName = '';
+    (election.parties || []).forEach(function (slot) {
+      if (slot && slot.leaderId === candidateId &&
+          typeof slot.candidateName === 'string' &&
+          slot.candidateName.trim()) {
+        foundName = slot.candidateName.trim();
+      }
+    });
+    if (foundName) return foundName;
+    return candidateId === election.winnerId && election.winnerName
+      ? election.winnerName : '';
+  }
+
+  /* Count the current ballots without committing anything.
+     Elimination ties are decided by lot seeded from the
+     ballots, so recounting the same votes eliminates the same
+     candidates; only a final-two tie comes back for the caller
+     to settle with setElectionTieBreak and preview again.
+     conflicts names every candidate whose Mayor win would
+     vacate a government role, for the confirmation prompt. */
+  function previewElectionCount(state, electionId) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    syncElectionFromManagedParties(state, election);
+    var ids = candidateIdsFor(election);
+    var expectedCount = Number.isInteger(election.candidateCount)
+      ? election.candidateCount : election.parties.length;
+    var complete = ids.length === expectedCount &&
+      election.parties.length === expectedCount &&
+      ids.length >= MIN_CANDIDATE_COUNT &&
+      ids.every(function (id, index) {
+        return ids.indexOf(id) === index &&
+          !!islanderInState(state, id);
+      });
+    if (!complete) {
+      return transitionError(
+        'Choose a candidate for every slot first.',
+        { election: election, candidateIds: ids,
+          conflicts: mayoralCountConflicts(state, election) });
+    }
+    var ballots = electionBallotsFor(election);
+    var result = core.countPreferential(ballots, ids,
+      election.tieBreaks || {}, function (id) {
+        var person = islanderInState(state, id);
+        return person ? person.name
+          : (recordedCandidateName(election, id) || null);
+      }, lotCountOptions(ballots, ids));
+    var cast = (Number(result.formal) || 0) +
+      (Number(result.informal) || 0);
+    var snapshot = electorateSnapshotFor(election, cast);
+    var preview = {
+      election: election,
+      result: result,
+      candidateIds: ids,
+      conflicts: mayoralCountConflicts(state, election),
+      formal: result.formal,
+      informal: result.informal,
+      electorateSize: snapshot ? snapshot.size : cast
+    };
+    if (result.status === 'no-ballots') {
+      preview.error = 'No formal votes yet.';
+    }
+    return preview;
+  }
+
+  function setElectionTieBreak(state, electionId, round, winnerId) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    if (!Number.isInteger(round) || round < 1 ||
+        candidateIdsFor(election).indexOf(winnerId) === -1) {
+      return transitionError('Choose one of the tied candidates.',
+        { election: election });
+    }
+    if (!election.tieBreaks || typeof election.tieBreaks !== 'object') {
+      election.tieBreaks = {};
+    }
+    election.tieBreaks[String(round)] = { winner: winnerId };
+    return { election: election };
+  }
+
+  /* Commit a previewed count. The count is recomputed from the
+     stored ballots, so a result previewed before the votes
+     changed cannot land stale; a supplied result that no
+     longer matches is refused. Candidate names and the
+     electorate snapshot are locked with the result, a Mayor
+     winner vacates any government role they hold (the caller
+     confirms first using preview conflicts), and an ended
+     office this election rebuilds comes back. A President
+     winner displaces nobody until a government is formed. */
+  function commitElectionCount(state, electionId, suppliedResult, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    if (electionIsCounted(election)) return countedElectionError(election);
+    var preview = previewElectionCount(state, electionId);
+    if (preview.error) return preview;
+    var result = preview.result;
+    var expected = suppliedResult && suppliedResult.result
+      ? suppliedResult.result : suppliedResult;
+    if (expected && (expected.status !== result.status ||
+        (expected.winner || null) !== (result.winner || null) ||
+        Number(expected.formal) !== Number(result.formal))) {
+      return transitionError(
+        'The votes changed since this count was previewed. ' +
+        'Count again.',
+        { election: election, result: result,
+          conflicts: preview.conflicts });
+    }
+    if (result.status === 'tie') {
+      return transitionError(
+        'The final two are tied. Choose the winner, then count again.',
+        { election: election, result: result,
+          conflicts: preview.conflicts, tie: result.tie });
+    }
+    if (result.status !== 'done' || !result.winner) {
+      return transitionError('No formal votes yet.',
+        { election: election, result: result,
+          conflicts: preview.conflicts });
+    }
+    var winner = islanderInState(state, result.winner);
+    var presidentBefore = sittingPresidentId(state);
+    var countedAt = nowValue(now);
+    election.countResult = JSON.parse(JSON.stringify(result));
+    election.countedAt = countedAt;
+    election.winnerId = result.winner;
+    election.winnerName = winner ? winner.name : '';
+    election.resultStale = false;
+    clearReporterSnapshot(election);
+    election.parties.forEach(function (slot) {
+      var person = slot && slot.leaderId
+        ? islanderInState(state, slot.leaderId) : null;
+      if (person) slot.candidateName = person.name;
+    });
+    lockElectorateSnapshotForCount(election,
+      (Number(result.formal) || 0) + (Number(result.informal) || 0),
+      countedAt);
+    state.activeElectionId = election.id;
+    if (!core.isCabinetElection(election) &&
+        election.kind === 'office') {
+      var key = core.titleKeyOf(election.winnerTitle);
+      if (core.isOfficeEnded(state, key)) {
+        state.endedOffices = state.endedOffices.filter(function (entry) {
+          return entry.titleKey !== key;
+        });
+      }
+    }
+    var vacated = applyDualOfficeRuleAfterMayoralWin(state, election);
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, countedAt);
+    return { election: election, result: election.countResult,
+      conflicts: preview.conflicts, vacated: vacated };
+  }
+
+  /* Delete an election with its transfers, retirements, notes
+     and government lifecycle. Whatever it vacated is restored
+     while nothing has replaced it, and the active election
+     falls back to the newest remaining one. */
+  function deleteElection(state, electionId, now) {
+    var found = findElectionForTransition(state, electionId);
+    if (found.failure) return found.failure;
+    var election = found.election;
+    var presidentBefore = sittingPresidentId(state);
+    var transferIds = [];
+    state.transfers.forEach(function (transfer) {
+      if (transfer.electionId === electionId) {
+        transferIds.push(transfer.id);
+      }
+    });
+    state.transfers = state.transfers.filter(function (transfer) {
+      return transfer.electionId !== electionId;
+    });
+    state.retirements = state.retirements.filter(function (entry) {
+      if (entry.termId === 'election:' + electionId) return false;
+      if (typeof entry.termId === 'string' &&
+          entry.termId.indexOf('transfer:') === 0 &&
+          transferIds.indexOf(
+            entry.termId.slice('transfer:'.length)) !== -1) {
+        return false;
+      }
+      return true;
+    });
+    Object.keys(state.officialNotes).forEach(function (key) {
+      if (key === 'election:' + electionId) {
+        delete state.officialNotes[key];
+      }
+      if (key.indexOf('transfer:') === 0 &&
+          transferIds.indexOf(key.slice('transfer:'.length)) !== -1) {
+        delete state.officialNotes[key];
+      }
+    });
+    purgeGovernmentLifecycle(state, electionId);
+    state.elections = state.elections.filter(function (entry) {
+      return entry.id !== electionId;
+    });
+    if (state.activeElectionId === electionId) {
+      var remaining = state.elections.slice().sort(function (x, y) {
+        return (y.createdAt || 0) - (x.createdAt || 0);
+      });
+      state.activeElectionId = remaining.length ? remaining[0].id : null;
+    }
+    var restored = restoreVacatedOfficesForElection(state, electionId);
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, now);
+    return { election: election, restored: restored };
+  }
+
+  /* ---------- Referendums ---------- */
+
+  function referendumIsCounted(ref) {
+    return !!(ref && (ref.result || ref.countedAt));
+  }
+
+  function countedReferendumError(ref) {
+    return transitionError(
+      'This referendum has been counted. ' +
+      'Regenerate the votes to run it again.',
+      { referendum: ref, counted: true });
+  }
+
+  function findReferendumForTransition(state, id) {
+    if (!ensureStateArrays(state)) {
+      return { failure: transitionError('No island state to change.') };
+    }
+    var ref = referendumInState(state, id);
+    if (!ref) {
+      return { failure: transitionError(
+        'That referendum no longer exists.') };
+    }
+    if (!ref.stances || typeof ref.stances !== 'object') ref.stances = {};
+    if (!ref.ideologyStances ||
+        typeof ref.ideologyStances !== 'object') {
+      ref.ideologyStances = {};
+    }
+    if (!ref.votes || typeof ref.votes !== 'object') ref.votes = {};
+    return { referendum: ref };
+  }
+
+  function createReferendum(state, options, makeId) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    options = options || {};
+    if (typeof options === 'string') options = { question: options };
+    var question = String(options.question || '').trim() ||
+      ('Referendum ' + (state.referendums.length + 1));
+    var ref = {
+      id: domainUid('r', makeId),
+      question: question.slice(0, 120),
+      createdAt: nowValue(options.now != null ? options.now
+        : options.createdAt),
+      countedAt: null,
+      stances: {},
+      ideologyStances: {},
+      voteMode: 'auto',
+      votes: {},
+      result: null
+    };
+    /* Main generates auto votes when the referendum page is
+       first shown. The shared creator does it straight away,
+       so an editor that opens the new referendum can count it
+       without a separate generation step. */
+    if (state.islanders.length) {
+      setGeneratedVotes(state, ref,
+        generateReferendumVotesFor(state, ref), 'generated',
+        ref.createdAt);
+    }
+    state.referendums.push(ref);
+    return { referendum: ref };
+  }
+
+  function updateReferendum(state, id, patch) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    patch = patch || {};
+    if (referendumIsCounted(ref)) return countedReferendumError(ref);
+    if (patch.question != null) {
+      var question = String(patch.question).trim();
+      if (!question) {
+        return transitionError('Give the referendum a question.',
+          { referendum: ref, field: 'question' });
+      }
+      ref.question = question.slice(0, 120);
+    }
+    return { referendum: ref };
+  }
+
+  function normaliseStance(value) {
+    var stance = String(value || '').toLowerCase();
+    return ['yes', 'maybe', 'no'].indexOf(stance) !== -1 ? stance : '';
+  }
+
+  function refreshReferendumAutoVotes(state, ref, now) {
+    if (ref.voteMode !== 'auto' || referendumIsCounted(ref)) return false;
+    setGeneratedVotes(state, ref, generateReferendumVotesFor(state, ref),
+      'generated', nowValue(now));
+    return true;
+  }
+
+  /* A party stance shapes generated votes, so an auto-mode
+     referendum regenerates to match. Manual votes stay as set.
+     Leaderless parties can still take a stance. */
+  function setReferendumStance(state, id, partyId, stance, now) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    if (referendumIsCounted(ref)) return countedReferendumError(ref);
+    if (!partyInState(state, partyId)) {
+      return transitionError('That party no longer exists.',
+        { referendum: ref });
+    }
+    var value = normaliseStance(stance);
+    if (!value) {
+      return transitionError('Choose Yes, Maybe or No.',
+        { referendum: ref });
+    }
+    ref.stances[partyId] = value;
+    refreshReferendumAutoVotes(state, ref, now);
+    return { referendum: ref };
+  }
+
+  function setReferendumIdeologyStance(state, id, ideology, stance, now) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    if (referendumIsCounted(ref)) return countedReferendumError(ref);
+    var cleanIdeology = core.normaliseIdeology(
+      typeof ideology === 'string' ? parseInt(ideology, 10) : ideology);
+    if (cleanIdeology === null) {
+      return transitionError('Choose an ideology group.',
+        { referendum: ref });
+    }
+    var value = normaliseStance(stance);
+    if (!value) {
+      return transitionError('Choose Yes, Maybe or No.',
+        { referendum: ref });
+    }
+    ref.ideologyStances[String(cleanIdeology)] = value;
+    refreshReferendumAutoVotes(state, ref, now);
+    return { referendum: ref };
+  }
+
+  function clearReferendumResult(ref) {
+    ref.result = null;
+    ref.countedAt = null;
+    delete ref.ideologyBreakdown;
+    delete ref.partyBreakdown;
+    delete ref.countedVotes;
+    clearReporterSnapshot(ref);
+  }
+
+  /* Switch between Generate and Manual. The caller confirms
+     first when Manual votes would be replaced, as in main.
+     Switching to Manual with no votes seeds editable generated
+     votes and fixes the electorate. */
+  function setReferendumVoteMode(state, id, mode, now) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    if (referendumIsCounted(ref)) return countedReferendumError(ref);
+    var nextMode = normaliseVoteMode(mode);
+    if (!nextMode) {
+      return transitionError('Choose Generate or Manual votes.',
+        { referendum: ref });
+    }
+    var at = nowValue(now);
+    ref.voteMode = nextMode;
+    if (nextMode === 'auto') {
+      setGeneratedVotes(state, ref,
+        generateReferendumVotesFor(state, ref), 'generated', at);
+      clearReferendumResult(ref);
+    } else if (Object.keys(ref.votes).length === 0) {
+      setGeneratedVotes(state, ref,
+        generateReferendumVotesFor(state, ref), 'manual', at);
+    } else {
+      ensureManualElectorateSnapshot(state, ref, at);
+    }
+    return { referendum: ref };
+  }
+
+  function setReferendumManualVote(state, id, voterId, vote, now) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    if (referendumIsCounted(ref)) return countedReferendumError(ref);
+    if (ref.voteMode !== 'manual') {
+      return transitionError('Switch to Manual votes first.',
+        { referendum: ref });
+    }
+    if (!islanderInState(state, voterId)) {
+      return transitionError('That voter is not on the island.',
+        { referendum: ref });
+    }
+    var value = vote == null || vote === ''
+      ? '' : normaliseStance(vote);
+    if (value === 'maybe' || (vote && !value)) {
+      return transitionError('Choose Yes or No.', { referendum: ref });
+    }
+    ensureManualElectorateSnapshot(state, ref, now);
+    if (!eligibleVoterIdSet(ref)[voterId]) {
+      return transitionError(
+        'That voter was not in this referendum electorate.',
+        { referendum: ref });
+    }
+    if (value) ref.votes[voterId] = value;
+    else delete ref.votes[voterId];
+    return { referendum: ref, voterId: voterId, vote: value || null };
+  }
+
+  /* Regenerate votes from scratch, clearing a counted result
+     and its snapshots. The caller confirms first, as in main. */
+  function regenerateReferendumVotes(state, id, now) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    ref.voteMode = 'auto';
+    setGeneratedVotes(state, ref, generateReferendumVotesFor(state, ref),
+      'generated', nowValue(now));
+    clearReferendumResult(ref);
+    return { referendum: ref };
+  }
+
+  /* How each ideology group voted. Counted referendums store
+     this as a snapshot, so later ideology edits do not rewrite
+     the counted breakdown. Groups with no votes are left out. */
+  function referendumIdeologyBreakdown(state, ref) {
+    if (!ensureStateArrays(state) || !ref) return [];
+    var rows = [];
+    var eligible = eligibleVoterIdSet(ref);
+    (core.IDEOLOGY_LABELS || []).forEach(function (label, index) {
+      var ideology = index - 2;
+      var yes = 0;
+      var no = 0;
+      state.islanders.forEach(function (person) {
+        if (!eligible[person.id]) return;
+        if (core.normaliseIdeology(person.ideology) !== ideology) return;
+        if (ref.votes[person.id] === 'yes') yes++;
+        else if (ref.votes[person.id] === 'no') no++;
+      });
+      if (!yes && !no) return;
+      rows.push({
+        ideology: ideology,
+        stance: core.referendumIdeologyStanceFor(ref, ideology),
+        yes: yes,
+        no: no
+      });
+    });
+    return rows;
+  }
+
+  /* How each party voted, snapshotted at the count: identity,
+     colour, logo, stance and the voters in each row, so later
+     party edits, membership moves or deletion do not rewrite
+     it. The generic Independent row stays generic. */
+  function referendumPartyBreakdown(state, ref) {
+    if (!ensureStateArrays(state) || !ref) return [];
+    var eligible = eligibleVoterIdSet(ref);
+    var rows = [];
+    state.parties.forEach(function (party) {
+      var members = (party.memberIds || []).filter(function (memberId) {
+        return !!eligible[memberId] &&
+          !!islanderInState(state, memberId);
+      });
+      if (party.leaderId && eligible[party.leaderId] &&
+          islanderInState(state, party.leaderId) &&
+          members.indexOf(party.leaderId) === -1) {
+        members.unshift(party.leaderId);
+      }
+      if (!members.length) return;
+      var row = {
+        partyId: party.id,
+        name: party.name || 'Unnamed party',
+        colour: partyColourValue(party),
+        logoId: typeof party.logoId === 'number' ? party.logoId : null,
+        stance: core.referendumStanceFor(ref, party.id),
+        yes: 0,
+        no: 0,
+        voterIds: []
+      };
+      members.forEach(function (memberId) {
+        if (ref.votes[memberId] === 'yes' ||
+            ref.votes[memberId] === 'no') {
+          row[ref.votes[memberId]]++;
+          row.voterIds.push(memberId);
+        }
+      });
+      rows.push(row);
+    });
+    var independents = state.islanders.filter(function (person) {
+      return !!eligible[person.id] && !partyForIslander(state, person.id);
+    });
+    if (independents.length) {
+      var independentRow = {
+        partyId: '', name: 'Independent', colour: null, logoId: null,
+        stance: 'maybe', yes: 0, no: 0, voterIds: []
+      };
+      independents.forEach(function (person) {
+        if (ref.votes[person.id] === 'yes' ||
+            ref.votes[person.id] === 'no') {
+          independentRow[ref.votes[person.id]]++;
+          independentRow.voterIds.push(person.id);
+        }
+      });
+      rows.push(independentRow);
+    }
+    return rows;
+  }
+
+  /* Count the eligible votes and lock the result with its
+     electorate, breakdown and counted-ballot snapshots. Yes
+     needs more than half; exactly half does not pass. */
+  function countReferendum(state, id, now) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    var ref = found.referendum;
+    if (referendumIsCounted(ref)) return countedReferendumError(ref);
+    if (ref.voteMode === 'auto' &&
+        Object.keys(ref.votes || {}).length === 0) {
+      setGeneratedVotes(state, ref,
+        generateReferendumVotesFor(state, ref), 'generated',
+        nowValue(now));
+    }
+    var eligibleVotes = referendumVotesForElectorate(ref);
+    var tally = core.tallyReferendumVotes({ votes: eligibleVotes });
+    if (!tally.yes && !tally.no) {
+      return transitionError(
+        'No votes yet. Generate or set the votes first.',
+        { referendum: ref });
+    }
+    var countedAt = nowValue(now);
+    ref.result = { yes: tally.yes, no: tally.no };
+    ref.countedAt = countedAt;
+    clearReporterSnapshot(ref);
+    lockElectorateSnapshotForCount(
+      ref, tally.yes + tally.no, countedAt);
+    ref.ideologyBreakdown = referendumIdeologyBreakdown(state, ref);
+    ref.partyBreakdown = referendumPartyBreakdown(state, ref);
+    ref.countedVotes = {};
+    Object.keys(eligibleVotes).forEach(function (voterId) {
+      ref.countedVotes[voterId] = eligibleVotes[voterId];
+    });
+    var snapshot = electorateSnapshotFor(ref, tally.yes + tally.no);
+    return {
+      referendum: ref,
+      result: ref.result,
+      outcome: core.referendumOutcome(tally),
+      outcomeLabel: core.referendumOutcomeLabel(
+        core.referendumOutcome(tally)),
+      electorateSize: snapshot ? snapshot.size : tally.yes + tally.no
+    };
+  }
+
+  function deleteReferendum(state, id) {
+    var found = findReferendumForTransition(state, id);
+    if (found.failure) return found.failure;
+    state.referendums = state.referendums.filter(function (ref) {
+      return ref.id !== id;
+    });
+    return { referendum: found.referendum };
+  }
+
   return {
     candidateIds: candidateIds,
     generateElectionBallots: generateElectionBallots,
@@ -2634,6 +4702,46 @@
     buildHistoryGlance: buildHistoryGlance,
     officialNoteFor: officialNoteFor,
     setOfficialNote: setOfficialNote,
-    setPolicyStatus: setPolicyStatus
+    setPolicyStatus: setPolicyStatus,
+    isMayoralElection: isMayoralElection,
+    nextMayoralElectionName: nextMayoralElectionName,
+    defaultElectionName: defaultElectionName,
+    blankCandidateSlot: blankCandidateSlot,
+    slotFromParty: slotFromParty,
+    electorateSnapshotFor: electorateSnapshotFor,
+    eligibleVoterIdsFor: eligibleVoterIdsFor,
+    purgeGovernmentLifecycle: purgeGovernmentLifecycle,
+    clearGovernmentResult: clearGovernmentResult,
+    governmentRoleOf: governmentRoleOf,
+    mayorWinConsequence: mayorWinConsequence,
+    mayoralCountConflicts: mayoralCountConflicts,
+    vacatedRestorationNote: vacatedRestorationNote,
+    restoreVacatedOfficesForElection: restoreVacatedOfficesForElection,
+    createElection: createElection,
+    updateElection: updateElection,
+    setCandidateSlot: setCandidateSlot,
+    updateCandidateSlot: updateCandidateSlot,
+    saveCandidateSlotToParties: saveCandidateSlotToParties,
+    addCandidateSlot: addCandidateSlot,
+    removeCandidateSlot: removeCandidateSlot,
+    setElectionVoteMode: setElectionVoteMode,
+    setManualRanking: setManualRanking,
+    regenerateElectionVotes: regenerateElectionVotes,
+    previewElectionCount: previewElectionCount,
+    setElectionTieBreak: setElectionTieBreak,
+    commitElectionCount: commitElectionCount,
+    deleteElection: deleteElection,
+    referendumIsCounted: referendumIsCounted,
+    createReferendum: createReferendum,
+    updateReferendum: updateReferendum,
+    setReferendumStance: setReferendumStance,
+    setReferendumIdeologyStance: setReferendumIdeologyStance,
+    setReferendumVoteMode: setReferendumVoteMode,
+    setReferendumManualVote: setReferendumManualVote,
+    regenerateReferendumVotes: regenerateReferendumVotes,
+    referendumIdeologyBreakdown: referendumIdeologyBreakdown,
+    referendumPartyBreakdown: referendumPartyBreakdown,
+    countReferendum: countReferendum,
+    deleteReferendum: deleteReferendum
   };
 });
