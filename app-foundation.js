@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 197 };
+window.__tlplParts = { foundation: 198 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island

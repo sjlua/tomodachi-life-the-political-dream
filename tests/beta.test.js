@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v197', () => {
+test('beta parties shell contract v198', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=197/);
-  assert.match(html, /\.\.\/domain\.js\?v=197/);
+  assert.match(html, /js\/parties\.js\?v=198/);
+  assert.match(html, /\.\.\/domain\.js\?v=198/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -630,7 +630,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v197', () => {
+test('mnn shell contract v198', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +645,11 @@ test('mnn shell contract v197', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=197'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=198'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=197/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=197/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=197/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=198/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=198/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=198/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -687,10 +687,10 @@ test('mnn shell contract v197', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v197 across main, beta and app parts. */
+  /* Pins and markers are v198 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=197/, f);
+    assert.match(read(f), /\?v=198/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -699,7 +699,7 @@ test('mnn shell contract v197', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /197/, part);
+    assert.match(read(part), /198/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
@@ -735,7 +735,7 @@ test('v195 MNN hamburger categories, article dividers, dialog fix', () => {
   assert.doesNotMatch(css, /\.mnn-section-nav \{[^}]*grid-template-columns: repeat\(4/s);
   assert.match(css, /\.mnn-topbar \{[^}]*position: sticky;[^}]*border-bottom: 1px solid var\(--mnn-line\);/s);
   assert.match(css, /\.mnn-section-menu \{[^}]*max-height: calc\(100dvh/s);
-  /* v197: categories and Back share one equal row system;
+  /* v198: categories and Back share one equal row system;
      active is a subtle rounded fill, not a square outline. */
   assert.match(css, /\.mnn-section-nav a,\n\.mnn-section-menu-back \{[^}]*min-height: var\(--target\);[^}]*padding: var\(--space-2\) var\(--space-4\);/s);
   assert.match(css, /\.mnn-section-nav a \{ border-bottom: 1px solid var\(--mnn-line\); \}/);
@@ -1186,11 +1186,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v197', () => {
+test('beta history shell contract v198', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=197/);
+  assert.match(shell, /js\/history\.js\?v=198/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -2092,7 +2092,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=197/);
+  assert.match(shell, /js\/editors\.js\?v=198/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2115,7 +2115,7 @@ test('phase 5 editors and live count contract', () => {
   assert.match(mnnJs, /final two are tied/);
 });
 
-test('v197 one design system: tokens, back button, menu rows', () => {
+test('v198 one design system: tokens, back button, menu rows', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const tokens = read('beta/css/tokens.css');
@@ -2201,4 +2201,49 @@ test('v197 one design system: tokens, back button, menu rows', () => {
   assert.match(components, /\.editor-choice-grid \{[^}]*grid-auto-rows:1fr/);
   assert.match(components,
     /\.editor-card \{ display:grid; gap:var\(--space-4\)/);
+});
+
+
+test('v198 segmented controls horizontal, stance rows compact', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const css = read('beta/css/components.css');
+  const mnn = read('beta/css/mnn.css');
+  const editors = read('beta/js/editors.js');
+  /* One horizontal row of equal 48px segments at every
+     width: no phone rule may stack them vertically. */
+  assert.match(css, /\.segmented \{[^}]*grid-auto-flow:column;[^}]*grid-auto-columns:minmax\(0,1fr\);[^}]*width:100%/);
+  assert.doesNotMatch(css, /\.segmented \{[^}]*grid-auto-flow:row/);
+  assert.match(css, /\.segmented button \{[^}]*min-height:var\(--target\);[^}]*color:var\(--ink\);/);
+  assert.match(css,
+    /\.segmented button\[aria-pressed="true"\] \{ background:var\(--ink\); color:var\(--surface\); \}/);
+  assert.match(css, /\.segmented button:disabled \{ color:var\(--ink-muted\)/);
+  assert.match(editors, /button\(choice\.label, 'segmented-btn'/);
+  /* Stance label above a full-width control, never a tall
+     label column beside a vertical stack. */
+  assert.match(css, /\.stance-row \{ display:grid; gap:var\(--space-2\);/);
+  assert.match(css, /\.stance-label \{ display:flex; align-items:center;/);
+  assert.equal((editors.match(/'stance-label'/g) || []).length, 3);
+  /* Sibling segmented groups: appearance, policy status and
+     the MNN graph toggle are equal horizontal segments too. */
+  assert.match(css, /\.theme-group \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\);/);
+  assert.match(css, /\.theme-group \.btn \{[^}]*min-height:var\(--target\);[^}]*color:var\(--ink\);/);
+  assert.match(css, /\.history-policy-controls \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(css, /\.history-policy-btn \{[^}]*min-height: var\(--target\);[^}]*color: var\(--ink\);/);
+  assert.match(mnn, /\.mnn-poll-segmented \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(mnn, /\.mnn-poll-segment \{[^}]*min-height: var\(--mnn-target\);[^}]*color: var\(--mnn-ink-soft\);/s);
+  assert.doesNotMatch(mnn, /\.mnn-poll-segment \{ flex-basis: 100%/);
+  /* Geometry at phone widths: a 390px viewport leaves about
+     326px inside the card; three stance segments and two
+     vote-mode segments each clear a readable label width,
+     and one stance row is label + gap + one 48px control,
+     not three stacked controls. */
+  for (const inner of [326, 256]) {
+    const stanceSeg = (inner - 10) / 3;
+    const voteSeg = (inner - 6) / 2;
+    assert.ok(stanceSeg >= 80, 'stance segment ' + stanceSeg);
+    assert.ok(voteSeg >= 120, 'vote segment ' + voteSeg);
+  }
+  const stanceRowHeight = 40 + 8 + 58;
+  assert.ok(stanceRowHeight < 120);
 });

@@ -1590,16 +1590,16 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-segmented {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
 
 .mnn-poll-segment {
-  flex: 1 1 160px;
+  min-width: 0;
   min-height: var(--mnn-target);
-  padding: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: 0;
   border-radius: var(--radius-pill);
   background: var(--mnn-chip);
@@ -1609,6 +1609,7 @@ img, svg { max-width: 100%; }
   cursor: pointer;
 }
 
+.mnn-poll-segment:hover { color: var(--mnn-ink); }
 .mnn-poll-segment.is-selected {
   background: var(--mnn-ink);
   color: var(--mnn-paper);
@@ -1996,7 +1997,6 @@ img, svg { max-width: 100%; }
   .mnn-poll-table { font-size: 0.82rem; }
   .mnn-poll-table th,
   .mnn-poll-table td { padding: var(--space-2) var(--space-2); }
-  .mnn-poll-segment { flex-basis: 100%; }
 }
 
 /* ---------- One divider between blocks ---------- */

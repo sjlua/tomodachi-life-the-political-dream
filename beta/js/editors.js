@@ -157,7 +157,7 @@
       wrap.setAttribute('role', 'group');
       wrap.setAttribute('aria-label', label);
       choices.forEach(function (choice) {
-        var btn = button(choice.label, '', focusPrefix + '-' +
+        var btn = button(choice.label, 'segmented-btn', focusPrefix + '-' +
           choice.value, function () { onChange(choice.value); });
         btn.setAttribute('aria-pressed',
           String(String(value) === String(choice.value)));
@@ -875,11 +875,13 @@
       var stanceGrid = el('div', 'stance-grid');
       (state.parties || []).forEach(function (p) {
         var row = el('div', 'stance-row');
+        var label = el('div', 'stance-label');
         if (identity.createPartyLogo) {
-          row.appendChild(identity.createPartyLogo(doc,
+          label.appendChild(identity.createPartyLogo(doc,
             identity.partyColour(p), p.logoId, 'small'));
         }
-        row.appendChild(el('strong', 'manual-rank-main', p.name));
+        label.appendChild(el('strong', '', p.name));
+        row.appendChild(label);
         row.appendChild(stanceSegmented(p.name + ' stance',
           ref.stances && ref.stances[p.id],
           'stance-' + p.id, function (value) {
@@ -899,7 +901,9 @@
       (core.IDEOLOGY_LABELS || []).forEach(function (label, i) {
         var ideology = i - 2;
         var row = el('div', 'stance-row');
-        row.appendChild(el('strong', 'manual-rank-main', label));
+        var stanceLabel = el('div', 'stance-label');
+        stanceLabel.appendChild(el('strong', '', label));
+        row.appendChild(stanceLabel);
         row.appendChild(stanceSegmented(label + ' stance',
           ref.ideologyStances &&
             ref.ideologyStances[String(ideology)],
@@ -960,12 +964,13 @@
           return !eligible || eligible.indexOf(p.id) !== -1;
         }).forEach(function (voter) {
           var row = el('div', 'stance-row');
+          var voterLabel = el('div', 'stance-label');
           if (identity.createTemplateAvatar) {
-            row.appendChild(identity.createTemplateAvatar(doc,
+            voterLabel.appendChild(identity.createTemplateAvatar(doc,
               voter, 'small'));
           }
-          row.appendChild(el('strong', 'manual-rank-main',
-            voter.name));
+          voterLabel.appendChild(el('strong', '', voter.name));
+          row.appendChild(voterLabel);
           row.appendChild(segmented(voter.name + ' vote', [
             { value: 'yes', label: 'Yes' },
             { value: 'no', label: 'No' }
