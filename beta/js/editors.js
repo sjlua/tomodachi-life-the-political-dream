@@ -219,7 +219,7 @@
     function head(kicker, title, backHref) {
       var wrap = el('div', 'editor-head');
       var copy = el('div', 'editor-head-copy');
-      copy.appendChild(el('p', 'editor-kicker', kicker));
+      if (kicker) copy.appendChild(el('p', 'editor-kicker', kicker));
       var h = el('h1', 'screen-title', title);
       h.setAttribute('tabindex', '-1');
       h.setAttribute('data-screen-title', '');
@@ -254,8 +254,8 @@
         ? 'referendums' : 'elections';
       var isReferendums = sectionName === 'referendums';
       var screen = el('section', 'editor-screen');
-      screen.appendChild(head(
-        isReferendums ? 'Referendums' : 'Elections',
+      /* No eyebrow here: it only repeated the page title. */
+      screen.appendChild(head('',
         isReferendums ? 'Referendums' : 'Elections'));
       var err = errorNode(); if (err) screen.appendChild(err);
 
