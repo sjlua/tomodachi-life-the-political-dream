@@ -1,0 +1,476 @@
+/* Beta home screen renderer. Reads shared state through core.js
+   derivations, draws with shared identity.js visuals, and links
+   to the current site for screens beta has not redesigned yet.
+   No MNN branding in the tool UI: results are plain links out
+   until the MNN section lands in Phase 2. */
+(function (root, factory) {
+  var home = factory(root || {});
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = home;
+  }
+  if (root) root.TLPLBetaHome = home;
+})(typeof window !== 'undefined' ? window : null, function (root) {
+  'use strict';
+
+  var VISIBLE_COUNT = 3;
+  var FAMILY_COLOURS = {
+    'Confident': '#386ec4',
+    'Energetic': '#d64541',
+    'Easy-going': '#2e9e6b',
+    'Reserved': '#7c5cbf'
+  };
+
+  function occurrenceAt(item) {
+    return (item && (item.countedAt || item.createdAt)) || 0;
+  }
+
+  /* Most recent occurrence first, matching main: counted by
+     voted date, uncounted by created date, stable ties. */
+  function sortByOccurrence(items) {
+    return (items || []).map(function (item, index) {
+      return { item: item, index: index };
+    }).sort(function (a, b) {
+      return occurrenceAt(b.item) - occurrenceAt(a.item) ||
+        ((b.item.createdAt || 0) - (a.item.createdAt || 0)) ||
+        (a.index - b.index);
+    }).map(function (entry) { return entry.item; });
+  }
+
+  function formatDate(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('en-AU',
+      { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  function formatMonthYear(value) {
+    if (!value) return '-';
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '-';
+    return date.toLocaleDateString('en-AU',
+      { month: 'short', year: 'numeric' });
+  }
+
+  function candidateCount(election) {
+    if (typeof election.candidateCount === 'number') {
+      return election.candidateCount;
+    }
+    return (election.parties || []).length;
+  }
+
+  function electionSub(election, core) {
+    var date = election.countedAt
+      ? 'Voted ' + formatDate(election.countedAt)
+      : 'Created ' + formatDate(election.createdAt);
+    var count = candidateCount(election);
+    var candidates = count + (count === 1 ? ' candidate' : ' candidates');
+    if (core.isCabinetElection(election)) {
+      return 'President and government · ' + candidates + ' · ' + date;
+    }
+    return candidates + ' · ' + date;
+  }
+
+  function referendumSub(ref, core) {
+    var date = ref.countedAt
+      ? 'Voted ' + formatDate(ref.countedAt)
+      : 'Created ' + formatDate(ref.createdAt);
+    if (ref.result) {
+      return core.referendumOutcomeLabel(
+        core.referendumOutcome(ref.result)) + ' · ' +
+        ref.result.yes + ' Yes, ' + ref.result.no + ' No · ' + date;
+    }
+    return 'Not run yet · ' + date;
+  }
+
+  function joinNames(names) {
+    if (names.length <= 1) return names[0] || '';
+    return names.slice(0, -1).join(', ') + ' and ' +
+      names[names.length - 1];
+  }
+
+  function renderHome(doc, state, options) {
+    var core = root.TLPLCore;
+    var identity = root.TLPLIdentity;
+    var multi = !!options.multiLeadership;
+    var onOpenElection = options.onOpenElection || function () {};
+    var mainHref = options.mainHref || '../index.html';
+    var expanded = options.expanded || {};
+    var onToggleList = options.onToggleList || function () {};
+
+    function el(tag, className, text) {
+      var node = doc.createElement(tag);
+      if (className) node.className = className;
+      if (typeof text === 'string') node.textContent = text;
+      return node;
+    }
+    function islanderById(id) {
+      return (state.islanders || []).filter(function (person) {
+        return person.id === id;
+      })[0] || null;
+    }
+    function partyForPerson(person) {
+      if (!person) return null;
+      return (state.parties || []).filter(function (party) {
+        return party.leaderId === person.id ||
+          (party.memberIds || []).indexOf(person.id) !== -1;
+      })[0] || null;
+    }
+    function avatar(person, size, colour) {
+      var party = partyForPerson(person);
+      var background = colour ||
+        (party ? identity.partyColour(party)
+          : FAMILY_COLOURS[person && person.family] || '');
+      return identity.createTemplateAvatar(doc, person, size, background);
+    }
+    function partyName(party, personName) {
+      if (!party) {
+        return personName ? 'Independent (' + personName + ')'
+          : 'Independent';
+      }
+      var name = String(party.partyName || party.name || '').trim();
+      if (party.isIndependent || name === 'Independent') {
+        return personName ? 'Independent (' + personName + ')'
+          : 'Independent';
+      }
+      return name || 'Unnamed party';
+    }
+
+    var fragment = doc.createDocumentFragment();
+
+    /* Island hero */
+    var hero = el('section', 'island-hero card');
+    hero.setAttribute('aria-label', 'Island');
+    var heroTop = el('div', 'island-hero-top');
+    var flag = el('span', 'island-flag');
+    flag.appendChild(identity.createIslandFlag(
+      doc, identity.islandFlagIndex(state)));
+    heroTop.appendChild(flag);
+    var heroCopy = el('div', 'island-hero-copy');
+    heroCopy.appendChild(el('h1', 'island-name',
+      state.islandName || 'Your island'));
+    heroCopy.appendChild(el('p', 'island-hero-sub',
+      'Beta redesign · same island, new look'));
+    heroTop.appendChild(heroCopy);
+    hero.appendChild(heroTop);
+
+    var stats = el('div', 'stat-row');
+    [
+      [state.islanders.length,
+        state.islanders.length === 1 ? 'Resident' : 'Residents'],
+      [state.elections.length,
+        state.elections.length === 1 ? 'Election' : 'Elections'],
+      [state.referendums.length,
+        state.referendums.length === 1 ? 'Referendum' : 'Referendums'],
+      [formatMonthYear(state.createdAt), 'First used']
+    ].forEach(function (pair) {
+      var stat = el('div', 'stat');
+      stat.appendChild(el('span', 'stat-value', String(pair[0])));
+      stat.appendChild(el('span', 'stat-label', pair[1]));
+      stats.appendChild(stat);
+    });
+    hero.appendChild(stats);
+
+    /* Current government, then single-office leaders. Government
+       first, matching main. No broadcast branding here. */
+    var government = core.currentGovernment(state);
+    if (government) {
+      var president = government.president.holder;
+      var govColour = president
+        ? identity.partyColour(president.party)
+        : identity.partyColour(government.governingParties[0]);
+      var govCard = el('a', 'gov-card');
+      govCard.href = mainHref;
+      var govBand = el('span', 'party-band');
+      govBand.setAttribute('aria-hidden', 'true');
+      govBand.style.setProperty('--party-colour', govColour);
+      govCard.appendChild(govBand);
+      var govVisuals = el('span', 'gov-visuals');
+      if (president && president.islander) {
+        govVisuals.appendChild(
+          avatar(president.islander, 'large', govColour));
+      }
+      var leadParty = president ? president.party
+        : government.governingParties[0];
+      if (leadParty && !leadParty.isIndependent) {
+        govVisuals.appendChild(identity.createPartyLogo(
+          doc, govColour, leadParty.logoId, 'small'));
+      }
+      govCard.appendChild(govVisuals);
+      var govCopy = el('span', 'gov-copy');
+      govCopy.appendChild(el('span', 'eyebrow', 'Current government'));
+      var govNames = government.governingParties.map(function (party) {
+        return partyName(party,
+          party.candidateName || party.winnerName || '');
+      });
+      var leaderToAppoint = !president &&
+        government.president.terms.length === 0;
+      govCopy.appendChild(el('strong', 'gov-title', president
+        ? government.leaderTitle + ' ' +
+          (president.islander ? president.islander.name
+            : president.holderName)
+        : (leaderToAppoint
+          ? joinNames(govNames) +
+            (government.isCoalition ? ' coalition' : ' government')
+          : government.leaderTitle + ' vacant')));
+      govCopy.appendChild(el('span', 'gov-detail',
+        (leaderToAppoint ? 'Leader to be appointed · ' : '') +
+        joinNames(govNames) +
+        (govNames.length === 1 ? ' forms' : ' form') +
+        ' government · Cabinet of ' + government.cabinet.length +
+        (government.cabinet.length === 1 ? ' portfolio' : ' portfolios') +
+        (government.vacantPortfolios > 0
+          ? ' · ' + government.vacantPortfolios + ' vacant' : '')));
+      govCard.appendChild(govCopy);
+      hero.appendChild(govCard);
+    }
+
+    var leaders = core.getCurrentLeaders(state);
+    var shownLeaders = multi ? leaders : leaders.slice(0, 1);
+    if (shownLeaders.length) {
+      var mini = el('div', 'mini-leaders');
+      shownLeaders.forEach(function (leader) {
+        var winner = leader.islander;
+        var winnerName = winner ? winner.name
+          : (leader.winnerName ||
+            (leader.election ? leader.election.winnerName : ''));
+        var winParty = leader.party ||
+          (leader.election ? core.winningPartyOf(leader.election) : null);
+        var colour = identity.partyColour(winParty);
+        var card = el('a', 'mini-leader');
+        card.href = mainHref;
+        var band = el('span', 'party-band');
+        band.setAttribute('aria-hidden', 'true');
+        band.style.setProperty('--party-colour', colour);
+        card.appendChild(band);
+        card.setAttribute('aria-label',
+          leader.displayTitle + ': ' + winnerName +
+          '. Opens the current site.');
+        var visuals = el('span', 'mini-leader-visuals');
+        if (winner) visuals.appendChild(avatar(winner, 'regular', colour));
+        if (winParty && !winParty.isIndependent) {
+          visuals.appendChild(identity.createPartyLogo(
+            doc, colour, winParty.logoId, 'small'));
+        }
+        card.appendChild(visuals);
+        var copy = el('span', 'mini-leader-copy');
+        copy.appendChild(el('span', 'eyebrow',
+          leader.displayTitle + (leader.appointed ? ' · Appointed' : '')));
+        copy.appendChild(el('strong', 'mini-leader-name', winnerName));
+        copy.appendChild(el('span', 'mini-leader-party',
+          partyName(winParty, winnerName)));
+        card.appendChild(copy);
+        mini.appendChild(card);
+      });
+      hero.appendChild(mini);
+    }
+    fragment.appendChild(hero);
+
+    /* Manage destinations. These screens are not redesigned yet,
+       so they open the current site, said once above the grid. */
+    var manageHead = el('div', 'section-head');
+    manageHead.appendChild(el('h2', 'section-title', 'Manage'));
+    manageHead.appendChild(el('p', 'section-note',
+      'These screens open in the current site while beta grows.'));
+    fragment.appendChild(manageHead);
+
+    var offices = core.officesFor(state).filter(function (office) {
+      return !office.ended;
+    });
+    var grid = el('div', 'manage-grid');
+    function manageCard(title, sub, stack) {
+      var card = el('a', 'manage-card card');
+      card.href = mainHref;
+      var copy = el('span', 'manage-copy');
+      copy.appendChild(el('strong', 'manage-title', title));
+      copy.appendChild(el('span', 'manage-sub', sub));
+      card.appendChild(copy);
+      if (stack) card.appendChild(stack);
+      card.appendChild(el('span', 'manage-chevron', '›'));
+      grid.appendChild(card);
+    }
+    function avatarStack() {
+      var stack = el('span', 'avatar-stack');
+      state.islanders.slice(0, 3).forEach(function (person) {
+        stack.appendChild(avatar(person, 'small'));
+      });
+      if (state.islanders.length > 3) {
+        stack.appendChild(el('span', 'stack-overflow',
+          '+' + (state.islanders.length - 3)));
+      }
+      return stack;
+    }
+    function logoStack() {
+      var stack = el('span', 'logo-stack');
+      state.parties.slice(0, 3).forEach(function (party) {
+        stack.appendChild(identity.createPartyLogo(
+          doc, identity.partyColour(party), party.logoId, 'small'));
+      });
+      if (state.parties.length > 3) {
+        stack.appendChild(el('span', 'stack-overflow',
+          '+' + (state.parties.length - 3)));
+      }
+      return stack;
+    }
+    manageCard('Islanders',
+      state.islanders.length + ' resident' +
+        (state.islanders.length === 1 ? '' : 's') +
+        (state.islandName ? ' on ' + state.islandName : ''),
+      avatarStack());
+    manageCard('Parties',
+      state.parties.length + ' part' +
+        (state.parties.length === 1 ? 'y' : 'ies'),
+      logoStack());
+    manageCard('Officials',
+      (government ? 'Government in office · ' : '') +
+        offices.length + ' single office' +
+        (offices.length === 1 ? '' : 's'), null);
+    manageCard('History',
+      'Every official and government, elected and retired', null);
+    manageCard('Polling',
+      state.polls.length + ' saved poll' +
+        (state.polls.length === 1 ? '' : 's'), null);
+    fragment.appendChild(grid);
+
+    function voteSection(kind, title, items, emptyText, rowFor) {
+      var section = el('section', 'vote-section');
+      section.id = kind;
+      var head = el('div', 'section-head');
+      head.appendChild(el('h2', 'section-title', title));
+      section.appendChild(head);
+      var sorted = sortByOccurrence(items);
+      if (!sorted.length) {
+        section.appendChild(el('p', 'empty-note', emptyText));
+        return section;
+      }
+      var list = el('ul', 'vote-list');
+      var isExpanded = !!expanded[kind];
+      sorted.forEach(function (item, index) {
+        if (index === VISIBLE_COUNT && sorted.length > VISIBLE_COUNT) {
+          var toggleRow = el('li', 'see-more-row');
+          var toggle = el('button', 'see-more',
+            isExpanded ? 'SEE LESS'
+              : 'SEE MORE (' + (sorted.length - VISIBLE_COUNT) + ' older)');
+          toggle.type = 'button';
+          toggle.setAttribute('aria-expanded', String(isExpanded));
+          toggle.addEventListener('click', function () {
+            onToggleList(kind);
+          });
+          toggleRow.appendChild(toggle);
+          list.appendChild(toggleRow);
+        }
+        var row = rowFor(item);
+        if (index >= VISIBLE_COUNT) {
+          row.classList.add('is-older');
+          row.hidden = !isExpanded;
+        }
+        list.appendChild(row);
+      });
+      section.appendChild(list);
+      return section;
+    }
+
+    fragment.appendChild(voteSection(
+      'elections', 'Elections', state.elections,
+      'No elections yet. Add one in the current site to run your first vote.',
+      function (election) {
+        var isGov = core.isCabinetElection(election);
+        var counted = !!(election.winnerName ||
+          (isGov && election.formation));
+        var winningParty = core.winningPartyOf(election);
+        var row = el('li', 'vote-row');
+        if (counted && winningParty) {
+          var band = el('span', 'party-band');
+          band.setAttribute('aria-hidden', 'true');
+          band.style.setProperty('--party-colour',
+            identity.partyColour(winningParty));
+          row.appendChild(band);
+        }
+        var main = el('span', 'vote-main');
+        main.appendChild(el('strong', 'vote-title', election.name));
+        main.appendChild(el('span', 'vote-sub',
+          electionSub(election, core)));
+        row.appendChild(main);
+        var action = el('span', 'vote-action');
+        if (counted) {
+          var winner = election.winnerId
+            ? islanderById(election.winnerId) : null;
+          if (winner) {
+            action.appendChild(avatar(winner, 'small',
+              winningParty ? identity.partyColour(winningParty) : ''));
+          }
+          action.appendChild(el('span', 'vote-winner',
+            winner ? winner.name : (election.winnerName || '')));
+          var results = el('a', 'btn btn-outline-primary vote-btn',
+            'See results');
+          results.href = mainHref;
+          results.addEventListener('click', function () {
+            onOpenElection(election.id);
+          });
+          action.appendChild(results);
+        } else if (isGov && election.countedAt && !election.formation) {
+          action.appendChild(el('span', 'status-chip',
+            (election.winnerName || '') + ' · ' +
+            (election.winnerTitle || 'President') + '-elect'));
+          var form = el('a', 'btn btn-primary vote-btn',
+            'Form the government');
+          form.href = mainHref;
+          form.addEventListener('click', function () {
+            onOpenElection(election.id);
+          });
+          action.appendChild(form);
+        } else {
+          action.appendChild(el('span', 'status-chip', 'Not run yet'));
+          var edit = el('a', 'btn btn-outline-primary vote-btn', 'Edit');
+          edit.href = mainHref;
+          edit.addEventListener('click', function () {
+            onOpenElection(election.id);
+          });
+          action.appendChild(edit);
+        }
+        row.appendChild(action);
+        return row;
+      }));
+
+    fragment.appendChild(voteSection(
+      'referendums', 'Referendums', state.referendums,
+      'No referendums yet. Add one in the current site to ask your island a question.',
+      function (ref) {
+        var row = el('li', 'vote-row');
+        var main = el('span', 'vote-main');
+        main.appendChild(el('strong', 'vote-title', ref.question));
+        main.appendChild(el('span', 'vote-sub',
+          referendumSub(ref, core)));
+        row.appendChild(main);
+        var action = el('span', 'vote-action');
+        if (ref.result) {
+          var outcome = core.referendumOutcome(ref.result);
+          var chip = el('span',
+            'status-chip status-' + outcome,
+            core.referendumOutcomeLabel(outcome));
+          action.appendChild(chip);
+          var see = el('a', 'btn btn-outline-primary vote-btn',
+            'See result');
+          see.href = mainHref;
+          action.appendChild(see);
+        } else {
+          action.appendChild(el('span', 'status-chip', 'Not run yet'));
+          var edit = el('a', 'btn btn-outline-primary vote-btn', 'Edit');
+          edit.href = mainHref;
+          action.appendChild(edit);
+        }
+        row.appendChild(action);
+        return row;
+      }));
+
+    return fragment;
+  }
+
+  return {
+    VISIBLE_COUNT: VISIBLE_COUNT,
+    sortByOccurrence: sortByOccurrence,
+    electionSub: electionSub,
+    referendumSub: referendumSub,
+    renderHome: renderHome
+  };
+});

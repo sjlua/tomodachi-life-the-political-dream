@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 185 };
+window.__tlplParts = { foundation: 186 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -71,12 +71,15 @@ window.__tlplParts = { foundation: 185 };
   var TLPLStorage = window.TLPLStorage || {};
   var TLPLDomain = window.TLPLDomain || {};
   var TLPLStore = window.TLPLStore || {};
+  var TLPLIdentity = window.TLPLIdentity || {};
   var coreMismatch = !window.TLPLCore ||
     typeof TLPLStorage.migrateSave !== 'function' ||
     typeof TLPLStorage.exportEnvelope !== 'function' ||
     typeof TLPLDomain.generateElectionBallots !== 'function' ||
     typeof TLPLDomain.generateReferendumBallots !== 'function' ||
     typeof TLPLStore.createStore !== 'function' ||
+    typeof TLPLIdentity.createTemplateAvatar !== 'function' ||
+    typeof TLPLIdentity.createPartyLogo !== 'function' ||
     REQUIRED_CORE_CONSTANTS.some(function (name) {
       return typeof TLPLCore[name] === 'undefined';
     }) ||

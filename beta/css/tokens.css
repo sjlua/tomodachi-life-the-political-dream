@@ -1,0 +1,231 @@
+/* The Political Dream beta design tokens.
+   Load order: Bootstrap 5.3.9, then this file, then base.css,
+   then components.css. This file is the sole source of literal
+   colour values in beta CSS. base.css and components.css must
+   reference tokens only (party colour arrives per element as
+   --party-colour, set inline by JS).
+   Theme: JS syncs the saved tlpl-theme preference onto
+   data-bs-theme="light" or "dark" on <html>. Dark values are
+   token pairs below, never per-component overrides. */
+
+:root,
+:root[data-bs-theme="light"] {
+  color-scheme: light;
+
+  /* Colour: warm island cream, white cards, island green.
+     --accent is the brand green for large and decorative use.
+     --accent-ink passes WCAG AA as text on card and as a
+     background behind --on-accent text, so buttons use it. */
+  --bg: #f2f7ec;
+  --bg-deep: #e2efdb;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-sunken: #eaf2e2;
+  --surface-hover: #f4f9ef;
+  --ink: #1c261a;
+  --ink-muted: #4c5a47;
+  --ink-faint: #68765f;
+  --line: #d7e4cd;
+  --line-strong: #b9cfa9;
+  --accent: #129d00;
+  --accent-ink: #0b6e00;
+  --accent-soft: #dcf0d4;
+  --on-accent: #ffffff;
+  --focus: #0b6e00;
+  --focus-tint: #eaf6e3;
+  --sun: #ffc400;
+  --sun-soft: #fff3c4;
+  --sky: #0f766e;
+  --sky-soft: #d9f0e6;
+  --danger: #b3261e;
+  --danger-soft: #fbe9e7;
+  --warning-ink: #7a5200;
+  --warning-soft: #fff3c4;
+  --nav-surface: #ffffff;
+  --scrim: rgba(24, 36, 20, 0.48);
+  --shadow-colour: rgba(52, 84, 38, 0.14);
+  --shadow-colour-strong: rgba(52, 84, 38, 0.22);
+
+  /* Personality family colours, carried over from live so a
+     family reads the same in both shells. AA as text on card. */
+  --family-confident: #386ec4;
+  --family-energetic: #d64541;
+  --family-easy-going: #2e9e6b;
+  --family-reserved: #7c5cbf;
+
+  /* Spacing scale: 4, 8, 12, 16, 24, 32. Nothing off-scale. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --pad-card: 24px;
+  --gap-section: 32px;
+  --target: 48px;
+  --target-min: 44px;
+  --content-max: 1120px;
+  --rail-width: 88px;
+  --rail-width-wide: 232px;
+  --bottomnav-height: 68px;
+
+  /* Radius: three values plus pill, rounder than live. */
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+
+  /* Type: eight sizes, nothing under 0.8rem for data.
+     Fraunces for headings, rounded-friendly sans for body. */
+  --font-heading: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Arial Rounded MT Bold", "Helvetica Rounded",
+    "Trebuchet MS", system-ui, -apple-system, "Segoe UI", Roboto,
+    Arial, sans-serif;
+  --text-xs: 0.8rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-md: 1.125rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.25rem;
+  --text-display: clamp(2rem, 7vw, 3rem);
+  --leading-tight: 1.15;
+  --leading-snug: 1.3;
+  --leading-body: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 600;
+  --weight-bold: 700;
+  --weight-heavy: 800;
+
+  /* Shadows: soft and warm. Card, raised, dialog, focus. */
+  --shadow-card: 0 2px 10px var(--shadow-colour);
+  --shadow-raised: 0 8px 24px var(--shadow-colour-strong);
+  --shadow-dialog: 0 18px 48px var(--shadow-colour-strong);
+  --shadow-focus: 0 0 0 4px var(--focus-tint);
+
+  /* Portraits, party logos, icons, island flag. One token per
+     context so generated and linked portraits match diameter. */
+  --portrait-xs: 32px;
+  --portrait-sm: 40px;
+  --portrait-md: 52px;
+  --portrait-lg: 72px;
+  --logo-sm: 32px;
+  --logo-md: 44px;
+  --logo-lg: 64px;
+  --icon-sm: 18px;
+  --icon-md: 20px;
+  --icon-lg: 24px;
+  --flag-width: 72px;
+  --flag-height: 48px;
+
+  /* Motion. Removed under prefers-reduced-motion in base.css. */
+  --motion-fast: 140ms;
+  --motion-base: 220ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Bootstrap variable mapping. Bootstrap reads these, so its
+     buttons, forms, modal and offcanvas inherit this identity
+     instead of stock blue. */
+  --bs-body-bg: var(--bg);
+  --bs-body-color: var(--ink);
+  --bs-body-font-family: var(--font-body);
+  --bs-body-font-size: var(--text-base);
+  --bs-body-line-height: var(--leading-body);
+  --bs-emphasis-color: var(--ink);
+  --bs-secondary-color: var(--ink-muted);
+  --bs-secondary-bg: var(--surface-sunken);
+  --bs-tertiary-color: var(--ink-faint);
+  --bs-tertiary-bg: var(--surface-hover);
+  --bs-primary: var(--accent-ink);
+  --bs-primary-rgb: 11, 110, 0;
+  --bs-link-color: var(--accent-ink);
+  --bs-link-hover-color: var(--accent-ink);
+  --bs-border-color: var(--line);
+  --bs-border-radius: var(--radius-sm);
+  --bs-border-radius-sm: var(--radius-sm);
+  --bs-border-radius-lg: var(--radius-md);
+  --bs-border-radius-xl: var(--radius-lg);
+  --bs-border-radius-pill: var(--radius-pill);
+  --bs-card-bg: var(--surface);
+  --bs-card-border-color: var(--line);
+  --bs-card-border-radius: var(--radius-md);
+  --bs-modal-bg: var(--surface);
+  --bs-modal-border-color: var(--line);
+  --bs-modal-border-radius: var(--radius-lg);
+  --bs-offcanvas-bg: var(--surface);
+  --bs-offcanvas-border-color: var(--line);
+  --bs-focus-ring-color: var(--focus-tint);
+  --bs-form-control-bg: var(--surface);
+  --bs-form-control-color: var(--ink);
+  --bs-form-control-border-color: var(--line-strong);
+  --bs-form-invalid-color: var(--danger);
+  --bs-form-invalid-border-color: var(--danger);
+}
+
+:root[data-bs-theme="dark"] {
+  color-scheme: dark;
+
+  /* Dark pairs. --surface stays #24292e because shared
+     identity.js chart-safe colour maths is tuned to that card
+     value; changing it would silently break party contrast. */
+  --bg: #161a17;
+  --bg-deep: #101311;
+  --surface: #24292e;
+  --surface-raised: #2b3138;
+  --surface-sunken: #1d2125;
+  --surface-hover: #2e353c;
+  --ink: #f1f3f5;
+  --ink-muted: #b8c0b4;
+  --ink-faint: #98a392;
+  --line: #3d444b;
+  --line-strong: #55604f;
+  --accent: #2fbf1a;
+  --accent-ink: #7bc47f;
+  --accent-soft: #2e3d2c;
+  --on-accent: #10240d;
+  --focus: #8fd694;
+  --focus-tint: #293329;
+  --sun: #ffd94d;
+  --sun-soft: #4a3d10;
+  --sky: #9fd8b8;
+  --sky-soft: #1e2e24;
+  --danger: #ff9d94;
+  --danger-soft: #4a2622;
+  --warning-ink: #ffd94d;
+  --warning-soft: #4a3d10;
+  --nav-surface: #1d2125;
+  --scrim: rgba(0, 0, 0, 0.62);
+  --shadow-colour: rgba(0, 0, 0, 0.32);
+  --shadow-colour-strong: rgba(0, 0, 0, 0.48);
+
+  --family-confident: #8ab4f8;
+  --family-energetic: #ff9a80;
+  --family-easy-going: #7bd88f;
+  --family-reserved: #c3a6ff;
+
+  /* Bootstrap dark mapping, same variables, dark token values. */
+  --bs-body-bg: var(--bg);
+  --bs-body-color: var(--ink);
+  --bs-emphasis-color: var(--ink);
+  --bs-secondary-color: var(--ink-muted);
+  --bs-secondary-bg: var(--surface-sunken);
+  --bs-tertiary-color: var(--ink-faint);
+  --bs-tertiary-bg: var(--surface-hover);
+  --bs-primary: var(--accent-ink);
+  --bs-primary-rgb: 123, 196, 127;
+  --bs-link-color: var(--accent-ink);
+  --bs-link-hover-color: var(--accent-ink);
+  --bs-border-color: var(--line);
+  --bs-card-bg: var(--surface);
+  --bs-card-border-color: var(--line);
+  --bs-modal-bg: var(--surface);
+  --bs-modal-border-color: var(--line);
+  --bs-offcanvas-bg: var(--surface);
+  --bs-offcanvas-border-color: var(--line);
+  --bs-focus-ring-color: var(--focus-tint);
+  --bs-form-control-bg: var(--surface-sunken);
+  --bs-form-control-color: var(--ink);
+  --bs-form-control-border-color: var(--line-strong);
+  --bs-form-invalid-color: var(--danger);
+  --bs-form-invalid-border-color: var(--danger);
+}

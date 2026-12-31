@@ -1,0 +1,155 @@
+/* Beta save safeguards. Beta and main share the same save keys,
+   so a beta write changes the real island. This module is the
+   only beta code allowed to write the save: backup offer on
+   first visit per beta version, rolling last-good copy, schema
+   guard, and writes of raw state in main's format only.
+   Classic script, Node-testable with a fake storage object. */
+(function (root, factory) {
+  var storage = root && root.TLPLStorage;
+  if (!storage && typeof module !== 'undefined' && module.exports) {
+    try { storage = require('../../storage.js'); } catch (e) { storage = null; }
+  }
+  var save = factory(storage || {});
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = save;
+  }
+  if (root) root.TLPLBetaSave = save;
+})(typeof window !== 'undefined' ? window : null, function (storage) {
+  'use strict';
+
+  var BETA_VERSION = 1;
+  var KEYS = {
+    save: 'tlpl-v1',
+    theme: 'tlpl-theme',
+    multiLeadership: 'tlpl-multi-leadership',
+    lastGood: 'tlpl-v1-backup-beta',
+    backupOffered: 'tlpl-beta-backup-offered'
+  };
+  /* Warnings that describe history preserved as recorded. These
+     never block writing: Sean's real save carries legacy party
+     references inside counted snapshots, and treating those as
+     damage would lock beta out of its own island. Anything else
+     migrateSave reports opens beta read-only. */
+  var INFORMATIONAL_WARNINGS = {
+    'legacy-party-id-preserved': true,
+    'converted-election-audit': true
+  };
+
+  function blockingWarnings(warnings) {
+    return (warnings || []).filter(function (entry) {
+      return !INFORMATIONAL_WARNINGS[entry.code];
+    });
+  }
+
+  function createSaveGuard(store) {
+    var readOnly = false;
+    var readOnlyReason = '';
+    var writesEnabled = false;
+    var warnings = [];
+
+    function rawSave() {
+      try { return store.getItem(KEYS.save); } catch (e) { return null; }
+    }
+
+    function backupOfferNeeded() {
+      if (!rawSave()) return false;
+      try {
+        return store.getItem(KEYS.backupOffered) !== String(BETA_VERSION);
+      } catch (e) { return false; }
+    }
+
+    function markBackupOffered() {
+      try { store.setItem(KEYS.backupOffered, String(BETA_VERSION)); }
+      catch (e) { /* private mode: offer again next visit */ }
+      writesEnabled = !readOnly;
+    }
+
+    function keepLastGood() {
+      var raw = rawSave();
+      if (!raw) return;
+      try {
+        JSON.parse(raw);
+        store.setItem(KEYS.lastGood, raw);
+      } catch (e) { /* never overwrite last-good with damage */ }
+    }
+
+    /* Load and migrate. Returns {state, warnings, readOnly,
+       reason, hasSave}. A load failure never writes anything. */
+    function load() {
+      var raw = rawSave();
+      if (!raw) {
+        writesEnabled = true;
+        return { state: null, warnings: [], readOnly: false,
+          reason: '', hasSave: false };
+      }
+      var parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (e) {
+        readOnly = true;
+        readOnlyReason = 'Your saved island data could not be read, ' +
+          'so beta is read-only. Nothing has been changed.';
+        return { state: null, warnings: [], readOnly: true,
+          reason: readOnlyReason, hasSave: true };
+      }
+      var migrated;
+      try {
+        migrated = storage.migrateSave(parsed);
+      } catch (e) {
+        readOnly = true;
+        readOnlyReason = (e && e.message ? e.message + ' ' : '') +
+          'Beta is read-only so nothing is overwritten.';
+        return { state: null, warnings: [], readOnly: true,
+          reason: readOnlyReason, hasSave: true };
+      }
+      warnings = migrated.warnings || [];
+      var blocking = blockingWarnings(warnings);
+      if (blocking.length) {
+        readOnly = true;
+        readOnlyReason = 'This save needs attention before beta can ' +
+          'write to it, so beta is read-only. ' +
+          blocking[0].message;
+      }
+      keepLastGood();
+      writesEnabled = !readOnly && !backupOfferNeeded();
+      return { state: migrated.state, warnings: warnings,
+        readOnly: readOnly, reason: readOnlyReason, hasSave: true };
+    }
+
+    /* The only write path. State is stored raw, exactly as main
+       stores it, so main reads a beta save with no conversion. */
+    function write(state) {
+      if (readOnly) throw new Error(readOnlyReason || 'Beta is read-only.');
+      if (!writesEnabled) {
+        throw new Error('Finish the backup step before beta writes.');
+      }
+      var errors = storage.validateState(state);
+      if (errors.length) throw new Error(errors[0]);
+      keepLastGood();
+      store.setItem(KEYS.save, JSON.stringify(state));
+      return true;
+    }
+
+    function exportText(state) {
+      return JSON.stringify(storage.exportEnvelope(state), null, 2);
+    }
+
+    return {
+      load: load,
+      write: write,
+      exportText: exportText,
+      backupOfferNeeded: backupOfferNeeded,
+      markBackupOffered: markBackupOffered,
+      isReadOnly: function () { return readOnly; },
+      writesEnabled: function () { return writesEnabled && !readOnly; },
+      warnings: function () { return warnings.slice(); }
+    };
+  }
+
+  return {
+    BETA_VERSION: BETA_VERSION,
+    KEYS: KEYS,
+    blockingWarnings: blockingWarnings,
+    createSaveGuard: createSaveGuard
+  };
+});
