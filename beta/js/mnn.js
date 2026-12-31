@@ -5377,7 +5377,7 @@ function (root, core, domain, identity) {
         options.backupNeeded
           ? 'Finish the backup step in the tool before MNN ' +
             'can commit this count. Nothing has been changed.'
-          : 'Beta is read-only, so this count cannot be ' +
+          : 'This page is read-only, so this count cannot be ' +
             'committed. Nothing has been changed.'));
       section.appendChild(toolLink('Open the election editor'));
       return section;
@@ -6959,7 +6959,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(210)) {
+          root.TLPLAssetRecovery.recoverOnce(211)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6978,7 +6978,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(210);
+      root.TLPLAssetRecovery.clearRecovery(211);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

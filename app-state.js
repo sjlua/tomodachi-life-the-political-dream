@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['state'] = 210;
+window.__tlplParts['state'] = 211;
   /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
      icon-back is a left
      chevron; pass 'icon-flip' for right, 'icon-up' for up and

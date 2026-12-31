@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f6">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111111">
-<title>The Political Dream · Beta redesign</title>
-<meta name="description" content="Beta redesign of The Political Dream. Same island, new look.">
+<title>The Political Dream</title>
+<meta name="description" content="The Political Dream. Same island, new look.">
 <link rel="icon" type="image/png" sizes="32x32" href="../icons/favicon-32.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="../icons/apple-touch-icon.png?v=2">
 <script>
@@ -28,9 +28,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
 <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="css/tokens.css?v=210">
-<link rel="stylesheet" href="css/base.css?v=210">
-<link rel="stylesheet" href="css/components.css?v=210">
+<link rel="stylesheet" href="css/tokens.css?v=211">
+<link rel="stylesheet" href="css/base.css?v=211">
+<link rel="stylesheet" href="css/components.css?v=211">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -77,8 +77,7 @@
         <span class="beta-brand-name">The Political Dream</span>
       </span>
     </a>
-    <span class="beta-marker">Beta redesign</span>
-    <nav class="beta-nav" aria-label="Beta">
+    <nav class="beta-nav" aria-label="Primary">
       <a class="nav-destination is-active" href="./index.html" data-nav-screen="home" aria-current="page">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-home"/></svg>
         <span>Home</span>
@@ -118,7 +117,7 @@
     </footer>
   </main>
 
-  <nav class="beta-bottomnav" aria-label="Beta">
+  <nav class="beta-bottomnav" aria-label="Primary">
     <a class="nav-destination is-active" href="./index.html" data-nav-screen="home" aria-current="page">
       <svg class="nav-icon" aria-hidden="true"><use href="#icon-home"/></svg>
       <span>Home</span>
@@ -148,11 +147,13 @@
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
   </div>
   <div class="offcanvas-body">
-    <span class="beta-marker">Beta redesign</span>
     <p id="betaWriteNote" class="more-note"></p>
 
-    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg><span>Destinations</span></h3>
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg><span>Votes</span></h3>
     <a class="btn btn-outline-primary more-action" href="#referendums"><svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg><span>Referendums</span></a>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg><span>Destinations</span></h3>
+    <a class="btn btn-outline-primary more-action" href="mnn/index.html"><svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg><span>MNN front page</span></a>
     <a class="btn btn-outline-primary more-action mnn-history-action" href="mnn/index.html#/history"><span class="mnn-history-mark" aria-hidden="true"><span class="mnn-history-mark-m">M</span><span class="mnn-history-mark-n1">N</span><span class="mnn-history-mark-n2">N</span></span><span>MNN History museum</span></a>
     <a class="btn btn-outline-primary more-action" href="mnn/index.html#/polling"><svg class="nav-icon" aria-hidden="true"><use href="#icon-chart"/></svg><span>MNN Polling desk</span></a>
 
@@ -196,7 +197,7 @@
         <button type="button" class="btn btn-outline-primary" id="clearCancelBtn">Cancel</button>
       </div>
     </div>
-    <p class="more-note">Beta and the current site share one island. A rolling backup copy is kept on this device.</p>
+    <p class="more-note">This site and the current site share one island. A rolling backup copy is kept on this device.</p>
 
     <div id="betaWarningsWrap" hidden>
       <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-book"/></svg><span>Save notes</span></h3>
@@ -211,10 +212,10 @@
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content beta-dialog">
       <div class="modal-header">
-        <h2 class="modal-title" id="backupModalTitle">Before beta writes</h2>
+        <h2 class="modal-title" id="backupModalTitle">Before you make changes</h2>
       </div>
       <div class="modal-body">
-        <p>Beta shares your real island with the current site, so changes here are real. Download a backup first, or continue without one. A rolling backup copy also stays on this device.</p>
+        <p>This redesign shares your real island with the current site, so changes here are real. Download a backup first, or continue without one. A rolling backup copy also stays on this device.</p>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-primary" id="backupSkipBtn">Continue without</button>
@@ -225,20 +226,20 @@
 </div>
 
 <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script src="../asset-recovery.js?v=210"></script>
-<script src="../core.js?v=210"></script>
-<script src="../storage.js?v=210"></script>
-<script src="../domain.js?v=210"></script>
-<script src="../store.js?v=210"></script>
-<script src="../identity.js?v=210"></script>
-<script src="js/save.js?v=210"></script>
-<script src="js/home.js?v=210"></script>
-<script src="js/parties.js?v=210"></script>
-<script src="js/editors.js?v=210"></script>
-<script src="js/dialogs.js?v=210"></script>
-<script src="js/islanders.js?v=210"></script>
-<script src="js/officials.js?v=210"></script>
-<script src="js/onboarding.js?v=210"></script>
-<script src="js/boot.js?v=210"></script>
+<script src="../asset-recovery.js?v=211"></script>
+<script src="../core.js?v=211"></script>
+<script src="../storage.js?v=211"></script>
+<script src="../domain.js?v=211"></script>
+<script src="../store.js?v=211"></script>
+<script src="../identity.js?v=211"></script>
+<script src="js/save.js?v=211"></script>
+<script src="js/home.js?v=211"></script>
+<script src="js/parties.js?v=211"></script>
+<script src="js/editors.js?v=211"></script>
+<script src="js/dialogs.js?v=211"></script>
+<script src="js/islanders.js?v=211"></script>
+<script src="js/officials.js?v=211"></script>
+<script src="js/onboarding.js?v=211"></script>
+<script src="js/boot.js?v=211"></script>
 </body>
 </html>

@@ -266,7 +266,7 @@
       heroCopy.appendChild(nameRow);
     }
     heroCopy.appendChild(el('p', 'island-hero-sub',
-      'Beta redesign · same island, new look'));
+      'Same island, new look'));
     heroTop.appendChild(heroCopy);
 
     /* Create lives behind one prominent plus button. Home

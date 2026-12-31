@@ -77,13 +77,13 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(210)) {
+        window.TLPLAssetRecovery.recoverOnce(211)) {
       return;
     }
     var banner = $('betaBanner');
     banner.hidden = false;
     banner.className = 'beta-banner is-readonly';
-    banner.textContent = 'Beta is holding an older copy of part of ' +
+    banner.textContent = 'This page is holding an older copy of part of ' +
       'the site, so it cannot load safely. Reload the page. ' +
       'Your island data has not been changed. ';
     var reloadButton = document.createElement('button');
@@ -97,7 +97,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(210);
+    window.TLPLAssetRecovery.clearRecovery(211);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
@@ -200,7 +200,7 @@
             ? 'Islanders - The Political Dream (beta)'
             : screen === 'officials'
               ? 'Officials - The Political Dream (beta)'
-              : 'The Political Dream - Beta redesign';
+              : 'The Political Dream';
   }
 
   function showBanner(text, readonly) {
@@ -342,7 +342,7 @@
       var confirmCopy = document.createElement('p');
       confirmCopy.className = 'confirm-copy';
       confirmCopy.textContent = 'Discard the damaged save? ' +
-        'Beta will start island setup again. Download the ' +
+        'This will start island setup again. Download the ' +
         'damaged data first if you may want to recover it.';
       confirm.appendChild(confirmCopy);
       var confirmActions = document.createElement('div');
@@ -433,7 +433,7 @@
       title.className = 'island-name';
       title.textContent = 'No island yet';
       var copy = document.createElement('p');
-      copy.textContent = 'Beta could not load your island, so ' +
+      copy.textContent = 'This page could not load your island, so ' +
         'nothing here can change it. Open the current site to ' +
         'check your data.';
       var link = document.createElement('a');
@@ -798,9 +798,9 @@
     var note = $('betaWriteNote');
     if (note) {
       note.textContent = loaded.readOnly
-        ? 'Beta is read-only for this save.'
+        ? 'This page is read-only for this save.'
         : enabled
-          ? 'Beta writes to the same island as the current site.'
+          ? 'Changes here write to the same island as the current site.'
           : 'Finish the backup step to enable beta writes.';
     }
   }
@@ -941,7 +941,7 @@
       store = window.TLPLStore.createStore(state);
       loaded = { state: state, warnings: migrated.warnings,
         readOnly: false, reason: '', hasSave: true };
-      showBanner('Save imported. Beta and the current site now ' +
+      showBanner('Save imported. This site and the current site now ' +
         'share this island.', false);
       render();
       syncWriteControls();

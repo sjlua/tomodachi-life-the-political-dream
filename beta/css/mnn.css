@@ -319,22 +319,10 @@ button { -webkit-user-select: none; user-select: none; }
   letter-spacing: 0.06em;
   line-height: 1.2;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: right;
 }
 
-.mnn-beta-marker {
-  flex: none;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--mnn-chip);
-  color: var(--mnn-muted);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  line-height: 1.4;
-  text-transform: uppercase;
-}
 
 .mnn-wordmark {
   display: flex;
@@ -2300,7 +2288,7 @@ button { -webkit-user-select: none; user-select: none; }
   border-bottom: 1px solid var(--mnn-line);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-poll-table thead th {
@@ -2561,7 +2549,7 @@ button { -webkit-user-select: none; user-select: none; }
 }
 .mnn-live-row:last-of-type { border-bottom: 0; }
 .mnn-live-copy { display: grid; flex: 1 1 auto; min-width: 0; }
-.mnn-live-copy strong, .mnn-live-copy span { overflow-wrap: anywhere; }
+.mnn-live-copy strong, .mnn-live-copy span { overflow-wrap: break-word; }
 .mnn-live-copy span { color: var(--mnn-muted); }
 .mnn-live-votes { font-size: 1.5rem; font-weight: 900; }
 @media (prefers-reduced-motion: reduce) {
@@ -2591,7 +2579,7 @@ button { -webkit-user-select: none; user-select: none; }
 }
 .mnn-round-candidate-copy { display: grid; flex: 1 1 auto; min-width: 0; }
 .mnn-round-candidate-copy strong,
-.mnn-round-candidate-copy span { overflow-wrap: anywhere; }
+.mnn-round-candidate-copy span { overflow-wrap: break-word; }
 .mnn-round-candidate-copy span { color: var(--mnn-muted); font-size: 0.9rem; }
 .mnn-round-outcome {
   background: var(--mnn-chip);
@@ -2670,7 +2658,7 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-stale-note { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--mnn-line); border-radius: var(--radius-sm); background: var(--mnn-paper-soft); font-weight: 700; }
 .mnn-subhead { margin-top: var(--space-4); font-size: 1rem; font-weight: 800; }
 .mnn-swing-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--mnn-line); }
-.mnn-swing-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.mnn-swing-label { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; font-weight: 700; }
 .mnn-swing-value { flex: none; font-variant-numeric: tabular-nums; }
 .mnn-tcp-flow-row { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
 .mnn-tcp-flow-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
@@ -2740,12 +2728,12 @@ button { -webkit-user-select: none; user-select: none; }
   letter-spacing: 0.07em;
   line-height: 1.25;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-insight-line {
   color: var(--mnn-ink-soft);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-vote-breakdown {
@@ -2789,14 +2777,14 @@ button { -webkit-user-select: none; user-select: none; }
   font-size: 1.2rem;
   font-weight: 900;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-vote-breakdown-meta {
   color: var(--mnn-muted);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-disclosure-icon {
@@ -2845,7 +2833,7 @@ details[open] > summary .mnn-disclosure-icon {
 
 .mnn-voter-name {
   font-weight: 800;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-voter-rank-count {
@@ -2868,7 +2856,7 @@ details[open] > summary .mnn-disclosure-icon {
   font-weight: 800;
   line-height: 1.3;
   text-align: center;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-ballot-chip.is-formal {
@@ -2891,7 +2879,7 @@ details[open] > summary .mnn-disclosure-icon {
   margin-bottom: var(--space-2);
   color: var(--mnn-muted);
   font-size: 0.9rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-voter-ranking {
@@ -2942,7 +2930,7 @@ details[open] > summary .mnn-disclosure-icon {
 
 .mnn-voter-candidate-name {
   font-weight: 800;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-voter-candidate-party,
@@ -2952,14 +2940,14 @@ details[open] > summary .mnn-disclosure-icon {
   gap: var(--space-2);
   min-width: 0;
   color: var(--mnn-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-voter-unranked {
   margin-top: var(--space-2);
   color: var(--mnn-muted);
   font-size: 0.9rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* ---------- History museum ---------- */
@@ -2998,7 +2986,7 @@ details[open] > summary .mnn-disclosure-icon {
   letter-spacing: 0.07em;
   line-height: 1.25;
   text-transform: uppercase;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-museum-stats {
@@ -3077,14 +3065,14 @@ a.mnn-holder-card:hover .mnn-holder-name {
   font-size: 1.4rem;
   font-weight: 900;
   line-height: 1.12;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-holder-meta,
 .mnn-museum-vacant {
   color: var(--mnn-muted);
   font-size: 0.9rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-museum-vacant { margin-top: var(--space-3); }
@@ -3110,7 +3098,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
   font-size: 1.15rem;
   font-weight: 900;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-longest-card {
@@ -3138,12 +3126,12 @@ a.mnn-holder-card:hover .mnn-holder-name {
   font-size: 1.25rem;
   font-weight: 900;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-longest-record {
   color: var(--mnn-ink-soft);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-party-time-bar {
@@ -3191,7 +3179,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
   flex: 1 1 auto;
   min-width: 0;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-party-time-value {
@@ -3286,12 +3274,12 @@ a.mnn-holder-card:hover .mnn-holder-name {
   font-size: 1.2rem;
   font-weight: 900;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-exhibit-sublabel {
   color: var(--mnn-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-exhibit-track {
@@ -3364,7 +3352,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
 .mnn-exhibit-fact dd {
   margin: 0;
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-exhibit-cabinet,
@@ -3408,7 +3396,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-cabinet-roster-history {
@@ -3438,7 +3426,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
 
 .mnn-exhibit-policy-line {
   margin-top: var(--space-2);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-exhibit-policy .mnn-note { margin-top: var(--space-1); }
@@ -3471,13 +3459,13 @@ a.mnn-holder-card:hover .mnn-holder-name {
 
 .mnn-museum-ref-question {
   font-weight: 700;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-museum-ref-meta {
   color: var(--mnn-muted);
   font-size: 0.875rem;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .mnn-exhibit-no-refs { margin-top: var(--space-4); }
@@ -3570,7 +3558,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
   letter-spacing: .08em;
   text-transform: uppercase;
 }
-.mnn-exhibit-note { margin: 0 0 var(--space-3); overflow-wrap: anywhere; }
+.mnn-exhibit-note { margin: 0 0 var(--space-3); overflow-wrap: break-word; }
 .mnn-exhibit-note-input {
   width: 100%;
   min-height: calc(var(--mnn-target) * 2);
