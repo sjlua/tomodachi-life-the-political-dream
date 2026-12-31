@@ -1118,8 +1118,8 @@ button.vote-row:hover { background: var(--surface-hover); }
   text-underline-offset: 3px;
 }
 /* MNN History entry: the museum mark, not a generic manage
-   tile. Blue M, ink first N, red second N on the card
-   surface, with a split rule echoing the MNN masthead. */
+   tile. Blue M, inverted ink first N, red second N on the
+   inverted logo ground, with a split masthead rule. */
 .mnn-history-card {
   position: relative;
   overflow: hidden;
@@ -1158,9 +1158,9 @@ button.vote-row:hover { background: var(--surface-hover); }
   line-height: 1;
   letter-spacing: -0.04em;
 }
-.mnn-history-mark-m { color: var(--mnn-blue); }
+.mnn-history-mark-m { color: var(--mnn-mark-blue); }
 .mnn-history-mark-n1 { color: var(--mnn-mark-ink); }
-.mnn-history-mark-n2 { color: var(--mnn-red); }
+.mnn-history-mark-n2 { color: var(--mnn-mark-red); }
 .mnn-history-kicker {
   color: var(--mnn-blue);
   font-size: var(--text-xs);

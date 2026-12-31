@@ -12,10 +12,10 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 206;
+    return parts[name] !== 207;
   });
   if (missing.length && window.TLPLAssetRecovery &&
-      window.TLPLAssetRecovery.recoverOnce(206)) {
+      window.TLPLAssetRecovery.recoverOnce(207)) {
     throw new Error('The Political Dream is refreshing mixed ' +
       'site assets: ' + missing.join(', ') + '.');
   }
@@ -32,9 +32,9 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 206;
+  window.__tlplParts.boot = 207;
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(206);
+    window.TLPLAssetRecovery.clearRecovery(207);
   }
 })();
 

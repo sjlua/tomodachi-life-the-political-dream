@@ -520,7 +520,9 @@ function (root, core, domain, identity) {
         colour: winnerRow ? winnerRow.colour : MNN_DEFAULT_COLOUR,
         governingNames: [],
         governingLeaders: [],
+        governingLeaderDetails: [],
         governingHeadlineNames: [],
+        announcedCabinet: [],
         cabinet: [],
         vacantCount: 0
       };
@@ -556,35 +558,63 @@ function (root, core, domain, identity) {
        in older saves, so a later leadership change cannot
        rewrite the headline. */
     var candidateRows = mnnCandidateRows(state, election);
-    var governingLeaders = governingParties.map(function (party) {
-      var key = String(party.key || party.partyKey || '');
-      if (key && key === formation.presidentPartyKey) {
-        return mnnText(formation.presidentName) || winnerName;
-      }
-      if (mnnText(party.leaderName)) {
-        return mnnText(party.leaderName);
-      }
-      var leaderId = party.leaderId ||
-        (key.indexOf('independent:') === 0
-          ? key.slice('independent:'.length) : '');
-      var recorded = '';
-      candidateRows.forEach(function (row) {
-        if (leaderId && row.id === leaderId) recorded = row.name;
-      });
-      if (recorded) return recorded;
-      (formation.cabinet || []).forEach(function (entry) {
-        if (leaderId && entry.ministerId === leaderId) {
-          recorded = mnnText(entry.ministerName);
+    var governingLeaderDetails = governingParties.map(
+      function (party) {
+        var key = String(party.key || party.partyKey || '');
+        var isPresidentParty = !!key &&
+          key === formation.presidentPartyKey;
+        var leaderId = isPresidentParty
+          ? (formation.presidentId || party.leaderId || '')
+          : (party.leaderId ||
+            (key.indexOf('independent:') === 0
+              ? key.slice('independent:'.length) : ''));
+        var name = isPresidentParty
+          ? (mnnText(formation.presidentName) || winnerName)
+          : mnnText(party.leaderName);
+        if (!name && leaderId) {
+          candidateRows.forEach(function (row) {
+            if (row.id === leaderId) name = row.name;
+          });
         }
+        if (!name && leaderId) {
+          (formation.cabinet || []).forEach(function (entry) {
+            if (entry.ministerId === leaderId) {
+              name = mnnText(entry.ministerName);
+            }
+          });
+        }
+        if (!name && !leaderId) name = mnnText(party.candidateName);
+        var person = leaderId
+          ? mnnIslanderById(state, leaderId) : null;
+        if (!name && person) name = person.name;
+        if (!leaderId && name) {
+          candidateRows.forEach(function (row) {
+            if (!leaderId && row.name === name &&
+                row.partyName ===
+                  mnnPartyDisplayName(party, name)) {
+              leaderId = row.id;
+              person = mnnIslanderById(state, row.id) || person;
+            }
+          });
+        }
+        var independent = !!party.isIndependent ||
+          key.indexOf('independent:') === 0;
+        return {
+          name: name,
+          person: person || (leaderId
+            ? { id: leaderId, name: name } : null),
+          personKnown: !!person,
+          partyName: mnnPartyDisplayName(party,
+            name || party.candidateName || presidentName),
+          colour: mnnColour(party.colour),
+          logoId: typeof party.logoId === 'number'
+            ? party.logoId : null,
+          isIndependent: independent,
+          isPresident: isPresidentParty
+        };
       });
-      if (recorded) return recorded;
-      if (!leaderId && mnnText(party.candidateName)) {
-        return mnnText(party.candidateName);
-      }
-      var person = leaderId
-        ? mnnIslanderById(state, leaderId) : null;
-      return person ? person.name : '';
-    });
+    var governingLeaders = governingLeaderDetails.map(
+      function (leader) { return leader.name; });
     var governingNames = governingParties.map(
       function (party, index) {
         return mnnPartyDisplayName(party,
@@ -674,7 +704,29 @@ function (root, core, domain, identity) {
         : (winnerRow ? winnerRow.colour : '')),
       governingNames: governingNames,
       governingLeaders: governingLeaders,
+      governingLeaderDetails: governingLeaderDetails,
       governingHeadlineNames: governingHeadlineNames,
+      announcedCabinet: (formation.cabinet || []).map(
+        function (announced) {
+          var person = announced.ministerId
+            ? mnnIslanderById(state, announced.ministerId)
+            : null;
+          return {
+            title: mnnText(announced.title) || 'Portfolio',
+            ministerName: mnnText(announced.ministerName),
+            person: person || (announced.ministerId
+              ? { id: announced.ministerId,
+                  name: mnnText(announced.ministerName) }
+              : null),
+            personKnown: !!person,
+            partyName: mnnText(announced.ministerPartyName),
+            colour: mnnColour(announced.colour),
+            logoId: typeof announced.logoId === 'number'
+              ? announced.logoId : null,
+            vacant: !announced.ministerId &&
+              !mnnText(announced.ministerName)
+          };
+        }),
       isCoalition: governingNames.length > 1,
       cabinet: cabinet,
       vacantCount: cabinet.filter(function (entry) {
@@ -1232,6 +1284,58 @@ function (root, core, domain, identity) {
     };
   }
 
+
+  /* Government cover art model. Every identity comes from
+     the formation snapshot: winning leaders, governing party
+     colours and emblems, and the cabinet as announced. The
+     island flag is the current masthead flag. A deleted
+     resident keeps their recorded name with an initial disc
+     in the render, never a newly invented portrait. */
+  function mnnGovernmentCover(state, election, ministry) {
+    if (!ministry || !ministry.formed) return null;
+    var leaders = (ministry.governingLeaderDetails || [])
+      .filter(function (leader) { return !!leader.name; });
+    if (!leaders.length && ministry.presidentName) {
+      leaders = [{
+        name: ministry.presidentName,
+        person: ministry.presidentPerson,
+        personKnown: !!(ministry.presidentPerson &&
+          ministry.presidentPerson.miiShareUrl !== undefined),
+        partyName: ministry.presidentPartyName,
+        colour: ministry.colour,
+        logoId: ministry.presidentLogoId,
+        isIndependent: ministry.presidentIndependent,
+        isPresident: true
+      }];
+    }
+    if (!leaders.length) return null;
+    var cabinet = (ministry.announcedCabinet || [])
+      .filter(function (entry) { return !entry.vacant; });
+    return {
+      leaders: leaders,
+      cabinet: cabinet,
+      cabinetCount: (ministry.announcedCabinet || []).length,
+      electionName: mnnText(election.name) || 'Election',
+      dateLabel: mnnFormatShortDate(
+        election.formation && election.formation.formedAt
+          ? election.formation.formedAt : election.countedAt),
+      islandName: mnnIslandName(state),
+      flagIndex: identity.islandFlagIndex
+        ? identity.islandFlagIndex(state) : 0,
+      caption: mnnJoinNames(leaders.map(function (leader) {
+        return leader.name;
+      })) + (leaders.length > 1 ? ' lead ' : ' leads ') +
+        mnnJoinNames(
+        ministry.governingHeadlineNames) +
+        ' into government' +
+        (cabinet.length
+          ? ', with ' + cabinet.length + ' announced ' +
+            (cabinet.length === 1 ? 'minister' : 'ministers') +
+            ' in the cabinet strip.'
+          : '.')
+    };
+  }
+
   function mnnElectionModel(state, election) {
     var rows = mnnCandidateRows(state, election);
     var winnerRow = mnnWinnerRow(state, election, rows);
@@ -1359,6 +1463,7 @@ function (root, core, domain, identity) {
         ? mnnPercentLabel(cast, electorate) : '',
       hasCount: !!result && formal > 0,
       ministry: ministry,
+      cover: mnnGovernmentCover(state, election, ministry),
       governmentStatus: mnnGovernmentStatusLine(state, election),
       swing: mnnSwingModel(state, election),
       tcpFlow: mnnTcpFlow(state, election, rows, tcp),
@@ -1554,6 +1659,7 @@ function (root, core, domain, identity) {
         dateLabel: election.dateLabel,
         countedAt: election.countedAt,
         colour: election.winnerColour,
+        cover: election.cover,
         person: election.winnerPerson,
         logoId: election.winnerLogoId,
         isIndependent: election.winnerIndependent
@@ -1569,6 +1675,7 @@ function (root, core, domain, identity) {
       dateLabel: ref.dateLabel,
       countedAt: ref.countedAt,
       colour: ref.outcome === 'no' ? MNN_NO_COLOUR : MNN_YES_COLOUR,
+      cover: null,
       person: null, logoId: null, isIndependent: true
     };
   }
@@ -2764,15 +2871,15 @@ function (root, core, domain, identity) {
       network.height + island.height + 14);
     parts.push('<rect x="' + design.margin + '" y="' + top +
       '" width="190" height="' + blockHeight + '" fill="' +
-      design.paper + '"/>');
-    /* Logo letters: blue M, black first N, red second N
-       on the white share paper, matching the light-mode
-       masthead. Each letter is placed separately so the
-       colours cannot drift into one slab. */
+      '#000000' + '"/>');
+    /* Logo letters: blue M, white first N, red second N
+       on a black ground, matching the light-mode masthead
+       on the white share paper. Each letter is placed
+       separately so the colours cannot drift. */
     var logoY = Math.round(top + blockHeight / 2 + 24);
-    [['M', design.margin + 38, design.blue],
-      ['N', design.margin + 95, '#000000'],
-      ['N', design.margin + 150, design.red]
+    [['M', design.margin + 38, '#8ab4f8'],
+      ['N', design.margin + 95, '#ffffff'],
+      ['N', design.margin + 150, '#ff8a80']
     ].forEach(function (letter) {
       parts.push(mnnSvgTextLines([letter[0]], letter[1],
         logoY, 64, letter[2], 900, 'middle', {
@@ -4823,6 +4930,112 @@ function (root, core, domain, identity) {
       return identity.createPartyLogo(
         doc, mnnColour(colour), logoId, size || 'small');
     }
+
+    function mnnCoverPortrait(person, known, name, colour, size) {
+      if (known && person) {
+        var avatar = mnnAvatar(person, size, colour);
+        if (avatar) return avatar;
+      }
+      var disc = mnnEl('span',
+        'mnn-cover-initial mnn-cover-initial--' + size,
+        (name || '?').trim().charAt(0).toUpperCase() || '?');
+      mnnAccent(disc, colour);
+      disc.setAttribute('aria-hidden', 'true');
+      return disc;
+    }
+    function mnnCoverLogo(leader) {
+      if (!leader.isIndependent) {
+        var logo = mnnLogo(leader.colour, leader.logoId, 'small');
+        if (logo) {
+          logo.setAttribute('class',
+            (logo.getAttribute('class') || '') +
+            ' mnn-cover-logo');
+          return logo;
+        }
+      }
+      var badge = mnnEl('span', 'mnn-cover-logo-fallback',
+        (leader.partyName || '?').trim().charAt(0)
+          .toUpperCase() || '?');
+      mnnAccent(badge, leader.colour);
+      badge.setAttribute('aria-hidden', 'true');
+      return badge;
+    }
+    /* Newspaper cover plate for a formed government. The
+       whole plate is one labelled image; names inside are
+       decorative duplicates of the headline and caption, so
+       assistive tech hears the caption once. */
+    function mnnGovernmentCoverNode(cover, variant) {
+      if (!cover) return null;
+      var figure = mnnEl('span',
+        'mnn-cover mnn-cover--' + (variant || 'card'));
+      figure.setAttribute('role', 'img');
+      figure.setAttribute('aria-label', cover.caption);
+      var art = mnnEl('span', 'mnn-cover-art');
+      art.setAttribute('aria-hidden', 'true');
+      var bands = mnnEl('span', 'mnn-cover-bands');
+      cover.leaders.forEach(function (leader) {
+        var band = mnnEl('span', 'mnn-cover-band');
+        mnnAccent(band, leader.colour);
+        bands.appendChild(band);
+      });
+      art.appendChild(bands);
+      var top = mnnEl('span', 'mnn-cover-top');
+      top.appendChild(mnnEl('span', 'mnn-cover-stamp',
+        cover.electionName +
+        (cover.dateLabel ? ' · ' + cover.dateLabel : '')));
+      if (identity.createIslandFlag) {
+        var flag = mnnEl('span', 'mnn-cover-flag');
+        flag.appendChild(identity.createIslandFlag(
+          doc, cover.flagIndex));
+        top.appendChild(flag);
+      }
+      art.appendChild(top);
+      var leaders = mnnEl('span', 'mnn-cover-leaders');
+      leaders.setAttribute('data-count',
+        String(Math.min(cover.leaders.length, 4)));
+      cover.leaders.slice(0, 4).forEach(function (leader) {
+        var item = mnnEl('span', 'mnn-cover-leader');
+        var portraitWrap = mnnEl('span',
+          'mnn-cover-portrait-wrap');
+        portraitWrap.appendChild(mnnCoverPortrait(
+          leader.person, leader.personKnown, leader.name,
+          leader.colour, variant === 'card' ? 'regular' : 'large'));
+        portraitWrap.appendChild(mnnCoverLogo(leader));
+        item.appendChild(portraitWrap);
+        var plate = mnnEl('span', 'mnn-cover-plate');
+        plate.appendChild(mnnEl('span', 'mnn-cover-name',
+          leader.name));
+        plate.appendChild(mnnEl('span', 'mnn-cover-party',
+          leader.partyName));
+        item.appendChild(plate);
+        leaders.appendChild(item);
+      });
+      if (cover.leaders.length > 4) {
+        leaders.appendChild(mnnEl('span', 'mnn-cover-more',
+          '+' + (cover.leaders.length - 4)));
+      }
+      art.appendChild(leaders);
+      if (cover.cabinet.length) {
+        var strip = mnnEl('span', 'mnn-cover-cabinet');
+        strip.appendChild(mnnEl('span',
+          'mnn-cover-cabinet-label',
+          'Cabinet of ' + cover.cabinetCount));
+        var faces = mnnEl('span', 'mnn-cover-faces');
+        cover.cabinet.slice(0, 6).forEach(function (entry) {
+          faces.appendChild(mnnCoverPortrait(entry.person,
+            entry.personKnown, entry.ministerName,
+            entry.colour, 'small'));
+        });
+        if (cover.cabinet.length > 6) {
+          faces.appendChild(mnnEl('span', 'mnn-cover-more',
+            '+' + (cover.cabinet.length - 6)));
+        }
+        strip.appendChild(faces);
+        art.appendChild(strip);
+      }
+      figure.appendChild(art);
+      return figure;
+    }
     function mnnBylineRow(model, item) {
       var row = mnnEl('div', 'mnn-byline');
       var reporterId = item && item.reporterName &&
@@ -4854,6 +5067,10 @@ function (root, core, domain, identity) {
         top.appendChild(mnnEl('span', 'mnn-card-date', card.dateLabel));
       }
       link.appendChild(top);
+      if (card.cover) {
+        link.appendChild(mnnGovernmentCoverNode(card.cover,
+          lead ? 'lead' : 'card'));
+      }
       link.appendChild(mnnEl(lead ? 'h2' : 'h3',
         'mnn-card-headline', card.headline));
       link.appendChild(mnnEl('span', 'mnn-card-summary', card.summary));
@@ -4982,19 +5199,24 @@ function (root, core, domain, identity) {
           var leadCard = mnnStoryCardNode({
             kind: 'election', href: lead.href, kicker: lead.kicker,
             headline: lead.headline,
-            summary: lead.lede,
+            summary: lead.lede, cover: lead.cover,
             dateLabel: lead.dateLabel, colour: lead.winnerColour
           }, true);
           var leadVisuals = mnnEl('span', 'mnn-lead-visuals');
+          if (lead.cover) leadVisuals = null;
           var leadAvatar = mnnAvatar(
             lead.winnerPerson, 'large', lead.winnerColour);
-          if (leadAvatar) leadVisuals.appendChild(leadAvatar);
+          if (leadAvatar && leadVisuals) {
+            leadVisuals.appendChild(leadAvatar);
+          }
           if (!lead.winnerIndependent) {
             var leadLogo = mnnLogo(
               lead.winnerColour, lead.winnerLogoId, 'regular');
-            if (leadLogo) leadVisuals.appendChild(leadLogo);
+            if (leadLogo && leadVisuals) {
+              leadVisuals.appendChild(leadLogo);
+            }
           }
-          if (leadVisuals.childNodes.length) {
+          if (leadVisuals && leadVisuals.childNodes.length) {
             leadCard.insertBefore(leadVisuals, leadCard.childNodes[1]);
           }
           frontSection.appendChild(leadCard);
@@ -5076,7 +5298,9 @@ function (root, core, domain, identity) {
       fragment.appendChild(mnnElectionStoryNode(
         doc, state, election, {
           el: mnnEl, icon: mnnIcon, accent: mnnAccent,
-          avatar: mnnAvatar, logo: mnnLogo, bylineRow: mnnBylineRow,
+          avatar: mnnAvatar, logo: mnnLogo,
+          coverNode: mnnGovernmentCoverNode,
+          bylineRow: mnnBylineRow,
           sectionHead: mnnSectionHead, barRow: mnnBarRow,
           downloadButton: mnnDownloadButton,
           safeFilename: mnnSafeFilename
@@ -6099,6 +6323,14 @@ function (root, core, domain, identity) {
       article.appendChild(mnnEl('p', 'mnn-slogan',
         model.winnerPartyName + ': "' + model.slogan + '"'));
     }
+    if (model.cover && helpers.coverNode) {
+      var coverFigure = mnnEl('figure', 'mnn-cover-figure');
+      coverFigure.appendChild(
+        helpers.coverNode(model.cover, 'hero'));
+      coverFigure.appendChild(mnnEl('figcaption',
+        'mnn-cover-caption', model.cover.caption));
+      article.appendChild(coverFigure);
+    }
     article.appendChild(helpers.bylineRow(model, election));
     if (model.stale) {
       article.appendChild(mnnEl('p', 'mnn-stale-note',
@@ -6727,7 +6959,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(206)) {
+          root.TLPLAssetRecovery.recoverOnce(207)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6746,7 +6978,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(206);
+      root.TLPLAssetRecovery.clearRecovery(207);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
