@@ -850,7 +850,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .dropdown-item:hover,
-.dropdown-item:focus {
+.dropdown-item:focus-visible {
   background: var(--surface-hover);
   color: var(--ink);
 }
@@ -2949,6 +2949,23 @@ button.vote-row:hover { background: var(--surface-hover); }
 .manual-rank-row { padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); }
 .manual-rank-main { flex:1 1 160px; min-width:0; overflow-wrap:anywhere; }
 .manual-rank-actions { display:flex; gap:var(--space-2); margin-left:auto; }
+/* Drag handle: 48px target, grip dots drawn in CSS, and the
+   only part of the row that opts out of touch scrolling.
+   Drop marks are inset shadows, so rows never reflow or jump
+   while dragging. */
+.manual-rank-handle { cursor:grab; touch-action:none; }
+.manual-rank-handle:active { cursor:grabbing; }
+.manual-rank-handle:disabled { cursor:default; }
+.manual-rank-grip { width:12px; height:20px; background-image:radial-gradient(circle, currentColor 1.6px, transparent 1.7px); background-size:6px 6px; background-position:center; opacity:.65; }
+.manual-rank-row.is-dragging { opacity:.55; }
+.manual-rank-row.is-drop-before { box-shadow:inset 0 3px 0 var(--accent-ink); }
+.manual-rank-row.is-drop-after { box-shadow:inset 0 -3px 0 var(--accent-ink); }
+.manual-rank-live { position:absolute; width:1px; height:1px; margin:0; padding:0; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0; }
+/* Heading with one selective info tooltip beside it. */
+.section-title-row { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+.section-title-row .section-title { margin:0; }
+.party-field-label-row { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+.polling-share-row-label { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
 .icon-btn { display:inline-grid; place-items:center; width:var(--target); height:var(--target); min-height:var(--target); padding:0; border:1px solid var(--line-strong); border-radius:var(--radius-pill); background:var(--surface); color:var(--ink); }
 .confirm-box { display:grid; gap:var(--space-3); padding:var(--space-4); border:2px solid var(--warning-ink); border-radius:var(--radius-md); background:var(--warning-soft); }
 .editor-error { color:var(--danger); font-weight:var(--weight-bold); }
@@ -3093,3 +3110,79 @@ button.vote-row:hover { background: var(--surface-hover); }
 .island-flag-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(72px,1fr)); gap:var(--space-2); margin-top:var(--space-4); }
 .island-flag-option { display:grid; place-items:center; min-height:var(--target); padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); cursor:pointer; }
 .island-flag-option[aria-pressed="true"] { outline:3px solid var(--accent-ink); outline-offset:-3px; }
+
+/* ---------- Home create plus and popover ---------- */
+/* One prominent plus button at the right of the hero top row.
+   The popover anchors to its right edge, directly under it,
+   and opens in place so scroll is preserved. No create forms
+   on Home itself. */
+.home-create {
+  position: relative;
+  margin-left: auto;
+  flex: none;
+}
+.home-create-btn {
+  min-height: calc(var(--target) + var(--space-2));
+  padding-inline: var(--space-5);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+}
+.home-create-popover {
+  position: absolute;
+  z-index: 60;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  display: grid;
+  gap: var(--space-1);
+  width: min(340px, calc(100vw - (2 * var(--space-4))));
+  padding: var(--space-2);
+  box-shadow: var(--shadow-raised);
+}
+.home-create-popover[hidden] { display: none; }
+.home-create-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--target);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  text-decoration: none;
+}
+.home-create-choice:hover { background: var(--surface-hover); }
+.home-create-choice-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.home-create-choice-copy span {
+  color: var(--ink-muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  overflow-wrap: break-word;
+}
+@container beta-main (max-width: 419px) {
+  .home-create { margin-left: 0; }
+  .home-create-popover { right: auto; left: 0; }
+}
+
+/* ---------- Corrupt save emergency panel ---------- */
+.emergency-panel {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--pad-card);
+  border: 2px solid var(--danger);
+  background: var(--danger-soft);
+}
+.emergency-copy { overflow-wrap: break-word; }
+.emergency-actions,
+.emergency-confirm .confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.emergency-confirm { display: grid; gap: var(--space-3); }
+@container beta-main (max-width: 479px) {
+  .emergency-actions .btn,
+  .emergency-confirm .btn { flex: 1 1 100%; }
+}

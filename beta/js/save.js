@@ -23,6 +23,7 @@
     theme: 'tlpl-theme',
     multiLeadership: 'tlpl-multi-leadership',
     lastGood: 'tlpl-v1-backup-beta',
+    damaged: 'tlpl-v1-damaged-beta',
     backupOffered: 'tlpl-beta-backup-offered'
   };
   /* Warnings that describe history preserved as recorded. These
@@ -80,6 +81,12 @@
     var readOnlyReason = '';
     var writesEnabled = false;
     var warnings = [];
+    /* Set when the stored save cannot be used safely: damaged
+       JSON, a migration refusal (for example a newer schema),
+       or blocking warnings. While set, the guard is read-only
+       and the raw save is never overwritten. Only an explicit
+       confirmed discard clears it. */
+    var emergency = null;
 
     function rawSave() {
       try { return store.getItem(KEYS.save); } catch (e) { return null; }
@@ -116,7 +123,7 @@
       if (!raw) {
         writesEnabled = !neverWrite;
         return { state: null, warnings: [], readOnly: neverWrite,
-          reason: '', hasSave: false };
+          reason: '', hasSave: false, emergency: null };
       }
       var parsed;
       try {
@@ -125,8 +132,10 @@
         readOnly = true;
         readOnlyReason = 'Your saved island data could not be read, ' +
           'so beta is read-only. Nothing has been changed.';
+        emergency = { kind: 'damaged', reason: readOnlyReason };
         return { state: null, warnings: [], readOnly: true,
-          reason: readOnlyReason, hasSave: true };
+          reason: readOnlyReason, hasSave: true,
+          emergency: emergencyInfo() };
       }
       var migrated;
       try {
@@ -135,8 +144,10 @@
         readOnly = true;
         readOnlyReason = (e && e.message ? e.message + ' ' : '') +
           'Beta is read-only so nothing is overwritten.';
+        emergency = { kind: 'unusable', reason: readOnlyReason };
         return { state: null, warnings: [], readOnly: true,
-          reason: readOnlyReason, hasSave: true };
+          reason: readOnlyReason, hasSave: true,
+          emergency: emergencyInfo() };
       }
       warnings = migrated.warnings || [];
       var blocking = blockingWarnings(warnings);
@@ -144,13 +155,17 @@
         readOnly = true;
         readOnlyReason = 'Beta is read-only so nothing is ' +
           'overwritten. ' + displayWarnings(warnings)[0];
+        emergency = { kind: 'blocking', reason: readOnlyReason };
       } else if (neverWrite) {
         readOnlyReason = '';
       }
-      if (!deferLastGood) keepLastGood();
+      /* A blocking save must not replace the rolling last-good
+         copy: that copy may be the only readable island left. */
+      if (!deferLastGood && !emergency) keepLastGood();
       writesEnabled = !readOnly && !backupOfferNeeded();
       return { state: migrated.state, warnings: warnings,
-        readOnly: readOnly, reason: readOnlyReason, hasSave: true };
+        readOnly: readOnly, reason: readOnlyReason, hasSave: true,
+        emergency: emergencyInfo() };
     }
 
     /* The only write path. State is stored raw, exactly as main
@@ -171,10 +186,60 @@
       return JSON.stringify(storage.exportEnvelope(state), null, 2);
     }
 
+    /* Emergency access to the untouched stored save, for the
+       download and discard panel. Raw text is returned exactly
+       as stored, never re-serialised. */
+    function emergencyInfo() {
+      if (!emergency) return null;
+      return { kind: emergency.kind, reason: emergency.reason,
+        hasRaw: rawSave() !== null };
+    }
+
+    function rawSaveText() {
+      return emergency ? rawSave() : null;
+    }
+
+    function damagedFilename(date) {
+      var stamp = (date || new Date()).toISOString().slice(0, 10);
+      var ext = emergency && emergency.kind === 'damaged'
+        ? 'txt' : 'json';
+      return 'political-dream-damaged-save-' + stamp + '.' + ext;
+    }
+
+    /* Explicit discard only. The raw bytes are first copied to
+       a quarantine key and the rolling last-good backup is left
+       untouched, so discarding can never destroy the only
+       copies. The main save key alone is removed, which puts
+       the next load on the fresh-island onboarding path. */
+    function discardDamaged(options) {
+      if (neverWrite) {
+        throw new Error('This view cannot change your save.');
+      }
+      if (!emergency) {
+        throw new Error('There is no damaged save to discard.');
+      }
+      if (!options || options.confirmed !== true) {
+        throw new Error('Discarding needs explicit confirmation.');
+      }
+      var raw = rawSave();
+      if (raw !== null) store.setItem(KEYS.damaged, raw);
+      store.removeItem(KEYS.save);
+      emergency = null;
+      warnings = [];
+      readOnly = false;
+      readOnlyReason = '';
+      writesEnabled = true;
+      return true;
+    }
+
     return {
       load: load,
       write: write,
       exportText: exportText,
+      emergencyInfo: emergencyInfo,
+      rawSaveText: rawSaveText,
+      damagedFilename: damagedFilename,
+      discardDamaged: discardDamaged,
       backupOfferNeeded: backupOfferNeeded,
       markBackupOffered: markBackupOffered,
       isReadOnly: function () { return readOnly; },

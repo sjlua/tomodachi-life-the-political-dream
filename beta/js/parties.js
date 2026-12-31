@@ -12,7 +12,8 @@
       deps = {
         TLPLCore: require('../../core.js'),
         TLPLDomain: require('../../domain.js'),
-        TLPLIdentity: require('../../identity.js')
+        TLPLIdentity: require('../../identity.js'),
+        TLPLBetaDialogs: require('./dialogs.js')
       };
     } catch (e) { deps = root || {}; }
   }
@@ -180,6 +181,21 @@
     var onConfirmDelete = options.onConfirmDelete || function () {};
     var onMove = options.onMove || function () {};
     var onSortChange = options.onSortChange || function () {};
+    /* Selective info tooltips only, through the shared dialog
+       helper: the Deputy Leader's job and what preference
+       flow means. Everything else is a label or a hint. One
+       helper per render keeps tooltip ids unique. */
+    var tooltipHelpers = null;
+    function infoTooltip(label, text) {
+      var dialogs = root.TLPLBetaDialogs;
+      if (!dialogs || !dialogs.createHelpers) return null;
+      if (!tooltipHelpers) {
+        tooltipHelpers = dialogs.createHelpers(doc, state, {
+          writesEnabled: writesEnabled
+        });
+      }
+      return tooltipHelpers.infoTooltip(label, text);
+    }
 
     function el(tag, className, text) {
       var node = doc.createElement(tag);
@@ -379,8 +395,18 @@
       section.setAttribute('aria-label',
         'Likeability and preference flow');
       var flowHead = el('div', 'section-head');
-      flowHead.appendChild(el('h2', 'section-title',
+      var flowTitleRow = el('div', 'section-title-row');
+      flowTitleRow.appendChild(el('h2', 'section-title',
         'Likeability and preference flow'));
+      var flowTip = infoTooltip('About preference flow',
+        'Preferences from shows the share of another ' +
+        'party\'s ' +
+        'first-preference voters in recent polls whose ' +
+        'next preference was this party. It is association ' +
+        'only: polling also moves with ideology, membership, ' +
+        'swing and the sample.');
+      if (flowTip) flowTitleRow.appendChild(flowTip);
+      flowHead.appendChild(flowTitleRow);
       flowHead.appendChild(el('p', 'section-note', flowData
         ? 'Last ' + flowData.polls.length +
           (flowData.polls.length === 1 ? ' poll' : ' polls') +
@@ -542,11 +568,19 @@
         form.appendChild(wrap);
         return wrap;
       }
-      function field(wrap, labelText, control, hint) {
+      function field(wrap, labelText, control, hint, tooltip) {
         var box = el('div', 'party-field');
         var label = el('label', 'party-field-label', labelText);
         if (control.id) label.setAttribute('for', control.id);
-        box.appendChild(label);
+        if (tooltip) {
+          var labelRow = el('div', 'party-field-label-row');
+          labelRow.appendChild(label);
+          var tip = infoTooltip('About ' + labelText, tooltip);
+          if (tip) labelRow.appendChild(tip);
+          box.appendChild(labelRow);
+        } else {
+          box.appendChild(label);
+        }
         box.appendChild(control);
         if (hint) box.appendChild(el('p', 'party-field-hint', hint));
         wrap.appendChild(box);
@@ -712,7 +746,13 @@
       });
       field(leaderGrid, 'Deputy Leader (Mayoral candidate)',
         deputySelect,
-        'Filled in automatically when a mayoral election is made.');
+        'Filled in automatically when a mayoral election is made.',
+        'The Deputy Leader is this party\'s Mayoral ' +
+        'candidate, ' +
+        'and the Leader is the Presidential candidate. With ' +
+        'no Deputy Leader yet, the Leader stands for Mayor ' +
+        'instead. Mayoral elections use the Deputy Leader ' +
+        'likeability rating.');
       var likeOptions = core.LIKEABILITY_LABELS.map(
         function (label, index) { return [index - 2, label]; });
       var leaderLike = selectInput('betaLeaderLikeability',

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 200;
+window.__tlplParts['results'] = 203;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -595,13 +595,23 @@ window.__tlplParts['results'] = 200;
     };
   }
 
+  function sharedMnnShare() {
+    return typeof TLPLBetaMNN !== 'undefined' &&
+      TLPLBetaMNN && TLPLBetaMNN.shareSvg
+      ? TLPLBetaMNN : null;
+  }
+
   function mnnShareHeight(election) {
+    var shared = sharedMnnShare();
+    if (shared) return shared.shareSvg(state, election).height;
     return isCabinetElection(election)
       ? cabinetShareHeight(election)
       : mnnShareModel(election).height;
   }
 
   function createMnnShareSvg(election) {
+    var shared = sharedMnnShare();
+    if (shared) return shared.shareSvg(state, election).svg;
     if (election && isCabinetElection(election)) {
       return createCabinetShareSvg(election);
     }
@@ -727,6 +737,10 @@ window.__tlplParts['results'] = 200;
   }
 
   function lineupShareHeight(election) {
+    var shared = sharedMnnShare();
+    if (shared && shared.lineupShareSvg) {
+      return shared.lineupShareSvg(state, election).height;
+    }
     return lineupShareModel(election).height;
   }
 
@@ -734,6 +748,10 @@ window.__tlplParts['results'] = 200;
     if (!election || isConvertedCountedElection(election) ||
         !hasCompleteCandidateLineup(election)) {
       throw new Error('The candidate lineup is incomplete.');
+    }
+    var shared = sharedMnnShare();
+    if (shared && shared.lineupShareSvg) {
+      return shared.lineupShareSvg(state, election).svg;
     }
     var model = lineupShareModel(election);
     var height = model.height;

@@ -12,7 +12,7 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 200;
+    return parts[name] !== 203;
   });
   if (missing.length) {
     var status = document.getElementById('dataStatus');
@@ -27,7 +27,7 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 200;
+  window.__tlplParts.boot = 203;
 })();
 
 /* Wrap the renderers once, after every part has defined them and

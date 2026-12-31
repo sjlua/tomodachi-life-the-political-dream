@@ -1,8 +1,9 @@
 /* Beta onboarding (Phase 6). Shown when there is no save or
    the saved island is empty, following main: name the island,
    choose the candidate count, add islanders now or later, and
-   finish setup whenever. No blocking rule is invented: main
-   finishes with zero islanders, so beta does too. The wizard
+   finish setup whenever, or try the demo election instead.
+   No blocking rule is invented: main finishes with zero
+   islanders, so beta does too. The wizard
    draft shares main's tlpl-wizard-draft key, and finishing
    goes through the shared domain transition, so the first
    election is created the same way in both apps. */
@@ -71,6 +72,16 @@
     try { if (storage) storage.removeItem(DRAFT_KEY); } catch (e) {}
   }
 
+  /* Whether loading the demo would replace an island that is
+     already here, following main's hasSavedIsland plus the
+     records it does not name. A typed wizard draft alone is
+     not an island, so it needs no confirmation. */
+  function hasReplaceableIsland(state) {
+    return !!(state && (domain.islandHasContent(state) ||
+      (state.referendums || []).length ||
+      (state.polls || []).length));
+  }
+
   function renderOnboarding(doc, state, options) {
     options = options || {};
     var ui = options.ui || {};
@@ -119,6 +130,48 @@
       ui.onboarding = null;
       ui.error = '';
       h.setUi(ui);
+      h.persist('home-title');
+      if (options.onFinish) options.onFinish();
+      else if (typeof window !== 'undefined' && window.location) {
+        window.location.hash = '#home';
+      }
+    }
+
+    /* Load the shared demo island. Boot can take the fresh
+       state through options.onDemo and swap its own state,
+       store and save in one step; without that callback the
+       demo is copied into the current state object, so the
+       existing persist callback writes it through the save
+       guard exactly as finishing setup does. Either way the
+       wizard draft goes, and nothing here runs while writes
+       are disabled or over an unloadable save: boot only
+       renders onboarding for a loadable, empty island, and
+       the button below is disabled with every other write. */
+    function loadDemo() {
+      var demo;
+      try {
+        demo = domain.buildDemoState(makeId);
+      } catch (e) {
+        wizard.error = 'The demo island could not be loaded. ' +
+          'Your island has not been changed.';
+        h.setUi(ui);
+        h.rerender('wizard-demo');
+        return;
+      }
+      clearDraft(storage);
+      ui.onboarding = null;
+      ui.error = '';
+      h.setUi(ui);
+      if (options.onDemo) {
+        options.onDemo(demo);
+        return;
+      }
+      Object.keys(state).forEach(function (key) {
+        delete state[key];
+      });
+      Object.keys(demo).forEach(function (key) {
+        state[key] = demo[key];
+      });
       h.persist('home-title');
       if (options.onFinish) options.onFinish();
       else if (typeof window !== 'undefined' && window.location) {
@@ -189,9 +242,9 @@
         wizard.candidateCount > 8
           ? 'A large field: counting still works, rounds ' +
             'just take longer.'
-          : 'How many candidates stand in each new election.',
-        'Each election picks this many candidates. You can ' +
-          'change the field size on any election later.'));
+          : 'How many candidates stand in each new election. ' +
+            'You can change the field size on any election ' +
+            'later.'));
       var actions = el('div', 'editor-actions');
       actions.appendChild(h.button('Continue',
         'btn btn-primary', 'wizard-continue', function () {
@@ -214,7 +267,21 @@
           }
           finish();
         }));
+      actions.appendChild(h.button('Try a demo election',
+        'btn btn-outline-primary', 'wizard-demo', function () {
+          if (hasReplaceableIsland(state)) {
+            h.askConfirm('wizard-demo', 'confirm-wizard-demo');
+            return;
+          }
+          loadDemo();
+        }, 'ballot'));
       card.appendChild(actions);
+      var demoConfirm = h.confirmBox('wizard-demo',
+        'Try a demo election? This will replace your current ' +
+          'island. Use Save data first if you want to keep a ' +
+          'copy.',
+        'Replace island', loadDemo, 'wizard-demo');
+      if (demoConfirm) card.appendChild(demoConfirm);
       screen.appendChild(card);
 
       var features = el('div', 'onboarding-features');
@@ -413,6 +480,7 @@
     readDraft: readDraft,
     writeDraft: writeDraft,
     clearDraft: clearDraft,
+    hasReplaceableIsland: hasReplaceableIsland,
     renderOnboarding: renderOnboarding
   };
 });

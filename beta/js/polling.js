@@ -96,10 +96,18 @@
       var sample = core.pollSampleSize
         ? core.pollSampleSize(state.islanders.length, ui.percent)
         : 0;
+      var labelRow = el('div', 'polling-share-row-label');
       var label = el('label', 'polling-share-label',
         'Share of islanders polled');
       label.setAttribute('for', 'betaPollingShare');
-      controls.appendChild(label);
+      labelRow.appendChild(label);
+      labelRow.appendChild(h.infoTooltip(
+        'About the polling sample',
+        'MNN polls between 10% and 70% of islanders, never ' +
+        'everyone, so a poll previews the result without ' +
+        'revealing it. A poll is a simulation only: it does ' +
+        'not change any votes, results or offices.'));
+      controls.appendChild(labelRow);
       var slider = doc.createElement('input');
       slider.type = 'range';
       slider.id = 'betaPollingShare';

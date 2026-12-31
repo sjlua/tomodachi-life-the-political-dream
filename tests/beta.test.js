@@ -379,8 +379,8 @@ test('beta parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=202/);
-  assert.match(html, /\.\.\/domain\.js\?v=202/);
+  assert.match(html, /js\/parties\.js\?v=203/);
+  assert.match(html, /\.\.\/domain\.js\?v=203/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -646,11 +646,11 @@ test('mnn shell contract v202', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=202'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=203'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=202/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=202/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=202/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=203/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=203/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=203/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -688,10 +688,10 @@ test('mnn shell contract v202', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v202 across main, beta and app parts. */
+  /* Pins and markers are v203 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=202/, f);
+    assert.match(read(f), /\?v=203/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -700,8 +700,8 @@ test('mnn shell contract v202', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /200/, part);
-    assert.doesNotMatch(read(part), /= 192|!== 192/, part);
+    assert.match(read(part), /203/, part);
+    assert.doesNotMatch(read(part), /= 200|!== 200/, part);
   }
 });
 
@@ -724,9 +724,9 @@ test('v195 MNN hamburger categories, article dividers, dialog fix', () => {
   assert.match(shell, /History joins this same list/);
   const nav = shell.slice(shell.indexOf('mnn-section-nav'),
     shell.indexOf('</nav>', shell.indexOf('mnn-section-nav')));
-  assert.equal([...nav.matchAll(/<a /g)].length, 4);
+  assert.equal([...nav.matchAll(/<a /g)].length, 5);
   for (const label of ['Front page', 'Elections',
-    'Referendums', 'Polling']) assert.match(nav, new RegExp(label));
+    'Referendums', 'Polling', 'History']) assert.match(nav, new RegExp(label));
   const mnnJs = read('beta/js/mnn.js');
   assert.match(mnnJs, /mnnOpenMenu/);
   assert.match(mnnJs, /showModal/);
@@ -1191,7 +1191,7 @@ test('beta history shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=202/);
+  assert.match(shell, /js\/history\.js\?v=203/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -2098,7 +2098,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=202/);
+  assert.match(shell, /js\/editors\.js\?v=203/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2659,7 +2659,7 @@ test('v202 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=202/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=203/);
 });
 
 
@@ -2784,4 +2784,75 @@ test('phase7 mnn story swing status stale tcp flow', () => {
   assert.match(read('beta/js/home.js'), /Rename island/);
   assert.match(read('beta/index.html'), /Clear everything/);
   assert.match(read('beta/js/boot.js'), /clearConfirmBtn/);
+});
+
+test('phase7 decisions demo insights museum share drag tooltips focus home corrupt', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const demo = domain.buildDemoState(null, 1700000000000);
+  assert.equal(demo.islanders.length, 12);
+  assert.equal(demo.parties.length, 4);
+  assert.equal(demo.elections.filter((e) => e.countResult).length, 1);
+  assert.equal(demo.referendums[0].result.yes, 9);
+  assert.equal(demo.elections[1].formation.cabinet.length, 6);
+  assert.match(read('beta/js/onboarding.js'), /Try a demo election/);
+  assert.match(read('beta/js/boot.js'), /onDemo/);
+  const counted = demo.elections[1];
+  const insights = betaMnn.ballotInsightsModel(demo, counted);
+  assert.equal(insights.length, 6);
+  assert.equal(insights[0].name, 'Maya');
+  assert.equal(insights[1].name, 'Finn');
+  const breakdown = betaMnn.voteBreakdownModel(demo, counted);
+  assert.equal(breakdown.voters.length, 12);
+  assert.ok(breakdown.voters.every((v) => v.ranking.length === 4));
+  assert.match(read('beta/js/mnn.js'), /Ballot insights/);
+  assert.match(read('beta/js/mnn.js'), /Vote breakdown/);
+  const museum = betaMnn.historyModel(demo, 1700001000000);
+  assert.equal(museum.kicker, 'MNN History museum');
+  assert.equal(museum.currentHolders.length, 7);
+  assert.ok(museum.timeline.length >= 1);
+  assert.match(read('beta/mnn/index.html'), /#\/history/);
+  const share = betaMnn.shareSvg(demo, counted);
+  assert.equal(share.width, 1200);
+  assert.match(share.svg, /THE NEW MINISTRY/);
+  assert.match(share.svg, /By Priya/);
+  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=203/);
+  assert.match(read('app-results.js'), /shared\.shareSvg\(state, election\)\.svg/);
+  assert.match(read('app-results.js'), /shared\.lineupShareSvg\(state, election\)\.svg/);
+  const editors = read('beta/js/editors.js');
+  assert.match(editors, /dragstart/);
+  assert.match(editors, /pointerdown/);
+  assert.match(editors, /aria-grabbed/);
+  assert.match(editors, /ArrowUp/);
+  const betaJs = ['beta/js/onboarding.js', 'beta/js/editors.js',
+    'beta/js/parties.js', 'beta/js/polling.js', 'beta/js/home.js',
+    'beta/js/history.js', 'beta/js/islanders.js']
+    .map(read).join('\n');
+  const tooltipCalls = [...betaJs.matchAll(/(?<!function )(?<!\.)infoTooltip\('/g)].length;
+  assert.ok(tooltipCalls <= 8, 'selective tooltips ' + tooltipCalls);
+  assert.doesNotMatch(read('beta/js/onboarding.js'), /infoTooltip\(/);
+  assert.match(read('beta/js/boot.js'), /data-input-modality/);
+  assert.match(read('beta/css/base.css'), /data-input-modality="pointer"/);
+  assert.match(read('beta/css/base.css'), /focus-visible/);
+  assert.match(read('beta/js/home.js'), /home-create-btn/);
+  assert.match(read('beta/js/home.js'), /home-create-popover/);
+  assert.doesNotMatch(read('beta/js/home.js'), /New election name/);
+  const save = require('../beta/js/save.js');
+  const data = { 'tlpl-v1': '{broken' };
+  const store = {
+    getItem: (k) => Object.prototype.hasOwnProperty.call(data, k) ? data[k] : null,
+    setItem: (k, v) => { data[k] = String(v); },
+    removeItem: (k) => { delete data[k]; }
+  };
+  const guard = save.createSaveGuard(store);
+  const loaded = guard.load();
+  assert.equal(loaded.readOnly, true);
+  assert.equal(guard.rawSaveText(), '{broken');
+  assert.throws(() => guard.discardDamaged({}), /explicit confirmation/);
+  assert.equal(data['tlpl-v1'], '{broken');
+  guard.discardDamaged({ confirmed: true });
+  assert.equal(data['tlpl-v1'], undefined);
+  assert.equal(data['tlpl-v1-damaged-beta'], '{broken');
+  assert.match(read('beta/js/boot.js'), /Download damaged data/);
+  assert.match(read('beta/js/boot.js'), /Discard damaged save/);
 });

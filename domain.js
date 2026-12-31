@@ -6374,6 +6374,184 @@
     return { election: created, candidateCount: count };
   }
 
+  /* The demo island behind "Try a demo election" on the first
+     setup screen, shared so main and beta load exactly the same
+     island: 12 residents, four parties, one uncounted Demo
+     Election (a Mayor election, Deputy Leaders standing, votes
+     generated so it can be counted straight away), a counted
+     referendum, and a counted President and government election
+     with a formed ministry. Building it only returns a fresh
+     state; it never touches the current island, so the caller
+     decides whether replacing the current island is allowed
+     and confirms first when one exists. IDs are fixed demo ids
+     whatever makeId is passed, so the demo is the same every
+     time; makeId is accepted for parity with the other
+     creators. Counted records go through the ordinary count
+     and formation transitions, so their electorate snapshots,
+     breakdowns, candidate names and MNN reporters are settled
+     exactly as a real count settles them. */
+  function buildDemoState(makeId, now) {
+    var at = nowValue(now != null ? now : makeId);
+    var state = newIslandState(at);
+    state.islandName = 'Demo Island';
+    state.islanders = [
+      { id: 'demo-maya', name: 'Maya', type: 'Leader',
+        family: 'Confident', ideology: -1 },
+      { id: 'demo-leo', name: 'Leo', type: 'Charmer',
+        family: 'Energetic', ideology: 0 },
+      { id: 'demo-ruby', name: 'Ruby', type: 'Carer',
+        family: 'Easy-going', ideology: -2 },
+      { id: 'demo-finn', name: 'Finn', type: 'Thinker',
+        family: 'Reserved', ideology: 1 },
+      { id: 'demo-sam', name: 'Sam', type: 'Dreamer',
+        family: 'Easy-going', ideology: -2 },
+      { id: 'demo-alex', name: 'Alex', type: 'Bubbly',
+        family: 'Energetic', ideology: -1 },
+      { id: 'demo-priya', name: 'Priya', type: 'Busy Bee',
+        family: 'Confident', ideology: 1 },
+      { id: 'demo-tom', name: 'Tom', type: 'Introvert',
+        family: 'Reserved', ideology: 0 },
+      { id: 'demo-jess', name: 'Jess', type: 'Optimist',
+        family: 'Easy-going', ideology: -1 },
+      { id: 'demo-max', name: 'Max', type: 'Adventurer',
+        family: 'Energetic', ideology: 0 },
+      { id: 'demo-zoe', name: 'Zoe', type: 'Headstrong',
+        family: 'Confident', ideology: 2 },
+      { id: 'demo-eli', name: 'Eli', type: 'Patient',
+        family: 'Reserved', ideology: -1 }
+    ];
+    /* Member lists are rankings: the Leader first, then the
+       Deputy Leader, then the other members in order. Priya is
+       in no party. */
+    state.parties = [
+      { id: 'demo-p1', name: 'The Big Plans Party',
+        leaderId: 'demo-maya', deputyLeaderId: 'demo-jess',
+        slogan: 'Let us build it properly.',
+        presidentialPolicy:
+          'Free community hall upgrades for everyone',
+        mayoralPolicy:
+          'Fix the town paths and keep the hall open late',
+        memberIds: ['demo-maya', 'demo-jess', 'demo-sam'],
+        colour: '#0f766e', ideology: -1,
+        leaderLikeability: 1, deputyLeaderLikeability: 2 },
+      { id: 'demo-p2', name: 'The Fun Party',
+        leaderId: 'demo-leo', deputyLeaderId: 'demo-max',
+        slogan: 'More fun, less fuss.',
+        presidentialPolicy: 'Free pizza for everyone on Fridays',
+        mayoralPolicy: 'A monthly street party on the main road',
+        memberIds: ['demo-leo', 'demo-max', 'demo-alex'],
+        colour: '#ff6b5e', ideology: 0,
+        leaderLikeability: 2, deputyLeaderLikeability: 1 },
+      { id: 'demo-p3', name: 'The Kind Island Party',
+        leaderId: 'demo-ruby', deputyLeaderId: 'demo-eli',
+        slogan: 'Look after each other.',
+        presidentialPolicy: 'Free warm fuzzies for every neighbour',
+        mayoralPolicy: 'Check in on every neighbour each week',
+        memberIds: ['demo-ruby', 'demo-eli'],
+        colour: '#fbbf24', ideology: -2,
+        leaderLikeability: 2, deputyLeaderLikeability: 1 },
+      { id: 'demo-p4', name: 'The Quiet Ideas Party',
+        leaderId: 'demo-finn', deputyLeaderId: 'demo-zoe',
+        slogan: 'Think first, then act.',
+        presidentialPolicy: 'A new library corner in every home',
+        mayoralPolicy:
+          'Quiet hours and a reading bench in every park',
+        memberIds: ['demo-finn', 'demo-zoe', 'demo-tom'],
+        colour: '#7c5cbf', ideology: 1,
+        leaderLikeability: 0, deputyLeaderLikeability: -1 }
+    ];
+    state.parties.forEach(function (party) {
+      party.logoId = defaultPartyLogoIdValue(party.id);
+      party.swing = {};
+    });
+    function fixedId(id) {
+      return function () { return id; };
+    }
+    var demoElection = createElection(state, {
+      kind: 'mayoral', name: 'Demo Election', now: at
+    }, fixedId('demo-election')).election;
+    /* A counted referendum, so the feature is visible in the
+       demo: the Big Plans and Fun parties back the beach, the
+       Kind Island party is undecided, and the Quiet Ideas party
+       is against it. The ballots use a seeded draw, so the
+       demo result is the same every time. */
+    var referendum = createReferendum(state, {
+      question: 'Should Demo Island build a new beach?',
+      now: at
+    }, fixedId('demo-referendum')).referendum;
+    referendum.stances = {
+      'demo-p1': 'yes', 'demo-p2': 'yes',
+      'demo-p3': 'maybe', 'demo-p4': 'no'
+    };
+    referendum.ideologyStances = {
+      '-2': 'yes', '-1': 'yes', '0': 'maybe',
+      '1': 'no', '2': 'no'
+    };
+    var draw = 0;
+    setGeneratedVotes(state, referendum, generateReferendumBallots({
+      referendum: referendum,
+      voters: state.islanders,
+      partyForIslander: function (id) {
+        return partyForIslander(state, id);
+      },
+      random: function () {
+        draw++;
+        return core.seededRandom('demo-referendum|' + draw);
+      }
+    }), 'counted', at);
+    countReferendum(state, referendum.id, at);
+    /* A counted President and government election with a formed
+       ministry, so the government is visible straight away.
+       Maya wins the presidency for The Big Plans Party and
+       governs in coalition with The Kind Island Party. The
+       ballots are set by hand so Maya wins every time, and the
+       portfolios mix realistic and whimsical ones. */
+    var presidential = createElection(state, {
+      kind: 'cabinet', name: 'Demo Presidential Election',
+      now: at
+    }, fixedId('demo-presidential-election')).election;
+    setGeneratedVotes(state, presidential, {
+      'demo-maya': ['demo-maya', 'demo-ruby', 'demo-leo', 'demo-finn'],
+      'demo-leo': ['demo-leo', 'demo-maya', 'demo-ruby', 'demo-finn'],
+      'demo-ruby': ['demo-ruby', 'demo-maya', 'demo-leo', 'demo-finn'],
+      'demo-finn': ['demo-finn', 'demo-maya', 'demo-ruby', 'demo-leo'],
+      'demo-sam': ['demo-maya', 'demo-ruby', 'demo-leo', 'demo-finn'],
+      'demo-alex': ['demo-leo', 'demo-maya', 'demo-finn', 'demo-ruby'],
+      'demo-priya': ['demo-maya', 'demo-finn', 'demo-ruby', 'demo-leo'],
+      'demo-tom': ['demo-finn', 'demo-maya', 'demo-leo', 'demo-ruby'],
+      'demo-jess': ['demo-maya', 'demo-leo', 'demo-ruby', 'demo-finn'],
+      'demo-max': ['demo-leo', 'demo-maya', 'demo-ruby', 'demo-finn'],
+      'demo-zoe': ['demo-finn', 'demo-leo', 'demo-maya', 'demo-ruby'],
+      'demo-eli': ['demo-ruby', 'demo-maya', 'demo-finn', 'demo-leo']
+    }, 'counted', at);
+    commitElectionCount(state, presidential.id, null, at);
+    var portfolioIds = [
+      'demo-portfolio-deputy', 'demo-portfolio-treasurer',
+      'demo-portfolio-health', 'demo-portfolio-beaches',
+      'demo-portfolio-snacks', 'demo-portfolio-naps'
+    ];
+    formGovernment(state, presidential.id, {
+      partyKeys: ['demo-p1', 'demo-p3'],
+      cabinet: [
+        { title: 'Deputy President', ministerId: 'demo-ruby' },
+        { title: 'Treasurer', ministerId: 'demo-priya' },
+        { title: 'Minister for Health', ministerId: 'demo-eli' },
+        { title: 'Minister for Beaches', ministerId: 'demo-sam' },
+        { title: 'Minister for Snacks', ministerId: 'demo-alex' },
+        { title: 'Minister for Naps', ministerId: 'demo-tom' }
+      ]
+    }, fixedId('demo-portfolio'), at);
+    if (presidential.formation) {
+      presidential.formation.cabinet.forEach(
+        function (portfolio, index) {
+          portfolio.id = portfolioIds[index];
+        });
+    }
+    /* The uncounted Demo Election is the one ready to run. */
+    state.activeElectionId = demoElection.id;
+    return state;
+  }
+
   /* The officials page title and summary, shared so beta and
      main never contradict themselves about a government
      beside a zero single-office count. */
@@ -6566,6 +6744,7 @@
     newIslandState: newIslandState,
     islandHasContent: islandHasContent,
     finishOnboarding: finishOnboarding,
+    buildDemoState: buildDemoState,
     officialsTitle: officialsTitle,
     officialsSummary: officialsSummary,
     sittingPresidentId: sittingPresidentId,

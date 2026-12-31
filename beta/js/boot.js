@@ -19,6 +19,7 @@
       'dissolveGovernment', 'savePortfolioRename',
       'formGovernment', 'newFormationDraft',
       'finishOnboarding', 'islandHasContent', 'newIslandState',
+      'buildDemoState', 'hasReplaceableIsland',
       'pollableItems', 'conductPoll', 'deletePolls'],
     TLPLStore: ['createStore', 'createResizePreserver'],
     TLPLIdentity: ['createTemplateAvatar', 'createPartyLogo',
@@ -36,6 +37,40 @@
   };
 
   function $(id) { return document.getElementById(id); }
+
+  /* Input modality: script focus after a tap or click can
+     inherit the browser focus-visible heuristic and ring the
+     new screen title, which reads as the page selecting its
+     top element. Track the last input type on the root element
+     so CSS can keep rings for keyboard use only. Keydown fires
+     before link activation, so Enter navigation counts as
+     keyboard; Tab always does. */
+  var inputModality = 'pointer';
+  function setModality(next) {
+    if (inputModality === next &&
+        document.documentElement.getAttribute(
+          'data-input-modality') === next) return;
+    inputModality = next;
+    document.documentElement.setAttribute(
+      'data-input-modality', next);
+  }
+  document.addEventListener('pointerdown', function () {
+    setModality('pointer');
+  }, true);
+  document.addEventListener('touchstart', function () {
+    setModality('pointer');
+  }, { capture: true, passive: true });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Tab' || event.key === 'Enter' ||
+        event.key === ' ' || event.key === 'ArrowUp' ||
+        event.key === 'ArrowDown' || event.key === 'ArrowLeft' ||
+        event.key === 'ArrowRight' || event.key === 'Home' ||
+        event.key === 'End' || event.key === 'PageUp' ||
+        event.key === 'PageDown') {
+      setModality('keyboard');
+    }
+  }, true);
+  setModality('pointer');
 
   function sharedMismatch() {
     return Object.keys(EXPECTED_SHARED).some(function (name) {
@@ -117,6 +152,8 @@
   var editorUi = {};
   var peopleUi = {};
   var homeUi = {};
+  var emergencyConfirm = false;
+  var pendingCreateKind = null;
   var partySortMode = 'custom';
   try {
     partySortMode =
@@ -211,15 +248,156 @@
         }
         render({ focusKey: focusKey, scrollY: window.scrollY });
       },
+      onDemo: function (demoState) {
+        state = demoState;
+        store = window.TLPLStore.createStore(state);
+        try {
+          guard.write(state);
+          loaded.hasSave = true;
+          showBanner('', false);
+        } catch (e) {
+          showBanner(e.message, true);
+        }
+        window.location.hash = '#home';
+        render();
+      },
       onFinish: function () {
         window.location.hash = '#home';
       }
     };
   }
 
+  /* Damaged, newer or blocking save: read-only emergency
+     panel instead of any screen. The raw save can be
+     downloaded exactly as stored, or discarded only after an
+     inline confirmation. Nothing writes until then, and the
+     rolling backup copy is preserved either way. */
+  function renderEmergency(mount) {
+    syncNav();
+    document.title = 'Save needs attention - ' +
+      'The Political Dream (beta)';
+    var info = guard.emergencyInfo() || loaded.emergency || {};
+    var panel = document.createElement('section');
+    panel.className = 'card emergency-panel';
+    panel.setAttribute('role', 'alert');
+    var title = document.createElement('h1');
+    title.className = 'screen-title';
+    title.setAttribute('tabindex', '-1');
+    title.setAttribute('data-screen-title', '');
+    title.textContent = 'Your saved island could not be opened';
+    panel.appendChild(title);
+    var copy = document.createElement('p');
+    copy.className = 'emergency-copy';
+    copy.textContent = (info.reason || loaded.reason || '') +
+      ' Download the damaged data first if you want to keep a ' +
+      'copy for recovery. Discarding removes it from this ' +
+      'device and starts island setup again. Your rolling ' +
+      'backup copy on this device is kept.';
+    panel.appendChild(copy);
+    var actions = document.createElement('div');
+    actions.className = 'emergency-actions';
+    var downloadBtn = document.createElement('button');
+    downloadBtn.type = 'button';
+    downloadBtn.className = 'btn btn-primary';
+    downloadBtn.setAttribute('data-focus-key', 'emergency-download');
+    downloadBtn.textContent = 'Download damaged data';
+    downloadBtn.addEventListener('click', function () {
+      var raw = guard.rawSaveText();
+      if (raw === null) {
+        showBanner('The damaged data is no longer on this ' +
+          'device.', true);
+        return;
+      }
+      download(guard.damagedFilename(), raw);
+    });
+    actions.appendChild(downloadBtn);
+    var currentLink = document.createElement('a');
+    currentLink.className = 'btn btn-outline-primary';
+    currentLink.href = '../index.html';
+    currentLink.textContent = 'Open the current site';
+    actions.appendChild(currentLink);
+    if (!emergencyConfirm) {
+      var discardBtn = document.createElement('button');
+      discardBtn.type = 'button';
+      discardBtn.className = 'btn btn-danger';
+      discardBtn.setAttribute('data-focus-key', 'emergency-discard');
+      discardBtn.textContent = 'Discard damaged save';
+      discardBtn.addEventListener('click', function () {
+        emergencyConfirm = true;
+        render({ focusKey: 'emergency-discard-confirm',
+          scrollY: window.scrollY });
+      });
+      actions.appendChild(discardBtn);
+    }
+    panel.appendChild(actions);
+    if (emergencyConfirm) {
+      var confirm = document.createElement('div');
+      confirm.className = 'confirm-box beta-dialog emergency-confirm';
+      var confirmCopy = document.createElement('p');
+      confirmCopy.className = 'confirm-copy';
+      confirmCopy.textContent = 'Discard the damaged save? ' +
+        'Beta will start island setup again. Download the ' +
+        'damaged data first if you may want to recover it.';
+      confirm.appendChild(confirmCopy);
+      var confirmActions = document.createElement('div');
+      confirmActions.className = 'editor-actions confirm-actions';
+      var confirmBtn = document.createElement('button');
+      confirmBtn.type = 'button';
+      confirmBtn.className = 'btn btn-danger';
+      confirmBtn.setAttribute('data-focus-key',
+        'emergency-discard-confirm');
+      confirmBtn.textContent = 'Discard and start again';
+      confirmBtn.addEventListener('click', function () {
+        try {
+          guard.discardDamaged({ confirmed: true });
+        } catch (e) {
+          showBanner(e.message, true);
+          return;
+        }
+        emergencyConfirm = false;
+        state = null;
+        store = null;
+        partyDraft = null;
+        editorUi = {};
+        peopleUi = {};
+        homeUi = {};
+        loaded = { state: null, warnings: [], readOnly: false,
+          reason: '', hasSave: false, emergency: null };
+        showBanner('', false);
+        if (window.location.hash &&
+            window.location.hash !== '#home') {
+          window.location.hash = '#home';
+        } else {
+          render();
+        }
+        syncWriteControls();
+      });
+      confirmActions.appendChild(confirmBtn);
+      var keepBtn = document.createElement('button');
+      keepBtn.type = 'button';
+      keepBtn.className = 'btn btn-outline-primary';
+      keepBtn.setAttribute('data-focus-key', 'emergency-keep');
+      keepBtn.textContent = 'Keep damaged save';
+      keepBtn.addEventListener('click', function () {
+        emergencyConfirm = false;
+        render({ focusKey: 'emergency-discard',
+          scrollY: window.scrollY });
+      });
+      confirmActions.appendChild(keepBtn);
+      confirm.appendChild(confirmActions);
+      panel.appendChild(confirm);
+    }
+    mount.appendChild(panel);
+  }
+
   function render(anchor) {
     var mount = $('betaHome');
     mount.innerHTML = '';
+    if (guard.emergencyInfo()) {
+      renderEmergency(mount);
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
     if (!state && !loaded.hasSave) {
       /* No save at all: onboarding, following main. Finishing
          creates the shared save; nothing is written before. */
@@ -553,6 +731,16 @@
           }
           render({ focusKey: focusKey, scrollY: window.scrollY });
         },
+        onCreate: function (kind) {
+          pendingCreateKind = kind === 'referendum'
+            ? 'referendum' : 'election';
+          if (window.location.hash === '#elections') {
+            render();
+            applyPendingCreate();
+          } else {
+            window.location.hash = '#elections';
+          }
+        },
         onOpenElection: function (electionId) {
           if (!guard.writesEnabled() || !store) return;
           try {
@@ -626,14 +814,52 @@
     }
   }
 
+  /* Home create choices land on the existing Elections
+     creator, anchored to the right form. Pointer users are
+     scrolled there without a focus ring; keyboard users get
+     focus in the first field. */
+  function applyPendingCreate() {
+    if (!pendingCreateKind) return;
+    var kind = pendingCreateKind;
+    pendingCreateKind = null;
+    var field = document.querySelector('[data-focus-key="' +
+      (kind === 'referendum' ? 'new-referendum-question'
+        : 'new-election-name') + '"]');
+    if (!field) return;
+    var card = field.closest
+      ? field.closest('.editor-card') : null;
+    (card || field).scrollIntoView(
+      { behavior: 'instant', block: 'start' });
+    if (inputModality === 'keyboard') {
+      field.focus({ preventScroll: true });
+    }
+  }
+
   window.addEventListener('hashchange', function () {
     partyConfirmDeleteId = null;
     historyNoteDraft = null;
     editorUi = {};
     peopleUi = {};
     render();
+    if (pendingCreateKind) {
+      applyPendingCreate();
+      return;
+    }
     var title = document.querySelector('[data-screen-title]');
-    if (title) title.focus({ preventScroll: true });
+    if (title) {
+      /* Focus the title for screen readers and keyboard
+         position, but a pointer navigation must not leave a
+         ring or a text selection on it. CSS keys the ring
+         off modality; any stray selection is cleared here. */
+      title.focus({ preventScroll: true });
+      if (inputModality !== 'keyboard' && window.getSelection) {
+        var selection = window.getSelection();
+        if (selection && selection.anchorNode &&
+            title.contains(selection.anchorNode)) {
+          selection.removeAllRanges();
+        }
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'instant' });
   });
 
@@ -713,6 +939,11 @@
   });
 
   $('exportBtn').addEventListener('click', function () {
+    if (guard.emergencyInfo()) {
+      var raw = guard.rawSaveText();
+      if (raw !== null) download(guard.damagedFilename(), raw);
+      return;
+    }
     if (state) download(backupFilename(), guard.exportText(state));
   });
 
@@ -854,7 +1085,9 @@
 
   applyTheme();
   syncLeadership();
-  if (loaded.readOnly) showBanner(loaded.reason, true);
+  if (loaded.readOnly && !guard.emergencyInfo()) {
+    showBanner(loaded.reason, true);
+  }
   render();
   restoreScrollOnBack();
   syncWriteControls();

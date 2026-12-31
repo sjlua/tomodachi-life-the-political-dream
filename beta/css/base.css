@@ -62,6 +62,42 @@ img, svg { max-width: 100%; }
 
 :focus:not(:focus-visible) { outline: none; }
 
+/* Pointer and touch navigation must not ring or highlight
+   the new screen title or the tapped control. Script focus
+   after a tap can match :focus-visible by heuristic, so
+   modality (tracked in boot.js) decides, not the heuristic.
+   Text fields keep their focus treatment in both modalities,
+   and keyboard focus-visible is untouched. */
+html[data-input-modality="pointer"] [data-screen-title]:focus,
+html[data-input-modality="pointer"] a:focus,
+html[data-input-modality="pointer"] button:focus,
+html[data-input-modality="pointer"] summary:focus,
+html[data-input-modality="pointer"] [tabindex]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+html[data-input-modality="keyboard"] [data-screen-title]:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* No tap flash and no accidental text selection on controls.
+   Body text and headings stay selectable as normal. */
+a,
+button,
+summary,
+.nav-destination {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.nav-destination {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 /* Skip link: first focusable element in the shell. */
 .skip-link,
 .beta-skip-link {

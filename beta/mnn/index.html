@@ -7,7 +7,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111111">
 <title>MNN - The Political Dream</title>
-<meta name="description" content="MNN, the Mii News Network. Counted election and referendum results and saved polling from your island, published as stories and charts.">
+<meta name="description" content="MNN, the Mii News Network. Counted election and referendum results, saved polling and the History museum from your island, published as stories, charts and exhibits.">
 <link rel="icon" type="image/png" sizes="32x32" href="../../icons/favicon-32.png?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="../../icons/apple-touch-icon.png?v=2">
 <script>
@@ -28,8 +28,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&display=swap">
 <link rel="stylesheet" href="../vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="../css/tokens.css?v=202">
-<link rel="stylesheet" href="../css/mnn.css?v=202">
+<link rel="stylesheet" href="../css/tokens.css?v=203">
+<link rel="stylesheet" href="../css/mnn.css?v=203">
 </head>
 <body>
 <a class="mnn-skip-link" href="#mnnMain">Skip to main content</a>
@@ -82,8 +82,8 @@
   </div>
 </header>
 
-<!-- Categories live in the top-bar hamburger menu. When the
-     MNN History section ships, History joins this same list. -->
+<!-- Categories live in the top-bar hamburger menu.
+     History joins this same list as the museum section. -->
 <dialog class="mnn-section-menu" id="mnnSectionMenu"
   aria-labelledby="mnnSectionMenuTitle">
   <div class="mnn-section-menu-head">
@@ -110,6 +110,10 @@
       <svg class="mnn-icon" aria-hidden="true"><use href="#icon-chart"/></svg>
       <span>Polling</span>
     </a>
+    <a href="#/history" data-mnn-nav="history">
+      <svg class="mnn-icon" aria-hidden="true"><use href="#icon-book"/></svg>
+      <span>History</span>
+    </a>
   </nav>
   <div class="mnn-section-menu-foot">
     <a class="back-btn mnn-section-menu-back" href="../index.html">
@@ -123,7 +127,7 @@
   <div id="mnnBanner" class="mnn-banner" role="status" aria-live="polite" hidden></div>
   <div id="mnnMain"></div>
   <footer class="mnn-footer">
-    <p>MNN publishes counted results and saved polling from The Political Dream. Stories and the polling desk are read-only. A live count commits only when its reveal finishes. Conduct polls and form governments in the tool.</p>
+    <p>MNN publishes counted results, saved polling and the History museum from The Political Dream. Stories, the polling desk and the museum are read-only. A live count commits only when its reveal finishes. Conduct polls and form governments in the tool.</p>
     <p class="mnn-footer-links"><a class="back-btn" href="../index.html"><svg class="mnn-icon" aria-hidden="true"><use href="#icon-back"/></svg><span>Back to Atrium</span></a><a href="../../index.html">Open the current site</a></p>
     <p>Made by Sean for Tomodachi Life fans. A fan-made project, not affiliated with Nintendo or TomodachiShare.</p>
   </footer>
@@ -131,11 +135,11 @@
 
 <script src="../vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="../../core.js?v=31"></script>
-<script src="../../storage.js?v=202"></script>
-<script src="../../domain.js?v=202"></script>
-<script src="../../store.js?v=202"></script>
-<script src="../../identity.js?v=202"></script>
-<script src="../js/save.js?v=202"></script>
-<script src="../js/mnn.js?v=202"></script>
+<script src="../../storage.js?v=203"></script>
+<script src="../../domain.js?v=203"></script>
+<script src="../../store.js?v=203"></script>
+<script src="../../identity.js?v=203"></script>
+<script src="../js/save.js?v=203"></script>
+<script src="../js/mnn.js?v=203"></script>
 </body>
 </html>

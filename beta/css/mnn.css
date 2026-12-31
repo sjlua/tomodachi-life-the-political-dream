@@ -111,9 +111,9 @@ img, svg { max-width: 100%; }
 }
 
 /* ---------- Masthead, top bar and section menu ---------- */
-/* Categories live in the top-bar hamburger menu. When the
-   MNN History section ships, History joins that same list;
-   never restore a category chip row or scrollbar row. */
+/* Categories live in the top-bar hamburger menu. History
+   joins this same list as the museum section; never restore
+   a category chip row or scrollbar row. */
 
 .mnn-masthead {
   background: var(--mnn-paper);
@@ -2267,3 +2267,838 @@ img, svg { max-width: 100%; }
 .mnn-tcp-flow-head span { color: var(--mnn-muted); }
 .mnn-tcp-flow-bar { height: 12px; }
 .mnn-tcp-flow-counts { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--mnn-muted); font-size: 0.875rem; }
+
+/* ---------- Ballot insights and vote breakdown ---------- */
+/* Both belong to the election story. Insights are a compact
+   grid of factual lines with portraits; the vote breakdown
+   is a collapsed, read-only record of every eligible
+   voter ranking. One divider above each section head, then
+   soft panels instead of nested rules. */
+
+.mnn-insights-intro { margin-top: var(--space-2); }
+
+.mnn-insights-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+}
+
+:root[data-bs-theme="dark"] .mnn-insight {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-insight-mark,
+.mnn-voter-mark,
+.mnn-exhibit-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--portrait-sm);
+  height: var(--portrait-sm);
+  border-radius: 50%;
+  background: var(--mnn-chip);
+  color: var(--mnn-muted);
+}
+
+.mnn-insight-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-insight-kind,
+.mnn-holder-role,
+.mnn-exhibit-kind {
+  color: var(--mnn-red-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.mnn-insight-line {
+  color: var(--mnn-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.mnn-vote-breakdown {
+  margin-top: var(--space-3);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+}
+
+.mnn-vote-breakdown-summary,
+.mnn-voter-summary,
+.mnn-exhibit-summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.mnn-vote-breakdown-summary::-webkit-details-marker,
+.mnn-voter-summary::-webkit-details-marker,
+.mnn-exhibit-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mnn-vote-breakdown-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--mnn-target);
+  padding: var(--space-3) 0;
+}
+
+.mnn-vote-breakdown-summary-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-vote-breakdown-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.mnn-vote-breakdown-meta {
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mnn-disclosure-icon {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+details[open] > summary .mnn-disclosure-icon {
+  transform: rotate(90deg);
+}
+
+.mnn-vote-breakdown-body {
+  padding-bottom: var(--space-4);
+  min-width: 0;
+}
+
+.mnn-voter-list {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-voter-card {
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mnn-voter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: calc(var(--mnn-target) + var(--space-2));
+  padding: var(--space-2) var(--space-3);
+}
+
+.mnn-voter-summary-copy {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.mnn-voter-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.mnn-voter-rank-count {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-ballot-chip,
+.mnn-exhibit-status,
+.mnn-holder-kind {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink-soft);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mnn-ballot-chip.is-formal {
+  background: var(--mnn-yes);
+  color: var(--mnn-paper);
+}
+
+.mnn-ballot-chip.is-incomplete,
+.mnn-ballot-chip.is-informal {
+  background: var(--mnn-no);
+  color: var(--mnn-paper);
+}
+
+.mnn-voter-body {
+  padding: 0 var(--space-3) var(--space-3);
+  min-width: 0;
+}
+
+.mnn-voter-status-detail {
+  margin-bottom: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.mnn-voter-ranking {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-voter-rank {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-voter-rank:last-child { border-bottom: 0; }
+
+.mnn-voter-rank-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background:
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  color: #ffffff;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-bs-theme="dark"] .mnn-voter-rank-number {
+  background:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+  color: #111111;
+}
+
+.mnn-voter-candidate-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mnn-voter-candidate-name {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.mnn-voter-candidate-party,
+.mnn-holder-party {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--mnn-muted);
+  overflow-wrap: anywhere;
+}
+
+.mnn-voter-unranked {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- History museum ---------- */
+/* A stylised online museum inside MNN: a plaque hero, a
+   current holders gallery, records and party-time bars,
+   then chronological timeline exhibits. Party colour is
+   the accent on portraits, card tops, bars and exhibit
+   rails; surfaces stay paper and soft grey in both
+   themes. Exhibits are native details, so every summary
+   is a 48px target and the detail is reachable by
+   keyboard without any script. */
+
+.mnn-museum {
+  width: min(64rem, 100%);
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.mnn-museum-hero {
+  padding: var(--space-5);
+  border-top: 6px solid var(--mnn-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+}
+
+.mnn-museum-title { margin-top: var(--space-2); }
+
+.mnn-museum-stats {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
+.mnn-museum-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+
+.mnn-museum-empty {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+}
+
+.mnn-museum-section { min-width: 0; }
+
+.mnn-holder-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-holder-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--mnn-target);
+  padding: var(--space-4);
+  border-top: 5px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  color: inherit;
+  text-decoration: none;
+}
+
+:root[data-bs-theme="dark"] .mnn-holder-card {
+  border-top-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+a.mnn-holder-card:hover .mnn-holder-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.mnn-holder-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.mnn-holder-name {
+  font-family: var(--mnn-serif);
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+.mnn-holder-meta,
+.mnn-museum-vacant {
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.mnn-museum-vacant { margin-top: var(--space-3); }
+
+.mnn-records-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.mnn-museum-panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+}
+
+.mnn-museum-panel-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.mnn-longest-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-longest-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.mnn-longest-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-longest-name {
+  font-family: var(--mnn-serif);
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.mnn-longest-record {
+  color: var(--mnn-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.mnn-party-time-bar {
+  display: flex;
+  height: 22px;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-party-time-segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background:
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-party-time-segment {
+  background:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-party-time-legend {
+  display: grid;
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-party-time-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-party-time-row:last-child { border-bottom: 0; }
+
+.mnn-party-time-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mnn-party-time-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+.mnn-museum-panel .mnn-note { margin-top: var(--space-2); }
+.mnn-records-grid + .mnn-note { margin-top: var(--space-3); }
+
+.mnn-museum-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--mnn-faint);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mnn-exhibits {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-exhibit {
+  border-left: 5px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+  overflow: hidden;
+}
+
+:root[data-bs-theme="dark"] .mnn-exhibit {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-exhibit.is-archived {
+  border-top: 1px dashed var(--mnn-line);
+  border-right: 1px dashed var(--mnn-line);
+  border-bottom: 1px dashed var(--mnn-line);
+  opacity: 0.88;
+}
+
+.mnn-exhibit.is-vacant { opacity: 0.82; }
+
+.mnn-exhibit-summary {
+  display: grid;
+  grid-template-columns: 96px auto minmax(0, 1fr) auto;
+  grid-template-areas: "date avatar copy side";
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--mnn-target) + var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+
+.mnn-exhibit-date {
+  grid-area: date;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-exhibit-date-start { font-weight: 900; }
+
+.mnn-exhibit-date-end {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+}
+
+.mnn-exhibit-summary .template-avatar,
+.mnn-exhibit-mark { grid-area: avatar; }
+
+.mnn-exhibit-copy {
+  grid-area: copy;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-exhibit-name {
+  font-family: var(--mnn-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.mnn-exhibit-sublabel {
+  color: var(--mnn-muted);
+  overflow-wrap: anywhere;
+}
+
+.mnn-exhibit-track {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-exhibit-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 16px;
+  max-width: 100%;
+  border-radius: var(--radius-pill);
+  background:
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-exhibit-bar {
+  background:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-exhibit.is-vacant .mnn-exhibit-bar {
+  background: var(--mnn-faint);
+}
+
+.mnn-exhibit-side {
+  grid-area: side;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-exhibit-body {
+  padding: 0 var(--space-4) var(--space-4);
+  border-top: 1px solid var(--mnn-line);
+  min-width: 0;
+}
+
+.mnn-exhibit-facts {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  min-width: 0;
+}
+
+.mnn-exhibit-fact {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-exhibit-fact dt {
+  color: var(--mnn-faint);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mnn-exhibit-fact dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mnn-exhibit-cabinet,
+.mnn-exhibit-policy,
+.mnn-museum-refs {
+  margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.mnn-cabinet-roster {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-cabinet-roster-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border-left: 4px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+
+:root[data-bs-theme="dark"] .mnn-cabinet-roster-item {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-cabinet-roster-item.is-vacant { opacity: 0.78; }
+
+.mnn-cabinet-roster-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mnn-cabinet-roster-history {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+}
+
+.mnn-exhibit-policy {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+
+:root[data-bs-theme="dark"] .mnn-exhibit-policy {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-exhibit-policy-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mnn-exhibit-policy-line {
+  margin-top: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.mnn-exhibit-policy .mnn-note { margin-top: var(--space-1); }
+
+.mnn-museum-ref-list {
+  display: grid;
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-museum-ref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-museum-ref:last-child { border-bottom: 0; }
+
+.mnn-museum-ref-copy {
+  display: grid;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.mnn-museum-ref-question {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.mnn-museum-ref-meta {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.mnn-exhibit-no-refs { margin-top: var(--space-4); }
+
+@media (max-width: 699px) {
+  .mnn-museum-hero { padding: var(--space-4); }
+  .mnn-holder-name { font-size: 1.25rem; }
+  .mnn-exhibit-name { font-size: 1.1rem; }
+}
+
+@media (max-width: 560px) {
+  .mnn-vote-breakdown { padding: 0 var(--space-3); }
+  .mnn-voter-summary { padding: var(--space-2); }
+  .mnn-voter-body { padding: 0 var(--space-2) var(--space-3); }
+  .mnn-ballot-chip { order: 4; }
+  .mnn-exhibit-summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date date date"
+      "avatar copy side";
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+  .mnn-exhibit-date {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+  .mnn-exhibit-body { padding: 0 var(--space-3) var(--space-3); }
+  .mnn-exhibit-status { display: none; }
+  .mnn-party-time-value { white-space: normal; }
+}
+
+@media (forced-colors: active) {
+  .mnn-insight,
+  .mnn-holder-card,
+  .mnn-exhibit,
+  .mnn-cabinet-roster-item,
+  .mnn-exhibit-policy {
+    border: 1px solid CanvasText;
+  }
+  .mnn-party-time-bar,
+  .mnn-exhibit-track {
+    border: 1px solid CanvasText;
+  }
+}
