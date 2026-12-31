@@ -3616,7 +3616,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
 }
 .mnn-poll-share-label { font-weight: 800; }
 .mnn-poll-slider { width: 100%; min-height: var(--mnn-target); accent-color: var(--mnn-blue); }
-.mnn-poll-share-value { margin: 0; font-weight: 800; }
+.mnn-poll-share-value { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mnn-poll-error {
   padding: var(--space-3);
   border-left: var(--space-1) solid var(--mnn-red);

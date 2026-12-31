@@ -1778,6 +1778,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .flow-value {
   font-weight: var(--weight-heavy);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .flow-title {
@@ -1793,7 +1794,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 
 .flow-row {
   display: grid;
-  grid-template-columns: 12px minmax(84px, 1fr) minmax(64px, 1.4fr) 52px;
+  grid-template-columns: 12px minmax(72px, 1fr) minmax(40px, 1.2fr) 64px;
   align-items: center;
   gap: var(--space-2);
 }
@@ -1807,8 +1808,8 @@ button.vote-row:hover { background: var(--surface-hover); }
   background: var(--party-colour, var(--line-strong));
 }
 
-.flow-source-name { overflow-wrap: break-word; }
-.flow-value { text-align: right; }
+.flow-source-name { min-width: 0; overflow-wrap: break-word; }
+.flow-value { min-width: 64px; text-align: right; }
 
 .flow-empty-note {
   color: var(--ink-muted);
@@ -3185,11 +3186,11 @@ button.vote-row:hover { background: var(--surface-hover); }
 .polling-controls { display:grid; gap:var(--space-2); }
 .polling-share-label { font-weight:var(--weight-bold); }
 .polling-slider { width:100%; min-height:var(--target); accent-color:var(--accent); }
-.polling-share-value { font-weight:var(--weight-bold); font-variant-numeric:tabular-nums; }
+.polling-share-value { min-width:64px; text-align:right; white-space:nowrap; font-weight:var(--weight-bold); font-variant-numeric:tabular-nums; }
 .polling-result { display:grid; gap:var(--space-2); border-top:1px solid var(--line); padding-top:var(--space-4); }
 .polling-outcome { font-size:var(--text-md); font-weight:var(--weight-bold); }
 .polling-shares { display:grid; gap:var(--space-2); margin:0; padding:0; list-style:none; }
-.polling-share-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(80px,2fr) auto; align-items:center; gap:var(--space-3); }
+.polling-share-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(40px,2fr) 64px; align-items:center; gap:var(--space-3); }
 .polling-share-name { overflow-wrap:anywhere; }
 .polling-track { height:12px; }
 .polling-share-figure { font-weight:var(--weight-bold); font-variant-numeric:tabular-nums; }
