@@ -2,7 +2,7 @@
    section nav, headline hierarchy, lead story, story cards,
    bylines, datelines and results graphics. The identity is
    MNN's own: Fraunces headlines, a plain sans for data, spacing, type hierarchy,
-   a sparing red accent, and single divider rules between
+   the prior MNN red and blue identity, and single divider rules between
    articles and sections. Dense on purpose, because
    news pages are for scanning. Party colour arrives per element
    as --party-colour plus chart-safe --chart-colour variables
@@ -22,14 +22,17 @@
   --mnn-faint: #666666;
   --mnn-line: #d9d9d9;
   --mnn-line-strong: #171717;
-  --mnn-red: #b3261e;
+  --mnn-red: #c62828;
   --mnn-red-ink: #8f1d17;
   --mnn-on-red: #ffffff;
+  --mnn-blue: #1565c0;
+  --mnn-blue-ink: #0d47a1;
+  --mnn-on-blue: #ffffff;
   --mnn-yes: #0b6e00;
   --mnn-no: #b3261e;
   --mnn-track: #ececec;
   --mnn-chip: #f0f0f0;
-  --mnn-focus: #0b6e00;
+  --mnn-focus: #0d47a1;
   --mnn-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --mnn-sans: system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
@@ -49,11 +52,14 @@
   --mnn-red: #ff8a80;
   --mnn-red-ink: #ffb4ab;
   --mnn-on-red: #2b0f0d;
+  --mnn-blue: #8ab4f8;
+  --mnn-blue-ink: #a8c7fa;
+  --mnn-on-blue: #102a4c;
   --mnn-yes: #7bc47f;
   --mnn-no: #ff9d94;
   --mnn-track: #2c2c2c;
   --mnn-chip: #262626;
-  --mnn-focus: #8fd694;
+  --mnn-focus: #a8c7fa;
 }
 
 *,
@@ -96,7 +102,7 @@ img, svg { max-width: 100%; }
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--mnn-paper);
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-weight: 700;
   transform: translateY(-300%);
 }
@@ -111,9 +117,10 @@ img, svg { max-width: 100%; }
 }
 
 /* ---------- Masthead, top bar and section menu ---------- */
-/* Categories live in the top-bar hamburger menu. History
-   joins this same list as the museum section; never restore
-   a category chip row or scrollbar row. */
+/* Categories are a tab strip on desktop, where there is
+   room, and live in the top-bar hamburger menu below that
+   width. History joins this same list as the museum
+   section. */
 
 .mnn-masthead {
   background: var(--mnn-paper);
@@ -124,7 +131,9 @@ img, svg { max-width: 100%; }
   top: 0;
   z-index: 1020;
   background: var(--mnn-paper);
-  border-bottom: 1px solid var(--mnn-line);
+  border-bottom: 3px solid var(--mnn-blue);
+  border-image: linear-gradient(to right,
+    var(--mnn-blue) 0 72%, var(--mnn-red) 72% 100%) 1;
 }
 
 /* One 48px row: hamburger and Sections, the labelled way
@@ -166,6 +175,67 @@ img, svg { max-width: 100%; }
 .mnn-menu-button[aria-expanded="true"] {
   background: var(--mnn-chip);
   color: var(--mnn-ink);
+}
+
+/* Desktop sections: one tab strip in the sticky top bar.
+   Below 900px the hamburger and dialog above take over,
+   so the strip is hidden rather than squeezed. */
+.mnn-section-tabs { display: none; }
+
+@media (min-width: 900px) {
+  .mnn-menu-button,
+  .mnn-current-section { display: none; }
+  .mnn-section-tabs {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: stretch;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mnn-section-tabs::-webkit-scrollbar { display: none; }
+  .mnn-section-tabs a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--mnn-target);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 3px solid transparent;
+    color: var(--mnn-ink-soft);
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .mnn-section-tabs a:hover {
+    background: var(--mnn-chip);
+    color: var(--mnn-blue-ink);
+  }
+  .mnn-section-tabs a.is-active {
+    border-bottom-color: var(--mnn-blue);
+    color: var(--mnn-blue-ink);
+  }
+  .mnn-section-tabs a[data-mnn-nav="referendums"]:hover,
+  .mnn-section-tabs a[data-mnn-nav="referendums"].is-active {
+    color: var(--mnn-red-ink);
+  }
+  .mnn-section-tabs a[data-mnn-nav="referendums"].is-active {
+    border-bottom-color: var(--mnn-red);
+  }
+  .mnn-section-tabs a:focus-visible {
+    outline: 3px solid var(--mnn-focus);
+    outline-offset: -3px;
+  }
+  .mnn-section-tabs .mnn-section-tab-back {
+    margin-left: auto;
+    color: var(--mnn-red-ink);
+  }
+  .mnn-section-tabs .mnn-section-tab-back:hover {
+    color: var(--mnn-red-ink);
+  }
 }
 
 .mnn-masthead-inner {
@@ -243,15 +313,17 @@ img, svg { max-width: 100%; }
   gap: var(--space-3);
   min-width: 0;
   padding: var(--space-1) 0 var(--space-4);
-  border-bottom: 3px solid var(--mnn-line-strong);
+  border-bottom: 3px solid var(--mnn-blue);
+  border-image: linear-gradient(to right,
+    var(--mnn-blue) 0 72%, var(--mnn-red) 72% 100%) 1;
   text-decoration: none;
 }
 
 .mnn-wordmark-mark {
   flex: none;
   padding: var(--space-1) var(--space-3) var(--space-2);
-  background: var(--mnn-red);
-  color: var(--mnn-on-red);
+  background: var(--mnn-blue);
+  color: var(--mnn-on-blue);
   font-family: var(--mnn-serif);
   font-size: clamp(2.4rem, 9vw, 3.8rem);
   font-weight: 900;
@@ -260,8 +332,8 @@ img, svg { max-width: 100%; }
 }
 
 :root[data-bs-theme="dark"] .mnn-wordmark-mark {
-  background: var(--mnn-red);
-  color: var(--mnn-on-red);
+  background: var(--mnn-blue);
+  color: var(--mnn-on-blue);
 }
 
 .mnn-wordmark-copy {
@@ -279,7 +351,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-wordmark-island {
-  color: var(--mnn-muted);
+  color: var(--mnn-red-ink);
   font-size: 0.9rem;
   font-weight: 600;
   overflow-wrap: break-word;
@@ -373,16 +445,23 @@ img, svg { max-width: 100%; }
 
 .mnn-section-nav a { border-bottom: 1px solid var(--mnn-line); }
 .mnn-section-nav a:last-child { border-bottom: 0; }
-.mnn-section-nav a:hover,
+.mnn-section-nav a:hover {
+  background: var(--mnn-chip);
+  color: var(--mnn-blue-ink);
+}
+.mnn-section-nav a[data-mnn-nav="referendums"]:hover,
 .mnn-section-menu-back:hover {
   background: var(--mnn-chip);
   color: var(--mnn-red-ink);
 }
 
 /* Active is a subtle rounded fill, never a square outline.
-   Keyboard focus stays distinct: an inset green ring. */
+   Keyboard focus stays distinct: an inset blue ring. */
 .mnn-section-nav a.is-active {
   background: var(--mnn-chip);
+  color: var(--mnn-blue-ink);
+}
+.mnn-section-nav a[data-mnn-nav="referendums"].is-active {
   color: var(--mnn-red-ink);
 }
 .mnn-section-nav a:focus-visible,
@@ -413,6 +492,18 @@ img, svg { max-width: 100%; }
   font-size: 0.925rem;
 }
 
+.mnn-banner-reload {
+  min-height: var(--mnn-target);
+  margin-left: var(--space-3);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--mnn-blue);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--mnn-blue-ink);
+  font: inherit;
+  font-weight: 800;
+}
+
 .mnn-footer {
   margin-top: var(--space-8);
   padding-top: var(--space-4);
@@ -428,7 +519,7 @@ img, svg { max-width: 100%; }
   align-items: center;
   min-height: var(--mnn-target);
   font-weight: 700;
-  color: var(--mnn-ink-soft);
+  color: var(--mnn-blue-ink);
 }
 .mnn-footer a.back-btn { color: var(--mnn-ink); }
 .mnn-footer-links {
@@ -454,7 +545,7 @@ img, svg { max-width: 100%; }
   display: inline-flex;
   align-items: center;
   min-height: var(--mnn-target);
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-weight: 700;
 }
 
@@ -502,12 +593,22 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-kicker {
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
   overflow-wrap: break-word;
+}
+
+/* Category colour: elections, polling and History carry
+   the studio blue; referendums and the live count carry
+   the breaking-news red. Party colours are untouched. */
+.mnn-kicker--referendum,
+.mnn-kicker--live { color: var(--mnn-red-ink); }
+.mnn-card-top .mnn-icon { color: var(--mnn-blue-ink); }
+.mnn-card-top:has(.mnn-kicker--referendum) .mnn-icon {
+  color: var(--mnn-red-ink);
 }
 
 .mnn-card-date {
@@ -690,6 +791,8 @@ img, svg { max-width: 100%; }
   padding-top: var(--pad-card);
   border-top: 1px solid var(--mnn-line);
 }
+
+.mnn-section-head .mnn-icon { color: var(--mnn-blue-ink); }
 
 .mnn-section-title {
   font-family: var(--mnn-serif);
@@ -890,7 +993,7 @@ img, svg { max-width: 100%; }
 .mnn-president-copy { min-width: 0; }
 
 .mnn-president-title {
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.09em;
@@ -1304,11 +1407,15 @@ img, svg { max-width: 100%; }
 
 .mnn-poll-picker-section-title {
   margin: var(--space-4) 0 var(--space-2);
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.mnn-poll-picker-section-title--referendums {
+  color: var(--mnn-red-ink);
 }
 
 .mnn-poll-picker-list {
@@ -1339,10 +1446,10 @@ img, svg { max-width: 100%; }
 .mnn-poll-picker-option:hover { background: var(--mnn-chip); }
 
 .mnn-poll-picker-option.is-selected {
-  border-color: var(--mnn-red);
+  border-color: var(--mnn-blue);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
-  box-shadow: inset 4px 0 0 var(--mnn-red);
+  box-shadow: inset 4px 0 0 var(--mnn-blue);
 }
 
 .mnn-poll-picker-option.is-selected .mnn-poll-picker-meta {
@@ -1350,7 +1457,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-picker-option:focus-visible {
-  outline: 2px solid var(--mnn-red-ink);
+  outline: 2px solid var(--mnn-blue-ink);
   outline-offset: 2px;
 }
 
@@ -1359,7 +1466,7 @@ img, svg { max-width: 100%; }
   flex: none;
   align-items: center;
   gap: var(--space-2);
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -1420,7 +1527,7 @@ img, svg { max-width: 100%; }
 
 .mnn-poll-final-open {
   flex: none;
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-weight: 800;
 }
 
@@ -1795,7 +1902,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-pair-label {
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.07em;
@@ -2323,9 +2430,8 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-insight-kind,
-.mnn-holder-role,
 .mnn-exhibit-kind {
-  color: var(--mnn-red-ink);
+  color: var(--mnn-blue-ink);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.07em;
@@ -2554,7 +2660,8 @@ details[open] > summary .mnn-disclosure-icon {
 }
 
 /* ---------- History museum ---------- */
-/* A stylised online museum inside MNN: a plaque hero, a
+/* A stylised online museum inside MNN: a newspaper hero
+   directly on the page, a
    current holders gallery, records and party-time bars,
    then chronological timeline exhibits. Party colour is
    the accent on portraits, card tops, bars and exhibit
@@ -2569,15 +2676,29 @@ details[open] > summary .mnn-disclosure-icon {
   margin-inline: auto;
 }
 
+/* No card behind the museum hero: eyebrow, title, intro
+   and stats sit directly on the page under the red and
+   blue MNN rule. The stat tiles keep their own soft
+   surface so they still read as figures. */
 .mnn-museum-hero {
-  padding: var(--space-5);
-  border-top: 6px solid var(--mnn-line-strong);
-  border-radius: var(--radius-md);
-  background: var(--mnn-paper-soft);
+  padding: var(--space-5) 0 0;
+  border-top: 6px solid var(--mnn-blue);
+  border-image: linear-gradient(to right,
+    var(--mnn-blue) 0 72%, var(--mnn-red) 72% 100%) 1;
   min-width: 0;
 }
 
 .mnn-museum-title { margin-top: var(--space-2); }
+
+.mnn-holder-role {
+  color: var(--mnn-red-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
 
 .mnn-museum-stats {
   display: grid;
@@ -2595,7 +2716,7 @@ details[open] > summary .mnn-disclosure-icon {
   min-width: 0;
   padding: var(--space-3);
   border-radius: var(--radius-sm);
-  background: var(--mnn-paper);
+  background: var(--mnn-paper-soft);
 }
 
 .mnn-museum-empty {
@@ -3061,7 +3182,7 @@ a.mnn-holder-card:hover .mnn-holder-name {
 .mnn-exhibit-no-refs { margin-top: var(--space-4); }
 
 @media (max-width: 699px) {
-  .mnn-museum-hero { padding: var(--space-4); }
+  .mnn-museum-hero { padding-top: var(--space-4); }
   .mnn-holder-name { font-size: 1.25rem; }
   .mnn-exhibit-name { font-size: 1.1rem; }
 }

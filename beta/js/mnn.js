@@ -517,6 +517,8 @@ function (root, core, domain, identity) {
         presidentPartyName: winnerRow ? winnerRow.partyName : '',
         colour: winnerRow ? winnerRow.colour : MNN_DEFAULT_COLOUR,
         governingNames: [],
+        governingLeaders: [],
+        governingHeadlineNames: [],
         cabinet: [],
         vacantCount: 0
       };
@@ -540,15 +542,61 @@ function (root, core, domain, identity) {
         }
       });
     }
-    var governingNames = record
-      ? record.governingParties.map(function (party) {
-          return mnnPartyDisplayName(party,
-            party.candidateName || presidentName);
-        })
-      : (formation.governingParties || []).map(function (party) {
-          return mnnPartyDisplayName(party,
-            party.candidateName || presidentName);
-        });
+    var governingParties = record
+      ? record.governingParties
+      : (formation.governingParties || []);
+    /* Winning leaders as recorded at the count or formation,
+       never whoever leads a party today. The President comes
+       from the formation record, a coalition leader from the
+       governing snapshot, the counted candidate row for that
+       recorded leader, or the announced cabinet. The live
+       resident is only a name lookup for a recorded leader id
+       in older saves, so a later leadership change cannot
+       rewrite the headline. */
+    var candidateRows = mnnCandidateRows(state, election);
+    var governingLeaders = governingParties.map(function (party) {
+      var key = String(party.key || party.partyKey || '');
+      if (key && key === formation.presidentPartyKey) {
+        return mnnText(formation.presidentName) || winnerName;
+      }
+      if (mnnText(party.leaderName)) {
+        return mnnText(party.leaderName);
+      }
+      var leaderId = party.leaderId ||
+        (key.indexOf('independent:') === 0
+          ? key.slice('independent:'.length) : '');
+      var recorded = '';
+      candidateRows.forEach(function (row) {
+        if (leaderId && row.id === leaderId) recorded = row.name;
+      });
+      if (recorded) return recorded;
+      (formation.cabinet || []).forEach(function (entry) {
+        if (leaderId && entry.ministerId === leaderId) {
+          recorded = mnnText(entry.ministerName);
+        }
+      });
+      if (recorded) return recorded;
+      if (!leaderId && mnnText(party.candidateName)) {
+        return mnnText(party.candidateName);
+      }
+      var person = leaderId
+        ? mnnIslanderById(state, leaderId) : null;
+      return person ? person.name : '';
+    });
+    var governingNames = governingParties.map(
+      function (party, index) {
+        return mnnPartyDisplayName(party,
+          governingLeaders[index] || party.candidateName ||
+            presidentName);
+      });
+    var governingHeadlineNames = governingNames.map(
+      function (name, index) {
+        var party = governingParties[index];
+        var independent = !!party.isIndependent ||
+          String(party.key || '').indexOf('independent:') === 0;
+        return independent && governingLeaders[index]
+          ? 'Independent' : name;
+      });
     var cabinet = (formation.cabinet || []).map(function (announced) {
       var current = null;
       if (record) {
@@ -623,6 +671,8 @@ function (root, core, domain, identity) {
         ? presidentParty.colour
         : (winnerRow ? winnerRow.colour : '')),
       governingNames: governingNames,
+      governingLeaders: governingLeaders,
+      governingHeadlineNames: governingHeadlineNames,
       isCoalition: governingNames.length > 1,
       cabinet: cabinet,
       vacantCount: cabinet.filter(function (entry) {
@@ -640,10 +690,23 @@ function (root, core, domain, identity) {
       (mnnIsCabinet(election) ? 'President' : 'Mayor');
     if (mnnIsCabinet(election) && election.formation) {
       var ministry = mnnMinistryModel(state, election, winnerRow);
-      var names = ministry.governingNames;
+      var names = ministry.governingHeadlineNames;
       if (names.length) {
-        return mnnJoinNames(names) +
-          (names.length > 1 ? ' form government' : ' forms government');
+        var leaders = ministry.governingLeaders.filter(Boolean);
+        var allLeaders = leaders.length ===
+          ministry.governingLeaders.length;
+        if (!allLeaders) {
+          leaders = [mnnText(election.formation.presidentName) ||
+            winnerName].filter(Boolean);
+        }
+        if (leaders.length) {
+          return mnnJoinNames(leaders) +
+            (leaders.length > 1 ? ' lead ' : ' leads ') +
+            mnnJoinNames(names) + ' into government';
+        }
+        return mnnJoinNames(ministry.governingNames) +
+          (names.length > 1 ? ' form government'
+            : ' forms government');
       }
     }
     return winnerName + ' elected ' + title;
@@ -1358,9 +1421,19 @@ function (root, core, domain, identity) {
       lede += ' The government is still to be formed, and the ' +
         'cabinet is to be announced.';
     } else if (model.isCabinet && model.ministry) {
-      lede += ' ' + mnnJoinNames(model.ministry.governingNames) +
-        (model.ministry.governingNames.length > 1
-          ? ' form the government' : ' forms the government') +
+      var leaders = model.ministry.governingLeaders.filter(Boolean);
+      if (leaders.length !==
+          model.ministry.governingLeaders.length) {
+        leaders = [model.winnerName].filter(Boolean);
+      }
+      lede += ' ' + (leaders.length
+        ? mnnJoinNames(leaders) +
+          (leaders.length > 1 ? ' lead ' : ' leads ') +
+          mnnJoinNames(model.ministry.governingHeadlineNames) +
+          ' into government'
+        : mnnJoinNames(model.ministry.governingNames) +
+          (model.ministry.governingNames.length > 1
+            ? ' form the government' : ' forms the government')) +
         ', with a cabinet of ' + model.ministry.cabinet.length +
         (model.ministry.cabinet.length === 1
           ? ' portfolio.' : ' portfolios.');
@@ -1468,9 +1541,14 @@ function (root, core, domain, identity) {
         kind: kind, id: item.id, href: election.href,
         kicker: election.kicker,
         headline: election.headline,
-        summary: election.name + ' · ' + election.winnerName +
-          (election.winnerPartyName
-            ? ', ' + election.winnerPartyName : ''),
+        summary: election.name + ' · ' +
+          (election.ministry && election.ministry.formed
+            ? mnnJoinNames(election.ministry.governingNames) +
+              (election.ministry.governingNames.length > 1
+                ? ' form government' : ' forms government')
+            : election.winnerName +
+              (election.winnerPartyName
+                ? ', ' + election.winnerPartyName : '')),
         dateLabel: election.dateLabel,
         countedAt: election.countedAt,
         colour: election.winnerColour,
@@ -2237,6 +2315,8 @@ function (root, core, domain, identity) {
       lines.push(model.winnerPartyName + ': "' + model.slogan + '"');
     }
     if (model.ministry && model.ministry.formed) {
+      lines.push('Government: ' +
+        mnnJoinNames(model.ministry.governingNames));
       lines.push('The new ministry');
       lines.push(model.ministry.presidentTitle + ': ' +
         model.ministry.presidentName +
@@ -2341,9 +2421,12 @@ function (root, core, domain, identity) {
     faint: '#666666',
     line: '#d9d9d9',
     track: '#ececec',
-    red: '#b3261e',
+    red: '#c62828',
     redInk: '#8f1d17',
     onRed: '#ffffff',
+    blue: '#1565c0',
+    blueInk: '#0d47a1',
+    onBlue: '#ffffff',
     serif: "Fraunces, Georgia, 'Times New Roman', serif",
     sans: "system-ui, -apple-system, 'Segoe UI', Roboto, " +
       'Arial, sans-serif'
@@ -2673,11 +2756,11 @@ function (root, core, domain, identity) {
       network.height + island.height + 14);
     parts.push('<rect x="' + design.margin + '" y="' + top +
       '" width="190" height="' + blockHeight + '" fill="' +
-      design.red + '"/>');
+      design.blue + '"/>');
     parts.push(mnnSvgTextLines(['MNN'],
       design.margin + 95,
       Math.round(top + blockHeight / 2 + 24), 64,
-      design.onRed, 900, 'middle', {
+      design.onBlue, 900, 'middle', {
         family: design.serif
       }));
     parts.push(mnnShareFlagAsset(state,
@@ -2685,8 +2768,14 @@ function (root, core, domain, identity) {
       flagWidth, 72));
     var ruleY = top + blockHeight + 28;
     parts.push('<rect x="' + design.margin + '" y="' + ruleY +
-      '" width="' + design.contentWidth +
-      '" height="5" fill="' + design.ink + '"/>');
+      '" width="' + Math.round(design.contentWidth * 0.72) +
+      '" height="5" fill="' + design.blue + '"/>');
+    parts.push('<rect x="' +
+      (design.margin + Math.round(design.contentWidth * 0.72)) +
+      '" y="' + ruleY + '" width="' +
+      (design.contentWidth -
+        Math.round(design.contentWidth * 0.72)) +
+      '" height="5" fill="' + design.red + '"/>');
     return ruleY + 36;
   }
 
@@ -2751,7 +2840,7 @@ function (root, core, domain, identity) {
     }
     measure(leader.title.toUpperCase(), 18, {
       family: design.sans, weight: 800,
-      fill: design.redInk, letterSpacing: 2,
+      fill: design.blueInk, letterSpacing: 2,
       uppercase: true, gap: 6
     });
     measure(leader.name, 42, { weight: 900, gap: 8 });
@@ -2795,7 +2884,7 @@ function (root, core, domain, identity) {
         .toUpperCase(),
       design.margin, y, design.contentWidth, 20, {
         family: design.sans, weight: 800,
-        fill: design.redInk, letterSpacing: 2,
+        fill: design.blueInk, letterSpacing: 2,
         uppercase: true
       });
     y += kicker.height + 14;
@@ -3186,7 +3275,7 @@ function (root, core, domain, identity) {
         .toUpperCase(),
       design.margin, y, design.contentWidth, 20, {
         family: design.sans, weight: 800,
-        fill: design.redInk, letterSpacing: 2,
+        fill: design.blueInk, letterSpacing: 2,
         uppercase: true
       });
     y += kicker.height + 14;
@@ -3915,7 +4004,8 @@ function (root, core, domain, identity) {
       var groupSection = helpers.el('section',
         'mnn-poll-picker-section');
       groupSection.appendChild(helpers.el('h4',
-        'mnn-poll-picker-section-title',
+        'mnn-poll-picker-section-title mnn-poll-picker-section-title--' +
+          sectionKey,
         sectionKey === 'referendums' ? 'Referendums' : 'Elections'));
       var list = helpers.el('ul', 'mnn-poll-picker-list');
       groups.forEach(function (group) {
@@ -4002,7 +4092,7 @@ function (root, core, domain, identity) {
           ? 'View referendum result for '
           : 'View election results for ') + selected.itemName);
       var finalTop = helpers.el('span', 'mnn-card-top');
-      finalTop.appendChild(helpers.el('span', 'mnn-kicker',
+      finalTop.appendChild(helpers.el('span', 'mnn-kicker mnn-kicker--election',
         'Final result'));
       finalTop.appendChild(helpers.el('span', 'mnn-card-date',
         'Counted ' + mnnFormatShortDate(final.countedAt)));
@@ -4422,7 +4512,8 @@ function (root, core, domain, identity) {
       var top = mnnEl('span', 'mnn-card-top');
       top.appendChild(mnnIcon(
         card.kind === 'election' ? 'vote' : 'scale', 'mnn-icon'));
-      top.appendChild(mnnEl('span', 'mnn-kicker', card.kicker));
+      top.appendChild(mnnEl('span',
+        'mnn-kicker mnn-kicker--' + card.kind, card.kicker));
       if (card.dateLabel) {
         top.appendChild(mnnEl('span', 'mnn-card-date', card.dateLabel));
       }
@@ -4687,7 +4778,8 @@ function (root, core, domain, identity) {
     (state.elections || []).forEach(function (item) {
       if (item.id === electionId) election = item;
     });
-    section.appendChild(mnnEl('p', 'mnn-kicker', 'MNN live count'));
+    section.appendChild(mnnEl('p',
+      'mnn-kicker mnn-kicker--live', 'MNN live count'));
     var heading = mnnEl('h1', 'mnn-headline',
       election ? election.name : 'Election not found');
     heading.setAttribute('tabindex', '-1');
@@ -5120,7 +5212,8 @@ function (root, core, domain, identity) {
         ? options.now : undefined);
     var section = mnnEl('section', 'mnn-museum');
     var hero = mnnEl('div', 'mnn-museum-hero');
-    hero.appendChild(mnnEl('p', 'mnn-kicker',
+    hero.appendChild(mnnEl('p',
+      'mnn-kicker mnn-kicker--history',
       model.kicker + ' · ' + model.islandName));
     var headline = mnnEl('h1', 'mnn-headline mnn-museum-title',
       'History');
@@ -5530,7 +5623,8 @@ function (root, core, domain, identity) {
     var model = mnnElectionModel(state, election);
     var article = mnnEl('article', 'mnn-story');
     helpers.accent(article, model.winnerColour);
-    article.appendChild(mnnEl('p', 'mnn-kicker',
+    article.appendChild(mnnEl('p',
+      'mnn-kicker mnn-kicker--election',
       model.kicker + ' · ' + model.name));
     var headline = mnnEl('h1', 'mnn-headline', model.headline);
     headline.setAttribute('tabindex', '-1');
@@ -5958,7 +6052,8 @@ function (root, core, domain, identity) {
     var mnnEl = helpers.el;
     var model = mnnReferendumModel(state, ref);
     var article = mnnEl('article', 'mnn-story');
-    article.appendChild(mnnEl('p', 'mnn-kicker', model.kicker));
+    article.appendChild(mnnEl('p',
+      'mnn-kicker mnn-kicker--referendum', model.kicker));
     var headline = mnnEl('h1', 'mnn-headline', model.headline);
     headline.setAttribute('tabindex', '-1');
     headline.setAttribute('data-mnn-title', '');
@@ -6167,10 +6262,27 @@ function (root, core, domain, identity) {
       return !pair[0] || typeof pair[0][pair[1]] !== 'function';
     });
     if (mismatch) {
+      if (root.TLPLAssetRecovery &&
+          root.TLPLAssetRecovery.recoverOnce(204)) {
+        return;
+      }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
         'site, so it cannot load safely. Reload the page. Your ' +
         'island data has not been changed.');
+      if (banner) {
+        var reloadButton = document.createElement('button');
+        reloadButton.type = 'button';
+        reloadButton.className = 'mnn-banner-reload';
+        reloadButton.textContent = 'Reload';
+        reloadButton.addEventListener('click', function () {
+          window.location.reload();
+        });
+        banner.appendChild(reloadButton);
+      }
       return;
+    }
+    if (root.TLPLAssetRecovery) {
+      root.TLPLAssetRecovery.clearRecovery(204);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

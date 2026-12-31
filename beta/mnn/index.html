@@ -28,8 +28,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&display=swap">
 <link rel="stylesheet" href="../vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="../css/tokens.css?v=203">
-<link rel="stylesheet" href="../css/mnn.css?v=203">
+<link rel="stylesheet" href="../css/tokens.css?v=204">
+<link rel="stylesheet" href="../css/mnn.css?v=204">
 </head>
 <body>
 <a class="mnn-skip-link" href="#mnnMain">Skip to main content</a>
@@ -64,6 +64,32 @@
         <svg class="mnn-icon" aria-hidden="true"><use href="#icon-menu"/></svg>
         <span>Sections</span>
       </button>
+      <nav class="mnn-section-tabs" aria-label="MNN sections">
+        <a href="#/" data-mnn-nav="front">
+          <svg class="mnn-icon" aria-hidden="true"><use href="#icon-news"/></svg>
+          <span>Front page</span>
+        </a>
+        <a href="#/elections" data-mnn-nav="elections">
+          <svg class="mnn-icon" aria-hidden="true"><use href="#icon-vote"/></svg>
+          <span>Elections</span>
+        </a>
+        <a href="#/referendums" data-mnn-nav="referendums">
+          <svg class="mnn-icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+          <span>Referendums</span>
+        </a>
+        <a href="#/polling" data-mnn-nav="polling">
+          <svg class="mnn-icon" aria-hidden="true"><use href="#icon-chart"/></svg>
+          <span>Polling</span>
+        </a>
+        <a href="#/history" data-mnn-nav="history">
+          <svg class="mnn-icon" aria-hidden="true"><use href="#icon-book"/></svg>
+          <span>History</span>
+        </a>
+        <a class="mnn-section-tab-back" href="../index.html">
+          <svg class="mnn-icon" aria-hidden="true"><use href="#icon-back"/></svg>
+          <span>Back to Atrium</span>
+        </a>
+      </nav>
       <span class="mnn-topbar-status">
         <span class="mnn-current-section" id="mnnCurrentSection">Front page</span>
         <span class="mnn-beta-marker">Beta</span>
@@ -82,8 +108,9 @@
   </div>
 </header>
 
-<!-- Categories live in the top-bar hamburger menu.
-     History joins this same list as the museum section. -->
+<!-- Categories are a tab strip on desktop and live in
+     the top-bar hamburger menu below that width. History
+     joins this same list as the museum section. -->
 <dialog class="mnn-section-menu" id="mnnSectionMenu"
   aria-labelledby="mnnSectionMenuTitle">
   <div class="mnn-section-menu-head">
@@ -134,12 +161,13 @@
 </main>
 
 <script src="../vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script src="../../core.js?v=31"></script>
-<script src="../../storage.js?v=203"></script>
-<script src="../../domain.js?v=203"></script>
-<script src="../../store.js?v=203"></script>
-<script src="../../identity.js?v=203"></script>
-<script src="../js/save.js?v=203"></script>
-<script src="../js/mnn.js?v=203"></script>
+<script src="../../asset-recovery.js?v=204"></script>
+<script src="../../core.js?v=204"></script>
+<script src="../../storage.js?v=204"></script>
+<script src="../../domain.js?v=204"></script>
+<script src="../../store.js?v=204"></script>
+<script src="../../identity.js?v=204"></script>
+<script src="../js/save.js?v=204"></script>
+<script src="../js/mnn.js?v=204"></script>
 </body>
 </html>

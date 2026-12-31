@@ -1161,7 +1161,9 @@
         policy: snapshot.presidentialPolicy || snapshot.policy || '',
         policyKind: 'presidential',
         candidateName: typeof snapshot.candidateName === 'string'
-          ? snapshot.candidateName : ''
+          ? snapshot.candidateName : '',
+        leaderName: typeof snapshot.leaderName === 'string'
+          ? snapshot.leaderName : ''
       };
     }
     (formation.governingParties || []).forEach(add);
@@ -1177,7 +1179,9 @@
           ? entry.ministerPartyKey.slice('independent:'.length) : '',
         memberIds: isIndependentPartyKey(entry.ministerPartyKey)
           ? [entry.ministerPartyKey.slice('independent:'.length)] : [],
-        candidateName: entry.ministerName || ''
+        candidateName: entry.ministerName || '',
+        leaderName: isIndependentPartyKey(entry.ministerPartyKey)
+          ? entry.ministerName || '' : ''
       });
     });
     (election.parties || []).forEach(function (slot) {
@@ -1194,7 +1198,9 @@
         policy: slot.presidentialPolicy || slot.policy || '',
         policyKind: 'presidential',
         candidateName: typeof slot.candidateName === 'string'
-          ? slot.candidateName : ''
+          ? slot.candidateName : '',
+        leaderName: typeof slot.leaderName === 'string'
+          ? slot.leaderName : ''
       });
     });
     return byKey;
@@ -1760,7 +1766,14 @@
           : (Array.isArray(candidate.memberIds) ? candidate.memberIds.slice() : []),
         slogan: linked ? (linked.slogan || '') : '',
         policy: linked ? (linked.presidentialPolicy || linked.policy || '') : '',
-        policyKind: 'presidential'
+        policyKind: 'presidential',
+        candidateName: candidate.candidateName || '',
+        leaderName: candidate.candidateId &&
+          candidate.candidateId === (candidate.leaderId ||
+            (linked ? linked.leaderId : ''))
+          ? candidate.candidateName || ''
+          : (linked && islanderByIdMap[linked.leaderId]
+              ? islanderByIdMap[linked.leaderId].name : '')
       };
     }
     function slotFor(candidate) {
@@ -1958,7 +1971,8 @@
             key: key, partyId: '', name: 'Independent', colour: '',
             logoId: null, isIndependent: true, leaderId: personId,
             memberIds: [personId], slogan: '', policy: '', policyKind: 'presidential',
-            candidateName: person ? person.name : ''
+            candidateName: person ? person.name : '',
+            leaderName: person ? person.name : ''
           });
         } else if (partyByIdMap[key]) {
           var linkedParty = partyByIdMap[key];
@@ -1967,7 +1981,9 @@
             colour: linkedParty.colour, logoId: linkedParty.logoId,
             isIndependent: false, leaderId: linkedParty.leaderId,
             memberIds: rankedMemberIds(linkedParty.memberIds || [], linkedParty.leaderId),
-            slogan: linkedParty.slogan || '', policy: linkedParty.presidentialPolicy || linkedParty.policy || '', policyKind: 'presidential'
+            slogan: linkedParty.slogan || '', policy: linkedParty.presidentialPolicy || linkedParty.policy || '', policyKind: 'presidential',
+            leaderName: islanderByIdMap[linkedParty.leaderId]
+              ? islanderByIdMap[linkedParty.leaderId].name : ''
           });
         }
       });

@@ -19,8 +19,7 @@
       'dissolveGovernment', 'savePortfolioRename',
       'formGovernment', 'newFormationDraft',
       'finishOnboarding', 'islandHasContent', 'newIslandState',
-      'buildDemoState', 'hasReplaceableIsland',
-      'pollableItems', 'conductPoll', 'deletePolls'],
+      'buildDemoState', 'pollableItems', 'conductPoll', 'deletePolls'],
     TLPLStore: ['createStore', 'createResizePreserver'],
     TLPLIdentity: ['createTemplateAvatar', 'createPartyLogo',
       'createIslandFlag'],
@@ -32,7 +31,8 @@
     TLPLBetaDialogs: ['createHelpers'],
     TLPLBetaIslanders: ['renderIslanders'],
     TLPLBetaOfficials: ['renderOfficials', 'parseRoute'],
-    TLPLBetaOnboarding: ['renderOnboarding'],
+    TLPLBetaOnboarding: ['renderOnboarding',
+      'hasReplaceableIsland'],
     TLPLBetaPolling: ['renderPolling']
   };
 
@@ -82,13 +82,28 @@
   }
 
   if (sharedMismatch()) {
+    if (window.TLPLAssetRecovery &&
+        window.TLPLAssetRecovery.recoverOnce(204)) {
+      return;
+    }
     var banner = $('betaBanner');
     banner.hidden = false;
     banner.className = 'beta-banner is-readonly';
     banner.textContent = 'Beta is holding an older copy of part of ' +
       'the site, so it cannot load safely. Reload the page. ' +
-      'Your island data has not been changed.';
+      'Your island data has not been changed. ';
+    var reloadButton = document.createElement('button');
+    reloadButton.type = 'button';
+    reloadButton.className = 'btn btn-outline-primary btn-sm';
+    reloadButton.textContent = 'Reload';
+    reloadButton.addEventListener('click', function () {
+      window.location.reload();
+    });
+    banner.appendChild(reloadButton);
     return;
+  }
+  if (window.TLPLAssetRecovery) {
+    window.TLPLAssetRecovery.clearRecovery(204);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto

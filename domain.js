@@ -5874,6 +5874,9 @@
         slogan: '', policy: '', policyKind: 'presidential',
         candidateName: person ? person.name
           : (slot && typeof slot.candidateName === 'string'
+            ? slot.candidateName : ''),
+        leaderName: person ? person.name
+          : (slot && typeof slot.candidateName === 'string'
             ? slot.candidateName : '')
       };
       if (slot && typeof slot.independentIdentityAuto === 'boolean') {
@@ -5915,7 +5918,11 @@
         policyKind: 'presidential',
         candidateName: electionSlot &&
           typeof electionSlot.candidateName === 'string'
-          ? electionSlot.candidateName : ''
+          ? electionSlot.candidateName : '',
+        leaderName: (function () {
+          var leader = islanderInState(state, partyLeaderId(party));
+          return leader ? leader.name : '';
+        })()
       };
     }
     return {
@@ -5949,7 +5956,18 @@
       policyKind: 'presidential',
       candidateName: electionSlot &&
         typeof electionSlot.candidateName === 'string'
-        ? electionSlot.candidateName : ''
+        ? electionSlot.candidateName : '',
+      leaderName: (function () {
+        var leaderId = electionSlot
+          ? slotPartyLeaderId(electionSlot) || electionSlot.leaderId
+          : '';
+        if (electionSlot && leaderId === electionSlot.leaderId &&
+            typeof electionSlot.candidateName === 'string') {
+          return electionSlot.candidateName;
+        }
+        var leader = islanderInState(state, leaderId);
+        return leader ? leader.name : '';
+      })()
     };
   }
 
