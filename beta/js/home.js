@@ -83,6 +83,31 @@
     return 'Not run yet · ' + date;
   }
 
+  /* Scroll anchoring for SEE MORE / SEE LESS: given the toggle's
+     viewport top before the rerender and after it, the scroll
+     position that puts the toggle back exactly where it was.
+     Expanding reveals rows below the toggle and collapsing
+     removes them, so the toggle itself never needs to move. */
+  function anchoredScrollY(scrollY, toggleTopBefore, toggleTopAfter) {
+    var next = scrollY + (toggleTopAfter - toggleTopBefore);
+    return next > 0 ? next : 0;
+  }
+
+  /* Expanded list state, persisted by boot in sessionStorage so
+     it survives rerenders and navigating back. Unknown or
+     damaged values fall back to collapsed. */
+  function parseExpanded(text) {
+    var expanded = { elections: false, referendums: false };
+    try {
+      var parsed = JSON.parse(text || '');
+      if (parsed && typeof parsed === 'object') {
+        expanded.elections = parsed.elections === true;
+        expanded.referendums = parsed.referendums === true;
+      }
+    } catch (e) { /* collapsed */ }
+    return expanded;
+  }
+
   function joinNames(names) {
     if (names.length <= 1) return names[0] || '';
     return names.slice(0, -1).join(', ') + ' and ' +
@@ -103,6 +128,27 @@
       if (className) node.className = className;
       if (typeof text === 'string') node.textContent = text;
       return node;
+    }
+    /* Inline SVG icon from the shell sprite in beta/index.html.
+       currentColor stroke, sized by CSS at 20-24px. */
+    function icon(name, className) {
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = doc.createElementNS
+        ? doc.createElementNS(ns, 'svg') : doc.createElement('svg');
+      svg.setAttribute('class', className || 'icon');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+      var use = doc.createElementNS
+        ? doc.createElementNS(ns, 'use') : doc.createElement('use');
+      use.setAttribute('href', '#icon-' + name);
+      svg.appendChild(use);
+      return svg;
+    }
+    function iconTile(name, className) {
+      var tile = el('span', className);
+      tile.setAttribute('aria-hidden', 'true');
+      tile.appendChild(icon(name, 'icon'));
+      return tile;
     }
     function islanderById(id) {
       return (state.islanders || []).filter(function (person) {
@@ -278,15 +324,17 @@
       return !office.ended;
     });
     var grid = el('div', 'manage-grid');
-    function manageCard(title, sub, stack) {
+    function manageCard(title, sub, stack, iconName) {
       var card = el('a', 'manage-card card');
       card.href = mainHref;
+      card.appendChild(iconTile(iconName, 'manage-icon'));
       var copy = el('span', 'manage-copy');
       copy.appendChild(el('strong', 'manage-title', title));
       copy.appendChild(el('span', 'manage-sub', sub));
       card.appendChild(copy);
       if (stack) card.appendChild(stack);
-      card.appendChild(el('span', 'manage-chevron', '›'));
+      var chevron = icon('chevron-right', 'icon manage-chevron');
+      card.appendChild(chevron);
       grid.appendChild(card);
     }
     function avatarStack() {
@@ -316,20 +364,21 @@
       state.islanders.length + ' resident' +
         (state.islanders.length === 1 ? '' : 's') +
         (state.islandName ? ' on ' + state.islandName : ''),
-      avatarStack());
+      avatarStack(), 'users');
     manageCard('Parties',
       state.parties.length + ' part' +
         (state.parties.length === 1 ? 'y' : 'ies'),
-      logoStack());
+      logoStack(), 'flag');
     manageCard('Officials',
       (government ? 'Government in office · ' : '') +
         offices.length + ' single office' +
-        (offices.length === 1 ? '' : 's'), null);
+        (offices.length === 1 ? '' : 's'), null, 'crown');
     manageCard('History',
-      'Every official and government, elected and retired', null);
+      'Every official and government, elected and retired', null,
+      'book');
     manageCard('Polling',
       state.polls.length + ' saved poll' +
-        (state.polls.length === 1 ? '' : 's'), null);
+        (state.polls.length === 1 ? '' : 's'), null, 'chart');
     fragment.appendChild(grid);
 
     function voteSection(kind, title, items, emptyText, rowFor) {
@@ -353,8 +402,16 @@
               : 'SEE MORE (' + (sorted.length - VISIBLE_COUNT) + ' older)');
           toggle.type = 'button';
           toggle.setAttribute('aria-expanded', String(isExpanded));
-          toggle.addEventListener('click', function () {
-            onToggleList(kind);
+          toggle.setAttribute('data-list-toggle', kind);
+          toggle.addEventListener('click', function (event) {
+            var target = event && event.currentTarget;
+            var rect = target && target.getBoundingClientRect
+              ? target.getBoundingClientRect() : null;
+            onToggleList(kind, {
+              toggleTop: rect ? rect.top : null,
+              scrollY: typeof window !== 'undefined'
+                ? window.scrollY : 0
+            });
           });
           toggleRow.appendChild(toggle);
           list.appendChild(toggleRow);
@@ -379,13 +436,15 @@
           (isGov && election.formation));
         var winningParty = core.winningPartyOf(election);
         var row = el('li', 'vote-row');
+        var rowIcon = iconTile('vote', 'vote-row-icon');
         if (counted && winningParty) {
-          var band = el('span', 'party-band');
-          band.setAttribute('aria-hidden', 'true');
-          band.style.setProperty('--party-colour',
+          /* Party colour rings the row icon, so counted and
+             uncounted rows keep one aligned text column. */
+          rowIcon.classList.add('has-party');
+          rowIcon.style.setProperty('--party-colour',
             identity.partyColour(winningParty));
-          row.appendChild(band);
         }
+        row.appendChild(rowIcon);
         var main = el('span', 'vote-main');
         main.appendChild(el('strong', 'vote-title', election.name));
         main.appendChild(el('span', 'vote-sub',
@@ -437,6 +496,7 @@
       'No referendums yet. Add one in the current site to ask your island a question.',
       function (ref) {
         var row = el('li', 'vote-row');
+        row.appendChild(iconTile('scale', 'vote-row-icon'));
         var main = el('span', 'vote-main');
         main.appendChild(el('strong', 'vote-title', ref.question));
         main.appendChild(el('span', 'vote-sub',
@@ -469,6 +529,8 @@
   return {
     VISIBLE_COUNT: VISIBLE_COUNT,
     sortByOccurrence: sortByOccurrence,
+    anchoredScrollY: anchoredScrollY,
+    parseExpanded: parseExpanded,
     electionSub: electionSub,
     referendumSub: referendumSub,
     renderHome: renderHome

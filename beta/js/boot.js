@@ -67,7 +67,18 @@
   var loaded = guard.load();
   var state = loaded.state;
   var store = state ? window.TLPLStore.createStore(state) : null;
-  var expanded = { elections: false, referendums: false };
+  var EXPANDED_KEY = 'tlpl-beta-expanded';
+  var SCROLL_KEY = 'tlpl-beta-scroll';
+  var expanded = window.TLPLBetaHome.parseExpanded(
+    (function () {
+      try { return sessionStorage.getItem(EXPANDED_KEY); }
+      catch (e) { return null; }
+    })());
+  function persistExpanded() {
+    try {
+      sessionStorage.setItem(EXPANDED_KEY, JSON.stringify(expanded));
+    } catch (e) { /* expanded state still holds this visit */ }
+  }
   var multiLeadership = false;
   try {
     multiLeadership =
@@ -98,7 +109,7 @@
     return 'political-dream-backup-' + stamp + '.json';
   }
 
-  function render() {
+  function render(anchor) {
     var mount = $('betaHome');
     mount.innerHTML = '';
     if (!state) {
@@ -128,11 +139,15 @@
         multiLeadership: multiLeadership,
         mainHref: '../index.html',
         expanded: expanded,
-        onToggleList: function (kind) {
+        onToggleList: function (kind, info) {
           expanded[kind] = !expanded[kind];
-          var y = window.scrollY;
-          render();
-          window.scrollTo(0, y);
+          persistExpanded();
+          render({
+            kind: kind,
+            toggleTop: info ? info.toggleTop : null,
+            scrollY: info && typeof info.scrollY === 'number'
+              ? info.scrollY : window.scrollY
+          });
         },
         onOpenElection: function (electionId) {
           if (!guard.writesEnabled() || !store) return;
@@ -142,6 +157,37 @@
           } catch (e) { /* navigation still proceeds */ }
         }
       }));
+    if (anchor && anchor.kind) restoreToggleAnchor(anchor);
+  }
+
+  /* SEE MORE / SEE LESS must not move the page: put the toggle
+     back at the exact viewport position it was clicked from and
+     return focus to it, once immediately and once after the
+     next frame in case fonts or portraits settle late. */
+  function restoreToggleAnchor(anchor) {
+    function settle() {
+      var toggle = document.querySelector(
+        '[data-list-toggle="' + anchor.kind + '"]');
+      if (!toggle) return;
+      if (anchor.toggleTop !== null &&
+          anchor.toggleTop !== undefined) {
+        var after = toggle.getBoundingClientRect().top;
+        /* Instant, never smooth: the shell animates anchor
+           jumps, and an animated restore reads as page jump. */
+        window.scrollTo({ top: window.TLPLBetaHome.anchoredScrollY(
+          window.scrollY, anchor.toggleTop, after),
+          behavior: 'instant' });
+      } else if (typeof anchor.scrollY === 'number') {
+        window.scrollTo({ top: anchor.scrollY, behavior: 'instant' });
+      }
+      if (document.activeElement !== toggle) {
+        toggle.focus({ preventScroll: true });
+      }
+    }
+    settle();
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(settle);
+    }
   }
 
   function syncWriteControls() {
@@ -203,8 +249,11 @@
   function syncLeadership() {
     leadershipToggle.setAttribute('aria-pressed',
       String(multiLeadership));
-    leadershipToggle.textContent = multiLeadership
-      ? 'Multiple leaders: on' : 'Multiple leaders: off';
+    var label = $('leadershipToggleLabel');
+    if (label) {
+      label.textContent = multiLeadership
+        ? 'Multiple leaders: on' : 'Multiple leaders: off';
+    }
   }
   leadershipToggle.addEventListener('click', function () {
     multiLeadership = !multiLeadership;
@@ -240,8 +289,9 @@
       var blocking = window.TLPLBetaSave.blockingWarnings(
         migrated.warnings);
       if (blocking.length) {
-        showBanner('That save needs attention and was not ' +
-          'imported. ' + blocking[0].message, true);
+        showBanner('That save was not imported. ' +
+          window.TLPLBetaSave.displayWarnings(
+            migrated.warnings)[0], true);
         return;
       }
       try {
@@ -261,11 +311,16 @@
     });
   });
 
+  /* Only blocking, actionable warnings are shown, in plain
+     language. Informational migration notes (history kept as
+     recorded, raw internal IDs) never reach the user. */
   var warningsList = $('betaWarnings');
-  if (loaded.warnings && loaded.warnings.length) {
-    loaded.warnings.forEach(function (entry) {
+  var shownWarnings = window.TLPLBetaSave.displayWarnings(
+    loaded.warnings);
+  if (shownWarnings.length) {
+    shownWarnings.forEach(function (message) {
       var item = document.createElement('li');
-      item.textContent = entry.message;
+      item.textContent = message;
       warningsList.appendChild(item);
     });
     $('betaWarningsWrap').hidden = false;
@@ -285,10 +340,39 @@
     window.TLPLStore.createResizePreserver(window, store);
   }
 
+  /* Remember scroll position for back navigation. Fresh visits
+     start at the top; only a back/forward return restores it. */
+  var scrollSaveQueued = false;
+  window.addEventListener('scroll', function () {
+    if (scrollSaveQueued) return;
+    scrollSaveQueued = true;
+    window.requestAnimationFrame(function () {
+      scrollSaveQueued = false;
+      try {
+        sessionStorage.setItem(SCROLL_KEY, String(window.scrollY));
+      } catch (e) { /* private mode */ }
+    });
+  }, { passive: true });
+  function restoreScrollOnBack() {
+    var nav = window.performance &&
+      window.performance.getEntriesByType
+      ? window.performance.getEntriesByType('navigation')[0]
+      : null;
+    if (!nav || nav.type !== 'back_forward') return;
+    var saved = null;
+    try { saved = sessionStorage.getItem(SCROLL_KEY); }
+    catch (e) { saved = null; }
+    var y = saved === null ? NaN : Number(saved);
+    if (isFinite(y) && y > 0) {
+      window.scrollTo({ top: y, behavior: 'instant' });
+    }
+  }
+
   applyTheme();
   syncLeadership();
   if (loaded.readOnly) showBanner(loaded.reason, true);
   render();
+  restoreScrollOnBack();
   syncWriteControls();
   maybeOfferBackup();
   document.documentElement.setAttribute(

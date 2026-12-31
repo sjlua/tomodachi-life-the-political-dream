@@ -41,6 +41,33 @@
     });
   }
 
+  /* What the user may see. Informational migration notes are
+     hidden entirely: they describe history kept as recorded and
+     their raw messages carry internal record IDs that mean
+     nothing to a reader. Only blocking, actionable warnings are
+     shown, in plain language written here, never the raw
+     migration message. */
+  var PLAIN_WARNING_MESSAGES = {
+    'active-election-reconciled':
+      'The open election no longer exists, so it was cleared.',
+    'map-reset':
+      'Some saved map settings could not be read.'
+  };
+
+  function displayWarnings(warnings) {
+    var seen = {};
+    var messages = [];
+    blockingWarnings(warnings).forEach(function (entry) {
+      var message = PLAIN_WARNING_MESSAGES[entry.code] ||
+        'This save needs attention before beta can write to it.';
+      if (!seen[message]) {
+        seen[message] = true;
+        messages.push(message);
+      }
+    });
+    return messages;
+  }
+
   function createSaveGuard(store) {
     var readOnly = false;
     var readOnlyReason = '';
@@ -106,9 +133,8 @@
       var blocking = blockingWarnings(warnings);
       if (blocking.length) {
         readOnly = true;
-        readOnlyReason = 'This save needs attention before beta can ' +
-          'write to it, so beta is read-only. ' +
-          blocking[0].message;
+        readOnlyReason = 'Beta is read-only so nothing is ' +
+          'overwritten. ' + displayWarnings(warnings)[0];
       }
       keepLastGood();
       writesEnabled = !readOnly && !backupOfferNeeded();
@@ -150,6 +176,7 @@
     BETA_VERSION: BETA_VERSION,
     KEYS: KEYS,
     blockingWarnings: blockingWarnings,
+    displayWarnings: displayWarnings,
     createSaveGuard: createSaveGuard
   };
 });

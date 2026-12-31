@@ -88,8 +88,11 @@ img, svg { max-width: 100%; }
   min-height: 100dvh;
 }
 
-/* Main column is the container every screen layout queries. */
+/* Main column is the container every screen layout queries.
+   Scroll anchoring off: expanding a list must not let the
+   browser shift scroll to compensate for height changes. */
 .beta-main {
+  overflow-anchor: none;
   container-type: inline-size;
   container-name: beta-main;
   min-width: 0;
@@ -140,10 +143,10 @@ img, svg { max-width: 100%; }
   }
 
   .beta-main {
-    padding: var(--space-6);
-    padding-top: calc(var(--space-6) + env(safe-area-inset-top, 0px));
-    padding-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
-    padding-right: calc(var(--space-6) + env(safe-area-inset-right, 0px));
+    padding: var(--space-5);
+    padding-top: calc(var(--space-5) + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+    padding-right: calc(var(--space-5) + env(safe-area-inset-right, 0px));
   }
 
   /* Extra specificity: components.css loads after this file and
