@@ -12,7 +12,7 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 179;
+    return parts[name] !== 180;
   });
   if (missing.length) {
     var status = document.getElementById('dataStatus');
@@ -27,7 +27,7 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 179;
+  window.__tlplParts.boot = 180;
 })();
 
 /* Wrap the renderers once, after every part has defined them and
@@ -610,6 +610,7 @@ if (window.__tlplCoreMismatch) {
   setupInfoTooltip('resultsInfoBtn', 'resultsInfoTooltip');
   setupInfoTooltip('pollingInfoBtn', 'pollingInfoTooltip');
   setupInfoTooltip('deputyLeaderInfoBtn', 'deputyLeaderTooltip');
+  setupInfoTooltip('likeabilityInfoBtn', 'likeabilityTooltip');
   if ($('pollingShare')) {
     $('pollingShare').addEventListener('input', function () {
       var value = Number($('pollingShare').value);

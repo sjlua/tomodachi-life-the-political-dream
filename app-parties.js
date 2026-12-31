@@ -5,8 +5,8 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['parties'] = 179;
-  /* Leader likeability and preference flow cards in Manage
+window.__tlplParts['parties'] = 180;
+  /* Likeability and preference flow cards in Manage
      parties. Flow is inbound and recorded: the share of each
      other party's first-preference voters in recent MNN polls
      whose next distinct party preference was this party. Swing
@@ -45,6 +45,8 @@ window.__tlplParts['parties'] = 179;
         leader: islanderById(partyLeaderId(party)),
         deputyLeader: islanderById(partyDeputyLeaderId(party)),
         likeability: normaliseLikeability(party.leaderLikeability) || 0,
+        deputyLikeability:
+          normaliseLikeability(party.deputyLeaderLikeability) || 0,
         poll: latestPollShareForParty(party.id)
       };
     });
@@ -61,7 +63,7 @@ window.__tlplParts['parties'] = 179;
     container.appendChild(note);
   }
 
-  /* Per-party leader likeability and preference flow cards, in
+  /* Per-party likeability and preference flow cards, in
      Manage parties below the party list. No scatter graph, and
      no duplicate in the polling section. */
   function renderPartyVisualiser() {
@@ -70,8 +72,8 @@ window.__tlplParts['parties'] = 179;
     container.innerHTML = '';
     if (!state.parties.length) return;
     var flowData = recentPreferenceFlow();
-    visualiserHeading(container, 'Leader likeability and preference flow',
-      'Leader rating, latest poll share and inbound preferences for each party. Preferences from shows the share of another party\'s first-preference voters whose next preference was this party. Association only: polling also moves with ideology, membership, swing and the sample.');
+    visualiserHeading(container, 'Likeability and preference flow',
+      'Leader and Deputy Leader ratings, latest poll share and inbound preferences for each party. Preferences from shows the share of another party\'s first-preference voters whose next preference was this party. Association only: polling also moves with ideology, membership, swing and the sample.');
     if (flowData) {
       var flowBasis = document.createElement('p');
       flowBasis.className = 'field-hint party-visualiser-flow-basis';
@@ -132,31 +134,39 @@ window.__tlplParts['parties'] = 179;
       if (roleAvatars.childNodes.length) head.appendChild(roleAvatars);
       card.appendChild(head);
 
-      var likeRow = document.createElement('div');
-      likeRow.className = 'party-visualiser-like-row';
-      var scale = document.createElement('span');
-      scale.className = 'party-visualiser-scale';
-      scale.setAttribute('role', 'img');
-      scale.setAttribute('aria-label', entry.leader
-        ? displayName(entry.leader) + ' is ' +
-          likeabilityLabel(entry.likeability)
-        : 'No Leader to rate');
-      scale.title = LIKEABILITY_LABELS.join(' · ');
-      LIKEABILITY_LABELS.forEach(function (label, index) {
-        var dot = document.createElement('span');
-        dot.className = 'party-visualiser-scale-dot' +
-          (entry.leader && index - 2 === entry.likeability
-            ? ' is-active' : '');
-        dot.title = label;
-        scale.appendChild(dot);
+      /* Both ratings, one compact row each, labelled by role
+         so the dots are never mistaken for the other rating. */
+      [['Leader', entry.leader, entry.likeability],
+       ['Deputy Leader', entry.deputyLeader, entry.deputyLikeability]
+      ].forEach(function (role) {
+        var likeRow = document.createElement('div');
+        likeRow.className = 'party-visualiser-like-row';
+        var roleLabel = document.createElement('span');
+        roleLabel.className = 'party-visualiser-like-role';
+        roleLabel.textContent = role[0];
+        likeRow.appendChild(roleLabel);
+        var scale = document.createElement('span');
+        scale.className = 'party-visualiser-scale';
+        scale.setAttribute('role', 'img');
+        scale.setAttribute('aria-label', role[1]
+          ? displayName(role[1]) + ' is ' + likeabilityLabel(role[2])
+          : 'No ' + role[0] + ' to rate');
+        scale.title = LIKEABILITY_LABELS.join(' · ');
+        LIKEABILITY_LABELS.forEach(function (label, index) {
+          var dot = document.createElement('span');
+          dot.className = 'party-visualiser-scale-dot' +
+            (role[1] && index - 2 === role[2] ? ' is-active' : '');
+          dot.title = label;
+          scale.appendChild(dot);
+        });
+        likeRow.appendChild(scale);
+        var likeValue = document.createElement('span');
+        likeValue.className = 'party-visualiser-row-value';
+        likeValue.textContent = role[1]
+          ? likeabilityLabel(role[2]) : 'Not rated';
+        likeRow.appendChild(likeValue);
+        headCopy.appendChild(likeRow);
       });
-      likeRow.appendChild(scale);
-      var likeValue = document.createElement('span');
-      likeValue.className = 'party-visualiser-row-value';
-      likeValue.textContent = entry.leader
-        ? likeabilityLabel(entry.likeability) : 'Not rated';
-      likeRow.appendChild(likeValue);
-      headCopy.appendChild(likeRow);
 
       var pollRow = document.createElement('div');
       pollRow.className = 'party-visualiser-row';
@@ -344,6 +354,10 @@ window.__tlplParts['parties'] = 179;
       appendPartySloganPolicy(text, party);
       text.appendChild(ideologyBadge(party.ideology));
       if (leader) text.appendChild(likeabilityBadge(party.leaderLikeability));
+      if (deputyLeader) {
+        text.appendChild(likeabilityBadge(
+          party.deputyLeaderLikeability, 'Deputy Leader'));
+      }
       if (!leader) {
         var noLeaderBadge = document.createElement('span');
         noLeaderBadge.className = 'party-flag-badge';
@@ -599,6 +613,7 @@ window.__tlplParts['parties'] = 179;
     if (deputySelect) {
       fillDeputyLeaderOptions(deputyLeaderId);
     }
+    updateLeaderLikeabilityLabel();
     syncLeaderMember();
     renderPartyRanking();
   }
@@ -614,6 +629,12 @@ window.__tlplParts['parties'] = 179;
     var label = document.querySelector('label[for="partyLeaderLikeability"]');
     if (label) label.textContent = leader
       ? 'Leader likeability (' + leader.name + ')' : 'Leader likeability';
+    var deputy = islanderById($('partyDeputyLeader').value);
+    var deputyLabel = document.querySelector(
+      'label[for="partyDeputyLeaderLikeability"]');
+    if (deputyLabel) deputyLabel.textContent = deputy
+      ? 'Deputy Leader likeability (' + deputy.name + ')'
+      : 'Deputy Leader likeability';
   }
   function renderPartyRanking() {
     var wrap = $('partyRanking');
@@ -724,8 +745,11 @@ window.__tlplParts['parties'] = 179;
     /* Ideology must be chosen for a new party. An existing party
        shows the ideology already saved for it. */
     fillIdeologyOptions($('partyIdeology'), party ? party.ideology : null, 'Choose an ideology');
-    /* Leader likeability defaults to Neutral for a new party. */
+    /* Both likeability ratings default to Neutral for a new
+       party. */
     fillLikeabilityOptions($('partyLeaderLikeability'), party ? party.leaderLikeability : 0);
+    fillLikeabilityOptions($('partyDeputyLeaderLikeability'),
+      party ? party.deputyLeaderLikeability : 0);
     updateLeaderLikeabilityLabel();
     var members = $('partyMembers');
     members.innerHTML = '';
@@ -978,6 +1002,9 @@ window.__tlplParts['parties'] = 179;
     var ideology = normaliseIdeology(parseInt($('partyIdeology').value, 10));
     var leaderLikeability = normaliseLikeability(parseInt($('partyLeaderLikeability').value, 10));
     if (leaderLikeability === null) leaderLikeability = 0;
+    var deputyLeaderLikeability = normaliseLikeability(
+      parseInt($('partyDeputyLeaderLikeability').value, 10));
+    if (deputyLeaderLikeability === null) deputyLeaderLikeability = 0;
     /* The ranking is the member list, leader first. Reconcile
        first so it matches the checkboxes exactly. */
     reconcilePartyFormRanking();
@@ -1052,8 +1079,9 @@ window.__tlplParts['parties'] = 179;
       savedParty.swing = swing;
       savedParty.ideology = ideology;
       savedParty.leaderLikeability = leaderLikeability;
+      savedParty.deputyLeaderLikeability = deputyLeaderLikeability;
     } else {
-      savedParty = { id: uid('p'), name: name, leaderId: leaderId, deputyLeaderId: deputyLeaderId, slogan: slogan, presidentialPolicy: presidentialPolicy, mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability };
+      savedParty = { id: uid('p'), name: name, leaderId: leaderId, deputyLeaderId: deputyLeaderId, slogan: slogan, presidentialPolicy: presidentialPolicy, mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability, deputyLeaderLikeability: deputyLeaderLikeability };
       state.parties.push(savedParty);
     }
     var previousLeaders = {}; previousLeaders[savedParty.id] = { leaderId: previousLeaderId, deputyLeaderId: previousDeputyLeaderId };

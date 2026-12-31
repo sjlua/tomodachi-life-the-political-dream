@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 179 };
+window.__tlplParts = { foundation: 180 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -54,6 +54,7 @@ window.__tlplParts = { foundation: 179 };
     'sampleWithoutReplacement', 'normaliseIdeology', 'ideologyLabel',
     'generateIdeology', 'generateIdeologySeeded', 'candidateIdeology',
     'defaultPartyIdeology', 'normaliseLikeability', 'likeabilityLabel',
+    'likeabilityBonus',
     'rankedMemberIds', 'scoreCandidateForVoter', 'orderBallotForVoter',
     'swingBonus', 'isFormalBallot', 'titleKeyOf', 'governmentPartyKey',
     'isIndependentPartyKey', 'validateCabinetFormation',
@@ -129,6 +130,7 @@ window.__tlplParts = { foundation: 179 };
   var LIKEABILITY_LABELS = TLPLCore.LIKEABILITY_LABELS;
   var normaliseLikeability = TLPLCore.normaliseLikeability;
   var likeabilityLabel = TLPLCore.likeabilityLabel;
+  var likeabilityBonus = TLPLCore.likeabilityBonus;
   var rankedMemberIds = TLPLCore.rankedMemberIds;
   var scoreCandidateForVoter = TLPLCore.scoreCandidateForVoter;
   var orderBallotForVoter = TLPLCore.orderBallotForVoter;
@@ -412,6 +414,38 @@ window.__tlplParts = { foundation: 179 };
       return slotPartyDeputyLeaderId(slot) || slotPartyLeaderId(slot);
     }
     return slotPartyLeaderId(slot) || slot.leaderId || '';
+  }
+  /* Each role has its own likeability rating, and an election
+     uses exactly one of them, never both. A mayoral election
+     uses the Deputy Leader rating when there is a Deputy
+     Leader, and the Leader rating when the Leader stands for
+     Mayor as the fallback. Presidential and other single-office
+     elections use the Leader rating. The role person gets the
+     extra candidate component; an explicit candidate who is
+     not that role gets the party component only. A missing
+     role has no rating and no effect: a leaderless party with
+     a Deputy Leader still counts in a mayoral election, and a
+     party with neither role counts nowhere. A draft slot with
+     no party record yet treats its candidate as its Leader. */
+  function slotLikeabilityInfo(slot, election) {
+    var none = { value: null, roleId: '', field: '', roleLabel: '' };
+    if (!slot || isIndependentSlot(slot)) return none;
+    var leaderId = slotPartyLeaderId(slot);
+    var deputyId = slotPartyDeputyLeaderId(slot);
+    if (!leaderId && !deputyId && !slot.partyId && !slot.partyDeleted) {
+      leaderId = slot.leaderId || '';
+    }
+    if (electionPolicyKind(election) === 'mayoral' && deputyId) {
+      var deputyValue = normaliseLikeability(slot.deputyLeaderLikeability);
+      return { value: deputyValue === null ? 0 : deputyValue,
+        roleId: deputyId, field: 'deputyLeaderLikeability',
+        roleLabel: 'Deputy Leader' };
+    }
+    if (!leaderId) return none;
+    var leaderValue = normaliseLikeability(slot.leaderLikeability);
+    return { value: leaderValue === null ? 0 : leaderValue,
+      roleId: leaderId, field: 'leaderLikeability',
+      roleLabel: 'Leader' };
   }
   function recordPolicyText(record, kind) {
     if (!record) return '';

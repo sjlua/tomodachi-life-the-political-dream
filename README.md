@@ -40,7 +40,7 @@ No account. No install. Your island is saved on your device only.
 
 - Add islanders with a name and personality. Personalities group into Confident, Energetic, Easy-going and Reserved, and each islander has an ideology from Progressive to Traditional. Twin names are fine.
 - Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, Presidential Policy and Mayoral Policy, ideology, a Leader, a Deputy Leader, ranked members, and relationship swing toward other parties and independents. The Leader is the party's Presidential candidate and sits at rank 1. The Deputy Leader is its Mayoral candidate and sits at rank 2. A party with only a Leader has no Deputy Leader yet, so its Leader stands for Mayor until another member joins. Moving a member to rank 1 makes them Leader, and moving a member to rank 2 makes them Deputy Leader.
-- Leaders have a likeability rating from Very disliked to Very liked. It lifts or lowers the whole party, with the extra help going to the Leader in a Presidential election and to the Deputy Leader in a mayoral election. Manage parties shows the Leader and Deputy Leader beside each party's latest polling share and the preferences flowing to that party in recent polling.
+- Leaders and Deputy Leaders each have a likeability rating from Very disliked to Very liked. Presidential elections use the Leader rating and mayoral elections use the Deputy Leader rating (or the Leader rating when there is no Deputy Leader yet). The rating lifts or lowers the whole party in that election, with the extra help going to the role standing. Manage parties shows both ratings beside each party's latest polling share and the preferences flowing to that party in recent polling.
 - Party details in an uncounted election stay live from Manage parties. Counting locks the election as counted; regenerate its votes from the results page to run it again. Auto votes refresh when islanders or party membership change in ways that shape voting, while manual and counted votes stay put.
 
 ### Elections and government
@@ -49,7 +49,7 @@ No account. No install. Your island is saved on your device only.
 - **Mayoral elections** use a preset for the Mayor, the elected local office beside the island-wide President and government. Earlier single-office Mayor elections count as mayoral history for numbering, swing and office continuity, while a distinct office such as East Mayor stays separate. Nobody holds the Mayor office and a government role at once: a President who becomes Mayor dissolves the government, a minister who becomes Mayor leaves their portfolio, and a Mayor who becomes President or a minister vacates the mayoralty when the government forms or the role is taken. The site asks first whenever an action would vacate the other office. East Mayor, West Mayor and other single offices can still be held beside a government role.
 - **President and government elections.** One preferential vote elects the island leader. You then choose the coalition and build a cabinet of 1 to 8 portfolios, from Deputy President and Treasurer to Minister for Beaches and Minister for Naps.
 - Candidates in either election type can stand for a party or as an independent. Independent candidates are judged on their own outlook, and each party uses its Independents (all) swing towards them. An independent gets their own seeded colour and logo rather than keeping a party identity, and a colour picked by hand stays put when the candidate changes.
-- Votes can be generated from ideology, personality, party membership, leader likeability, swing and, for President and government elections, sitting-President incumbency, or ranked by hand. Stored generated votes refresh when those inputs change. Party members always put their own party first.
+- Votes can be generated from ideology, personality, party membership, likeability, swing and, for President and government elections, sitting-President incumbency, or ranked by hand. Stored generated votes refresh when those inputs change. Party members always put their own party first.
 - Results are MNN stories: headline, reporter, ministry announcement, first preferences, two-candidate-preferred, preference flow, round by round count, and swing against the previous comparable election. A specific independent is always named Independent (Name).
 - **Referendums** are Yes or No questions with party and ideology Yes, Maybe or No stances. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Results break the vote down by party and by ideology as counted, each row showing its Yes/No split as a bar beside the exact counts, even if a party is later renamed or deleted or a resident who voted is removed. A tie means the motion does not pass, and no office changes.
 - **Appointed positions** let you appoint an official without an election, including filling a vacant office under its renamed title. Retire, transfer, rename and end roles from Manage officials, with the current government always listed first.
@@ -90,9 +90,9 @@ Ties for last place are broken by first preferences, then by lot, with the count
 
 *The History term timeline, headlining the President with governing parties underneath.*
 
-![Manage parties leader likeability and preference flow cards](docs/images/manage-parties.svg)
+![Manage parties likeability and preference flow cards](docs/images/manage-parties.svg)
 
-*Leader likeability and preference flow cards in Manage parties.*
+*Likeability and preference flow cards in Manage parties.*
 
 <p align="center">
   <img src="docs/images/main-phone.svg" alt="The Political Dream main page on a phone, showing Demo Island, the current government and manage cards" width="360">

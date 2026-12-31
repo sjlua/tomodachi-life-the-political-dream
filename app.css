@@ -2489,8 +2489,9 @@ body {
    the layout follows the card width itself (container queries), so
    it holds up in a narrow phone column, a tablet split view and a
    wide desktop shell alike. One column when the card is narrow;
-   Leadership and Platform sit side by side once there is room, and
-   People splits members from ranking only on wide cards. */
+   Leadership and Platform sit side by side on tablet cards, then
+   take the full width on wide cards so their paired fields form
+   two columns, and People splits members from ranking there too. */
 .party-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -2535,7 +2536,7 @@ body {
   min-width: 0;
 }
 .party-role-label-row label {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   margin: 0;
   overflow-wrap: break-word;
@@ -2545,7 +2546,8 @@ body {
   height: 44px;
   margin: -8px -8px -8px 0;
 }
-.party-deputy-field > .info-tooltip {
+.party-deputy-field > .info-tooltip,
+.party-leader-likeability-field > .info-tooltip {
   top: 44px;
   width: min(340px, 100%);
 }
@@ -2579,6 +2581,17 @@ body {
   .party-form-section-identity .party-slogan-field { grid-column: 1 / -1; }
 }
 @container party-form (min-width: 980px) {
+  /* Wide cards: Leadership and Platform take the full width
+     so their paired fields sit in two real columns instead of
+     stacking full width inside a half-width section. Leader
+     pairs with Leader likeability, Deputy Leader with Deputy
+     Leader likeability, and the two policies pair together. */
+  .party-form-section-leadership,
+  .party-form-section-platform { grid-column: 1 / -1; }
+  .party-form-section-leadership .party-form-section-fields,
+  .party-form-section-platform .party-form-section-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .party-form-section-people .party-form-section-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -5009,7 +5022,7 @@ textarea,
   .appoint-official-open { justify-self: stretch; }
 }
 
-/* Leader likeability and preference flow cards (Manage parties),
+/* Likeability and preference flow cards (Manage parties),
    policy tracker (results), term timeline (History). Party
    colours arrive as --poll-colour / --poll-colour-dark, adjusted
    to pass 4.5:1 on the card in each theme. */
@@ -5055,6 +5068,10 @@ textarea,
 .party-visualiser-like-row {
   display: flex; align-items: center; gap: 8px; min-width: 0;
   flex-wrap: wrap; margin-top: 2px;
+}
+.party-visualiser-like-role {
+  flex: 0 0 92px; color: var(--muted); font-size: 0.85rem;
+  overflow-wrap: break-word;
 }
 .party-visualiser-row {
   display: flex; align-items: center; gap: 10px; min-width: 0;

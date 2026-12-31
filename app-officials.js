@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 179;
+window.__tlplParts['officials'] = 180;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -1904,26 +1904,22 @@ window.__tlplParts['officials'] = 179;
         for (var j = 0; j < election.parties.length; j++) {
           if (election.parties[j].leaderId === cand.id) { slot = election.parties[j]; break; }
         }
-        var slotLeaderId = slot && !isIndependentSlot(slot)
-          ? (slot.partyLeaderId ||
-            (!slot.partyId && !slot.partyDeleted ? slot.leaderId : ''))
-          : '';
-        /* The rating stays a party-level Leader likeability.
-           Its extra candidate component follows the role
-           standing: the Leader in a Presidential or other
-           single-office election, the Deputy Leader in a
-           mayoral election, or the Leader again when there is
-           no Deputy Leader yet. An explicit candidate who is
-           not that role gets the party component only. */
-        var slotRoleCandidateId = slot && !isIndependentSlot(slot)
-          ? slotDefaultCandidateId(slot, election) : '';
+        /* Each role has its own rating and an election uses
+           exactly one: the Deputy Leader rating in a mayoral
+           election with a Deputy Leader, the Leader rating
+           otherwise, including the Leader standing for Mayor
+           as fallback. The role person gets the extra
+           candidate component; an explicit candidate who is
+           not that role gets the party component only. A
+           missing role has no effect. Polling samples through
+           this same model, so it follows the same rule. */
+        var likeability = slotLikeabilityInfo(slot, election);
         scoreByCandidate[cand.id] =
           scoreCandidateForVoter(cand, voter, {
             candidateIdeology: candidateIdeology(cand, slot),
-            /* Leaderless parties have no likeability effect, even
-               when a Deputy Leader or explicit candidate stands. */
-            leaderLikeability: slotLeaderId ? slot.leaderLikeability : null,
-            candidateIsLeader: !!slotLeaderId && slotRoleCandidateId === cand.id
+            leaderLikeability: likeability.value,
+            candidateIsLeader: !!likeability.roleId &&
+              likeability.roleId === cand.id
           }) +
           swingBonus(ownSlot, cand, election) +
           (cand.id === sittingPresidentId ? PRESIDENT_INCUMBENCY_BONUS : 0);
@@ -2106,7 +2102,7 @@ window.__tlplParts['officials'] = 179;
   /* Live party sync: until an election is counted, a candidate
      slot linked to a Manage parties record mirrors that record:
      name, colour, logo, slogan, policies, ideology, leader
-     likeability, swing and members in ranking order. The slot
+     likeability ratings, swing and members in ranking order. The slot
      candidate follows the Leader, or the Deputy Leader in a
      mayoral election, unless the user explicitly chose another
      candidate in the election. That explicit person stays while
@@ -2149,25 +2145,34 @@ window.__tlplParts['officials'] = 179;
         defaultCandidateId !== previousDefaultCandidateId) {
       slot.candidateExplicit = false;
     }
-    /* Role snapshots only shape ballots when they change who
-       gets the candidate likeability extra, or whether a Leader
-       exists for the party component. A pure ranking reorder
-       behind an explicit candidate, or recording the Deputy
-       Leader snapshot for the first time, must not reshuffle
-       stored auto ballots. A default candidate change below
+    /* Role snapshots only shape ballots when they change the
+       likeability this election actually uses: which rating
+       applies, its value, or whether the standing candidate
+       gets the extra component. Changing the Deputy Leader
+       rating does not reshuffle a Presidential election, and
+       changing the Leader rating does not reshuffle a mayoral
+       election with a Deputy Leader. A pure ranking reorder
+       behind an explicit candidate must not reshuffle stored
+       auto ballots either. A default candidate change below
        still marks the votes changed. */
-    var oldLeaderId = slotPartyLeaderId(slot);
-    var oldDefaultCandidateId = slotDefaultCandidateId(slot, election);
     var candidateBeforeSync = slot.leaderId || '';
-    var extraBefore = !!oldLeaderId &&
-      candidateBeforeSync === oldDefaultCandidateId;
-    var extraAfter = !!partyLeaderId(party) &&
-      candidateBeforeSync === defaultCandidateId;
-    if (normaliseLikeability(slot.leaderLikeability) &&
-        (extraBefore !== extraAfter ||
-          !!oldLeaderId !== !!partyLeaderId(party))) {
-      result.voteChanged = true;
-    }
+    var likeabilityBefore = slotLikeabilityInfo(slot, election);
+    var likeabilityAfter = slotLikeabilityInfo({
+      partyId: party.id,
+      partyLeaderId: partyLeaderId(party),
+      partyDeputyLeaderId: partyDeputyLeaderId(party),
+      leaderLikeability: party.leaderLikeability,
+      deputyLeaderLikeability: party.deputyLeaderLikeability,
+      memberIds: party.memberIds || [],
+      leaderId: candidateBeforeSync
+    }, election);
+    var bonusBefore = likeabilityBonus(likeabilityBefore.value,
+      !!likeabilityBefore.roleId &&
+        likeabilityBefore.roleId === candidateBeforeSync);
+    var bonusAfter = likeabilityBonus(likeabilityAfter.value,
+      !!likeabilityAfter.roleId &&
+        likeabilityAfter.roleId === candidateBeforeSync);
+    if (bonusBefore !== bonusAfter) result.voteChanged = true;
     set('partyLeaderId', partyLeaderId(party), false);
     set('partyDeputyLeaderId', partyDeputyLeaderId(party), false);
     set('name', party.name || '', false);
@@ -2187,7 +2192,11 @@ window.__tlplParts['officials'] = 179;
     set('swing', party.swing || {}, true);
     set('ideology', normaliseIdeology(party.ideology), true);
     var likeability = normaliseLikeability(party.leaderLikeability);
-    set('leaderLikeability', likeability === null ? 0 : likeability, true);
+    set('leaderLikeability', likeability === null ? 0 : likeability, false);
+    var deputyLikeability =
+      normaliseLikeability(party.deputyLeaderLikeability);
+    set('deputyLeaderLikeability',
+      deputyLikeability === null ? 0 : deputyLikeability, false);
     if (slot.partyDeleted) { slot.partyDeleted = false; slot.deletedPartyId = ''; result.changed = true; }
     if (slot.isDraft) { slot.isDraft = false; result.changed = true; }
     if (slot.isIndependent) { slot.isIndependent = false; result.changed = true; }

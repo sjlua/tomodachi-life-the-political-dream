@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['referendums'] = 179;
+window.__tlplParts['referendums'] = 180;
   /* One Yes / Maybe / No stance picker per party. Leaderless
      parties can still take a stance; a party with no members
      simply has no voters. Counted referendums are locked, so the
@@ -829,7 +829,7 @@ window.__tlplParts['referendums'] = 179;
           }
         }
         /* An uncounted slot whose party leader was removed is
-           leaderless from now on, so the old leader likeability
+           leaderless from now on, so the old likeability
            stops applying straight away. Counted slots keep their
            recorded snapshot. */
         if (p.partyLeaderId === id && !counted) p.partyLeaderId = '';
@@ -861,7 +861,7 @@ window.__tlplParts['referendums'] = 179;
       }
     });
     /* Stored auto ballots in those elections were generated with
-       the old leader likeability, so rebuild them now that the
+       the old likeability, so rebuild them now that the
        party is leaderless. Manual and counted votes stay as
        recorded. */
     leaderlessAutoElections.forEach(function (election) {

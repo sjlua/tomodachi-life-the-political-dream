@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 179;
+window.__tlplParts['election'] = 180;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */
@@ -303,6 +303,7 @@ window.__tlplParts['election'] = 179;
           party.swing = {};
           party.ideology = null;
           party.leaderLikeability = 0;
+          party.deputyLeaderLikeability = 0;
           party.isIndependent = true;
           party.isDraft = false;
           party.partyDeleted = false;
@@ -338,6 +339,7 @@ window.__tlplParts['election'] = 179;
           party.swing = {};
           party.ideology = null;
           party.leaderLikeability = 0;
+          party.deputyLeaderLikeability = 0;
           party.isDraft = true;
           party.isIndependent = false;
           clearIndependentIdentity(party);
@@ -383,6 +385,9 @@ window.__tlplParts['election'] = 179;
         party.ideology = normaliseIdeology(savedParty.ideology);
         party.leaderLikeability = normaliseLikeability(savedParty.leaderLikeability) === null
           ? 0 : normaliseLikeability(savedParty.leaderLikeability);
+        party.deputyLeaderLikeability =
+          normaliseLikeability(savedParty.deputyLeaderLikeability) === null
+            ? 0 : normaliseLikeability(savedParty.deputyLeaderLikeability);
         refreshVotesAfterLeaderChange();
         save();
         renderParties();
@@ -632,17 +637,27 @@ window.__tlplParts['election'] = 179;
       ideologyField.hidden = independentSlot;
       details.appendChild(ideologyField);
 
+      /* The slot shows the rating this election uses: the
+         Deputy Leader rating in a mayoral election with a
+         Deputy Leader, the Leader rating otherwise. Edits
+         write through to that role's rating only. */
+      var slotLikeability = slotLikeabilityInfo(party, election);
       var likeabilityField = document.createElement('div');
       likeabilityField.className = 'field party-likeability-field';
       var likeabilityLabelEl = document.createElement('label');
-      likeabilityLabelEl.textContent = 'Leader likeability';
+      likeabilityLabelEl.textContent =
+        (slotLikeability.roleLabel || 'Leader') + ' likeability';
       var likeabilitySelect = document.createElement('select');
       likeabilitySelect.className = 'party-likeability';
-      likeabilitySelect.setAttribute('aria-label', 'Leader likeability for party ' + (i + 1));
+      likeabilitySelect.setAttribute('aria-label',
+        likeabilityLabelEl.textContent + ' for party ' + (i + 1));
       likeabilitySelect.setAttribute('aria-describedby', 'partySlotLikeabilityHint' + i);
-      fillLikeabilityOptions(likeabilitySelect, party.leaderLikeability);
+      fillLikeabilityOptions(likeabilitySelect,
+        slotLikeability.value === null ? 0 : slotLikeability.value);
       likeabilitySelect.addEventListener('change', function () {
-        writeThroughPartyField(party, 'leaderLikeability', normaliseLikeability(parseInt(likeabilitySelect.value, 10)) || 0);
+        writeThroughPartyField(party,
+          slotLikeability.field || 'leaderLikeability',
+          normaliseLikeability(parseInt(likeabilitySelect.value, 10)) || 0);
         /* Likeability shapes the generated votes for every voter,
            so rebuild them the same way a leader change does. */
         refreshVotesAfterLeaderChange();
@@ -651,7 +666,12 @@ window.__tlplParts['election'] = 179;
       var likeabilityHint = document.createElement('p');
       likeabilityHint.className = 'field-hint';
       likeabilityHint.id = 'partySlotLikeabilityHint' + i;
-      likeabilityHint.textContent = 'A liked Leader makes the whole party more electable with every islander. The extra help goes to the Leader in a Presidential election and to the Deputy Leader in a mayoral election.';
+      likeabilityHint.textContent = slotLikeability.roleLabel
+        ? 'A liked ' + slotLikeability.roleLabel +
+          ' makes the whole party more electable in this election, and helps that person most.'
+        : 'No ' + (electionPolicyKind(election) === 'mayoral'
+          ? 'Deputy Leader or Leader' : 'Leader') +
+          ' yet, so likeability has no effect in this election.';
       likeabilityField.appendChild(likeabilityLabelEl);
       likeabilityField.appendChild(likeabilitySelect);
       likeabilityField.appendChild(likeabilityHint);
@@ -721,7 +741,8 @@ window.__tlplParts['election'] = 179;
             memberIds: memberIds,
             swing: {},
             ideology: normaliseIdeology(party.ideology),
-            leaderLikeability: normaliseLikeability(party.leaderLikeability) || 0
+            leaderLikeability: normaliseLikeability(party.leaderLikeability) || 0,
+            deputyLeaderLikeability: normaliseLikeability(party.deputyLeaderLikeability) || 0
           };
           state.parties.push(savedParty);
         } else {
@@ -737,6 +758,7 @@ window.__tlplParts['election'] = 179;
           savedParty.memberIds = memberIds;
           savedParty.ideology = normaliseIdeology(party.ideology);
           savedParty.leaderLikeability = normaliseLikeability(party.leaderLikeability) || 0;
+          savedParty.deputyLeaderLikeability = normaliseLikeability(party.deputyLeaderLikeability) || 0;
         }
         party.partyId = savedParty.id;
         party.isDraft = false;
@@ -913,7 +935,7 @@ window.__tlplParts['election'] = 179;
       return;
     }
     if (election.voteMode === 'auto') {
-      hint.textContent = 'Votes are generated mainly from ideology, so islanders favour parties close to their own outlook, plus personality, leader likeability for every voter and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.' +
+      hint.textContent = 'Votes are generated mainly from ideology, so islanders favour parties close to their own outlook, plus personality, the standing role likeability for every voter and party swing, with a little randomness so results can vary between elections. Party members vote along party lines, putting their party\'s candidate first.' +
         (isCabinetElection(election) ? ' The sitting President gets a small incumbency bonus.' : '');
       var autoBallots = electionBallots(election);
       var formal = autoBallots.filter(function (b) { return isFormalBallot(b, candidateIds); }).length;

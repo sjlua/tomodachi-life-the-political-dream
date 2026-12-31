@@ -50,7 +50,7 @@
   var IDEOLOGY_MIN = -2;
   var IDEOLOGY_MAX = 2;
 
-  /* Leader likeability: a five-point scale stored as an integer
+  /* Likeability: a five-point scale stored as an integer
      from -2 (Very disliked) to 2 (Very liked), with 0 as Neutral.
      It belongs to the party leader and shapes how electable the
      whole party looks to every islander, not only its members.
@@ -655,9 +655,9 @@
      same outlook and 1.25 points less for each step apart, so
      opposite ends score 0. Personality family affinity is worth
      4 points for the voter's own family down to 1 for the most
-     distant. The party leader's likeability adds half a point
+     distant. The standing role's likeability adds half a point
      per step for every voter, and another half point per step
-     when the candidate is the leader, so a liked leader helps
+     when the candidate is that role, so a liked role helps
      the whole party and helps themself most. Personal appeal
      adds up to 1.5, a seeded liking for
      this pairing up to 1, and a fresh random jitter up to 1.5, so
@@ -669,9 +669,11 @@
      orderBallotForVoter).
      options.candidateIdeology overrides the candidate's personal
      ideology, for a party candidate judged on the party outlook.
-     options.leaderLikeability is the candidate's party leader
-     rating, with options.candidateIsLeader for the leader's own
-     extra component. options.randomFn replaces Math.random for
+     options.leaderLikeability is the rating of the role
+     standing in this election (the Leader, or the Deputy
+     Leader in a mayoral election), with
+     options.candidateIsLeader for that role's own extra
+     component. options.randomFn replaces Math.random for
      the jitter. When
      either outlook cannot be read, ideology scores a neutral 2.5,
      the middle of its range. */
@@ -1746,6 +1748,13 @@
           : (linked && typeof linked.logoId === 'number' ? linked.logoId : null),
         isIndependent: independent,
         leaderId: candidate.leaderId || (linked ? linked.leaderId : ''),
+        deputyLeaderId: linked ? (linked.deputyLeaderId || '') : '',
+        leaderLikeability: linked &&
+          typeof linked.leaderLikeability === 'number'
+          ? linked.leaderLikeability : 0,
+        deputyLeaderLikeability: linked &&
+          typeof linked.deputyLeaderLikeability === 'number'
+          ? linked.deputyLeaderLikeability : 0,
         memberIds: linked && Array.isArray(linked.memberIds) && linked.memberIds.length
           ? rankedMemberIds(linked.memberIds, linked.leaderId)
           : (Array.isArray(candidate.memberIds) ? candidate.memberIds.slice() : []),
@@ -1776,6 +1785,12 @@
           ? candidate.leaderLikeability
           : (linked && typeof linked.leaderLikeability === 'number'
             ? linked.leaderLikeability : 0),
+        deputyLeaderLikeability:
+          typeof candidate.deputyLeaderLikeability === 'number'
+            ? candidate.deputyLeaderLikeability
+            : (linked &&
+              typeof linked.deputyLeaderLikeability === 'number'
+              ? linked.deputyLeaderLikeability : 0),
         isIndependent: snapshot.isIndependent,
         isDraft: false
       };

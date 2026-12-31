@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['state'] = 179;
+window.__tlplParts['state'] = 180;
   /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
      icon-back is a left
      chevron; pass 'icon-flip' for right, 'icon-up' for up and
@@ -108,20 +108,21 @@ window.__tlplParts['state'] = 179;
     if (placeholder && normaliseIdeology(value) === null) select.value = '';
   }
 
-  /* A leader likeability badge for the party list: the rating
+  /* A likeability badge for the party list: the rating
      label on a tinted pill, prefixed so it reads as the leader's
      rating rather than a party outlook. */
-  function likeabilityBadge(value) {
+  function likeabilityBadge(value, roleLabel) {
     var badge = document.createElement('span');
     badge.className = 'likeability-badge';
     var clean = normaliseLikeability(value);
     if (clean === null) clean = 0;
     badge.setAttribute('data-likeability', String(clean));
-    badge.textContent = 'Leader: ' + likeabilityLabel(clean);
+    badge.textContent = (roleLabel || 'Leader') + ': ' +
+      likeabilityLabel(clean);
     return badge;
   }
 
-  /* Fill a select with the five leader likeability options, Very
+  /* Fill a select with the five likeability options, Very
      disliked to Very liked. Neutral is the default for a new
      party and for parties from older saves. */
   function fillLikeabilityOptions(select, value) {
@@ -777,7 +778,7 @@ window.__tlplParts['state'] = 179;
      chosen yet. Slots are added and removed on the election page,
      so the field can grow or shrink without a fixed maximum. */
   function blankCandidateSlot(index) {
-    return { partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
+    return { partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, deputyLeaderLikeability: 0, isIndependent: false, isDraft: false };
   }
 
   function createElection(candidateCount, name) {
@@ -829,6 +830,9 @@ window.__tlplParts['state'] = 179;
       ideology: normaliseIdeology(party.ideology),
       leaderLikeability: normaliseLikeability(party.leaderLikeability) === null
         ? 0 : normaliseLikeability(party.leaderLikeability),
+      deputyLeaderLikeability:
+        normaliseLikeability(party.deputyLeaderLikeability) === null
+          ? 0 : normaliseLikeability(party.deputyLeaderLikeability),
       isIndependent: false,
       isDraft: false
     };
@@ -969,6 +973,8 @@ window.__tlplParts['state'] = 179;
         isIndependent: true,
         leaderId: personId,
         deputyLeaderId: '',
+        leaderLikeability: 0,
+        deputyLeaderLikeability: 0,
         memberIds: [personId],
         slogan: '',
         policy: '',
@@ -998,6 +1004,9 @@ window.__tlplParts['state'] = 179;
         isIndependent: false,
         leaderId: partyLeaderId(party),
         deputyLeaderId: partyDeputyLeaderId(party),
+        leaderLikeability: normaliseLikeability(party.leaderLikeability) || 0,
+        deputyLeaderLikeability:
+          normaliseLikeability(party.deputyLeaderLikeability) || 0,
         memberIds: rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party)),
         slogan: (electionSlot && electionSlot.slogan) || party.slogan || '',
         presidentialPolicy: party.presidentialPolicy || '',
@@ -1019,6 +1028,10 @@ window.__tlplParts['state'] = 179;
       isIndependent: false,
       leaderId: electionSlot ? slotPartyLeaderId(electionSlot) || electionSlot.leaderId : '',
       deputyLeaderId: electionSlot ? slotPartyDeputyLeaderId(electionSlot) : '',
+      leaderLikeability: electionSlot
+        ? normaliseLikeability(electionSlot.leaderLikeability) || 0 : 0,
+      deputyLeaderLikeability: electionSlot
+        ? normaliseLikeability(electionSlot.deputyLeaderLikeability) || 0 : 0,
       memberIds: electionSlot ? rankedMemberIds(electionSlot.memberIds || [], slotPartyLeaderId(electionSlot), slotPartyDeputyLeaderId(electionSlot)) : [],
       slogan: electionSlot ? (electionSlot.slogan || '') : '',
       presidentialPolicy: electionSlot ? (electionSlot.presidentialPolicy || '') : '',
@@ -1268,14 +1281,14 @@ window.__tlplParts['state'] = 179;
     /* Member lists are rankings: the leader first, then the other
        members in order. Priya is in no party. */
     var demoParties = [
-      { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', deputyLeaderId: 'demo-jess', slogan: 'Let us build it properly.', presidentialPolicy: 'Free community hall upgrades for everyone', mayoralPolicy: 'Fix the town paths and keep the hall open late', memberIds: ['demo-maya', 'demo-jess', 'demo-sam'], colour: '#0f766e', ideology: -1, leaderLikeability: 1 },
-      { id: 'demo-p2', name: 'The Fun Party', leaderId: 'demo-leo', deputyLeaderId: 'demo-max', slogan: 'More fun, less fuss.', presidentialPolicy: 'Free pizza for everyone on Fridays', mayoralPolicy: 'A monthly street party on the main road', memberIds: ['demo-leo', 'demo-max', 'demo-alex'], colour: '#ff6b5e', ideology: 0, leaderLikeability: 2 },
-      { id: 'demo-p3', name: 'The Kind Island Party', leaderId: 'demo-ruby', deputyLeaderId: 'demo-eli', slogan: 'Look after each other.', presidentialPolicy: 'Free warm fuzzies for every neighbour', mayoralPolicy: 'Check in on every neighbour each week', memberIds: ['demo-ruby', 'demo-eli'], colour: '#fbbf24', ideology: -2, leaderLikeability: 2 },
-      { id: 'demo-p4', name: 'The Quiet Ideas Party', leaderId: 'demo-finn', deputyLeaderId: 'demo-zoe', slogan: 'Think first, then act.', presidentialPolicy: 'A new library corner in every home', mayoralPolicy: 'Quiet hours and a reading bench in every park', memberIds: ['demo-finn', 'demo-zoe', 'demo-tom'], colour: '#7c5cbf', ideology: 1, leaderLikeability: 0 }
+      { id: 'demo-p1', name: 'The Big Plans Party', leaderId: 'demo-maya', deputyLeaderId: 'demo-jess', slogan: 'Let us build it properly.', presidentialPolicy: 'Free community hall upgrades for everyone', mayoralPolicy: 'Fix the town paths and keep the hall open late', memberIds: ['demo-maya', 'demo-jess', 'demo-sam'], colour: '#0f766e', ideology: -1, leaderLikeability: 1, deputyLeaderLikeability: 2 },
+      { id: 'demo-p2', name: 'The Fun Party', leaderId: 'demo-leo', deputyLeaderId: 'demo-max', slogan: 'More fun, less fuss.', presidentialPolicy: 'Free pizza for everyone on Fridays', mayoralPolicy: 'A monthly street party on the main road', memberIds: ['demo-leo', 'demo-max', 'demo-alex'], colour: '#ff6b5e', ideology: 0, leaderLikeability: 2, deputyLeaderLikeability: 1 },
+      { id: 'demo-p3', name: 'The Kind Island Party', leaderId: 'demo-ruby', deputyLeaderId: 'demo-eli', slogan: 'Look after each other.', presidentialPolicy: 'Free warm fuzzies for every neighbour', mayoralPolicy: 'Check in on every neighbour each week', memberIds: ['demo-ruby', 'demo-eli'], colour: '#fbbf24', ideology: -2, leaderLikeability: 2, deputyLeaderLikeability: 1 },
+      { id: 'demo-p4', name: 'The Quiet Ideas Party', leaderId: 'demo-finn', deputyLeaderId: 'demo-zoe', slogan: 'Think first, then act.', presidentialPolicy: 'A new library corner in every home', mayoralPolicy: 'Quiet hours and a reading bench in every park', memberIds: ['demo-finn', 'demo-zoe', 'demo-tom'], colour: '#7c5cbf', ideology: 1, leaderLikeability: 0, deputyLeaderLikeability: -1 }
     ];
     var election = createElection(4, 'Demo Election');
     election.parties = demoParties.map(function (p) {
-      return { partyId: p.id, name: p.name, leaderId: p.deputyLeaderId, partyLeaderId: p.leaderId, partyDeputyLeaderId: p.deputyLeaderId, candidateExplicit: false, slogan: p.slogan, presidentialPolicy: p.presidentialPolicy, mayoralPolicy: p.mayoralPolicy, policy: p.mayoralPolicy, policyKind: 'mayoral', memberIds: p.memberIds.slice(), colour: p.colour, logoId: defaultPartyLogoId(p.id), ideology: p.ideology, leaderLikeability: normaliseLikeability(p.leaderLikeability) || 0 };
+      return { partyId: p.id, name: p.name, leaderId: p.deputyLeaderId, partyLeaderId: p.leaderId, partyDeputyLeaderId: p.deputyLeaderId, candidateExplicit: false, slogan: p.slogan, presidentialPolicy: p.presidentialPolicy, mayoralPolicy: p.mayoralPolicy, policy: p.mayoralPolicy, policyKind: 'mayoral', memberIds: p.memberIds.slice(), colour: p.colour, logoId: defaultPartyLogoId(p.id), ideology: p.ideology, leaderLikeability: normaliseLikeability(p.leaderLikeability) || 0, deputyLeaderLikeability: normaliseLikeability(p.deputyLeaderLikeability) || 0 };
     });
     state = {
       islandName: 'Demo Island',
@@ -1313,7 +1326,7 @@ window.__tlplParts['state'] = 179;
        Naps. The ballots are set by hand so Maya wins every time. */
     var demoCabinetElection = createCabinetElection('Demo Presidential Election');
     demoCabinetElection.parties = demoParties.map(function (p) {
-      return { partyId: p.id, name: p.name, leaderId: p.leaderId, partyLeaderId: p.leaderId, partyDeputyLeaderId: p.deputyLeaderId, candidateExplicit: false, slogan: p.slogan, presidentialPolicy: p.presidentialPolicy, mayoralPolicy: p.mayoralPolicy, policy: p.presidentialPolicy, policyKind: 'presidential', memberIds: p.memberIds.slice(), colour: p.colour, logoId: defaultPartyLogoId(p.id), ideology: p.ideology, leaderLikeability: normaliseLikeability(p.leaderLikeability) || 0, swing: {}, isDraft: false };
+      return { partyId: p.id, name: p.name, leaderId: p.leaderId, partyLeaderId: p.leaderId, partyDeputyLeaderId: p.deputyLeaderId, candidateExplicit: false, slogan: p.slogan, presidentialPolicy: p.presidentialPolicy, mayoralPolicy: p.mayoralPolicy, policy: p.presidentialPolicy, policyKind: 'presidential', memberIds: p.memberIds.slice(), colour: p.colour, logoId: defaultPartyLogoId(p.id), ideology: p.ideology, leaderLikeability: normaliseLikeability(p.leaderLikeability) || 0, deputyLeaderLikeability: normaliseLikeability(p.deputyLeaderLikeability) || 0, swing: {}, isDraft: false };
     });
     demoCabinetElection.candidateCount = demoCabinetElection.parties.length;
     var demoRankings = {
@@ -1634,6 +1647,10 @@ window.__tlplParts['state'] = 179;
         deputyLeaderId: typeof snapshot.deputyLeaderId === 'string' &&
           snapshot.deputyLeaderId !== snapshot.leaderId
           ? snapshot.deputyLeaderId : '',
+        leaderLikeability:
+          normaliseLikeability(snapshot.leaderLikeability) || 0,
+        deputyLeaderLikeability:
+          normaliseLikeability(snapshot.deputyLeaderLikeability) || 0,
         memberIds: Array.isArray(snapshot.memberIds)
           ? snapshot.memberIds.filter(function (id) {
               return typeof id === 'string' && !!islanderIds[id];

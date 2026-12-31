@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['normalise'] = 179;
+window.__tlplParts['normalise'] = 180;
   function normaliseState() {
     normaliseWarnings = [];
     function isRecord(value) {
@@ -306,6 +306,12 @@ window.__tlplParts['normalise'] = 179;
          disliked until the rating is set in Manage parties. */
       party.leaderLikeability = normaliseLikeability(party.leaderLikeability) === null
         ? 0 : normaliseLikeability(party.leaderLikeability);
+      /* Deputy Leader likeability is its own rating, Neutral
+         for a party from an older save. It is never copied
+         from the Leader rating. */
+      party.deputyLeaderLikeability =
+        normaliseLikeability(party.deputyLeaderLikeability) === null
+          ? 0 : normaliseLikeability(party.deputyLeaderLikeability);
       if (!validColour(party.colour) || !partyColourPasses(party.colour)) {
         if (validColour(party.colour)) normaliseWarnings.push((party.name || 'A party') + ' had a colour without enough contrast for its text, so it was replaced.');
         party.colour = DEFAULT_PARTY_COLOURS[index % DEFAULT_PARTY_COLOURS.length];
@@ -483,7 +489,7 @@ window.__tlplParts['normalise'] = 179;
       }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false });
+        election.parties.push({ partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, deputyLeaderLikeability: 0, isIndependent: false, isDraft: false });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -493,7 +499,7 @@ window.__tlplParts['normalise'] = 179;
       election.parties.forEach(function (slot, index) {
         if (!isRecord(slot)) {
           normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
-          election.parties[index] = { partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
+          election.parties[index] = { partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, deputyLeaderLikeability: 0, isIndependent: false, isDraft: false };
           slot = election.parties[index];
         }
         var slotCounted = !!(election.countResult || election.countedAt);
@@ -628,6 +634,7 @@ window.__tlplParts['normalise'] = 179;
             slot.memberIds = slot.leaderId ? [slot.leaderId] : [];
             slot.ideology = null;
             slot.leaderLikeability = 0;
+            slot.deputyLeaderLikeability = 0;
             slot.swing = {};
           }
         }
@@ -666,7 +673,7 @@ window.__tlplParts['normalise'] = 179;
         } else {
           slot.ideology = normaliseIdeology(slot.ideology);
         }
-        /* The slot keeps its own copy of the leader likeability,
+        /* The slot keeps its own copy of the Leader likeability,
            like the ideology. An older slot linked to a party
            takes that party's rating; a draft defaults to Neutral. */
         if (normaliseLikeability(slot.leaderLikeability) === null) {
@@ -676,6 +683,21 @@ window.__tlplParts['normalise'] = 179;
             ? normaliseLikeability(linkedLikeabilityParty.leaderLikeability) : 0;
         } else {
           slot.leaderLikeability = normaliseLikeability(slot.leaderLikeability);
+        }
+        /* The slot snapshots the Deputy Leader rating beside
+           the Leader rating. An uncounted older slot takes it
+           from its linked party, as live sync would. A counted
+           older slot never recorded it, so it reads Neutral
+           rather than picking up a rating set after the count. */
+        if (normaliseLikeability(slot.deputyLeaderLikeability) === null) {
+          var linkedDeputyParty = !slotCounted && slot.partyId
+            ? partyById(slot.partyId) : null;
+          slot.deputyLeaderLikeability = linkedDeputyParty &&
+            normaliseLikeability(linkedDeputyParty.deputyLeaderLikeability) !== null
+            ? normaliseLikeability(linkedDeputyParty.deputyLeaderLikeability) : 0;
+        } else {
+          slot.deputyLeaderLikeability =
+            normaliseLikeability(slot.deputyLeaderLikeability);
         }
         if (!isRecord(slot.swing)) slot.swing = {};
         var slotSwing = {};
