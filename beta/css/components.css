@@ -2721,8 +2721,9 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 /* Container widths: wide gets two glance panels and four
-   policy buttons across; phone stacks the timeline bar under
-   its label so 320px never scrolls sideways. */
+   policy buttons across; phone stacks fact labels above
+   their values, notes at full width, and the timeline bar
+   under its label so 320px never scrolls sideways. */
 @container beta-main (min-width: 560px) {
   .history-policy-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .history-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2739,11 +2740,105 @@ button.vote-row:hover { background: var(--surface-hover); }
     margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4))
       var(--space-4);
   }
+
+  /* Label above value, each the full width of its card: a
+     narrow label column beside the value squeezed both,
+     worst inside the government term copy indented by its
+     portrait.
+     This also wins at exactly 560px, where the min-width
+     block above would otherwise put facts in two columns. */
+  .history-facts { grid-template-columns: minmax(0, 1fr); }
+  .history-fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .history-fact dt,
+  .history-fact dd { min-width: 0; }
+
+  /* Note reads at full width under its label, with Edit
+     attached directly below it on the left instead of
+     wrapping detached to the bottom right. */
+  .history-note-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .history-note-label,
+  .history-note-text { min-width: 0; }
+  .history-note-btn {
+    justify-self: start;
+    margin-left: 0;
+  }
+
+  /* Government term: portrait centred beside the name and
+     party lines, then facts and note span the whole card
+     below instead of sitting in the portrait-indented copy
+     column. The copy wrapper is a plain div, so contents
+     lets its children take grid places; without a portrait
+     the name and party simply take the full width. */
+  .history-gov-term {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--space-1) var(--space-3);
+  }
+  .history-gov-term-copy { display: contents; }
+  .history-gov-term:has(> .template-avatar) {
+    grid-template-columns: var(--portrait-sm) minmax(0, 1fr);
+  }
+  .history-gov-term > .template-avatar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+  .history-gov-term-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .history-gov-term-party {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    min-width: 0;
+  }
+  .history-gov-term:has(> .template-avatar) .history-gov-term-name {
+    grid-column: 2;
+    align-self: end;
+  }
+  .history-gov-term:has(> .template-avatar) .history-gov-term-party {
+    grid-column: 2;
+    align-self: start;
+  }
+  .history-gov-term .history-facts,
+  .history-gov-term .history-note {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  /* Same grids elsewhere in History: portraits top-aligned
+     with the name beside them, and trailing meta, links and
+     badges attached under or beside their heading instead
+     of squeezed or detached on wrap. */
+  .history-person,
+  .history-current-row,
+  .history-detail-head,
+  .history-gov-head,
+  .history-policy-head,
+  .history-ref,
+  .history-portfolio { align-items: flex-start; }
+  .history-current-meta {
+    flex: 1 1 100%;
+    margin-left: 0;
+    text-align: left;
+  }
+  .history-ref-question { flex-basis: 100%; }
   .history-timeline-row {
     grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
   }
   .history-timeline-track { grid-column: 1 / -1; }
-  .history-fact { grid-template-columns: minmax(0, 104px) minmax(0, 1fr); }
+  .history-timeline-label { align-items: flex-start; }
+  .history-timeline-label-text { flex: 1 1 auto; }
   .history-bar-value { flex-basis: 100%; text-align: left; }
   .history-bar-head { flex-wrap: wrap; }
 }

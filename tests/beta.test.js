@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v193', () => {
+test('beta parties shell contract v194', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=193/);
-  assert.match(html, /\.\.\/domain\.js\?v=193/);
+  assert.match(html, /js\/parties\.js\?v=194/);
+  assert.match(html, /\.\.\/domain\.js\?v=194/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -630,7 +630,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v193', () => {
+test('mnn shell contract v194', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +645,11 @@ test('mnn shell contract v193', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=193'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=194'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=193/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=193/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=193/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=194/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=194/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=194/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -682,10 +682,10 @@ test('mnn shell contract v193', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v193 across main, beta and app parts. */
+  /* Pins and markers are v194 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=193/, f);
+    assert.match(read(f), /\?v=194/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -694,12 +694,12 @@ test('mnn shell contract v193', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /193/, part);
+    assert.match(read(part), /194/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
 
-test('v193 MNN nav destination, chip topics, fewer lines', () => {
+test('v194 MNN nav destination, chip topics, fewer lines', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const beta = read('beta/index.html');
@@ -715,28 +715,29 @@ test('v193 MNN nav destination, chip topics, fewer lines', () => {
   const shell = read('beta/mnn/index.html');
   const nav = shell.slice(shell.indexOf('mnn-section-nav'),
     shell.indexOf('</nav>', shell.indexOf('mnn-section-nav')));
-  assert.equal([...nav.matchAll(/<a /g)].length, 3);
+  assert.equal([...nav.matchAll(/<a /g)].length, 4);
   assert.match(nav, /Front page/);
   assert.match(nav, /Elections/);
   assert.match(nav, /Referendums/);
+  assert.match(nav, /Polling/);
   const css = read('beta/css/mnn.css');
-  /* One wrapping chip row: three equal columns, no scroll. */
+  /* One wrapping chip row: four topics, no scroll. */
   assert.match(css,
-    /\.mnn-section-nav \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/s);
+    /\.mnn-section-nav \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/s);
   assert.doesNotMatch(css, /\.mnn-section-nav \{[^}]*overflow/s);
   assert.match(css,
     /\.mnn-section-nav a \{[^}]*border-radius: 999px;[^}]*background: var\(--mnn-chip\);/s);
   assert.match(css,
     /\.mnn-section-nav a\.is-active \{[^}]*background: var\(--mnn-red\);[^}]*color: var\(--mnn-on-red\);/s);
-  /* Phone geometry: 320 - masthead padding 32 - gaps 12
-     leaves about 92px per chip; Referendums at 0.74rem
-     with 0.02em spacing fits inside it. */
-  assert.ok((320 - 32 - 12) / 3 >= 90);
+  /* Phone geometry: four topics wrap two per row, so
+     320 - masthead padding 32 - gap 6 leaves about 141px
+     per chip and Referendums fits inside it. */
+  assert.ok((320 - 32 - 6) / 2 >= 140);
   /* Less lines: no horizontal rules anywhere. The only
      remaining border is the portrait identity ring. */
   assert.doesNotMatch(css, /border-(top|bottom|left|right):/);
   assert.doesNotMatch(css, /box-shadow:/);
-  assert.equal([...css.matchAll(/border: \d/g)].length, 2);
+  assert.equal([...css.matchAll(/border: [1-9]/g)].length, 1);
   assert.match(css, /\.template-avatar-external \{[^}]*border: 3px solid/s);
 });
 
@@ -1163,11 +1164,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v193', () => {
+test('beta history shell contract v194', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=193/);
+  assert.match(shell, /js\/history\.js\?v=194/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -1227,4 +1228,360 @@ test('beta history shell contract v193', () => {
      leaves 256 for a timeline row; label and status wrap and
      the bar takes its own full row, so nothing overflows. */
   assert.ok(320 - 32 - 32 >= 240);
+});
+
+/* Phase 4 MNN polling desk: shared domain model over saved
+   snapshots only, read-only news presentation. */
+function pollingRow(partyKey, partyName, candidateId, candidateName,
+    share, extra) {
+  return Object.assign({
+    partyKey, partyId: partyKey.startsWith('independent:')
+      ? '' : partyKey,
+    partyName, candidateId, candidateName,
+    roleKind: 'leader', roleCandidateId: candidateId,
+    roleCandidateName: candidateName, roleFallback: false,
+    isIndependent: partyKey.startsWith('independent:'),
+    colour: '#b91c1c', logoId: 1, firstPrefs: share, share
+  }, extra || {});
+}
+
+function pollingState() {
+  const state = mnnState();
+  const red = (share, extra) => pollingRow(
+    'p1', 'Red', 'a', 'Ana', share, extra);
+  const blue = (share, extra) => pollingRow(
+    'p2', 'Blue', 'b', 'Ben', share,
+    Object.assign({ colour: '#1d4ed8', logoId: 2 }, extra));
+  const green = (share, extra) => pollingRow(
+    'p3', 'Green', 'c', 'Cid', share,
+    Object.assign({ colour: '#0b6e00', logoId: 3 }, extra));
+  const ind = (share, extra) => pollingRow(
+    'independent:d', 'Independent', 'd', 'Dee', share,
+    Object.assign({ colour: '#7c3aed', logoId: null,
+      roleKind: 'independent' }, extra));
+  const hypoPair = (left, right) => ({
+    rows: [left, right], exhausted: 1, informal: 0, total: 20
+  });
+  state.polls = [
+    /* Older poll, no role snapshot: candidate shown plainly.
+       Its vote was later deleted, so the snapshot name stays. */
+    { id: 'poll-old', conductedAt: T0 + DAY, kind: 'office',
+      itemId: 'e-gone', itemName: 'Harbour Election I',
+      percent: 50, sampleSize: 10, electorateSize: 20,
+      projectedWinnerId: 'a', projectedWinnerName: 'Ana',
+      projectedWinnerPartyName: 'Red',
+      candidates: [], tcpShares: [], hypotheticalTcp: [],
+      partyShares: [
+        { partyKey: 'p1', partyId: 'p1', partyName: 'Red',
+          candidateId: 'a', candidateName: 'Ana',
+          colour: '#b91c1c', logoId: 1, firstPrefs: 6, share: 60 },
+        { partyKey: 'independent:d', partyId: '',
+          partyName: 'Independent', candidateId: 'd',
+          candidateName: 'Dee', isIndependent: true,
+          colour: '#7c3aed', logoId: null, firstPrefs: 4,
+          share: 40 }
+      ],
+      yesShare: 0, noShare: 0 },
+    /* Mayoral poll: Deputy Leader as polled, Leader fallback,
+       and an explicit candidate who is not the Deputy. */
+    { id: 'poll-mayor', conductedAt: T0 + 2 * DAY, kind: 'office',
+      itemId: 'e-mayor', itemName: 'Mayoral Election I',
+      winnerTitle: 'Mayor',
+      percent: 50, sampleSize: 10, electorateSize: 20,
+      projectedWinnerId: 'b', projectedWinnerName: 'Ben',
+      projectedWinnerPartyName: 'Red',
+      candidates: [], tcpShares: [red(55), blue(45)],
+      hypotheticalTcp: [],
+      partyShares: [
+        red(40, { candidateId: 'b', candidateName: 'Ben',
+          roleKind: 'deputy', roleCandidateId: 'b',
+          roleCandidateName: 'Ben' }),
+        blue(35, { roleKind: 'leader', roleFallback: true }),
+        green(25, { candidateId: 'c', candidateName: 'Cid',
+          roleKind: 'deputy', roleCandidateId: 'd',
+          roleCandidateName: 'Dee' })
+      ],
+      yesShare: 0, noShare: 0 },
+    /* Presidential trend: Green leaves the field, the final
+       two changes, then repeats so change is like-for-like. */
+    { id: 'poll-pres-1', conductedAt: T0 + 3 * DAY, kind: 'cabinet',
+      itemId: 'e-gov', itemName: 'Presidential Election I',
+      winnerTitle: 'President',
+      percent: 50, sampleSize: 20, electorateSize: 40,
+      projectedWinnerId: 'b', projectedWinnerName: 'Ben',
+      projectedWinnerPartyName: 'Blue',
+      candidates: [red(40), blue(35), green(25)],
+      partyShares: [red(40), blue(35), green(25)],
+      tcpShares: [red(45), blue(55)], hypotheticalTcp: [],
+      yesShare: 0, noShare: 0 },
+    { id: 'poll-pres-2', conductedAt: T0 + 4 * DAY, kind: 'cabinet',
+      itemId: 'e-gov', itemName: 'Presidential Election I',
+      winnerTitle: 'President',
+      percent: 50, sampleSize: 20, electorateSize: 40,
+      projectedWinnerId: 'a', projectedWinnerName: 'Ana',
+      projectedWinnerPartyName: 'Red',
+      candidates: [red(38), ind(32), blue(30)],
+      partyShares: [red(38), ind(32), blue(30)],
+      tcpShares: [red(52), ind(48)], hypotheticalTcp: [],
+      yesShare: 0, noShare: 0 },
+    { id: 'poll-pres-3', conductedAt: T0 + 5 * DAY, kind: 'cabinet',
+      itemId: 'e-gov', itemName: 'Presidential Election I',
+      winnerTitle: 'President',
+      percent: 60, sampleSize: 24, electorateSize: 40,
+      projectedWinnerId: 'a', projectedWinnerName: 'Ana',
+      projectedWinnerPartyName: 'Red',
+      candidates: [red(42), blue(30), ind(28)],
+      partyShares: [red(42), blue(30), ind(28)],
+      tcpShares: [red(56), ind(44)],
+      hypotheticalTcp: [
+        hypoPair(red(60), blue(40)), hypoPair(red(58), green(42)),
+        hypoPair(blue(52), ind(48)), hypoPair(blue(51), green(49)),
+        hypoPair(ind(53), green(47)), hypoPair(red(61), ind(39)),
+        hypoPair(green(50), blue(50))
+      ],
+      yesShare: 0, noShare: 0 },
+    { id: 'poll-ref-1', conductedAt: T0 + 6 * DAY,
+      kind: 'referendum', itemId: 'ref-1',
+      itemName: 'Should naps be longer?',
+      percent: 50, sampleSize: 10, electorateSize: 20,
+      projectedWinnerId: null, projectedWinnerName: '',
+      projectedWinnerPartyName: '',
+      candidates: [], partyShares: [], tcpShares: [],
+      hypotheticalTcp: [], yes: 6, no: 4, yesShare: 60,
+      noShare: 40 },
+    /* Most recent poll overall is a referendum. */
+    { id: 'poll-ref-2', conductedAt: T0 + 7 * DAY,
+      kind: 'referendum', itemId: 'ref-open',
+      itemName: 'Should beaches open earlier?',
+      percent: 50, sampleSize: 10, electorateSize: 20,
+      projectedWinnerId: null, projectedWinnerName: '',
+      projectedWinnerPartyName: '',
+      candidates: [], partyShares: [], tcpShares: [],
+      hypotheticalTcp: [], yes: 4, no: 6, yesShare: 40,
+      noShare: 60 }
+  ];
+  return state;
+}
+
+test('polling picker order and default most recent overall', () => {
+  const state = pollingState();
+  const before = JSON.stringify(state);
+  const model = domain.buildPollingDeskModel(state);
+  assert.equal(model.totalPolls, 7);
+  /* Default follows the latest poll overall (referendum),
+     while the picker sections elections above referendums,
+     each latest first. */
+  assert.equal(model.selected.itemId, 'ref-open');
+  assert.deepEqual(model.pickerGroups.map((g) => g.itemId),
+    ['e-gov', 'e-mayor', 'e-gone', 'ref-open', 'ref-1']);
+  assert.deepEqual(model.groups.map((g) => g.itemId),
+    ['ref-open', 'ref-1', 'e-gov', 'e-mayor', 'e-gone']);
+  const gone = model.pickerGroups.find((g) => g.itemId === 'e-gone');
+  assert.equal(gone.itemDeleted, true);
+  assert.equal(gone.itemName, 'Harbour Election I');
+  /* Unknown selection falls back to the default. */
+  assert.equal(
+    domain.buildPollingDeskModel(state, 'bogus').selected.itemId,
+    'ref-open');
+  assert.equal(JSON.stringify(state), before);
+});
+
+test('polling lean current only, roles as polled', () => {
+  const state = pollingState();
+  const pres = domain.buildPollingDeskModel(
+    state, 'cabinet:e-gov').selected;
+  assert.deepEqual(pres.lean.map((row) => [row.name, row.shareLabel]),
+    [['Red', '42%'], ['Blue', '30%'], ['Independent (Dee)', '28%']]);
+  /* Green is historical only, never beside current shares. */
+  assert.deepEqual(pres.historicalLean.map((row) =>
+    [row.name, row.shareLabel]), [['Green', '25%']]);
+  assert.equal(pres.lean[0].role.roleLabel, 'Leader');
+  assert.equal(pres.lean[0].role.name, 'Ana');
+  assert.equal(pres.lean[2].role, null);
+  assert.equal(pres.lean[0].change.label, '+4 pts');
+  /* Projected winner kept apart from first-preference leader. */
+  const firstPres = domain.buildPollingDeskModel(
+    { ...state, polls: state.polls.slice(0, 3) },
+    'cabinet:e-gov').selected;
+  assert.equal(firstPres.summary.projectedLabel, 'Blue');
+  assert.equal(firstPres.summary.firstLeader.name, 'Red');
+  assert.match(firstPres.summary.note,
+    /Red leads first preferences, but the latest projected winner is Blue/);
+
+  const mayor = domain.buildPollingDeskModel(
+    state, 'office:e-mayor').selected;
+  const byName = Object.fromEntries(
+    mayor.lean.map((row) => [row.name, row]));
+  assert.equal(byName.Red.role.roleLabel, 'Deputy Leader');
+  assert.equal(byName.Red.role.name, 'Ben');
+  assert.equal(byName.Blue.role.roleLabel, 'Leader');
+  assert.equal(byName.Blue.role.note, 'No Deputy Leader yet');
+  /* Explicit candidate named separately from the Deputy. */
+  assert.equal(byName.Green.role.name, 'Dee');
+  assert.equal(byName.Green.role.explicitName, 'Cid');
+
+  const old = domain.buildPollingDeskModel(
+    state, 'office:e-gone').selected;
+  assert.equal(old.lean[0].role.roleLabel, 'Candidate');
+  assert.equal(old.lean[0].role.name, 'Ana');
+  assert.equal(old.finalResult, null);
+  /* Snapshot poll with no role person records the absence. */
+  assert.equal(domain.pollingLeanRoleInfo(
+    { partyName: 'Red', candidateId: 'c', candidateName: 'Cid' },
+    { kind: 'office', winnerTitle: 'Mayor' }).roleLabel,
+    'No Deputy Leader yet');
+});
+
+test('polling series breaks, current set and 2PP change', () => {
+  const state = pollingState();
+  const pres = domain.buildPollingDeskModel(
+    state, 'cabinet:e-gov').selected;
+  const first = Object.fromEntries(
+    pres.firstSeries.map((line) => [line.name, line]));
+  /* Absence is a missing point, so the line breaks. */
+  assert.deepEqual(first.Green.points.map((p) => p.index), [0]);
+  assert.equal(first.Green.current, false);
+  assert.deepEqual(first['Independent (Dee)'].points
+    .map((p) => p.index), [1, 2]);
+  assert.equal(first.Red.current, true);
+  assert.equal(first.Red.latestPoint.shareExactLabel, '42.0%');
+
+  const tcp = Object.fromEntries(
+    pres.tcpSeries.map((line) => [line.name, line]));
+  /* Latest final two only is current; Blue is earlier. */
+  assert.equal(tcp.Red.current, true);
+  assert.equal(tcp['Independent (Dee)'].current, true);
+  assert.equal(tcp.Blue.current, false);
+  assert.equal(tcp.Blue.latestPoint.shareLabel, '55%');
+  /* Change compares with the same final two, not Blue. */
+  assert.equal(tcp.Red.change.label, '+4 pts');
+  assert.match(tcp.Red.change.ariaLabel, /same final two/);
+  /* A changed pairing is a new final two, not a movement. */
+  const twoPolls = domain.buildPollingDeskModel(
+    { ...state, polls: state.polls.slice(0, 4) },
+    'cabinet:e-gov').selected;
+  const tcp2 = Object.fromEntries(
+    twoPolls.tcpSeries.map((line) => [line.name, line]));
+  assert.equal(tcp2.Red.change.label, 'New final two');
+  assert.equal(tcp2['Independent (Dee)'].change.label,
+    'First final two');
+  assert.equal(pres.tcpPollCount, 3);
+});
+
+test('polling hypothetical actual first, up to six, not recorded', () => {
+  const state = pollingState();
+  const pres = domain.buildPollingDeskModel(
+    state, 'cabinet:e-gov').selected;
+  assert.equal(pres.hypothetical.actual.label, 'Actual final two');
+  assert.deepEqual(pres.hypothetical.actual.rows
+    .map((row) => [row.name, row.shareLabel]),
+    [['Red', '56%'], ['Independent (Dee)', '44%']]);
+  assert.equal(pres.hypothetical.pairs.length, 6);
+  assert.equal(pres.hypothetical.recordedCount, 7);
+  assert.match(pres.hypothetical.note, /six pairings/);
+  assert.match(pres.hypothetical.pairs[0].margin,
+    /Red ahead by 20 points\. 1 exhausted, 0 informal excluded\./);
+  const mayor = domain.buildPollingDeskModel(
+    state, 'office:e-mayor').selected;
+  assert.equal(mayor.hypothetical.actual.rows.length, 2);
+  assert.deepEqual(mayor.hypothetical.pairs, []);
+  assert.equal(mayor.hypothetical.notRecorded, true);
+  assert.match(mayor.hypothetical.note, /not recorded for this poll/);
+  const old = domain.buildPollingDeskModel(
+    state, 'office:e-gone').selected;
+  assert.equal(old.hypothetical.actual, null);
+  assert.match(old.hypothetical.note, /not recorded/);
+});
+
+test('polling referendum lean, saved list and final results', () => {
+  const state = pollingState();
+  const ref = domain.buildPollingDeskModel(state).selected;
+  assert.equal(ref.summary.projectedLabel, 'No');
+  assert.deepEqual(ref.lean.map((row) =>
+    [row.name, row.shareLabel, row.change.label]),
+    [['Yes', '40%', 'First poll'], ['No', '60%', 'First poll']]);
+  assert.deepEqual(ref.firstSeries.map((line) => line.name),
+    ['Yes', 'No']);
+  assert.equal(ref.hypothetical, null);
+  assert.equal(ref.finalResult, null);
+
+  const countedRef = domain.buildPollingDeskModel(
+    state, 'referendum:ref-1').selected;
+  assert.equal(countedRef.finalResult.outcome, 'Passed');
+  assert.equal(countedRef.finalResult.href, '#/referendum/ref-1');
+  assert.match(countedRef.finalResult.detail, /Yes 3 votes \(75%\)/);
+
+  const mayor = domain.buildPollingDeskModel(
+    state, 'office:e-mayor').selected;
+  assert.equal(mayor.finalResult.href, '#/election/e-mayor');
+  assert.equal(mayor.finalResult.outcome, 'Ana (Red)');
+  assert.match(mayor.finalResult.detail,
+    /Two-candidate preferred: Ana \(Red\) 75%/);
+
+  const pres = domain.buildPollingDeskModel(
+    state, 'cabinet:e-gov').selected;
+  assert.deepEqual(pres.saved.map((poll) => poll.outcome), [
+    'Projected winner: Red',
+    'Projected winner: Red',
+    'Projected winner: Blue'
+  ]);
+  assert.match(pres.saved[2].detail,
+    /First preferences: Red 40%/);
+  assert.equal(pres.saved[0].detail, '');
+  /* No raw ids in anything the desk displays. */
+  const shown = JSON.stringify({
+    lean: pres.lean.map((row) => [row.name, row.shareLabel,
+      row.role && row.role.name]),
+    historical: pres.historicalLean.map((row) => row.name),
+    series: pres.firstSeries.map((line) => line.name),
+    saved: pres.saved.map((poll) => [poll.outcome, poll.detail]),
+    hypo: pres.hypothetical.pairs.map((pair) =>
+      pair.rows.map((row) => row.name))
+  });
+  assert.doesNotMatch(shown, /independent:|poll-pres|e-gov/);
+});
+
+test('mnn polling desk shell, route and read-only contract', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  assert.deepEqual(betaMnn.parseRoute('#/polling'),
+    { name: 'polling' });
+  const shell = read('beta/mnn/index.html');
+  assert.match(shell, /href="#\/polling" data-mnn-nav="polling">Polling</);
+  const mnnJs = read('beta/js/mnn.js');
+  assert.match(mnnJs, /buildPollingDeskModel/);
+  assert.match(mnnJs, /mnnPollingNode/);
+  assert.match(mnnJs, /Other possible final twos/);
+  assert.match(mnnJs, /Show chart data/);
+  assert.match(mnnJs, /aria-haspopup', 'dialog'/);
+  /* Read-only: no conducting, deleting or writing polls. */
+  assert.doesNotMatch(mnnJs,
+    /conductPoll|localStorage\.setItem|guard\.write|state\.polls\s*=/);
+  assert.doesNotMatch(mnnJs, /Delete (saved )?poll/);
+  const css = read('beta/css/mnn.css');
+  const pollingCss = css.slice(css.indexOf('Polling desk'));
+  /* Phone and wide: wrapping picker, grids that collapse,
+     fixed table with no horizontal scroll, 44px points. */
+  assert.match(css,
+    /\.mnn-section-nav \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/s);
+  assert.match(css,
+    /@media \(max-width: 560px\) \{[\s\S]*?\.mnn-section-nav \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(pollingCss, /minmax\(min\(220px, 100%\), 1fr\)/);
+  assert.match(pollingCss, /minmax\(min\(260px, 100%\), 1fr\)/);
+  assert.match(pollingCss,
+    /\.mnn-poll-table \{[^}]*table-layout: fixed;/s);
+  assert.doesNotMatch(pollingCss, /overflow-x:\s*(auto|scroll)/);
+  assert.match(pollingCss,
+    /\.mnn-poll-point \{[^}]*width: 44px;[^}]*height: 44px;/s);
+  assert.match(pollingCss,
+    /\.mnn-poll-graph-stack > \.mnn-poll-panel|\.mnn-poll-panel\[hidden\] \{[^}]*visibility: hidden;/s);
+  /* Dark chart colours come from the chart variables. */
+  assert.match(pollingCss,
+    /:root\[data-bs-theme="dark"\] \.mnn-poll-line \{[^}]*--chart-colour-dark/s);
+  assert.doesNotMatch(pollingCss, /box-shadow:|border-(top|bottom|left|right):/);
+  /* Phone geometry at 320px: two chips per row leave about
+     141px each; lean and pair grids collapse to one column
+     inside 288px of content, so nothing overflows. */
+  assert.ok((320 - 32 - 6) / 2 >= 140);
+  assert.ok(320 - 32 >= 220);
 });

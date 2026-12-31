@@ -1,6 +1,7 @@
 /* MNN, the news section of The Political Dream beta.
    A separate destination with its own editorial design: it
-   publishes counted election and referendum results as stories.
+   publishes counted election and referendum results as stories
+   and saved poll snapshots on the polling desk.
    Read-only by design. This file never writes the save, never
    settles a reporter, and never changes a counted result: the
    byline is the stored reporterName for that count, or the
@@ -107,6 +108,9 @@ function (root, core, domain, identity) {
     }
     if (parts.length === 1 && parts[0] === 'referendums') {
       return { name: 'referendums' };
+    }
+    if (parts.length === 1 && parts[0] === 'polling') {
+      return { name: 'polling' };
     }
     if (parts.length === 2 &&
         (parts[0] === 'election' || parts[0] === 'referendum')) {
@@ -1297,6 +1301,1039 @@ function (root, core, domain, identity) {
     };
   }
 
+  /* ---------- Polling desk ----------
+     Saved poll snapshots only, read-only: this section never
+     conducts a poll and never writes. The pure model lives
+     in domain.js (buildPollingDeskModel); here is only the
+     news presentation: picker, lean cards, trend charts,
+     hypothetical pairings and the compact saved list. */
+
+  var mnnPollingSelectedKey = null;
+  var mnnPollingGraphMode = 'first-preferences';
+  var mnnPollingChartDataOpen = false;
+  var mnnPollingSavedOpen = false;
+
+  function mnnPollingModel(state, selectedKey) {
+    if (!domain.buildPollingDeskModel) {
+      return { totalPolls: 0, latestAt: null, groups: [],
+        pickerGroups: [], selected: null };
+    }
+    return domain.buildPollingDeskModel(state, selectedKey);
+  }
+
+  function mnnFormatDateTime(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return mnnFormatShortDate(value) + ' · ' +
+      date.toLocaleTimeString('en-AU',
+        { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function mnnFormatTime(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return date.toLocaleTimeString('en-AU',
+      { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function mnnFormatDay(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('en-AU', {
+      weekday: 'short', day: 'numeric', month: 'short',
+      year: 'numeric'
+    });
+  }
+
+  function mnnPollChangeChip(doc, helpers, change) {
+    var chip = helpers.el('span',
+      'mnn-poll-change is-' + (change ? change.kind : 'new'),
+      change ? change.label : 'First poll');
+    chip.setAttribute('aria-label',
+      change ? change.ariaLabel : 'First poll');
+    return chip;
+  }
+
+  function mnnPollLogoOrSwatch(doc, helpers, row) {
+    if (row && !row.isIndependent) {
+      var logo = helpers.logo(row.colour, row.logoId, 'small');
+      if (logo) return logo;
+    }
+    var swatch = helpers.el('span', 'mnn-swatch');
+    swatch.setAttribute('aria-hidden', 'true');
+    helpers.accent(swatch, row ? row.colour : MNN_DEFAULT_COLOUR);
+    return swatch;
+  }
+
+  function mnnPollRoleRow(doc, state, helpers, row) {
+    var role = row && row.role;
+    if (!role) return null;
+    var line = helpers.el('div', 'mnn-poll-role');
+    if (role.name) {
+      var person = role.id ? mnnIslanderById(state, role.id) : null;
+      var avatar = helpers.avatar(
+        person ? Object.assign({}, person, { name: role.name })
+          : { id: role.id || role.name, name: role.name },
+        'small', row.colour);
+      if (avatar) line.appendChild(avatar);
+    }
+    var who = helpers.el('span', 'mnn-poll-role-who');
+    if (role.name) {
+      who.appendChild(helpers.el('span', 'mnn-poll-role-name',
+        role.name));
+    }
+    who.appendChild(helpers.el('span', 'mnn-poll-role-label',
+      role.roleLabel + (role.note ? ' · ' + role.note : '')));
+    if (role.explicitName) {
+      who.appendChild(helpers.el('span', 'mnn-poll-role-candidate',
+        'Candidate: ' + role.explicitName));
+    }
+    line.appendChild(who);
+    line.setAttribute('aria-label', role.name
+      ? role.name + ', ' + role.roleLabel +
+        (role.note ? '. ' + role.note : '') +
+        (role.explicitName
+          ? '. Candidate in this poll: ' + role.explicitName : '')
+      : role.roleLabel + (role.explicitName
+          ? '. Candidate in this poll: ' + role.explicitName : ''));
+    return line;
+  }
+
+  /* Trend chart as a news graphic. Lines join neighbouring
+     polls only, so absence breaks the line. Every point is
+     also a 44px button with its exact recorded share, and
+     the chart data table carries the same figures. */
+  function mnnPollChart(doc, helpers, selected, series, isTcp) {
+    var ns = 'http://www.w3.org/2000/svg';
+    var width = 560;
+    var height = 220;
+    var left = 36;
+    var top = 14;
+    var bottom = 32;
+    var count = selected.polls.length;
+    function endLabel(line) {
+      var latest = line.latestPoint;
+      if (!latest) return '';
+      return line.current ? latest.shareLabel
+        : mnnFormatShortDate(latest.conductedAt)
+            .replace(/ \d{4}$/, '');
+    }
+    var right = 52;
+    for (var pass = 0; pass < 6; pass++) {
+      var candidatePlotW = width - left - right;
+      var worst = 0;
+      var worstFactor = 1;
+      series.forEach(function (line) {
+        var latest = line.latestPoint;
+        if (!latest) return;
+        var fraction = count === 1 ? 0.5
+          : latest.index / (count - 1);
+        var labelRight = left + candidatePlotW * fraction + 9 +
+          endLabel(line).length * 8.6 + 6;
+        if (labelRight - width > worst) {
+          worst = labelRight - width;
+          worstFactor = Math.max(fraction, 0.25);
+        }
+      });
+      if (worst <= 0) break;
+      right += Math.ceil(worst / worstFactor);
+    }
+    var plotW = width - left - right;
+    var plotH = height - top - bottom;
+    var maxShare = 20;
+    series.forEach(function (line) {
+      line.points.forEach(function (point) {
+        if (point.share > maxShare) maxShare = point.share;
+      });
+    });
+    maxShare = Math.min(100, Math.ceil(maxShare / 10) * 10);
+    function xFor(index) {
+      return count === 1 ? left + plotW / 2
+        : left + plotW * index / (count - 1);
+    }
+    function yFor(share) {
+      return top + plotH * (1 - share / maxShare);
+    }
+    function svgEl(tag, attrs, parent, text) {
+      var node = doc.createElementNS
+        ? doc.createElementNS(ns, tag) : doc.createElement(tag);
+      Object.keys(attrs).forEach(function (key) {
+        node.setAttribute(key, attrs[key]);
+      });
+      if (text !== undefined) node.textContent = text;
+      if (parent) parent.appendChild(node);
+      return node;
+    }
+    var svg = svgEl('svg', {
+      viewBox: '0 0 ' + width + ' ' + height,
+      'class': 'mnn-poll-chart', role: 'img',
+      'aria-label': (isTcp
+        ? 'Two-candidate-preferred trend chart for '
+        : 'Trend chart for ') + selected.itemName + '. ' +
+        series.map(function (line) {
+          var latest = line.latestPoint;
+          return line.name + (line.current
+            ? ' latest ' : ' last recorded ') +
+            (latest ? latest.shareLabel : 'no polls') +
+            (line.current ? '' : ' on ' +
+              mnnFormatShortDate(latest && latest.conductedAt) +
+              (isTcp ? ', not in latest final two'
+                : ', not in latest poll'));
+        }).join(', ') + '. Full figures are in the chart data table.'
+    });
+    var tickStep = maxShare <= 60 ? 10 : 20;
+    for (var value = 0; value <= maxShare; value += tickStep) {
+      var y = yFor(value);
+      svgEl('line', {
+        x1: left, x2: left + plotW, y1: y, y2: y,
+        'class': value === 0 ? 'mnn-poll-axis' : 'mnn-poll-grid'
+      }, svg);
+      svgEl('text', {
+        x: left - 8, y: y + 4, 'text-anchor': 'end',
+        'class': 'mnn-poll-chart-label'
+      }, svg, value + '%');
+    }
+    var labelIndexes = count === 1 ? [0]
+      : (count === 2 ? [0, 1]
+        : [0, Math.floor((count - 1) / 2), count - 1]);
+    labelIndexes.forEach(function (index) {
+      svgEl('text', {
+        x: xFor(index), y: height - 10,
+        'text-anchor': index === 0 && count > 1 ? 'start'
+          : (index === count - 1 && count > 1 ? 'end' : 'middle'),
+        'class': 'mnn-poll-chart-label'
+      }, svg, mnnFormatShortDate(selected.polls[index].conductedAt)
+        .replace(/ \d{4}$/, ''));
+    });
+    var pointButtons = [];
+    series.forEach(function (line) {
+      var segment = [];
+      function drawSegment() {
+        if (segment.length < 2) return;
+        var polyline = svgEl('polyline', {
+          points: segment.map(function (point) {
+            return xFor(point.index) + ',' + yFor(point.share);
+          }).join(' '),
+          fill: 'none', 'stroke-width': 2.5,
+          'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+          'class': 'mnn-poll-line'
+        }, svg);
+        helpers.accent(polyline, segment[0].colour);
+      }
+      line.points.forEach(function (point) {
+        if (segment.length &&
+            point.index !== segment[segment.length - 1].index + 1) {
+          drawSegment();
+          segment = [];
+        }
+        segment.push(point);
+      });
+      drawSegment();
+      line.points.forEach(function (point) {
+        var dot = svgEl('circle', {
+          cx: xFor(point.index), cy: yFor(point.share), r: 4,
+          'class': 'mnn-poll-dot'
+        }, svg);
+        helpers.accent(dot, point.colour);
+        svgEl('title', {}, dot, point.name + ': ' +
+          point.shareExactLabel + ' on ' +
+          mnnFormatShortDate(point.conductedAt));
+        pointButtons.push({ line: line, point: point,
+          x: xFor(point.index), y: yFor(point.share) });
+      });
+    });
+    var endLabels = series.map(function (line) {
+      var latest = line.latestPoint;
+      return latest ? {
+        colour: latest.colour, historical: !line.current,
+        text: endLabel(line), x: xFor(latest.index) + 9,
+        y: yFor(latest.share) + 4
+      } : null;
+    }).filter(Boolean).sort(function (a, b) { return a.y - b.y; });
+    endLabels.forEach(function (label, index) {
+      label.y = Math.max(top + 10, label.y);
+      if (index > 0 && label.y - endLabels[index - 1].y < 16) {
+        label.y = endLabels[index - 1].y + 16;
+      }
+    });
+    for (var li = endLabels.length - 1; li >= 0; li--) {
+      var maxY = top + plotH + 4;
+      if (endLabels[li].y > maxY) endLabels[li].y = maxY;
+      if (li > 0 && endLabels[li].y - endLabels[li - 1].y < 16) {
+        endLabels[li - 1].y = endLabels[li].y - 16;
+      }
+    }
+    endLabels.forEach(function (label) {
+      var text = svgEl('text', {
+        x: label.x, y: label.y,
+        'class': 'mnn-poll-endlabel' +
+          (label.historical ? ' is-historical' : '')
+      }, svg, label.text);
+      helpers.accent(text, label.colour);
+    });
+
+    var wrap = helpers.el('div', 'mnn-poll-chart-wrap');
+    wrap.appendChild(svg);
+    var tooltip = helpers.el('div', 'mnn-poll-tooltip');
+    tooltip.setAttribute('role', 'tooltip');
+    tooltip.hidden = true;
+    wrap.appendChild(tooltip);
+    var pinned = null;
+    var focused = null;
+    function pointTitle(entry) {
+      var point = entry.point;
+      var label = point.name;
+      if (point.candidateName && !point.isIndependent) {
+        label += ' (' + point.candidateName + ')';
+      }
+      return label;
+    }
+    function hideTooltip() {
+      tooltip.hidden = true;
+      pinned = null;
+      Array.prototype.forEach.call(
+        wrap.querySelectorAll('.mnn-poll-point.is-active'),
+        function (button) { button.classList.remove('is-active'); });
+    }
+    function showTooltip(button, entry) {
+      Array.prototype.forEach.call(
+        wrap.querySelectorAll('.mnn-poll-point.is-active'),
+        function (other) { other.classList.remove('is-active'); });
+      button.classList.add('is-active');
+      tooltip.textContent = '';
+      tooltip.appendChild(helpers.el('strong',
+        'mnn-poll-tooltip-heading', pointTitle(entry) + ' · ' +
+        entry.point.shareExactLabel + (isTcp ? ' 2PP' : '')));
+      tooltip.appendChild(helpers.el('span',
+        'mnn-poll-tooltip-meta',
+        mnnFormatDateTime(entry.point.conductedAt) + ' · Sample ' +
+        entry.point.sampleSize + ' of ' +
+        entry.point.electorateSize + ' islanders (' +
+        entry.point.percent + '% polled)'));
+      tooltip.appendChild(helpers.el('span',
+        'mnn-poll-tooltip-meta', selected.itemName));
+      tooltip.hidden = false;
+      var wrapWidth = wrap.clientWidth || width;
+      var tipWidth = tooltip.offsetWidth || 240;
+      var pointX = entry.x / width * wrapWidth;
+      tooltip.style.left = Math.max(4, Math.min(
+        pointX - tipWidth / 2, wrapWidth - tipWidth - 4)) + 'px';
+      var yPct = entry.y / height * 100;
+      tooltip.style.top = yPct + '%';
+      tooltip.classList.toggle('is-below', yPct < 34);
+    }
+    pointButtons.forEach(function (entry) {
+      var button = helpers.el('button', 'mnn-poll-point');
+      button.type = 'button';
+      button.style.left = (entry.x / width * 100) + '%';
+      button.style.top = (entry.y / height * 100) + '%';
+      helpers.accent(button, entry.point.colour);
+      button.setAttribute('aria-label', pointTitle(entry) + ': ' +
+        entry.point.shareExactLabel +
+        (isTcp ? ' two-candidate-preferred' : '') + ', ' +
+        mnnFormatDateTime(entry.point.conductedAt) + ', sample ' +
+        entry.point.sampleSize + ' of ' +
+        entry.point.electorateSize + ' islanders (' +
+        entry.point.percent + '% polled), ' +
+        selected.itemName + '.');
+      button.addEventListener('mouseenter', function () {
+        if (focused && focused !== button) return;
+        showTooltip(button, entry);
+      });
+      button.addEventListener('mouseleave', function () {
+        if (pinned !== button && doc.activeElement !== button) {
+          hideTooltip();
+        }
+      });
+      button.addEventListener('focus', function () {
+        focused = button;
+        showTooltip(button, entry);
+      });
+      button.addEventListener('blur', function () {
+        if (focused === button) focused = null;
+        if (pinned !== button) hideTooltip();
+      });
+      button.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (pinned === button && !tooltip.hidden) hideTooltip();
+        else { pinned = button; showTooltip(button, entry); }
+      });
+      button.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape') { hideTooltip(); button.blur(); }
+      });
+      wrap.appendChild(button);
+    });
+    wrap.addEventListener('click', hideTooltip);
+    return wrap;
+  }
+
+  /* Current legend only. Earlier parties sit muted below
+     with their last recorded share, never beside current
+     shares as if they were one set adding to 100. */
+  function mnnPollLegend(doc, helpers, series, isTcp) {
+    var wrap = helpers.el('div', 'mnn-poll-legend-wrap');
+    var legend = helpers.el('ul', 'mnn-poll-legend');
+    legend.setAttribute('aria-label',
+      isTcp ? 'Latest final two' : 'Latest poll');
+    var historical = [];
+    series.forEach(function (line) {
+      if (!line.current) { historical.push(line); return; }
+      var item = helpers.el('li', 'mnn-poll-legend-item');
+      item.appendChild(mnnPollLogoOrSwatch(doc, helpers, line));
+      var name = helpers.el('span', 'mnn-poll-legend-name', line.name);
+      name.title = line.name;
+      item.appendChild(name);
+      item.appendChild(helpers.el('span', 'mnn-poll-legend-share',
+        line.latestPoint ? line.latestPoint.shareLabel : ''));
+      item.appendChild(mnnPollChangeChip(doc, helpers, line.change));
+      legend.appendChild(item);
+    });
+    wrap.appendChild(legend);
+    if (historical.length) {
+      var history = helpers.el('div', 'mnn-poll-history');
+      history.appendChild(helpers.el('p', 'mnn-poll-history-head',
+        isTcp ? 'Earlier final-two parties' : 'Earlier in this trend'));
+      var list = helpers.el('ul', 'mnn-poll-history-list');
+      historical.forEach(function (line) {
+        var latest = line.latestPoint;
+        var item = helpers.el('li', 'mnn-poll-history-item');
+        item.appendChild(mnnPollLogoOrSwatch(doc, helpers, line));
+        item.appendChild(helpers.el('span', '',
+          line.name + ' last recorded ' +
+          (latest ? latest.shareLabel : '') + (latest
+            ? ' on ' + mnnFormatShortDate(latest.conductedAt) : '') +
+          ' · ' + (isTcp ? 'Not in latest final two'
+            : 'Not in latest poll')));
+        list.appendChild(item);
+      });
+      history.appendChild(list);
+      wrap.appendChild(history);
+    }
+    return wrap;
+  }
+
+  function mnnPollChartTable(doc, helpers, selected, series, isTcp) {
+    var wrap = helpers.el('div', 'mnn-poll-table-wrap');
+    wrap.hidden = !mnnPollingChartDataOpen;
+    var table = helpers.el('table', 'mnn-poll-table');
+    table.appendChild(helpers.el('caption', '',
+      (isTcp ? 'Two-candidate-preferred poll shares for '
+        : 'Poll shares for ') + selected.itemName));
+    var thead = helpers.el('thead');
+    var headRow = helpers.el('tr');
+    ['Poll date', 'Sample'].concat(series.map(function (line) {
+      return line.name;
+    })).forEach(function (label) {
+      var th = helpers.el('th', '', label);
+      th.scope = 'col';
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+    var tbody = helpers.el('tbody');
+    selected.polls.forEach(function (poll, index) {
+      var tr = helpers.el('tr');
+      var dateCell = helpers.el('th', '',
+        mnnFormatDateTime(poll.conductedAt));
+      dateCell.scope = 'row';
+      tr.appendChild(dateCell);
+      tr.appendChild(helpers.el('td', '',
+        poll.percent + '% · ' + poll.sampleSize + ' of ' +
+        poll.electorateSize));
+      series.forEach(function (line) {
+        var point = null;
+        line.points.forEach(function (candidate) {
+          if (candidate.index === index) point = candidate;
+        });
+        var td = helpers.el('td', 'mnn-num', point
+          ? point.shareLabel
+          : (isTcp
+              ? ((poll.tcpShares || []).length === 2
+                  ? 'Not in final two' : 'Not recorded')
+              : 'Not in poll'));
+        if (point) {
+          td.title = point.name +
+            (point.candidateName && !point.isIndependent
+              ? ' (' + point.candidateName + ')' : '') + ': ' +
+            point.shareExactLabel + ' on ' +
+            mnnFormatDateTime(poll.conductedAt);
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function mnnPollPairCard(doc, helpers, pair) {
+    var card = helpers.el('article', 'mnn-poll-pair');
+    card.appendChild(helpers.el('p', 'mnn-poll-pair-label',
+      pair.label));
+    pair.rows.forEach(function (row) {
+      var line = helpers.el('div', 'mnn-poll-pair-row');
+      helpers.accent(line, row.colour);
+      line.appendChild(mnnPollLogoOrSwatch(doc, helpers, row));
+      var name = helpers.el('span', 'mnn-poll-pair-name', row.name);
+      name.title = row.name;
+      line.appendChild(name);
+      line.appendChild(helpers.el('span', 'mnn-poll-pair-share',
+        row.shareLabel));
+      var bar = helpers.el('span', 'mnn-poll-pair-bar');
+      bar.setAttribute('aria-hidden', 'true');
+      var fill = helpers.el('span', 'mnn-poll-pair-fill');
+      fill.style.width =
+        Math.max(0, Math.min(100, row.share)) + '%';
+      bar.appendChild(fill);
+      line.appendChild(bar);
+      card.appendChild(line);
+    });
+    if (pair.margin) {
+      card.appendChild(helpers.el('p', 'mnn-poll-pair-margin',
+        pair.margin));
+    }
+    return card;
+  }
+
+  function mnnPollHypotheticalNode(doc, helpers, selected) {
+    var hypo = selected.hypothetical;
+    if (!hypo) return null;
+    var section = helpers.el('section', 'mnn-poll-hypo');
+    section.setAttribute('aria-label',
+      'Hypothetical two-candidate-preferred results');
+    section.appendChild(helpers.el('h4', 'mnn-poll-hypo-title',
+      'Other possible final twos'));
+    if (hypo.conductedAt) {
+      section.appendChild(helpers.el('p', 'mnn-note',
+        'From the poll on ' + mnnFormatDateTime(hypo.conductedAt) +
+        ' · Sample ' + hypo.sampleSize + ' of ' +
+        hypo.electorateSize +
+        ' islanders. Each pairing adds to 100% before rounding.'));
+    }
+    var cards = helpers.el('div', 'mnn-poll-pair-grid');
+    if (hypo.actual) {
+      cards.appendChild(mnnPollPairCard(doc, helpers, hypo.actual));
+    }
+    hypo.pairs.forEach(function (pair) {
+      cards.appendChild(mnnPollPairCard(doc, helpers, pair));
+    });
+    if (cards.childNodes.length) section.appendChild(cards);
+    if (hypo.note) {
+      section.appendChild(helpers.el('p', 'mnn-note', hypo.note));
+    }
+    return section;
+  }
+
+  function mnnPollingNode(doc, state, helpers, options) {
+    var model = mnnPollingModel(state, mnnPollingSelectedKey);
+    var section = helpers.el('section', 'mnn-polling');
+    var title = helpers.el('h1', 'mnn-headline', 'Polling desk');
+    title.setAttribute('tabindex', '-1');
+    title.setAttribute('data-mnn-title', '');
+    section.appendChild(title);
+    if (!model.selected) {
+      section.appendChild(helpers.el('p', 'mnn-lede',
+        'No saved polls yet.'));
+      section.appendChild(helpers.el('p', 'mnn-empty',
+        'Polls conducted in the tool are saved as snapshots ' +
+        'and published here, so sentiment can be followed ' +
+        'over time.'));
+      var back = helpers.el('a', 'mnn-text-link', 'Back to Atrium');
+      back.href = '../index.html';
+      section.appendChild(back);
+      return section;
+    }
+    var selected = model.selected;
+    mnnPollingSelectedKey = selected.key;
+    section.appendChild(helpers.el('p', 'mnn-poll-summary-line',
+      model.totalPolls + (model.totalPolls === 1
+        ? ' saved poll' : ' saved polls') + ' · Latest ' +
+      mnnFormatDateTime(model.latestAt)));
+
+    /* Picker: one vote at a time, elections above
+       referendums, latest first in each section. The
+       default selection is the most recent poll overall. */
+    var picker = helpers.el('div', 'mnn-poll-picker');
+    picker.appendChild(helpers.el('h2', 'mnn-poll-picker-title',
+      'Election or referendum'));
+    var pickerButton = helpers.el('button', 'mnn-poll-picker-btn');
+    pickerButton.type = 'button';
+    pickerButton.setAttribute('aria-haspopup', 'dialog');
+    pickerButton.setAttribute('data-mnn-focus', 'polling-picker');
+    var pickerCopy = helpers.el('span', 'mnn-poll-picker-copy');
+    pickerCopy.appendChild(helpers.el('span',
+      'mnn-poll-picker-name', selected.itemName));
+    pickerCopy.appendChild(helpers.el('span',
+      'mnn-poll-picker-meta', selected.kindLabel + ' · ' +
+      selected.pollCount + (selected.pollCount === 1
+        ? ' poll' : ' polls') + ' · Latest ' +
+      mnnFormatShortDate(selected.latestAt) +
+      (selected.itemDeleted ? ' · Deleted' : '')));
+    pickerButton.appendChild(pickerCopy);
+    var chevron = helpers.icon('back', 'mnn-icon mnn-poll-chevron');
+    pickerButton.appendChild(chevron);
+    picker.appendChild(pickerButton);
+    var dialog = helpers.el('dialog', 'mnn-poll-dialog');
+    dialog.setAttribute('aria-labelledby', 'mnnPollDialogTitle');
+    var dialogHead = helpers.el('div', 'mnn-poll-dialog-head');
+    var dialogTitle = helpers.el('h3', '', 'Choose a vote');
+    dialogTitle.id = 'mnnPollDialogTitle';
+    dialogHead.appendChild(dialogTitle);
+    var dialogClose = helpers.el('button', 'mnn-poll-dialog-close',
+      '×');
+    dialogClose.type = 'button';
+    dialogClose.setAttribute('aria-label', 'Close vote picker');
+    dialogHead.appendChild(dialogClose);
+    dialog.appendChild(dialogHead);
+    var dialogBody = helpers.el('div', 'mnn-poll-dialog-body');
+    ['elections', 'referendums'].forEach(function (sectionKey) {
+      var groups = model.pickerGroups.filter(function (group) {
+        return sectionKey === 'referendums'
+          ? group.kind === 'referendum'
+          : group.kind !== 'referendum';
+      });
+      if (!groups.length) return;
+      var groupSection = helpers.el('section',
+        'mnn-poll-picker-section');
+      groupSection.appendChild(helpers.el('h4',
+        'mnn-poll-picker-section-title',
+        sectionKey === 'referendums' ? 'Referendums' : 'Elections'));
+      var list = helpers.el('ul', 'mnn-poll-picker-list');
+      groups.forEach(function (group) {
+        var isSelected = group.key === selected.key;
+        var item = helpers.el('li');
+        var option = helpers.el('button',
+          'mnn-poll-picker-option' + (isSelected ? ' is-selected' : ''));
+        option.type = 'button';
+        if (isSelected) option.setAttribute('aria-current', 'true');
+        var copy = helpers.el('span', 'mnn-poll-picker-copy');
+        copy.appendChild(helpers.el('span', 'mnn-poll-picker-name',
+          group.itemName));
+        copy.appendChild(helpers.el('span', 'mnn-poll-picker-meta',
+          group.kindLabel + ' · ' + group.pollCount +
+          (group.pollCount === 1 ? ' poll' : ' polls') +
+          ' · Latest ' + mnnFormatShortDate(group.latestAt) +
+          (group.itemDeleted ? ' · Deleted' : '')));
+        option.appendChild(copy);
+        if (isSelected) {
+          option.appendChild(helpers.el('span',
+            'mnn-poll-picker-mark', 'Selected'));
+        }
+        option.addEventListener('click', function () {
+          mnnPollingSelectedKey = group.key;
+          mnnPollingChartDataOpen = false;
+          mnnPollingSavedOpen = false;
+          if (group.kind === 'referendum') {
+            mnnPollingGraphMode = 'first-preferences';
+          }
+          if (dialog.close) dialog.close();
+          else dialog.removeAttribute('open');
+          if (options && options.rerender) {
+            options.rerender('polling-picker');
+          }
+        });
+        item.appendChild(option);
+        list.appendChild(item);
+      });
+      groupSection.appendChild(list);
+      dialogBody.appendChild(groupSection);
+    });
+    dialog.appendChild(dialogBody);
+    picker.appendChild(dialog);
+    function closeDialog(returnFocus) {
+      if (dialog.open && dialog.close) dialog.close();
+      else dialog.removeAttribute('open');
+      if (returnFocus && pickerButton.focus) {
+        pickerButton.focus({ preventScroll: true });
+      }
+    }
+    dialogClose.addEventListener('click', function () {
+      closeDialog(true);
+    });
+    dialog.addEventListener('click', function (event) {
+      if (event.target === dialog) closeDialog(true);
+    });
+    dialog.addEventListener('close', function () {
+      if (pickerButton.isConnected && pickerButton.focus) {
+        pickerButton.focus({ preventScroll: true });
+      }
+    });
+    pickerButton.addEventListener('click', function () {
+      if (dialog.showModal) dialog.showModal();
+      else dialog.setAttribute('open', '');
+      var current = dialog.querySelector('[aria-current="true"]') ||
+        dialog.querySelector('.mnn-poll-picker-option');
+      if (current && current.focus) {
+        current.focus({ preventScroll: true });
+      }
+    });
+    section.appendChild(picker);
+
+    /* Final result above the latest poll once counted, so
+       the projection can be compared with the outcome. */
+    if (selected.finalResult) {
+      var final = selected.finalResult;
+      var finalCard = helpers.el('a', 'mnn-poll-final');
+      finalCard.href = final.href;
+      helpers.accent(finalCard, final.colour);
+      finalCard.setAttribute('aria-label',
+        (final.kind === 'referendum'
+          ? 'View referendum result for '
+          : 'View election results for ') + selected.itemName);
+      var finalTop = helpers.el('span', 'mnn-card-top');
+      finalTop.appendChild(helpers.el('span', 'mnn-kicker',
+        'Final result'));
+      finalTop.appendChild(helpers.el('span', 'mnn-card-date',
+        'Counted ' + mnnFormatShortDate(final.countedAt)));
+      finalCard.appendChild(finalTop);
+      var finalBody = helpers.el('span', 'mnn-poll-final-body');
+      finalBody.appendChild(mnnPollLogoOrSwatch(doc, helpers, {
+        colour: final.colour, logoId: final.logoId,
+        isIndependent: final.isIndependent
+      }));
+      var finalCopy = helpers.el('span', 'mnn-poll-final-copy');
+      finalCopy.appendChild(helpers.el('span',
+        'mnn-poll-final-outcome',
+        final.outcomeLabel + ': ' + final.outcome));
+      if (final.detail) {
+        finalCopy.appendChild(helpers.el('span',
+          'mnn-poll-final-detail', final.detail));
+      }
+      finalBody.appendChild(finalCopy);
+      finalBody.appendChild(helpers.el('span', 'mnn-poll-final-open',
+        final.kind === 'referendum' ? 'View result' : 'View results'));
+      finalCard.appendChild(finalBody);
+      section.appendChild(finalCard);
+    }
+
+    /* Latest poll summary: projected winner kept separate
+       from the first-preference leader. */
+    var summary = helpers.el('section', 'mnn-poll-summary');
+    summary.setAttribute('aria-label', 'Latest poll summary');
+    summary.appendChild(helpers.sectionHead('Latest poll', 'chart'));
+    var stats = helpers.el('div', 'mnn-stats');
+    function addStat(label, value) {
+      var stat = helpers.el('div', 'mnn-stat');
+      stat.appendChild(helpers.el('span', 'mnn-stat-value', value));
+      stat.appendChild(helpers.el('span', 'mnn-stat-label', label));
+      stats.appendChild(stat);
+    }
+    if (selected.kind === 'referendum') {
+      addStat('Projected outcome', selected.summary.projectedLabel);
+      addStat('Latest lean',
+        'Yes ' + domain.pollingShareLabel(selected.summary.yesShare) +
+        ' · No ' + domain.pollingShareLabel(selected.summary.noShare));
+    } else {
+      addStat('Projected winner', selected.summary.projectedLabel);
+      addStat('First-preference leader', selected.summary.firstLeader
+        ? selected.summary.firstLeader.name + ' ' +
+          selected.summary.firstLeader.shareLabel
+        : 'Not recorded');
+    }
+    addStat('Latest poll', mnnFormatDateTime(selected.latestAt));
+    addStat('Sample', selected.latestPoll.sampleSize + ' of ' +
+      selected.latestPoll.electorateSize + ' islanders (' +
+      selected.latestPoll.percent + '% polled)');
+    summary.appendChild(stats);
+    section.appendChild(summary);
+
+    /* Latest lean cards, current only, historical muted. */
+    var leanSection = helpers.el('section', 'mnn-poll-lean');
+    leanSection.appendChild(helpers.sectionHead(
+      selected.kind === 'referendum'
+        ? 'Latest Yes and No lean' : 'Latest party lean', 'chart'));
+    if (selected.kind !== 'referendum') {
+      leanSection.appendChild(helpers.el('p', 'mnn-note',
+        selected.summary.note.replace('Lines show', 'Shares show')));
+    }
+    if (selected.kind === 'referendum') {
+      var refLean = helpers.el('div', 'mnn-poll-ref-lean');
+      selected.lean.forEach(function (side) {
+        var row = helpers.el('div', 'mnn-poll-ref-row');
+        helpers.accent(row, side.colour);
+        row.appendChild(helpers.el('span', 'mnn-poll-ref-name',
+          side.name));
+        var track = helpers.el('span', 'mnn-poll-ref-track');
+        track.setAttribute('aria-hidden', 'true');
+        var fill = helpers.el('span', 'mnn-poll-ref-fill');
+        fill.style.width =
+          Math.max(0, Math.min(100, side.share)) + '%';
+        track.appendChild(fill);
+        row.appendChild(track);
+        row.appendChild(helpers.el('span', 'mnn-poll-ref-share',
+          side.shareLabel));
+        row.appendChild(mnnPollChangeChip(doc, helpers, side.change));
+        refLean.appendChild(row);
+      });
+      leanSection.appendChild(refLean);
+    } else if (!selected.lean.length) {
+      leanSection.appendChild(helpers.el('p', 'mnn-empty',
+        'No party shares recorded for this vote yet.'));
+    } else {
+      var cards = helpers.el('div', 'mnn-poll-lean-grid');
+      selected.lean.forEach(function (row) {
+        var card = helpers.el('article', 'mnn-poll-lean-card');
+        helpers.accent(card, row.colour);
+        var head = helpers.el('div', 'mnn-poll-lean-head');
+        if (row.isIndependent && row.candidateName) {
+          var person = row.candidateId
+            ? mnnIslanderById(state, row.candidateId) : null;
+          var avatar = helpers.avatar(
+            person ? Object.assign({}, person,
+                { name: row.candidateName })
+              : { id: row.candidateId || row.candidateName,
+                  name: row.candidateName },
+            'small', row.colour);
+          if (avatar) head.appendChild(avatar);
+        } else {
+          head.appendChild(mnnPollLogoOrSwatch(doc, helpers, row));
+        }
+        var name = helpers.el('span', 'mnn-poll-lean-name', row.name);
+        name.title = row.name;
+        head.appendChild(name);
+        card.appendChild(head);
+        var figure = helpers.el('div', 'mnn-poll-lean-figure');
+        figure.appendChild(helpers.el('span', 'mnn-poll-lean-share',
+          row.shareLabel));
+        figure.appendChild(mnnPollChangeChip(doc, helpers, row.change));
+        card.appendChild(figure);
+        var roleRow = mnnPollRoleRow(doc, state, helpers, row);
+        if (roleRow) card.appendChild(roleRow);
+        cards.appendChild(card);
+      });
+      leanSection.appendChild(cards);
+    }
+    if (selected.historicalLean.length) {
+      var leanHistory = helpers.el('div', 'mnn-poll-history');
+      leanHistory.appendChild(helpers.el('p',
+        'mnn-poll-history-head', 'Earlier in this trend'));
+      var leanList = helpers.el('ul', 'mnn-poll-history-list');
+      selected.historicalLean.forEach(function (row) {
+        var item = helpers.el('li', 'mnn-poll-history-item');
+        item.appendChild(mnnPollLogoOrSwatch(doc, helpers, row));
+        item.appendChild(helpers.el('span', '',
+          row.name + (row.role && row.role.name
+            ? ' (' + row.role.name + ', ' + row.role.roleLabel + ')'
+            : '') + ' last recorded ' + row.shareLabel + ' on ' +
+          mnnFormatShortDate(row.lastAt) + ' · Not in latest poll'));
+        leanList.appendChild(item);
+      });
+      leanHistory.appendChild(leanList);
+      leanSection.appendChild(leanHistory);
+    }
+    section.appendChild(leanSection);
+
+    /* Graphs: first preferences and 2PP behind one toggle,
+       stacked in one cell so switching does not move the
+       page below. Exact figures sit in each chart card. */
+    var graphSection = helpers.el('section', 'mnn-poll-graphs');
+    graphSection.appendChild(helpers.sectionHead(
+      'Sentiment over time', 'chart'));
+    var panels = {};
+    function syncChartData() {
+      Array.prototype.forEach.call(
+        graphSection.querySelectorAll('.mnn-poll-data-btn'),
+        function (toggle) {
+          toggle.setAttribute('aria-expanded',
+            String(mnnPollingChartDataOpen));
+          toggle.textContent = mnnPollingChartDataOpen
+            ? 'Hide chart data' : 'Show chart data';
+        });
+      Array.prototype.forEach.call(
+        graphSection.querySelectorAll('.mnn-poll-table-wrap'),
+        function (wrap) { wrap.hidden = !mnnPollingChartDataOpen; });
+    }
+    function chartPanel(isTcp) {
+      var panel = helpers.el('section', 'mnn-poll-panel');
+      var series = isTcp ? selected.tcpSeries : selected.firstSeries;
+      if (isTcp && selected.tcpPollCount === 0) {
+        panel.appendChild(helpers.el('p', 'mnn-note',
+          'No two-candidate-preferred result was recorded for ' +
+          'these polls. Polls conducted from now on record the ' +
+          'final two after preferences are distributed.'));
+        var hypoNone = mnnPollHypotheticalNode(doc, helpers, selected);
+        if (hypoNone) panel.appendChild(hypoNone);
+        return panel;
+      }
+      panel.appendChild(mnnPollChart(doc, helpers, selected,
+        series, isTcp));
+      var noteText;
+      if (isTcp) {
+        var latestTcp = null;
+        selected.polls.forEach(function (poll) {
+          if ((poll.tcpShares || []).length === 2) latestTcp = poll;
+        });
+        noteText = 'Each line is a party that reached the final ' +
+          'two in that poll, after preferences were distributed. ' +
+          'The final two can change between polls, so a line ' +
+          'breaks where a party was not in the final two.';
+        if (latestTcp) {
+          noteText += ' Latest final two: ' +
+            latestTcp.tcpShares.map(function (row) {
+              return domain.pollingPartyDisplayName(
+                state, row, latestTcp) + ' ' +
+                domain.pollingShareLabel(row.share);
+            }).join(' and ') +
+            '. Those two add to 100% before rounding; displayed ' +
+            'shares may add to 99.9% or 100.1%.';
+        }
+        if (selected.tcpPollCount < selected.pollCount) {
+          var missing = selected.pollCount - selected.tcpPollCount;
+          noteText += ' ' + missing + (missing === 1
+            ? ' earlier poll has' : ' earlier polls have') +
+            ' no two-candidate-preferred result recorded.';
+        }
+      } else {
+        noteText = selected.summary.note;
+        if (selected.pollCount === 1) {
+          noteText += ' One poll so far. Poll again later and ' +
+            'the trend line will grow.';
+        }
+      }
+      panel.appendChild(helpers.el('p', 'mnn-note', noteText));
+      panel.appendChild(mnnPollLegend(doc, helpers, series, isTcp));
+      if (isTcp) {
+        var hypo = mnnPollHypotheticalNode(doc, helpers, selected);
+        if (hypo) panel.appendChild(hypo);
+      }
+      var toggle = helpers.el('button', 'mnn-poll-data-btn',
+        mnnPollingChartDataOpen
+          ? 'Hide chart data' : 'Show chart data');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded',
+        String(mnnPollingChartDataOpen));
+      toggle.addEventListener('click', function () {
+        mnnPollingChartDataOpen = !mnnPollingChartDataOpen;
+        syncChartData();
+      });
+      panel.appendChild(toggle);
+      panel.appendChild(mnnPollChartTable(doc, helpers, selected,
+        series, isTcp));
+      return panel;
+    }
+    if (selected.kind !== 'referendum') {
+      var segmented = helpers.el('div', 'mnn-poll-segmented');
+      segmented.setAttribute('role', 'group');
+      segmented.setAttribute('aria-label', 'Graph type');
+      [['first-preferences', 'First preferences'],
+        ['two-candidate-preferred', 'Two-candidate preferred']]
+        .forEach(function (choice) {
+          var button = helpers.el('button', 'mnn-poll-segment' +
+            (mnnPollingGraphMode === choice[0] ? ' is-selected' : ''),
+            choice[1]);
+          button.type = 'button';
+          button.setAttribute('aria-pressed',
+            String(mnnPollingGraphMode === choice[0]));
+          button.addEventListener('click', function () {
+            if (mnnPollingGraphMode === choice[0]) return;
+            mnnPollingGraphMode = choice[0];
+            Array.prototype.forEach.call(
+              segmented.querySelectorAll('.mnn-poll-segment'),
+              function (segment, index) {
+                var active = index ===
+                  (choice[0] === 'first-preferences' ? 0 : 1);
+                segment.classList.toggle('is-selected', active);
+                segment.setAttribute('aria-pressed', String(active));
+              });
+            Object.keys(panels).forEach(function (key) {
+              var active = key === choice[0];
+              panels[key].hidden = !active;
+              if (active) panels[key].removeAttribute('aria-hidden');
+              else panels[key].setAttribute('aria-hidden', 'true');
+            });
+          });
+          segmented.appendChild(button);
+        });
+      graphSection.appendChild(segmented);
+    }
+    var stack = helpers.el('div', 'mnn-poll-graph-stack');
+    panels['first-preferences'] = chartPanel(false);
+    stack.appendChild(panels['first-preferences']);
+    if (selected.kind !== 'referendum') {
+      panels['two-candidate-preferred'] = chartPanel(true);
+      stack.appendChild(panels['two-candidate-preferred']);
+      Object.keys(panels).forEach(function (key) {
+        var active = key === mnnPollingGraphMode;
+        panels[key].hidden = !active;
+        if (!active) panels[key].setAttribute('aria-hidden', 'true');
+      });
+    }
+    graphSection.appendChild(stack);
+    section.appendChild(graphSection);
+
+    /* Saved polls, compact, grouped by day, newest first.
+       Snapshots stay even if the vote is later deleted.
+       Read-only here: deleting polls stays in the tool. */
+    var savedSection = helpers.el('section', 'mnn-poll-saved');
+    savedSection.appendChild(helpers.sectionHead(
+      'Saved polls', 'list'));
+    var savedToggle = helpers.el('button', 'mnn-poll-saved-btn',
+      (mnnPollingSavedOpen ? 'Hide saved polls' : 'Show saved polls') +
+      ' (' + selected.saved.length + ')');
+    savedToggle.type = 'button';
+    savedToggle.setAttribute('aria-expanded',
+      String(mnnPollingSavedOpen));
+    savedSection.appendChild(savedToggle);
+    var savedList = helpers.el('div', 'mnn-poll-saved-list');
+    savedList.hidden = !mnnPollingSavedOpen;
+    var savedDay = '';
+    selected.saved.forEach(function (poll) {
+      var day = mnnFormatDay(poll.conductedAt);
+      if (day !== savedDay) {
+        savedDay = day;
+        savedList.appendChild(helpers.el('h3',
+          'mnn-poll-saved-day', day));
+      }
+      var row = helpers.el('div', 'mnn-poll-saved-row');
+      var time = helpers.el('time', 'mnn-poll-saved-time',
+        mnnFormatTime(poll.conductedAt));
+      time.setAttribute('datetime',
+        new Date(poll.conductedAt).toISOString());
+      time.title = mnnFormatDateTime(poll.conductedAt);
+      row.appendChild(time);
+      var outcome = helpers.el('span', 'mnn-poll-saved-outcome');
+      if (poll.logoRow) {
+        outcome.appendChild(
+          mnnPollLogoOrSwatch(doc, helpers, poll.logoRow));
+      } else if (poll.colour) {
+        var dot = helpers.el('span', 'mnn-poll-saved-dot');
+        dot.setAttribute('aria-hidden', 'true');
+        helpers.accent(dot, poll.colour);
+        outcome.appendChild(dot);
+      }
+      var copy = helpers.el('span', 'mnn-poll-saved-copy');
+      copy.appendChild(helpers.el('span', 'mnn-poll-saved-label',
+        poll.outcome));
+      if (poll.detail) {
+        copy.appendChild(helpers.el('span', 'mnn-poll-saved-detail',
+          poll.detail));
+      }
+      outcome.appendChild(copy);
+      row.appendChild(outcome);
+      var sample = helpers.el('span', 'mnn-poll-saved-sample',
+        poll.percent + '% · ' + poll.sampleSize);
+      sample.title = poll.percent + '% polled, ' + poll.sampleSize +
+        ' of ' + poll.electorateSize + ' islanders';
+      row.appendChild(sample);
+      savedList.appendChild(row);
+    });
+    savedSection.appendChild(savedList);
+    savedToggle.addEventListener('click', function () {
+      mnnPollingSavedOpen = !mnnPollingSavedOpen;
+      savedToggle.setAttribute('aria-expanded',
+        String(mnnPollingSavedOpen));
+      savedToggle.textContent =
+        (mnnPollingSavedOpen
+          ? 'Hide saved polls' : 'Show saved polls') +
+        ' (' + selected.saved.length + ')';
+      savedList.hidden = !mnnPollingSavedOpen;
+    });
+    section.appendChild(savedSection);
+    return section;
+  }
+
   /* ---------- Rendering ---------- */
 
   function mnnRender(doc, state, route, options) {
@@ -1539,6 +2576,15 @@ function (root, core, domain, identity) {
         sectionWrap.appendChild(sectionGrid);
       }
       fragment.appendChild(sectionWrap);
+      return fragment;
+    }
+
+    if (route.name === 'polling') {
+      fragment.appendChild(mnnPollingNode(doc, state, {
+        el: mnnEl, icon: mnnIcon, accent: mnnAccent,
+        avatar: mnnAvatar, logo: mnnLogo,
+        sectionHead: mnnSectionHead
+      }, options));
       return fragment;
     }
 
@@ -2091,6 +3137,7 @@ function (root, core, domain, identity) {
     var required = [
       [core, 'countPreferential'], [core, 'buildGovernmentHistory'],
       [core, 'referendumOutcome'], [domain, 'electionPolicyKind'],
+      [domain, 'buildPollingDeskModel'],
       [identity, 'createTemplateAvatar'],
       [root.TLPLBetaSave, 'createSaveGuard'],
       [root.TLPLStorage, 'migrateSave']
@@ -2134,7 +3181,18 @@ function (root, core, domain, identity) {
     function mnnRenderRoute(focusTitle) {
       var route = mnnParseRoute(window.location.hash);
       mount.innerHTML = '';
-      mount.appendChild(mnnRender(document, state, route));
+      mount.appendChild(mnnRender(document, state, route, {
+        rerender: function (focusKey) {
+          var scrollY = window.scrollY;
+          mnnRenderRoute(false);
+          window.scrollTo({ top: scrollY, behavior: 'instant' });
+          if (focusKey) {
+            var target = mount.querySelector(
+              '[data-mnn-focus="' + focusKey + '"]');
+            if (target) target.focus({ preventScroll: true });
+          }
+        }
+      }));
       Array.prototype.forEach.call(
         document.querySelectorAll('[data-mnn-nav]'),
         function (link) {
@@ -2147,7 +3205,9 @@ function (root, core, domain, identity) {
           if (active) link.setAttribute('aria-current', 'page');
           else link.removeAttribute('aria-current');
         });
-      document.title = route.name === 'front'
+      document.title = route.name === 'polling'
+        ? 'Polling desk - MNN'
+        : route.name === 'front'
         ? 'MNN - ' + (state ? mnnIslandName(state) : 'The Political Dream')
         : 'MNN - The Political Dream';
       if (focusTitle) {
@@ -2198,6 +3258,7 @@ function (root, core, domain, identity) {
     referendumModel: mnnReferendumModel,
     frontModel: mnnFrontModel,
     sectionModel: mnnSectionModel,
+    pollingModel: mnnPollingModel,
     shareLines: mnnShareLines,
     lineupLines: mnnLineupLines,
     shareSvg: mnnShareSvg,

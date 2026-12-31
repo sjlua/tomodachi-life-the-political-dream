@@ -782,6 +782,832 @@
     };
   }
 
+  /* ---------- Polling desk (shared by main and beta) ----------
+     Pure derivations over saved poll snapshots only. Nothing
+     here conducts a poll, derives a share the snapshot did
+     not record, or rewrites a snapshot from the party or
+     election as they stand now: names, colours, logos and
+     roles are read as polled. The one live lookup is the
+     polled item's current name (a renamed vote shows its
+     current name; a deleted vote keeps its snapshot name)
+     and, for older independent rows with no recorded name,
+     the resident's current name. Main renders these records
+     in the tool and beta renders them as the MNN polling
+     desk, so the two cannot disagree. */
+
+  function pollingText(value) {
+    return typeof value === 'string' ? value.trim() : '';
+  }
+
+  function pollingNumber(value) {
+    var number = Number(value);
+    return isFinite(number) ? number : 0;
+  }
+
+  function pollingShareLabel(share) {
+    var rounded = Math.round(pollingNumber(share) * 10) / 10;
+    return (rounded % 1 === 0 ? String(Math.round(rounded))
+      : rounded.toFixed(1)) + '%';
+  }
+
+  /* Exact recorded share, always one decimal place. */
+  function pollingShareExactLabel(share) {
+    return (Math.round(pollingNumber(share) * 10) / 10)
+      .toFixed(1) + '%';
+  }
+
+  function pollingPointsLabel(points) {
+    var rounded = Math.round(Math.abs(pollingNumber(points)) * 10) / 10;
+    return (rounded % 1 === 0 ? String(Math.round(rounded))
+      : rounded.toFixed(1)) + (rounded === 1 ? ' point' : ' points');
+  }
+
+  function pollingKindLabel(kind, convertedFromSeats) {
+    if (kind === 'cabinet') {
+      return convertedFromSeats
+        ? 'President and government election, converted from seat election'
+        : 'President and government election';
+    }
+    if (kind === 'referendum') return 'Referendum';
+    return 'Single-office election';
+  }
+
+  function pollingIndependentCandidateId(row) {
+    if (!row) return '';
+    if (row.candidateId) return row.candidateId;
+    if (typeof row.partyKey === 'string' &&
+        row.partyKey.indexOf('independent:') === 0) {
+      return row.partyKey.slice('independent:'.length);
+    }
+    return '';
+  }
+
+  function pollingCandidateNameInPoll(poll, candidateId) {
+    if (!poll || !candidateId) return '';
+    var found = '';
+    (poll.candidates || []).forEach(function (candidate) {
+      if (candidate.candidateId === candidateId &&
+          candidate.candidateName) {
+        found = candidate.candidateName;
+      }
+    });
+    if (!found && poll.projectedWinnerId === candidateId &&
+        poll.projectedWinnerName) {
+      found = poll.projectedWinnerName;
+    }
+    return found;
+  }
+
+  /* A specific independent is always named, as Independent
+     (Name), never a bare Independent and never a raw id. */
+  function pollingPartyDisplayName(state, row, poll) {
+    if (!row) return 'Independent';
+    if (!pollRowIsIndependent(row)) {
+      return pollingText(row.partyName) || 'Unnamed party';
+    }
+    var candidateId = pollingIndependentCandidateId(row);
+    var name = pollingText(row.candidateName) ||
+      pollingCandidateNameInPoll(poll, candidateId) ||
+      historyDisplayNameForId(state, candidateId);
+    return historyIndependentDisplayName(name);
+  }
+
+  function pollingProjectedWinnerLabel(poll) {
+    if (!poll) return '';
+    var partyName = pollingText(poll.projectedWinnerPartyName);
+    if (partyName && partyName !== 'Independent') return partyName;
+    if (pollingText(poll.projectedWinnerName)) {
+      return historyIndependentDisplayName(poll.projectedWinnerName);
+    }
+    return partyName;
+  }
+
+  function pollingFirstPreferenceLeaderRow(poll) {
+    var best = null;
+    ((poll && poll.partyShares) || []).forEach(function (row) {
+      if (!best || pollingNumber(row.share) >
+          pollingNumber(best.share)) best = row;
+    });
+    return best;
+  }
+
+  function pollingLeadingText(state, poll) {
+    if (!poll) return '';
+    if (poll.kind === 'referendum') {
+      var yes = pollingNumber(poll.yesShare);
+      var no = pollingNumber(poll.noShare);
+      if (yes === no) return 'Tied ' + pollingShareLabel(yes);
+      return 'Projected outcome: ' + (yes > no ? 'Yes ' : 'No ') +
+        pollingShareLabel(Math.max(yes, no));
+    }
+    if (poll.kind === 'cabinet' && !poll.projectedWinnerId) {
+      var best = pollingFirstPreferenceLeaderRow(poll);
+      return best
+        ? 'First-preference leader: ' +
+          pollingPartyDisplayName(state, best, poll)
+        : 'No projection';
+    }
+    var projected = pollingProjectedWinnerLabel(poll);
+    return projected ? 'Projected winner: ' + projected
+      : 'Too close to call';
+  }
+
+  /* The person a lean card names for a party, as polled.
+     Snapshot polls record the one party role that election
+     uses (Deputy Leader for a mayoral poll, Leader otherwise,
+     with the Leader as fallback when there is no Deputy
+     Leader), so later role changes do not rewrite the card,
+     and an explicit candidate who is not the role person is
+     named separately. A snapshot poll with no role person
+     recorded that absence. Older polls recorded only the
+     standing candidate, shown plainly as Candidate; the
+     current Leader or Deputy Leader is never derived.
+     Independents have no party role and get no row. */
+  function pollingLeanRoleInfo(row, poll) {
+    if (!row || pollRowIsIndependent(row)) return null;
+    var candidateId = row.candidateId || '';
+    var candidateName = pollingText(row.candidateName);
+    function info(id, name, roleLabel, note) {
+      return {
+        id: id || '', name: name || '', roleLabel: roleLabel,
+        note: note || '',
+        explicitName: candidateName && candidateId !== (id || '')
+          ? candidateName : ''
+      };
+    }
+    if (row.roleKind === 'leader' || row.roleKind === 'deputy') {
+      return info(row.roleCandidateId,
+        pollingText(row.roleCandidateName) ||
+          (row.roleCandidateId === candidateId ? candidateName : ''),
+        row.roleKind === 'deputy' ? 'Deputy Leader' : 'Leader',
+        row.roleFallback ? 'No Deputy Leader yet' : '');
+    }
+    if (poll && poll.winnerTitle) {
+      var title = String(poll.winnerTitle).trim()
+        .replace(/\s+/g, ' ').toLowerCase();
+      var mayoral = title === 'mayor' && poll.kind !== 'cabinet';
+      return info('', '', mayoral
+        ? 'No Deputy Leader yet' : 'No Leader yet', '');
+    }
+    if (candidateName) return info(candidateId, candidateName,
+      'Candidate', '');
+    return info('', '', 'Candidate not recorded', '');
+  }
+
+  /* Change since the comparison point. A missing comparison
+     is a first recording, or a new final two for 2PP, never
+     a movement against a different opponent. */
+  function pollingChange(currentShare, previousShare, options) {
+    var comparison = (options && options.comparison) ||
+      'the previous recorded poll';
+    if (previousShare === null || previousShare === undefined) {
+      return {
+        kind: 'new', delta: null,
+        label: (options && options.newLabel) || 'First poll',
+        ariaLabel: (options && options.newLabel) || 'First poll'
+      };
+    }
+    var delta = pollingNumber(currentShare) -
+      pollingNumber(previousShare);
+    if (Math.abs(delta) < 0.05) {
+      return { kind: 'steady', delta: delta, label: 'Steady',
+        ariaLabel: 'Unchanged since ' + comparison };
+    }
+    var points = pollingPointsLabel(delta)
+      .replace(' points', '').replace(' point', '');
+    return {
+      kind: delta > 0 ? 'up' : 'down', delta: delta,
+      label: (delta > 0 ? '+' : '-') + points + ' pts',
+      ariaLabel: (delta > 0 ? 'Up ' : 'Down ') +
+        pollingPointsLabel(delta) + ' since ' + comparison
+    };
+  }
+
+  function pollingRowKey(row) {
+    return (row && (row.partyKey || row.partyId)) ||
+      ('independent:' + pollingIndependentCandidateId(row));
+  }
+
+  function pollingRowModel(state, row, poll) {
+    return {
+      key: pollingRowKey(row),
+      name: pollingPartyDisplayName(state, row, poll),
+      colour: pollingText(row && row.colour) || '#0f766e',
+      logoId: row && Number.isInteger(row.logoId) ? row.logoId : null,
+      isIndependent: pollRowIsIndependent(row),
+      candidateId: (row && row.candidateId) || '',
+      candidateName: pollingText(row && row.candidateName),
+      share: pollingNumber(row && row.share),
+      shareLabel: pollingShareLabel(row && row.share),
+      shareExactLabel: pollingShareExactLabel(row && row.share),
+      firstPrefs: pollingNumber(row && row.firstPrefs)
+    };
+  }
+
+  /* One group per polled vote, polls chronological inside it.
+     Groups arrive latest poll first; the picker order puts
+     elections above referendums, each latest first, while the
+     default selection stays the most recent poll overall. */
+  function pollingGroups(state) {
+    var chronological = ((state && state.polls) || []).slice()
+      .map(function (poll, index) {
+        return { poll: poll, index: index };
+      }).sort(function (a, b) {
+        return pollingNumber(a.poll.conductedAt) -
+          pollingNumber(b.poll.conductedAt) || a.index - b.index;
+      }).map(function (entry) { return entry.poll; });
+    var byKey = {};
+    var order = [];
+    chronological.forEach(function (poll) {
+      var key = poll.kind + ':' + poll.itemId;
+      if (!byKey[key]) {
+        byKey[key] = {
+          key: key, kind: poll.kind, itemId: poll.itemId,
+          itemName: pollingText(poll.itemName) || 'Unnamed vote',
+          convertedFromSeats: false, itemDeleted: false, polls: []
+        };
+        order.push(key);
+      }
+      var group = byKey[key];
+      group.itemName = pollingText(poll.itemName) || group.itemName;
+      group.convertedFromSeats = poll.convertedFromSeats === true;
+      var election = poll.kind === 'referendum' ? null
+        : historyElectionById(state, poll.itemId);
+      var ref = poll.kind === 'referendum'
+        ? ((state && state.referendums) || []).filter(
+            function (entry) { return entry.id === poll.itemId; })[0]
+        : null;
+      if (election && pollingText(election.name)) {
+        group.itemName = election.name;
+      }
+      if (ref && pollingText(ref.question)) {
+        group.itemName = ref.question;
+      }
+      group.itemDeleted = !election && !ref;
+      group.polls.push(poll);
+    });
+    var groups = order.map(function (key) {
+      var group = byKey[key];
+      var latest = group.polls[group.polls.length - 1];
+      group.pollCount = group.polls.length;
+      group.latestAt = pollingNumber(latest && latest.conductedAt);
+      group.kindLabel = pollingKindLabel(group.kind,
+        group.convertedFromSeats);
+      return group;
+    }).sort(function (a, b) { return b.latestAt - a.latestAt; });
+    return {
+      groups: groups,
+      pickerGroups: groups.filter(function (group) {
+        return group.kind !== 'referendum';
+      }).concat(groups.filter(function (group) {
+        return group.kind === 'referendum';
+      })),
+      totalPolls: chronological.length,
+      latestAt: groups.length ? groups[0].latestAt : null
+    };
+  }
+
+  /* Series for one vote: one line per party, or Yes and No.
+     A party absent from a poll has no point there, so lines
+     break across the gap instead of implying a share. The
+     current set is the latest poll for first preferences and
+     the latest final two for 2PP; earlier parties keep their
+     line and last recorded share, muted, outside the current
+     set. A 2PP change compares only with the previous poll
+     where the same two parties made the final two. */
+  function pollingSeries(state, group, field) {
+    var polls = group.polls;
+    if (group.kind === 'referendum') {
+      return [
+        { key: 'yes', name: 'Yes', colour: '#0b6e00', logoId: null,
+          isIndependent: true },
+        { key: 'no', name: 'No', colour: '#b3261e', logoId: null,
+          isIndependent: true }
+      ].map(function (side) {
+        var points = polls.map(function (poll, index) {
+          var share = pollingNumber(
+            side.key === 'yes' ? poll.yesShare : poll.noShare);
+          return {
+            index: index, share: share,
+            shareLabel: pollingShareLabel(share),
+            shareExactLabel: pollingShareExactLabel(share),
+            name: side.name, candidateName: '',
+            colour: side.colour, conductedAt: poll.conductedAt,
+            sampleSize: poll.sampleSize,
+            electorateSize: poll.electorateSize,
+            percent: poll.percent, pairKeys: ['no', 'yes']
+          };
+        });
+        var latest = points[points.length - 1] || null;
+        var previous = points[points.length - 2] || null;
+        side.points = points;
+        side.latestPoint = latest;
+        side.current = !!latest;
+        side.change = latest ? pollingChange(latest.share,
+          previous ? previous.share : null) : null;
+        return side;
+      });
+    }
+    var shareField = field === 'tcpShares' ? 'tcpShares'
+      : 'partyShares';
+    var isTcp = shareField === 'tcpShares';
+    var latestRelevant = null;
+    polls.forEach(function (poll) {
+      if ((poll[shareField] || []).length) latestRelevant = poll;
+    });
+    if (isTcp) {
+      latestRelevant = null;
+      polls.forEach(function (poll) {
+        if ((poll.tcpShares || []).length === 2) {
+          latestRelevant = poll;
+        }
+      });
+    } else {
+      latestRelevant = polls[polls.length - 1] || null;
+    }
+    var keys = [];
+    polls.forEach(function (poll) {
+      (poll[shareField] || []).forEach(function (row) {
+        var key = pollingRowKey(row);
+        if (keys.indexOf(key) === -1) keys.push(key);
+      });
+    });
+    return keys.map(function (key) {
+      var points = [];
+      var latestRow = null;
+      var latestPoll = null;
+      polls.forEach(function (poll, index) {
+        var row = null;
+        (poll[shareField] || []).forEach(function (candidate) {
+          if (pollingRowKey(candidate) === key) row = candidate;
+        });
+        if (!row) return;
+        latestRow = row;
+        latestPoll = poll;
+        var model = pollingRowModel(state, row, poll);
+        points.push({
+          index: index, share: model.share,
+          shareLabel: model.shareLabel,
+          shareExactLabel: model.shareExactLabel,
+          name: model.name, candidateName: model.candidateName,
+          isIndependent: model.isIndependent,
+          colour: model.colour, conductedAt: poll.conductedAt,
+          sampleSize: poll.sampleSize,
+          electorateSize: poll.electorateSize,
+          percent: poll.percent,
+          pairKeys: (poll[shareField] || []).map(pollingRowKey).sort()
+        });
+      });
+      var latestModel = pollingRowModel(state, latestRow, latestPoll);
+      var latest = points[points.length - 1] || null;
+      var current = !!latestPoll && latestPoll === latestRelevant;
+      var previous = null;
+      if (latest) {
+        for (var i = points.length - 2; i >= 0; i--) {
+          if (!isTcp || points[i].pairKeys.join('|') ===
+              latest.pairKeys.join('|')) {
+            previous = points[i];
+            break;
+          }
+        }
+      }
+      return {
+        key: key, name: latestModel.name,
+        colour: latestModel.colour, logoId: latestModel.logoId,
+        isIndependent: latestModel.isIndependent,
+        points: points, latestPoint: latest, current: current,
+        change: latest ? pollingChange(latest.share,
+          previous ? previous.share : null, isTcp ? {
+            newLabel: points.length > 1
+              ? 'New final two' : 'First final two',
+            comparison: 'the previous poll with the same final two'
+          } : null) : null
+      };
+    }).sort(function (a, b) {
+      var aShare = a.latestPoint ? a.latestPoint.share : 0;
+      var bShare = b.latestPoint ? b.latestPoint.share : 0;
+      return bShare - aShare || a.name.localeCompare(b.name);
+    });
+  }
+
+  /* Latest lean: current cards only from the latest poll.
+     A party missing from it moves to the historical list
+     with its last recorded share and date, so old shares
+     never sit beside current ones as if they added to 100. */
+  function pollingLean(state, group) {
+    var polls = group.polls;
+    var latestPoll = polls[polls.length - 1] || null;
+    if (group.kind === 'referendum') {
+      var previousPoll = polls[polls.length - 2] || null;
+      return {
+        current: [
+          { key: 'yes', name: 'Yes', colour: '#0b6e00',
+            logoId: null, isIndependent: true, role: null,
+            share: pollingNumber(latestPoll && latestPoll.yesShare),
+            previousShare: previousPoll
+              ? pollingNumber(previousPoll.yesShare) : null },
+          { key: 'no', name: 'No', colour: '#b3261e',
+            logoId: null, isIndependent: true, role: null,
+            share: pollingNumber(latestPoll && latestPoll.noShare),
+            previousShare: previousPoll
+              ? pollingNumber(previousPoll.noShare) : null }
+        ].map(function (side) {
+          side.shareLabel = pollingShareLabel(side.share);
+          side.change = pollingChange(side.share, side.previousShare);
+          delete side.previousShare;
+          return side;
+        }),
+        historical: []
+      };
+    }
+    var entriesByKey = {};
+    polls.forEach(function (poll) {
+      (poll.partyShares || []).forEach(function (row) {
+        var key = pollingRowKey(row);
+        if (!entriesByKey[key]) entriesByKey[key] = [];
+        entriesByKey[key].push({ poll: poll, row: row });
+      });
+    });
+    var current = [];
+    var historical = [];
+    Object.keys(entriesByKey).forEach(function (key) {
+      var entries = entriesByKey[key];
+      var latest = entries[entries.length - 1];
+      var previous = entries[entries.length - 2] || null;
+      var model = pollingRowModel(state, latest.row, latest.poll);
+      model.role = pollingLeanRoleInfo(latest.row, latest.poll);
+      model.change = pollingChange(model.share,
+        previous ? pollingNumber(previous.row.share) : null);
+      model.lastAt = latest.poll.conductedAt;
+      if (latest.poll === latestPoll) current.push(model);
+      else historical.push(model);
+    });
+    function byShare(a, b) {
+      return b.share - a.share || a.name.localeCompare(b.name);
+    }
+    current.sort(byShare);
+    historical.sort(byShare);
+    return { current: current, historical: historical };
+  }
+
+  function pollingPairModel(state, rows, poll, label, pair) {
+    var sorted = (rows || []).map(function (row) {
+      return pollingRowModel(state, row, poll);
+    }).sort(function (a, b) {
+      return b.share - a.share || a.name.localeCompare(b.name);
+    });
+    var margin = '';
+    if (sorted.length === 2) {
+      margin = Math.abs(sorted[0].share - sorted[1].share) < 0.05
+        ? 'Tied ' + sorted[0].shareLabel + ' each.'
+        : sorted[0].name + ' ahead by ' +
+          pollingPointsLabel(sorted[0].share - sorted[1].share) + '.';
+      if (pair && (pair.exhausted || pair.informal)) {
+        margin += ' ' + pollingNumber(pair.exhausted) +
+          ' exhausted, ' + pollingNumber(pair.informal) +
+          ' informal excluded.';
+      }
+    }
+    return { label: label, rows: sorted, margin: margin };
+  }
+
+  /* Actual final two first, then up to six hypothetical
+     pairings recorded from that same poll's sampled ballots.
+     Polls saved before pairings were recorded say so plainly;
+     nothing is derived from shares alone. */
+  function pollingHypothetical(state, group) {
+    if (group.kind === 'referendum') return null;
+    var latestTcpPoll = null;
+    var latestHypoPoll = null;
+    group.polls.forEach(function (poll) {
+      if ((poll.tcpShares || []).length === 2) latestTcpPoll = poll;
+      if ((poll.hypotheticalTcp || []).length) latestHypoPoll = poll;
+    });
+    var detailPoll = latestHypoPoll || latestTcpPoll;
+    if (!detailPoll) {
+      return {
+        conductedAt: null, sampleSize: null, electorateSize: null,
+        actual: null, pairs: [], recordedCount: 0,
+        notRecorded: true,
+        note: 'Hypothetical pairings were not recorded for ' +
+          'these polls, so no pairing is guessed from the shares.'
+      };
+    }
+    var hypothetical = detailPoll.hypotheticalTcp || [];
+    return {
+      conductedAt: detailPoll.conductedAt,
+      sampleSize: detailPoll.sampleSize,
+      electorateSize: detailPoll.electorateSize,
+      actual: (detailPoll.tcpShares || []).length === 2
+        ? pollingPairModel(state, detailPoll.tcpShares,
+            detailPoll, 'Actual final two', null)
+        : null,
+      pairs: hypothetical.slice(0, 6).map(function (pair) {
+        return pollingPairModel(state, pair.rows, detailPoll,
+          'Hypothetical', pair);
+      }),
+      recordedCount: hypothetical.length,
+      notRecorded: hypothetical.length === 0,
+      note: hypothetical.length === 0
+        ? 'Other pairings were not recorded for this poll, so ' +
+          'no pairing is guessed from these shares.'
+        : (hypothetical.length > 6
+          ? 'Showing the six pairings with the strongest ' +
+            'combined first preferences. ' + hypothetical.length +
+            ' pairings were recorded for this poll.'
+          : '')
+    };
+  }
+
+  /* Compact saved list, newest first: outcome, the
+     first-preference leader only when it differs, sample. */
+  function pollingSaved(state, group) {
+    return group.polls.slice().reverse().map(function (poll) {
+      var detail = '';
+      var colour = null;
+      var logoRow = null;
+      if (poll.kind === 'referendum') {
+        var yes = pollingNumber(poll.yesShare);
+        var no = pollingNumber(poll.noShare);
+        colour = yes > no ? '#0b6e00'
+          : (no > yes ? '#b3261e' : '#8a8f98');
+      } else {
+        var leader = pollingFirstPreferenceLeaderRow(poll);
+        var projected = pollingProjectedWinnerLabel(poll);
+        var winnerRow = null;
+        (poll.candidates || []).forEach(function (row) {
+          if (poll.projectedWinnerId &&
+              row.candidateId === poll.projectedWinnerId) {
+            winnerRow = row;
+          }
+        });
+        if (!winnerRow && projected) {
+          (poll.partyShares || []).forEach(function (row) {
+            if (pollingPartyDisplayName(state, row, poll) ===
+                projected) winnerRow = row;
+          });
+        }
+        if (projected && leader &&
+            pollingPartyDisplayName(state, leader, poll) !== projected) {
+          detail = 'First preferences: ' +
+            pollingPartyDisplayName(state, leader, poll) + ' ' +
+            pollingShareLabel(leader.share);
+        }
+        var chosen = winnerRow || leader;
+        if (chosen) logoRow = pollingRowModel(state, chosen, poll);
+      }
+      if (poll.convertedFromSeats) {
+        detail += (detail ? ' · ' : '') +
+          'Converted from seat election';
+      }
+      return {
+        conductedAt: poll.conductedAt,
+        percent: poll.percent, sampleSize: poll.sampleSize,
+        electorateSize: poll.electorateSize,
+        outcome: pollingLeadingText(state, poll),
+        detail: detail, colour: colour, logoRow: logoRow
+      };
+    });
+  }
+
+  function pollingFinalCandidateLabel(state, group, election, id) {
+    var slot = null;
+    (election.parties || []).forEach(function (entry) {
+      if (entry.leaderId === id) slot = entry;
+    });
+    var name = '';
+    if (id && id === election.winnerId && election.winnerName) {
+      name = election.winnerName;
+    }
+    if (!name && slot && pollingText(slot.candidateName)) {
+      name = slot.candidateName;
+    }
+    if (!name) name = historyDisplayNameForId(state, id);
+    if (!name) {
+      (group.polls || []).forEach(function (poll) {
+        (poll.candidates || []).concat(poll.partyShares || [],
+          poll.tcpShares || []).forEach(function (row) {
+          if (row.candidateId === id && row.candidateName) {
+            name = row.candidateName;
+          }
+        });
+      });
+    }
+    name = name || 'Former candidate';
+    var partyName = historySlotPartyDisplayName(state, slot, name);
+    return {
+      name: name, partyName: partyName, slot: slot,
+      label: partyName.indexOf('Independent (') === 0
+        ? partyName : name + ' (' + partyName + ')'
+    };
+  }
+
+  /* Final result once counted, from the locked snapshots,
+     with a link into the counted story. A deleted vote has
+     no result record, so nothing is invented from polls. */
+  function pollingFinalResult(state, group) {
+    if (!group || group.itemDeleted) return null;
+    if (group.kind === 'referendum') {
+      var ref = ((state && state.referendums) || []).filter(
+        function (entry) { return entry.id === group.itemId; })[0];
+      if (!ref || !ref.countedAt || !ref.result) return null;
+      var yes = pollingNumber(ref.result.yes);
+      var no = pollingNumber(ref.result.no);
+      var total = yes + no;
+      return {
+        kind: 'referendum', id: ref.id,
+        href: '#/referendum/' + encodeURIComponent(ref.id),
+        countedAt: ref.countedAt,
+        outcomeLabel: 'Outcome',
+        outcome: yes > no ? 'Passed' : 'Did not pass',
+        detail: 'Yes ' + yes + (yes === 1 ? ' vote' : ' votes') +
+          ' (' + pollingShareLabel(total ? yes / total * 100 : 0) +
+          ') · No ' + no + (no === 1 ? ' vote' : ' votes') + ' (' +
+          pollingShareLabel(total ? no / total * 100 : 0) + ')' +
+          (yes === no ? '. Yes needed more than 50% to pass.' : '.'),
+        colour: yes > no ? '#0b6e00' : '#b3261e',
+        logoId: null, isIndependent: true
+      };
+    }
+    var election = historyElectionById(state, group.itemId);
+    if (!election || !election.countedAt) return null;
+    var formation = election.formation || null;
+    if (!election.winnerName && !election.winnerId && !formation &&
+        !(election.countResult && election.countResult.winner)) {
+      return null;
+    }
+    var winnerId = (election.countResult &&
+      election.countResult.winner) || election.winnerId ||
+      (formation && formation.presidentId) || '';
+    var winner = pollingFinalCandidateLabel(
+      state, group, election, winnerId);
+    var winnerName = election.winnerName ||
+      (formation && formation.presidentName) || winner.name;
+    var presidentParty = null;
+    if (formation) {
+      (formation.governingParties || []).forEach(function (party) {
+        if (party.key === formation.presidentPartyKey) {
+          presidentParty = party;
+        }
+      });
+    }
+    var partyName = presidentParty
+      ? historyPartyDisplayName(state, presidentParty, winnerName)
+      : winner.partyName;
+    var outcome = winnerName
+      ? (partyName.indexOf('Independent (') === 0
+          ? partyName : winnerName + ' (' + partyName + ')')
+      : '';
+    var detail = '';
+    var result = election.countResult || null;
+    if (result && result.tcp &&
+        Array.isArray(result.tcp.candidates) &&
+        result.tcp.candidates.length === 2) {
+      var runnerId = result.tcp.candidates[0] === winnerId
+        ? result.tcp.candidates[1] : result.tcp.candidates[0];
+      var runner = pollingFinalCandidateLabel(
+        state, group, election, runnerId);
+      var winnerVotes = pollingNumber(
+        (result.tcp.counts || {})[winnerId]);
+      var runnerVotes = pollingNumber(
+        (result.tcp.counts || {})[runnerId]);
+      var tcpTotal = winnerVotes + runnerVotes;
+      detail = 'Two-candidate preferred: ' + outcome + ' ' +
+        pollingShareLabel(tcpTotal ? winnerVotes / tcpTotal * 100 : 0) +
+        ' (' + winnerVotes + (winnerVotes === 1 ? ' vote' : ' votes') +
+        ') to ' + runner.label + ' ' +
+        pollingShareLabel(tcpTotal ? runnerVotes / tcpTotal * 100 : 0) +
+        ' (' + runnerVotes + (runnerVotes === 1 ? ' vote' : ' votes') +
+        ').';
+    } else if (result && result.rounds && result.rounds[0]) {
+      var firstVotes = pollingNumber(
+        (result.rounds[0].counts || {})[winnerId]);
+      var formal = pollingNumber(result.formal);
+      detail = 'First preferences: ' + firstVotes +
+        (firstVotes === 1 ? ' vote' : ' votes') + ' (' +
+        pollingShareLabel(formal ? firstVotes / formal * 100 : 0) +
+        ' of formal votes).';
+    } else if (formation) {
+      var governingNames = (formation.governingParties || [])
+        .map(function (party) {
+          return historyPartyDisplayName(state, party,
+            party.key === formation.presidentPartyKey
+              ? winnerName : (party.candidateName || ''));
+        });
+      detail = (governingNames.length
+        ? historyJoinNames(governingNames) + ' formed government. '
+        : '') + 'Converted from a seat election, so there was ' +
+        'no single presidential vote.';
+    }
+    if (election.resultStale) {
+      detail += ' Votes have changed since this result was counted.';
+    }
+    var colourRecord = presidentParty || winner.slot;
+    return {
+      kind: 'election', id: election.id,
+      href: '#/election/' + encodeURIComponent(election.id),
+      countedAt: election.countedAt,
+      outcomeLabel: election.kind === 'cabinet'
+        ? (pollingText(election.winnerTitle) || 'President')
+        : 'Winner',
+      outcome: outcome ||
+        ((pollingText(election.winnerTitle) || 'Winner') +
+          ' to be appointed'),
+      detail: detail,
+      colour: pollingText(colourRecord && colourRecord.colour) ||
+        '#0f766e',
+      logoId: colourRecord && Number.isInteger(colourRecord.logoId)
+        ? colourRecord.logoId : null,
+      isIndependent: !colourRecord ||
+        !!colourRecord.isIndependent ||
+        partyName.indexOf('Independent (') === 0
+    };
+  }
+
+  /* One composed model for a polling desk screen. The
+     selected vote defaults to the most recent poll overall;
+     an unknown selection falls back to that default. */
+  function buildPollingDeskModel(state, selectedKey) {
+    var grouped = pollingGroups(state);
+    var selectedGroup = null;
+    grouped.groups.forEach(function (group) {
+      if (group.key === selectedKey) selectedGroup = group;
+    });
+    if (!selectedGroup) selectedGroup = grouped.groups[0] || null;
+    var model = {
+      totalPolls: grouped.totalPolls,
+      latestAt: grouped.latestAt,
+      groups: grouped.groups,
+      pickerGroups: grouped.pickerGroups,
+      selected: null
+    };
+    if (!selectedGroup) return model;
+    var latestPoll =
+      selectedGroup.polls[selectedGroup.polls.length - 1];
+    var lean = pollingLean(state, selectedGroup);
+    var leaderRow = pollingFirstPreferenceLeaderRow(latestPoll);
+    var projected = pollingProjectedWinnerLabel(latestPoll);
+    var note;
+    if (selectedGroup.kind === 'referendum') {
+      note = 'Lines show Yes and No shares. The projected ' +
+        'outcome is the side with more sampled votes.';
+    } else {
+      note = 'Lines show first preferences. The projected winner ' +
+        'is decided after preferences are distributed.';
+      if (leaderRow && projected &&
+          pollingPartyDisplayName(state, leaderRow, latestPoll) !==
+            projected) {
+        note += ' ' +
+          pollingPartyDisplayName(state, leaderRow, latestPoll) +
+          ' leads first preferences, but the latest projected ' +
+          'winner is ' + projected + '.';
+      } else if (projected) {
+        note += ' Latest projected winner: ' + projected + '.';
+      }
+    }
+    model.selected = {
+      key: selectedGroup.key, kind: selectedGroup.kind,
+      itemId: selectedGroup.itemId,
+      itemName: selectedGroup.itemName,
+      kindLabel: selectedGroup.kindLabel,
+      itemDeleted: selectedGroup.itemDeleted,
+      convertedFromSeats: selectedGroup.convertedFromSeats,
+      pollCount: selectedGroup.pollCount,
+      latestAt: selectedGroup.latestAt,
+      polls: selectedGroup.polls,
+      latestPoll: latestPoll,
+      summary: {
+        projectedLabel: selectedGroup.kind === 'referendum'
+          ? (pollingNumber(latestPoll.yesShare) ===
+              pollingNumber(latestPoll.noShare)
+              ? 'Tied'
+              : (pollingNumber(latestPoll.yesShare) >
+                  pollingNumber(latestPoll.noShare) ? 'Yes' : 'No'))
+          : (projected || 'Too close to call'),
+        firstLeader: leaderRow ? {
+          name: pollingPartyDisplayName(state, leaderRow, latestPoll),
+          share: pollingNumber(leaderRow.share),
+          shareLabel: pollingShareLabel(leaderRow.share)
+        } : null,
+        yesShare: pollingNumber(latestPoll.yesShare),
+        noShare: pollingNumber(latestPoll.noShare),
+        note: note
+      },
+      lean: lean.current,
+      historicalLean: lean.historical,
+      firstSeries: pollingSeries(state, selectedGroup, 'partyShares'),
+      tcpSeries: selectedGroup.kind === 'referendum' ? []
+        : pollingSeries(state, selectedGroup, 'tcpShares'),
+      tcpPollCount: selectedGroup.polls.filter(function (poll) {
+        return (poll.tcpShares || []).length === 2;
+      }).length,
+      hypothetical: pollingHypothetical(state, selectedGroup),
+      saved: pollingSaved(state, selectedGroup),
+      finalResult: pollingFinalResult(state, selectedGroup)
+    };
+    return model;
+  }
+
   /* ---------- History (shared by main and beta) ----------
      Pure derivations for the History archive: duration and
      service statistics, government outcomes, timeline entries
@@ -1752,6 +2578,22 @@
     moveParty: moveParty,
     latestPollShareForParty: latestPollShareForParty,
     recentPreferenceFlow: recentPreferenceFlow,
+    pollingShareLabel: pollingShareLabel,
+    pollingShareExactLabel: pollingShareExactLabel,
+    pollingPointsLabel: pollingPointsLabel,
+    pollingKindLabel: pollingKindLabel,
+    pollingPartyDisplayName: pollingPartyDisplayName,
+    pollingProjectedWinnerLabel: pollingProjectedWinnerLabel,
+    pollingLeadingText: pollingLeadingText,
+    pollingLeanRoleInfo: pollingLeanRoleInfo,
+    pollingChange: pollingChange,
+    pollingGroups: pollingGroups,
+    pollingSeries: pollingSeries,
+    pollingLean: pollingLean,
+    pollingHypothetical: pollingHypothetical,
+    pollingSaved: pollingSaved,
+    pollingFinalResult: pollingFinalResult,
+    buildPollingDeskModel: buildPollingDeskModel,
     historyPartyColour: historyPartyColour,
     historyDisplayName: historyDisplayName,
     historyDisplayNameForId: historyDisplayNameForId,
