@@ -61,12 +61,8 @@
     setModality('pointer');
   }, { capture: true, passive: true });
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'Tab' || event.key === 'Enter' ||
-        event.key === ' ' || event.key === 'ArrowUp' ||
-        event.key === 'ArrowDown' || event.key === 'ArrowLeft' ||
-        event.key === 'ArrowRight' || event.key === 'Home' ||
-        event.key === 'End' || event.key === 'PageUp' ||
-        event.key === 'PageDown') {
+    if (event.key !== 'Shift' && event.key !== 'Control' &&
+        event.key !== 'Alt' && event.key !== 'Meta') {
       setModality('keyboard');
     }
   }, true);
@@ -83,7 +79,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(204)) {
+        window.TLPLAssetRecovery.recoverOnce(205)) {
       return;
     }
     var banner = $('betaBanner');
@@ -103,7 +99,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(204);
+    window.TLPLAssetRecovery.clearRecovery(205);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
@@ -861,18 +857,18 @@
       return;
     }
     var title = document.querySelector('[data-screen-title]');
-    if (title) {
-      /* Focus the title for screen readers and keyboard
-         position, but a pointer navigation must not leave a
-         ring or a text selection on it. CSS keys the ring
-         off modality; any stray selection is cleared here. */
+    if (title && inputModality === 'keyboard') {
+      /* Keyboard navigation lands on the new title. Pointer
+         and touch navigation deliberately do not focus it:
+         script focus was leaving a ring or selection that
+         read as the page selecting its top section, even
+         with the outline suppressed. */
       title.focus({ preventScroll: true });
-      if (inputModality !== 'keyboard' && window.getSelection) {
-        var selection = window.getSelection();
-        if (selection && selection.anchorNode &&
-            title.contains(selection.anchorNode)) {
-          selection.removeAllRanges();
-        }
+    } else if (window.getSelection) {
+      var selection = window.getSelection();
+      if (selection && selection.anchorNode && title &&
+          title.contains(selection.anchorNode)) {
+        selection.removeAllRanges();
       }
     }
     window.scrollTo({ top: 0, behavior: 'instant' });

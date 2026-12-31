@@ -72,7 +72,8 @@
   --target-min: 44px;
   --content-max: 1120px;
   --rail-width: 88px;
-  --rail-width-wide: 232px;
+  --rail-width-wide: 272px;
+  --rail-width-xl: 296px;
   --bottomnav-height: 68px;
 
   /* Radius: three values plus pill, rounder than live.

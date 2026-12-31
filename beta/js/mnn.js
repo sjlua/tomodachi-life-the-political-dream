@@ -2398,7 +2398,7 @@ function (root, core, domain, identity) {
   /* ---------- Canonical MNN share images ----------
      One editorial design for every MNN share image, in beta
      and, through the exported model and SVG builders below,
-     on the main site too: white paper, the red MNN block
+     on the main site too: white paper, the blue, black and red MNN letters
      and island flag in the masthead, a black rule, red
      kickers, Fraunces headlines with a Georgia fallback,
      a plain sans for data, soft grey panels, party colour
@@ -2750,19 +2750,27 @@ function (root, core, domain, identity) {
       textX, top + 2, textWidth, 42, { weight: 900 });
     var island = mnnShareText(parts, islandName, textX,
       top + 2 + network.height + 6, textWidth, 24, {
-        family: design.sans, weight: 600, fill: design.muted
+        family: design.sans, weight: 600, fill: design.ink
       });
     var blockHeight = Math.max(96,
       network.height + island.height + 14);
     parts.push('<rect x="' + design.margin + '" y="' + top +
       '" width="190" height="' + blockHeight + '" fill="' +
-      design.blue + '"/>');
-    parts.push(mnnSvgTextLines(['MNN'],
-      design.margin + 95,
-      Math.round(top + blockHeight / 2 + 24), 64,
-      design.onBlue, 900, 'middle', {
-        family: design.serif
-      }));
+      design.paper + '"/>');
+    /* Logo letters: blue M, black first N, red second N
+       on the white share paper, matching the light-mode
+       masthead. Each letter is placed separately so the
+       colours cannot drift into one slab. */
+    var logoY = Math.round(top + blockHeight / 2 + 24);
+    [['M', design.margin + 38, design.blue],
+      ['N', design.margin + 95, '#000000'],
+      ['N', design.margin + 150, design.red]
+    ].forEach(function (letter) {
+      parts.push(mnnSvgTextLines([letter[0]], letter[1],
+        logoY, 64, letter[2], 900, 'middle', {
+          family: design.serif
+        }));
+    });
     parts.push(mnnShareFlagAsset(state,
       design.width - design.margin - flagWidth, top,
       flagWidth, 72));
@@ -6263,7 +6271,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(204)) {
+          root.TLPLAssetRecovery.recoverOnce(205)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6282,7 +6290,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(204);
+      root.TLPLAssetRecovery.clearRecovery(205);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
@@ -6311,6 +6319,31 @@ function (root, core, domain, identity) {
         document, identity.islandFlagIndex(state)));
     }
     if (loaded.reason) mnnShowBanner(loaded.reason);
+    /* Input modality, matching the beta tool. MNN did not
+       track it, so script-focusing each new route title
+       inherited the browser focus-visible heuristic after
+       a click or tap and ringed or selected the title.
+       Pointer navigation now never focuses the title;
+       keyboard navigation still lands on it. */
+    var inputModality = 'pointer';
+    function mnnSetModality(next) {
+      inputModality = next;
+      document.documentElement.setAttribute(
+        'data-input-modality', next);
+    }
+    document.addEventListener('pointerdown', function () {
+      mnnSetModality('pointer');
+    }, true);
+    document.addEventListener('touchstart', function () {
+      mnnSetModality('pointer');
+    }, { capture: true, passive: true });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Shift' && event.key !== 'Control' &&
+          event.key !== 'Alt' && event.key !== 'Meta') {
+        mnnSetModality('keyboard');
+      }
+    }, true);
+    mnnSetModality('pointer');
     var menuButton = document.getElementById('mnnMenuButton');
     var menu = document.getElementById('mnnSectionMenu');
     var menuClose = document.getElementById('mnnMenuClose');
@@ -6432,7 +6465,15 @@ function (root, core, domain, identity) {
         : 'MNN - The Political Dream';
       if (focusTitle) {
         var title = mount.querySelector('[data-mnn-title]');
-        if (title) title.focus({ preventScroll: true });
+        if (title && inputModality === 'keyboard') {
+          title.focus({ preventScroll: true });
+        } else if (title && window.getSelection) {
+          var selection = window.getSelection();
+          if (selection && selection.anchorNode &&
+              title.contains(selection.anchorNode)) {
+            selection.removeAllRanges();
+          }
+        }
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
     }

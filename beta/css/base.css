@@ -3,7 +3,7 @@
    Breakpoint table (one table for beta):
      under 700px viewport   bottom nav, single column
      700px and up           icon rail, same destinations and order
-     1200px and up          wide rail with inline labels
+     1024px and up          wide rail with inline labels
    Screen layout inside .beta-main keys off container width
    (see components.css), so a foldable detail column that is
    phone-width inside a tablet viewport gets phone layout. */
@@ -204,14 +204,28 @@ button,
   .beta-shell .beta-bottomnav { display: none; }
 }
 
-@media (min-width: 1200px) {
+@media (min-width: 1024px) {
   .beta-shell {
     grid-template-columns: var(--rail-width-wide) minmax(0, 1fr);
   }
 
   .beta-rail {
-    padding-inline: var(--space-4);
+    gap: var(--space-3);
+    padding: var(--space-5) var(--space-4);
+    padding-top: max(var(--space-5), env(safe-area-inset-top, 0px));
+    padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
     padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  }
+}
+
+@media (min-width: 1280px) {
+  .beta-shell {
+    grid-template-columns: var(--rail-width-xl) minmax(0, 1fr);
+  }
+
+  .beta-rail {
+    padding-inline: var(--space-5);
+    padding-left: calc(var(--space-5) + env(safe-area-inset-left, 0px));
   }
 }
 

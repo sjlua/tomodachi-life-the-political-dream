@@ -33,6 +33,8 @@
   --mnn-track: #ececec;
   --mnn-chip: #f0f0f0;
   --mnn-focus: #0d47a1;
+  --mnn-logo-bg: #ffffff;
+  --mnn-logo-middle: #000000;
   --mnn-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --mnn-sans: system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
@@ -60,6 +62,8 @@
   --mnn-track: #2c2c2c;
   --mnn-chip: #262626;
   --mnn-focus: #a8c7fa;
+  --mnn-logo-bg: #000000;
+  --mnn-logo-middle: #ffffff;
 }
 
 *,
@@ -92,6 +96,27 @@ img, svg { max-width: 100%; }
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+:focus:not(:focus-visible) { outline: none; }
+
+/* Pointer and touch navigation must not ring the new
+   route title or the tapped control. Modality is tracked
+   in mnn.js; keyboard focus-visible is untouched. Body
+   text and headings remain selectable as normal. */
+html[data-input-modality="pointer"] [data-mnn-title]:focus,
+html[data-input-modality="pointer"] a:focus,
+html[data-input-modality="pointer"] button:focus,
+html[data-input-modality="pointer"] summary:focus,
+html[data-input-modality="pointer"] [tabindex]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+a, button, summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button { -webkit-user-select: none; user-select: none; }
 
 .mnn-skip-link {
   position: fixed;
@@ -322,8 +347,7 @@ img, svg { max-width: 100%; }
 .mnn-wordmark-mark {
   flex: none;
   padding: var(--space-1) var(--space-3) var(--space-2);
-  background: var(--mnn-blue);
-  color: var(--mnn-on-blue);
+  background: var(--mnn-logo-bg);
   font-family: var(--mnn-serif);
   font-size: clamp(2.4rem, 9vw, 3.8rem);
   font-weight: 900;
@@ -331,10 +355,9 @@ img, svg { max-width: 100%; }
   letter-spacing: 0.01em;
 }
 
-:root[data-bs-theme="dark"] .mnn-wordmark-mark {
-  background: var(--mnn-blue);
-  color: var(--mnn-on-blue);
-}
+.mnn-mark-m { color: var(--mnn-blue); }
+.mnn-mark-n1 { color: var(--mnn-logo-middle); }
+.mnn-mark-n2 { color: var(--mnn-red); }
 
 .mnn-wordmark-copy {
   display: flex;
@@ -351,7 +374,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-wordmark-island {
-  color: var(--mnn-red-ink);
+  color: var(--mnn-ink);
   font-size: 0.9rem;
   font-weight: 600;
   overflow-wrap: break-word;
