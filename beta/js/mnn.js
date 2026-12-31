@@ -1846,8 +1846,10 @@ function (root, core, domain, identity) {
         'Polls conducted in the tool are saved as snapshots ' +
         'and published here, so sentiment can be followed ' +
         'over time.'));
-      var back = helpers.el('a', 'mnn-text-link', 'Back to Atrium');
+      var back = helpers.el('a', 'back-btn');
       back.href = '../index.html';
+      back.appendChild(helpers.icon('back', 'mnn-icon'));
+      back.appendChild(helpers.el('span', '', 'Back to Atrium'));
       section.appendChild(back);
       return section;
     }
@@ -2507,8 +2509,10 @@ function (root, core, domain, identity) {
       noIsland.appendChild(mnnEl('p', 'mnn-lede',
         'Set up your island in the tool first. Counted results ' +
         'will be published here as stories.'));
-      var toolLink = mnnEl('a', 'mnn-text-link', 'Back to Atrium');
+      var toolLink = mnnEl('a', 'back-btn');
       toolLink.href = '../index.html';
+      toolLink.appendChild(mnnIcon('back', 'mnn-icon'));
+      toolLink.appendChild(mnnEl('span', '', 'Back to Atrium'));
       noIsland.appendChild(toolLink);
       fragment.appendChild(noIsland);
       return fragment;
@@ -2666,9 +2670,12 @@ function (root, core, domain, identity) {
     heading.setAttribute('data-mnn-title', '');
     section.appendChild(heading);
     function toolLink(label) {
-      var link = mnnEl('a', 'mnn-text-link', label);
+      var isBack = label.indexOf('Back ') === 0;
+      var link = mnnEl('a', isBack ? 'back-btn' : 'mnn-text-link');
       link.href = '../index.html#elections/election/' +
         encodeURIComponent(electionId);
+      if (isBack) link.appendChild(helpers.icon('back', 'mnn-icon'));
+      link.appendChild(mnnEl('span', '', label));
       return link;
     }
     if (!election) {

@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v196', () => {
+test('beta parties shell contract v197', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=196/);
-  assert.match(html, /\.\.\/domain\.js\?v=196/);
+  assert.match(html, /js\/parties\.js\?v=197/);
+  assert.match(html, /\.\.\/domain\.js\?v=197/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -445,7 +445,7 @@ test('v191 beta phone has no horizontal overflow causes', () => {
   const phone = css.slice(css.indexOf(
     'Phone Manage cards: stack drops'));
   assert.match(phone,
-    /\.avatar-stack,\s*\.logo-stack \{[^}]*flex-basis: calc\(100% - 56px\);[^}]*margin-left: 56px;/s);
+    /\.avatar-stack,\s*\.logo-stack \{[^}]*flex-basis: calc\(100% - var\(--portrait-md\) - var\(--space-1\)\);[^}]*margin-left: calc\(var\(--portrait-md\) \+ var\(--space-1\)\);/s);
   /* Stack logos keep logo-sm size; blanket Manage svg sizing
      that shrank them to icon size is gone. */
   assert.doesNotMatch(css, /\.manage-card svg,\s*\.manage-card img/);
@@ -630,7 +630,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v196', () => {
+test('mnn shell contract v197', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +645,11 @@ test('mnn shell contract v196', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=196'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=197'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=196/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=196/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=196/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=197/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=197/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=197/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -687,10 +687,10 @@ test('mnn shell contract v196', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v196 across main, beta and app parts. */
+  /* Pins and markers are v197 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=196/, f);
+    assert.match(read(f), /\?v=197/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -699,7 +699,7 @@ test('mnn shell contract v196', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /196/, part);
+    assert.match(read(part), /197/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
@@ -735,8 +735,11 @@ test('v195 MNN hamburger categories, article dividers, dialog fix', () => {
   assert.doesNotMatch(css, /\.mnn-section-nav \{[^}]*grid-template-columns: repeat\(4/s);
   assert.match(css, /\.mnn-topbar \{[^}]*position: sticky;[^}]*border-bottom: 1px solid var\(--mnn-line\);/s);
   assert.match(css, /\.mnn-section-menu \{[^}]*max-height: calc\(100dvh/s);
-  assert.match(css, /\.mnn-section-nav a \{[^}]*min-height: 56px;[^}]*border-bottom: 1px solid var\(--mnn-line\);/s);
-  assert.match(css, /\.mnn-section-nav a\.is-active \{[^}]*box-shadow: inset 4px 0 0 var\(--mnn-red\);/s);
+  /* v197: categories and Back share one equal row system;
+     active is a subtle rounded fill, not a square outline. */
+  assert.match(css, /\.mnn-section-nav a,\n\.mnn-section-menu-back \{[^}]*min-height: var\(--target\);[^}]*padding: var\(--space-2\) var\(--space-4\);/s);
+  assert.match(css, /\.mnn-section-nav a \{ border-bottom: 1px solid var\(--mnn-line\); \}/);
+  assert.match(css, /\.mnn-section-nav a\.is-active \{[^}]*background: var\(--mnn-chip\);/s);
   /* Divider lines return between articles and sections. */
   for (const selector of ['mnn-lead-card', 'mnn-card',
     'mnn-section-head', 'mnn-byline', 'mnn-footer']) {
@@ -1183,11 +1186,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v196', () => {
+test('beta history shell contract v197', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=196/);
+  assert.match(shell, /js\/history\.js\?v=197/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -2089,7 +2092,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=196/);
+  assert.match(shell, /js\/editors\.js\?v=197/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2110,4 +2113,92 @@ test('phase 5 editors and live count contract', () => {
   assert.match(mnnJs, /Skip to result/);
   assert.match(mnnJs, /nothing is committed until it finishes/);
   assert.match(mnnJs, /final two are tied/);
+});
+
+test('v197 one design system: tokens, back button, menu rows', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const tokens = read('beta/css/tokens.css');
+  const sheets = {
+    'beta/css/base.css': read('beta/css/base.css'),
+    'beta/css/components.css': read('beta/css/components.css'),
+    'beta/css/mnn.css': read('beta/css/mnn.css')
+  };
+  /* One radius scale and one spacing rhythm: outside the
+     token file, radii are sm/md/lg/pill tokens (50% and 0
+     excepted) and padding/margin/gap carry no literal px. */
+  for (const [name, css] of Object.entries(sheets)) {
+    for (const m of css.matchAll(/border-radius:\s*([^;}]+)/g)) {
+      const value = m[1].trim();
+      assert.match(value,
+        /^(var\(--radius-(sm|md|lg|pill)\)|50%|0)( var\(--radius-(sm|md|lg|pill)\)| 50%| 0)*$/,
+        name + ' radius ' + value);
+    }
+    for (const m of css.matchAll(
+        /(?:padding|margin|gap)(?:-[a-z]+)?\s*:\s*([^;}]+)/g)) {
+      assert.doesNotMatch(m[1], /[1-9]\d*px/,
+        name + ' spacing ' + m[0]);
+    }
+  }
+  assert.match(tokens, /--space-7: 40px/);
+  assert.match(tokens, /--space-8: 48px/);
+
+  /* One back button component: identical geometry in the
+     tool and MNN sheets, used for every Back label. */
+  const backBlock = (css) => {
+    const m = css.match(/\.back-btn \{([^}]+)\}/);
+    assert.ok(m, 'back-btn block');
+    const pick = (prop) => {
+      const d = m[1].match(new RegExp(prop + ':\\s*([^;]+);'));
+      return d && d[1].trim();
+    };
+    return ['gap', 'min-height', 'padding', 'border-radius',
+      'font-size', 'font-weight', 'line-height'].map(pick);
+  };
+  assert.deepEqual(backBlock(sheets['beta/css/mnn.css']),
+    backBlock(sheets['beta/css/components.css']));
+  assert.deepEqual(backBlock(sheets['beta/css/components.css']),
+    ['var(--space-2)', 'var(--target)',
+     'var(--space-2) var(--space-4)', 'var(--radius-sm)',
+     'var(--text-base)', 'var(--weight-bold)',
+     'var(--leading-snug)']);
+  const editors = read('beta/js/editors.js');
+  assert.match(editors, /'back-btn', 'editor-back', 'back'/);
+  const mnnShell = read('beta/mnn/index.html');
+  assert.match(mnnShell,
+    /class="back-btn mnn-section-menu-back"/);
+  assert.match(mnnShell, /class="back-btn" href="\.\.\/index\.html"/);
+  const mnnJs = read('beta/js/mnn.js');
+  assert.ok((mnnJs.match(/'back-btn'/g) || []).length >= 3,
+    'mnn back-btn sites');
+  assert.doesNotMatch(mnnJs, /mnn-text-link', 'Back/);
+  for (const src of [mnnJs, mnnShell, sheets['beta/css/mnn.css']]) {
+    assert.doesNotMatch(src, /mnn-back-link/);
+  }
+
+  /* Sections menu: equal rows, divider-only separation,
+     subtle rounded active, distinct inset focus ring. */
+  const mnn = sheets['beta/css/mnn.css'];
+  assert.match(mnn, /\.mnn-section-nav a,\n\.mnn-section-menu-back \{/);
+  assert.match(mnn, /\.mnn-section-nav a\.is-active \{\n\s+background: var\(--mnn-chip\);/);
+  assert.doesNotMatch(mnn,
+    /\.mnn-section-nav a\.is-active \{[^}]*box-shadow/);
+  assert.match(mnn, /outline-offset: -3px/);
+  const foot = mnn.match(/\.mnn-section-menu-foot \{([^}]+)\}/)[1];
+  assert.match(foot, /border-top: 1px solid var\(--mnn-line-strong\)/);
+  assert.doesNotMatch(foot, /margin|padding/);
+  assert.doesNotMatch(mnn, /--mnn-rule/);
+
+  /* Buttons and fields share control geometry; action pairs
+     stack on phones; creator options are equal height. */
+  const components = sheets['beta/css/components.css'];
+  assert.match(components, /--bs-btn-border-radius: var\(--radius-sm\)/);
+  assert.match(components, /--bs-btn-padding-x: var\(--space-4\)/);
+  assert.match(components, /--bs-btn-padding-y: var\(--space-2\)/);
+  assert.match(mnn, /\.mnn-download-btn \{[^}]*border-radius: var\(--radius-sm\)/);
+  assert.match(components,
+    /\.editor-actions \{ display:grid; grid-template-columns:1fr; \}/);
+  assert.match(components, /\.editor-choice-grid \{[^}]*grid-auto-rows:1fr/);
+  assert.match(components,
+    /\.editor-card \{ display:grid; gap:var\(--space-4\)/);
 });

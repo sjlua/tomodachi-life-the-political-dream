@@ -6,7 +6,11 @@
    articles and sections. Dense on purpose, because
    news pages are for scanning. Party colour arrives per element
    as --party-colour plus chart-safe --chart-colour variables
-   from identity.js, so bars stay readable in both themes. */
+   from identity.js, so bars stay readable in both themes.
+   Geometry is not MNN's own: spacing, radius, target and
+   icon sizes come from tokens.css, shared with the tool.
+   sm controls, md cards and panels, lg dialogs, pill only
+   for chips, nav and segmented controls. */
 
 :root,
 :root[data-bs-theme="light"] {
@@ -29,8 +33,8 @@
   --mnn-serif: "Fraunces", Georgia, "Times New Roman", serif;
   --mnn-sans: system-ui, -apple-system, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
-  --mnn-max: 1120px;
-  --mnn-target: 48px;
+  --mnn-max: var(--content-max);
+  --mnn-target: var(--target);
 }
 
 :root[data-bs-theme="dark"] {
@@ -80,15 +84,17 @@ img, svg { max-width: 100%; }
 :focus-visible {
   outline: 3px solid var(--mnn-focus);
   outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .mnn-skip-link {
   position: fixed;
-  top: 12px;
-  left: 12px;
+  top: var(--space-3);
+  left: var(--space-3);
   z-index: 1080;
   min-height: var(--mnn-target);
-  padding: 12px 16px;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-pill);
   background: var(--mnn-paper);
   color: var(--mnn-red-ink);
   font-weight: 700;
@@ -99,8 +105,8 @@ img, svg { max-width: 100%; }
 
 .mnn-icon {
   flex: none;
-  width: 20px;
-  height: 20px;
+  width: var(--icon-md);
+  height: var(--icon-md);
   color: currentColor;
 }
 
@@ -128,25 +134,25 @@ img, svg { max-width: 100%; }
 .mnn-topbar-inner {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   max-width: var(--mnn-max);
   min-width: 0;
   min-height: calc(var(--mnn-target) + env(safe-area-inset-top, 0px));
   margin-inline: auto;
-  padding: env(safe-area-inset-top, 0px) 16px 0;
-  padding-left: calc(16px + env(safe-area-inset-left, 0px));
-  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+  padding: env(safe-area-inset-top, 0px) var(--space-4) 0;
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
 }
 
 .mnn-menu-button {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   min-height: var(--mnn-target);
-  padding: 0 8px;
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--mnn-ink);
   font: inherit;
@@ -154,11 +160,6 @@ img, svg { max-width: 100%; }
   font-weight: 800;
   white-space: nowrap;
   cursor: pointer;
-}
-
-.mnn-menu-button .mnn-icon {
-  width: 19px;
-  height: 19px;
 }
 
 .mnn-menu-button:hover,
@@ -170,39 +171,43 @@ img, svg { max-width: 100%; }
 .mnn-masthead-inner {
   max-width: var(--mnn-max);
   margin-inline: auto;
-  padding: 10px 16px 0;
-  padding-left: calc(16px + env(safe-area-inset-left, 0px));
-  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+  padding: var(--space-2) var(--space-4) 0;
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
 }
 
-/* The label stays visible at every width: a bare chevron
-   does not say where it goes. */
-.mnn-back-link {
+/* Back button: one component everywhere. Metrics match
+   .back-btn in components.css exactly (chevron icon-md,
+   height, padding, radius, label); only colours are MNN's.
+   The label stays visible: a bare chevron does not say
+   where it goes. */
+.back-btn {
   display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: 3px;
-  min-height: var(--mnn-target);
-  padding-inline: 2px;
-  color: var(--mnn-ink-soft);
-  font-size: 0.875rem;
-  font-weight: 700;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
   text-decoration: none;
-  white-space: nowrap;
+  cursor: pointer;
 }
-
-.mnn-back-link .mnn-icon {
-  width: 18px;
-  height: 18px;
+.back-btn:hover { background: var(--mnn-chip); color: var(--mnn-ink); }
+.back-btn .icon, .back-btn .mnn-icon {
+  width: var(--icon-md); height: var(--icon-md); flex: none;
 }
-
-.mnn-back-link:hover { color: var(--mnn-red-ink); text-decoration: underline; }
 
 .mnn-topbar-status {
   display: flex;
   flex: 0 1 auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   margin-left: auto;
 }
@@ -221,8 +226,8 @@ img, svg { max-width: 100%; }
 
 .mnn-beta-marker {
   flex: none;
-  padding: 2px 7px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--mnn-chip);
   color: var(--mnn-muted);
   font-size: 0.7rem;
@@ -235,16 +240,16 @@ img, svg { max-width: 100%; }
 .mnn-wordmark {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--space-3);
   min-width: 0;
-  padding: 4px 0 16px;
+  padding: var(--space-1) 0 var(--space-4);
   border-bottom: 3px solid var(--mnn-line-strong);
   text-decoration: none;
 }
 
 .mnn-wordmark-mark {
   flex: none;
-  padding: 2px 12px 6px;
+  padding: var(--space-1) var(--space-3) var(--space-2);
   background: var(--mnn-red);
   color: var(--mnn-on-red);
   font-family: var(--mnn-serif);
@@ -293,11 +298,11 @@ img, svg { max-width: 100%; }
   max-width: none;
   max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
     - env(safe-area-inset-bottom, 0px));
-  margin: calc(16px + env(safe-area-inset-top, 0px)) auto auto
-    calc(16px + env(safe-area-inset-left, 0px));
-  padding: 18px;
+  margin: calc(var(--space-4) + env(safe-area-inset-top, 0px)) auto auto
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding: var(--space-4);
   border: 1px solid var(--mnn-line);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--mnn-paper);
   color: var(--mnn-ink);
 }
@@ -308,8 +313,8 @@ img, svg { max-width: 100%; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--mnn-line);
 }
 
@@ -330,7 +335,7 @@ img, svg { max-width: 100%; }
   min-height: var(--mnn-target);
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   cursor: pointer;
@@ -341,32 +346,49 @@ img, svg { max-width: 100%; }
   color: var(--mnn-paper);
 }
 
+/* One row system: categories and Back to Atrium share
+   height, padding, gap, icon size and radius, separated
+   by dividers only. No detached foot gap. */
 .mnn-section-nav {
   display: grid;
+  margin-top: var(--space-2);
 }
 
-.mnn-section-nav a {
+.mnn-section-nav a,
+.mnn-section-menu-back {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
-  min-height: 56px;
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--mnn-line);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
   color: var(--mnn-ink-soft);
-  font-size: 1rem;
-  font-weight: 800;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
   text-decoration: none;
   overflow-wrap: break-word;
 }
 
+.mnn-section-nav a { border-bottom: 1px solid var(--mnn-line); }
 .mnn-section-nav a:last-child { border-bottom: 0; }
-.mnn-section-nav a:hover { color: var(--mnn-red-ink); }
-
-.mnn-section-nav a.is-active {
+.mnn-section-nav a:hover,
+.mnn-section-menu-back:hover {
+  background: var(--mnn-chip);
   color: var(--mnn-red-ink);
-  box-shadow: inset 4px 0 0 var(--mnn-red);
-  padding-left: 16px;
+}
+
+/* Active is a subtle rounded fill, never a square outline.
+   Keyboard focus stays distinct: an inset green ring. */
+.mnn-section-nav a.is-active {
+  background: var(--mnn-chip);
+  color: var(--mnn-red-ink);
+}
+.mnn-section-nav a:focus-visible,
+.mnn-section-menu-back:focus-visible {
+  outline: 3px solid var(--mnn-focus);
+  outline-offset: -3px;
 }
 
 /* ---------- Page frame ---------- */
@@ -374,31 +396,31 @@ img, svg { max-width: 100%; }
 .mnn-main {
   max-width: var(--mnn-max);
   margin-inline: auto;
-  padding: 20px 16px calc(40px + env(safe-area-inset-bottom, 0px));
-  padding-left: calc(16px + env(safe-area-inset-left, 0px));
-  padding-right: calc(16px + env(safe-area-inset-right, 0px));
+  padding: var(--pad-card) var(--space-4) calc(var(--space-7) + env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
   min-width: 0;
 }
 
 #mnnMain { min-width: 0; max-width: 100%; }
 
 .mnn-banner {
-  margin-bottom: 16px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper-soft);
   color: var(--mnn-ink-soft);
   font-size: 0.925rem;
 }
 
 .mnn-footer {
-  margin-top: 56px;
-  padding-top: 18px;
+  margin-top: var(--space-8);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--mnn-line);
   color: var(--mnn-muted);
   font-size: 0.875rem;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .mnn-footer a {
@@ -408,10 +430,17 @@ img, svg { max-width: 100%; }
   font-weight: 700;
   color: var(--mnn-ink-soft);
 }
+.mnn-footer a.back-btn { color: var(--mnn-ink); }
+.mnn-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
 
 .mnn-empty {
   max-width: 42rem;
-  padding: 14px 0;
+  padding: var(--space-3) 0;
   color: var(--mnn-muted);
 }
 
@@ -436,7 +465,7 @@ img, svg { max-width: 100%; }
   font-size: clamp(1.7rem, 5vw, 2.4rem);
   font-weight: 900;
   line-height: 1.1;
-  padding-bottom: 14px;
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--mnn-line);
 }
 
@@ -449,18 +478,18 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-lead-card {
-  padding: 20px 0 24px;
+  padding: var(--pad-card) 0 var(--space-5);
   border-bottom: 1px solid var(--mnn-line);
 }
 
 .mnn-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 0 28px;
+  gap: 0 var(--space-5);
 }
 
 .mnn-card {
-  padding: 18px 0 20px;
+  padding: var(--space-4) 0 var(--pad-card);
   border-bottom: 1px solid var(--mnn-line);
 }
 
@@ -468,7 +497,7 @@ img, svg { max-width: 100%; }
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: var(--space-2) var(--space-2);
   min-height: 28px;
 }
 
@@ -500,12 +529,12 @@ img, svg { max-width: 100%; }
 .mnn-lead-card .mnn-card-headline {
   font-size: clamp(2rem, 6.5vw, 3.4rem);
   font-weight: 900;
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .mnn-card .mnn-card-headline {
   font-size: 1.35rem;
-  margin-top: 6px;
+  margin-top: var(--space-2);
 }
 
 .mnn-lead-card:hover .mnn-card-headline,
@@ -517,7 +546,7 @@ img, svg { max-width: 100%; }
 
 .mnn-card-summary {
   display: block;
-  margin-top: 8px;
+  margin-top: var(--space-2);
   color: var(--mnn-ink-soft);
   overflow-wrap: break-word;
 }
@@ -531,8 +560,8 @@ img, svg { max-width: 100%; }
 .mnn-lead-visuals {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
 }
 
 /* ---------- Story ---------- */
@@ -540,7 +569,7 @@ img, svg { max-width: 100%; }
 .mnn-story {
   min-width: 0;
   max-width: 52rem;
-  padding-top: 6px;
+  padding-top: var(--space-2);
 }
 
 .mnn-headline {
@@ -548,13 +577,13 @@ img, svg { max-width: 100%; }
   font-size: clamp(2.1rem, 7vw, 3.6rem);
   font-weight: 900;
   line-height: 1.08;
-  margin-top: 8px;
+  margin-top: var(--space-2);
   overflow-wrap: break-word;
   text-wrap: balance;
 }
 
 .mnn-lede {
-  margin-top: 14px;
+  margin-top: var(--space-3);
   font-size: 1.13rem;
   line-height: 1.6;
   color: var(--mnn-ink-soft);
@@ -562,7 +591,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-slogan {
-  margin-top: 10px;
+  margin-top: var(--space-2);
   font-family: var(--mnn-serif);
   font-style: italic;
   font-size: 1.05rem;
@@ -571,7 +600,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-outcome {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   font-size: 1.25rem;
   font-weight: 800;
 }
@@ -583,9 +612,9 @@ img, svg { max-width: 100%; }
 .mnn-byline {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 20px;
-  padding: 12px 0;
+  gap: var(--space-2);
+  margin-top: var(--pad-card);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--mnn-line);
   border-bottom: 1px solid var(--mnn-line);
 }
@@ -593,7 +622,7 @@ img, svg { max-width: 100%; }
 .mnn-byline-copy {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
 }
 
@@ -603,37 +632,40 @@ img, svg { max-width: 100%; }
 .mnn-story-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
-  margin-top: 10px;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-2);
 }
 
 .mnn-downloads {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
-  margin-top: 18px;
+  align-items: stretch;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
 }
 
 .mnn-download-wrap {
   display: inline-flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .mnn-download-btn {
   display: inline-flex;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: var(--mnn-target);
-  padding: 10px 18px;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   font: inherit;
-  font-weight: 800;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
   cursor: pointer;
 }
 
@@ -653,9 +685,9 @@ img, svg { max-width: 100%; }
 .mnn-section-head {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin: 36px 0 14px;
-  padding-top: 20px;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 var(--space-3);
+  padding-top: var(--pad-card);
   border-top: 1px solid var(--mnn-line);
 }
 
@@ -669,16 +701,16 @@ img, svg { max-width: 100%; }
 .mnn-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: 10px;
-  margin-top: 22px;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
 }
 
 .mnn-stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
-  border-radius: 14px;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper-soft);
   min-width: 0;
 }
@@ -700,10 +732,10 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-results-block { min-width: 0; }
-.mnn-results-block .mnn-note { margin-top: 10px; }
+.mnn-results-block .mnn-note { margin-top: var(--space-2); }
 
 .mnn-bar-row {
-  padding: 14px 0 16px;
+  padding: var(--space-3) 0 var(--space-4);
   min-width: 0;
 }
 
@@ -714,7 +746,7 @@ img, svg { max-width: 100%; }
 .mnn-bar-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -729,14 +761,14 @@ img, svg { max-width: 100%; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 9px;
+  gap: var(--space-1) var(--space-2);
   font-weight: 800;
   overflow-wrap: break-word;
 }
 
 .mnn-elected-tag {
-  padding: 2px 8px;
-  border-radius: 999px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
   background: var(--mnn-ink);
   color: var(--mnn-paper);
   font-size: 0.72rem;
@@ -760,7 +792,7 @@ img, svg { max-width: 100%; }
 
 .mnn-bar-track {
   height: 14px;
-  margin-top: 9px;
+  margin-top: var(--space-2);
   background: var(--mnn-track);
   overflow: hidden;
 }
@@ -797,14 +829,14 @@ img, svg { max-width: 100%; }
 .mnn-tcp-names {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 12px 24px;
-  margin-top: 14px;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-3);
 }
 
 .mnn-tcp-name {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -832,7 +864,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-ref-labels {
-  margin-top: 10px;
+  margin-top: var(--space-2);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -848,9 +880,9 @@ img, svg { max-width: 100%; }
 .mnn-president {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 18px;
-  border-radius: 18px;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
   min-width: 0;
 }
@@ -877,33 +909,33 @@ img, svg { max-width: 100%; }
 .mnn-minister-party {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-top: 6px;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
   color: var(--mnn-ink-soft);
   font-weight: 700;
   overflow-wrap: break-word;
 }
 
-.mnn-coalition { margin-top: 6px; color: var(--mnn-muted); }
+.mnn-coalition { margin-top: var(--space-2); color: var(--mnn-muted); }
 
 .mnn-cabinet-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 14px;
-  margin-top: 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
   align-items: start;
 }
 
 .mnn-cabinet-card {
-  padding: 16px;
-  border-radius: 18px;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
   min-width: 0;
   height: auto;
 }
 
 .mnn-cabinet-card.is-vacant {
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   background: var(--mnn-paper-soft);
   opacity: 0.75;
 }
@@ -917,10 +949,10 @@ img, svg { max-width: 100%; }
   overflow-wrap: break-word;
 }
 
-.mnn-cabinet-card .template-avatar { margin-top: 10px; }
+.mnn-cabinet-card .template-avatar { margin-top: var(--space-2); }
 
 .mnn-minister {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   font-family: var(--mnn-serif);
   font-size: 1.3rem;
   font-weight: 700;
@@ -929,22 +961,22 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-vacant {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--mnn-faint);
   font-size: 0.95rem;
   font-weight: 700;
 }
 
 .mnn-announced {
-  margin-top: 6px;
+  margin-top: var(--space-2);
   color: var(--mnn-muted);
   font-size: 0.85rem;
 }
 
 .mnn-tracker {
-  margin-top: 32px;
-  padding: 18px;
-  border-radius: 18px;
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
   min-width: 0;
 }
@@ -953,15 +985,15 @@ img, svg { max-width: 100%; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-3);
 }
 
 .mnn-status-chip {
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
-  padding: 4px 12px;
-  border-radius: 999px;
+  min-height: calc(var(--target-min) - var(--space-4));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   font-size: 0.85rem;
@@ -972,21 +1004,21 @@ img, svg { max-width: 100%; }
 .mnn-status-broken { background: var(--mnn-no); color: var(--mnn-paper); }
 
 .mnn-tracker-policy {
-  margin-top: 12px;
+  margin-top: var(--space-3);
   font-size: 1.05rem;
   overflow-wrap: break-word;
 }
 
-.mnn-tracker .mnn-note { margin-top: 8px; }
+.mnn-tracker .mnn-note { margin-top: var(--space-2); }
 
 /* ---------- Tables and breakdowns ---------- */
 
 .mnn-table-wrap {
   max-width: 100%;
   overflow-x: auto;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper-soft);
-  padding: 6px 8px;
+  padding: var(--space-2) var(--space-2);
 }
 
 .mnn-table {
@@ -997,7 +1029,7 @@ img, svg { max-width: 100%; }
 
 .mnn-table th,
 .mnn-table td {
-  padding: 10px 12px;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--mnn-line);
   text-align: left;
   vertical-align: top;
@@ -1018,15 +1050,15 @@ img, svg { max-width: 100%; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) auto;
   align-items: center;
-  gap: 10px 14px;
-  padding: 10px 0 14px;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
   min-width: 0;
 }
 
 .mnn-breakdown-label {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: var(--space-2);
   min-width: 0;
   font-weight: 700;
 }
@@ -1067,7 +1099,7 @@ img, svg { max-width: 100%; }
 /* ---------- Shared identity visuals ---------- */
 
 .template-avatar {
-  --avatar-size: 52px;
+  --avatar-size: var(--portrait-md);
   position: relative;
   display: block;
   flex: 0 0 var(--avatar-size);
@@ -1081,9 +1113,9 @@ img, svg { max-width: 100%; }
   background: var(--mnn-track);
 }
 
-.template-avatar-small { --avatar-size: 40px; }
-.template-avatar-regular { --avatar-size: 52px; }
-.template-avatar-large { --avatar-size: 72px; }
+.template-avatar-small { --avatar-size: var(--portrait-sm); }
+.template-avatar-regular { --avatar-size: var(--portrait-md); }
+.template-avatar-large { --avatar-size: var(--portrait-lg); }
 
 .template-avatar img {
   display: block;
@@ -1095,7 +1127,7 @@ img, svg { max-width: 100%; }
 
 .template-avatar-external {
   border: 3px solid var(--chart-colour, var(--mnn-red));
-  padding: 2px;
+  padding: var(--space-1);
   background: var(--mnn-paper);
 }
 
@@ -1119,19 +1151,19 @@ img, svg { max-width: 100%; }
 .party-logo {
   display: block;
   flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+  width: var(--logo-md);
+  height: var(--logo-md);
+  border-radius: var(--radius-sm);
 }
 
 .party-logo-size-small,
-.party-logo-size-sm { width: 32px; height: 32px; }
+.party-logo-size-sm { width: var(--logo-sm); height: var(--logo-sm); }
 
 .party-logo-size-regular,
-.party-logo-size-md { width: 44px; height: 44px; }
+.party-logo-size-md { width: var(--logo-md); height: var(--logo-md); }
 
 .party-logo-size-large,
-.party-logo-size-lg { width: 64px; height: 64px; }
+.party-logo-size-lg { width: var(--logo-lg); height: var(--logo-lg); }
 
 /* ---------- Polling desk ---------- */
 /* News charts from saved snapshots. Soft panels, spacing
@@ -1140,34 +1172,34 @@ img, svg { max-width: 100%; }
    arrives as --party-colour plus chart-safe variables. */
 
 .mnn-polling { min-width: 0; max-width: 100%; }
-.mnn-polling .mnn-headline { margin-top: 4px; }
+.mnn-polling .mnn-headline { margin-top: var(--space-1); }
 
 .mnn-poll-summary-line {
-  margin-top: 10px;
+  margin-top: var(--space-2);
   color: var(--mnn-muted);
   font-weight: 600;
   overflow-wrap: break-word;
 }
 
-.mnn-poll-picker { margin-top: 22px; min-width: 0; }
+.mnn-poll-picker { margin-top: var(--space-5); min-width: 0; }
 
 .mnn-poll-picker-title {
   font-family: var(--mnn-serif);
   font-size: 1.2rem;
   font-weight: 900;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
 }
 
 .mnn-poll-picker-btn {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
   max-width: 38rem;
   min-height: var(--mnn-target);
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper-soft);
   color: var(--mnn-ink);
   font: inherit;
@@ -1209,9 +1241,9 @@ img, svg { max-width: 100%; }
   max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
     - env(safe-area-inset-bottom, 0px));
   margin: auto;
-  padding: 18px;
+  padding: var(--pad-card);
   border: 1px solid var(--mnn-line);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   background: var(--mnn-paper);
   color: var(--mnn-ink);
   overflow: hidden;
@@ -1229,8 +1261,8 @@ img, svg { max-width: 100%; }
   flex: none;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--mnn-line);
 }
 
@@ -1250,7 +1282,7 @@ img, svg { max-width: 100%; }
   min-height: var(--mnn-target);
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   cursor: pointer;
@@ -1266,12 +1298,12 @@ img, svg { max-width: 100%; }
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  margin-top: 4px;
-  padding-right: 2px;
+  margin-top: var(--space-1);
+  padding-right: var(--space-1);
 }
 
 .mnn-poll-picker-section-title {
-  margin: 16px 0 8px;
+  margin: var(--space-4) 0 var(--space-2);
   color: var(--mnn-red-ink);
   font-size: 0.8rem;
   font-weight: 800;
@@ -1284,19 +1316,19 @@ img, svg { max-width: 100%; }
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .mnn-poll-picker-option {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   width: 100%;
-  min-height: 64px;
-  padding: 12px 14px;
+  min-height: calc(var(--target) + var(--space-4));
+  padding: var(--space-3) var(--space-4);
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper-soft);
   color: var(--mnn-ink);
   font: inherit;
@@ -1326,7 +1358,7 @@ img, svg { max-width: 100%; }
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--mnn-red-ink);
   font-size: 0.8rem;
   font-weight: 800;
@@ -1342,9 +1374,9 @@ img, svg { max-width: 100%; }
 
 .mnn-poll-final {
   display: block;
-  margin-top: 24px;
-  padding: 16px 18px;
-  border-radius: 18px;
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
   color: inherit;
   text-decoration: none;
@@ -1354,15 +1386,15 @@ img, svg { max-width: 100%; }
 .mnn-poll-final-body {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 10px;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
   min-width: 0;
 }
 
 .mnn-poll-final-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--space-1);
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -1395,20 +1427,20 @@ img, svg { max-width: 100%; }
 .mnn-poll-summary .mnn-section-head,
 .mnn-poll-lean .mnn-section-head,
 .mnn-poll-graphs .mnn-section-head,
-.mnn-poll-saved .mnn-section-head { margin-top: 34px; }
+.mnn-poll-saved .mnn-section-head { margin-top: var(--space-6); }
 
-.mnn-poll-lean .mnn-note { margin-bottom: 14px; }
+.mnn-poll-lean .mnn-note { margin-bottom: var(--space-3); }
 
 .mnn-poll-lean-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 14px;
+  gap: var(--space-3);
   align-items: start;
 }
 
 .mnn-poll-lean-card {
-  padding: 16px;
-  border-radius: 18px;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
   min-width: 0;
   height: auto;
@@ -1417,7 +1449,7 @@ img, svg { max-width: 100%; }
 .mnn-poll-lean-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -1431,8 +1463,8 @@ img, svg { max-width: 100%; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 10px;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .mnn-poll-lean-share {
@@ -1446,9 +1478,9 @@ img, svg { max-width: 100%; }
 .mnn-poll-change {
   display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  padding: 3px 10px;
-  border-radius: 999px;
+  min-height: calc(var(--target-min) - var(--space-4));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-pill);
   background: var(--mnn-chip);
   color: var(--mnn-ink-soft);
   font-size: 0.82rem;
@@ -1465,8 +1497,8 @@ img, svg { max-width: 100%; }
 .mnn-poll-role {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
   min-width: 0;
 }
 
@@ -1488,13 +1520,13 @@ img, svg { max-width: 100%; }
   overflow-wrap: break-word;
 }
 
-.mnn-poll-ref-lean { display: grid; gap: 14px; }
+.mnn-poll-ref-lean { display: grid; gap: var(--space-3); }
 
 .mnn-poll-ref-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
 
@@ -1527,7 +1559,7 @@ img, svg { max-width: 100%; }
   font-variant-numeric: tabular-nums;
 }
 
-.mnn-poll-history { margin-top: 18px; min-width: 0; }
+.mnn-poll-history { margin-top: var(--space-4); min-width: 0; }
 
 .mnn-poll-history-head {
   color: var(--mnn-muted);
@@ -1535,7 +1567,7 @@ img, svg { max-width: 100%; }
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
 }
 
 .mnn-poll-history-list {
@@ -1543,15 +1575,15 @@ img, svg { max-width: 100%; }
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .mnn-poll-history-item {
-  padding: 10px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--mnn-line);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   color: var(--mnn-muted);
   min-width: 0;
   overflow-wrap: break-word;
@@ -1560,16 +1592,16 @@ img, svg { max-width: 100%; }
 .mnn-poll-segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
 .mnn-poll-segment {
   flex: 1 1 160px;
   min-height: var(--mnn-target);
-  padding: 10px 16px;
+  padding: var(--space-2) var(--space-4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--mnn-chip);
   color: var(--mnn-ink-soft);
   font: inherit;
@@ -1592,8 +1624,8 @@ img, svg { max-width: 100%; }
   grid-area: 1 / 1;
   min-width: 0;
   max-width: 100%;
-  padding: 16px;
-  border-radius: 18px;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
 }
 
@@ -1602,7 +1634,7 @@ img, svg { max-width: 100%; }
   visibility: hidden;
 }
 
-.mnn-poll-panel .mnn-note { margin-top: 12px; }
+.mnn-poll-panel .mnn-note { margin-top: var(--space-3); }
 
 .mnn-poll-chart-wrap {
   position: relative;
@@ -1664,7 +1696,7 @@ img, svg { max-width: 100%; }
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   transform: translate(-50%, -50%);
   cursor: pointer;
@@ -1679,8 +1711,8 @@ img, svg { max-width: 100%; }
   position: absolute;
   z-index: 3;
   width: min(240px, 72vw);
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
   background: var(--mnn-ink);
   color: var(--mnn-paper);
   transform: translateY(calc(-100% - 16px));
@@ -1698,11 +1730,11 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-tooltip-meta {
-  margin-top: 3px;
+  margin-top: var(--space-1);
   font-size: 0.85rem;
 }
 
-.mnn-poll-legend-wrap { margin-top: 14px; min-width: 0; }
+.mnn-poll-legend-wrap { margin-top: var(--space-3); min-width: 0; }
 
 .mnn-poll-legend {
   list-style: none;
@@ -1710,15 +1742,15 @@ img, svg { max-width: 100%; }
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: 10px 22px;
+  gap: var(--space-2) var(--space-5);
 }
 
 .mnn-poll-legend-item {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   border-bottom: 1px solid var(--mnn-line);
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -1735,7 +1767,7 @@ img, svg { max-width: 100%; }
   font-variant-numeric: tabular-nums;
 }
 
-.mnn-poll-hypo { margin-top: 24px; min-width: 0; }
+.mnn-poll-hypo { margin-top: var(--space-5); min-width: 0; }
 
 .mnn-poll-hypo-title {
   font-family: var(--mnn-serif);
@@ -1743,19 +1775,19 @@ img, svg { max-width: 100%; }
   font-weight: 900;
 }
 
-.mnn-poll-hypo .mnn-note { margin-top: 6px; }
+.mnn-poll-hypo .mnn-note { margin-top: var(--space-2); }
 
 .mnn-poll-pair-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 14px;
-  margin-top: 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
   align-items: start;
 }
 
 .mnn-poll-pair {
-  padding: 14px 16px;
-  border-radius: 16px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
   background: var(--mnn-paper);
   min-width: 0;
   height: auto;
@@ -1767,15 +1799,15 @@ img, svg { max-width: 100%; }
   font-weight: 800;
   letter-spacing: 0.07em;
   text-transform: uppercase;
-  margin-bottom: 10px;
+  margin-bottom: var(--space-2);
 }
 
 .mnn-poll-pair-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px 10px;
-  padding: 6px 0;
+  gap: var(--space-2) var(--space-2);
+  padding: var(--space-2) 0;
   min-width: 0;
 }
 
@@ -1808,7 +1840,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-pair-margin {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   color: var(--mnn-muted);
   font-size: 0.9rem;
   overflow-wrap: break-word;
@@ -1820,14 +1852,16 @@ img, svg { max-width: 100%; }
   align-items: center;
   justify-content: center;
   min-height: var(--mnn-target);
-  margin-top: 18px;
-  padding: 10px 18px;
+  margin-top: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   font: inherit;
-  font-weight: 800;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
   cursor: pointer;
 }
 
@@ -1840,11 +1874,11 @@ img, svg { max-width: 100%; }
 .mnn-poll-saved-btn { margin-top: 0; }
 
 .mnn-poll-table-wrap {
-  margin-top: 14px;
+  margin-top: var(--space-3);
   max-width: 100%;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper);
-  padding: 6px 8px;
+  padding: var(--space-2) var(--space-2);
 }
 
 .mnn-poll-table {
@@ -1857,7 +1891,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-table caption {
-  padding: 8px 10px;
+  padding: var(--space-2) var(--space-2);
   text-align: left;
   font-weight: 800;
   overflow-wrap: break-word;
@@ -1865,7 +1899,7 @@ img, svg { max-width: 100%; }
 
 .mnn-poll-table th,
 .mnn-poll-table td {
-  padding: 9px 10px;
+  padding: var(--space-2) var(--space-2);
   border-bottom: 1px solid var(--mnn-line);
   text-align: left;
   vertical-align: top;
@@ -1880,10 +1914,10 @@ img, svg { max-width: 100%; }
 
 .mnn-poll-table .mnn-num { text-align: right; }
 
-.mnn-poll-saved-list { margin-top: 14px; min-width: 0; }
+.mnn-poll-saved-list { margin-top: var(--space-3); min-width: 0; }
 
 .mnn-poll-saved-day {
-  margin: 18px 0 8px;
+  margin: var(--space-4) 0 var(--space-2);
   color: var(--mnn-muted);
   font-size: 0.85rem;
   font-weight: 800;
@@ -1896,8 +1930,8 @@ img, svg { max-width: 100%; }
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px 14px;
-  padding: 9px 0;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
   min-width: 0;
 }
 
@@ -1911,7 +1945,7 @@ img, svg { max-width: 100%; }
 .mnn-poll-saved-outcome {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -1919,7 +1953,7 @@ img, svg { max-width: 100%; }
   flex: none;
   width: 18px;
   height: 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
 }
 
@@ -1951,17 +1985,17 @@ img, svg { max-width: 100%; }
 }
 
 @media (max-width: 560px) {
-  .mnn-poll-panel { padding: 12px; }
+  .mnn-poll-panel { padding: var(--space-3); }
   .mnn-poll-final-body { flex-wrap: wrap; }
   .mnn-poll-final-open { margin-left: auto; }
   .mnn-poll-saved-row {
     grid-template-columns: 64px minmax(0, 1fr) auto;
-    gap: 8px 10px;
+    gap: var(--space-2) var(--space-2);
   }
   .mnn-poll-saved-sample { font-size: 0.85rem; }
   .mnn-poll-table { font-size: 0.82rem; }
   .mnn-poll-table th,
-  .mnn-poll-table td { padding: 8px 6px; }
+  .mnn-poll-table td { padding: var(--space-2) var(--space-2); }
   .mnn-poll-segment { flex-basis: 100%; }
 }
 
@@ -1975,7 +2009,7 @@ img, svg { max-width: 100%; }
 .mnn-lead-card + .mnn-section-head,
 .mnn-byline + section > .mnn-section-head:first-child,
 .mnn-downloads + section:not(.mnn-tracker) > .mnn-section-head:first-child {
-  margin-top: 24px;
+  margin-top: var(--space-5);
   padding-top: 0;
   border-top: 0;
 }
@@ -2009,7 +2043,7 @@ img, svg { max-width: 100%; }
    ending any other way keeps the footer's rule. */
 #mnnMain:has(> section > .mnn-card-grid:last-child,
   > section > .mnn-lead-card:last-child) + .mnn-footer {
-  margin-top: 36px;
+  margin-top: var(--space-6);
   padding-top: 0;
   border-top: 0;
 }
@@ -2017,53 +2051,36 @@ img, svg { max-width: 100%; }
 /* ---------- Wide and phone ---------- */
 
 @media (min-width: 900px) {
-  .mnn-main { padding-top: 28px; }
+  .mnn-main { padding-top: var(--space-5); }
   .mnn-story { max-width: 56rem; }
-  .mnn-lead-card { padding: 24px 0 28px; }
+  .mnn-lead-card { padding: var(--space-5) 0 var(--space-5); }
   .mnn-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 560px) {
   .mnn-flag { width: 48px; }
   .mnn-flag svg { width: 48px; }
-  .mnn-wordmark { gap: 10px; }
+  .mnn-wordmark { gap: var(--space-2); }
   /* Still one 48px row, with the label kept: Sections and
      Back to Atrium on the left, current section over Beta
      on the right instead of crowding all four across. */
   .mnn-topbar-inner {
-    gap: 5px;
-    padding-left: calc(12px + env(safe-area-inset-left, 0px));
-    padding-right: calc(12px + env(safe-area-inset-right, 0px));
+    gap: var(--space-1);
+    padding-left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
   }
-  .mnn-menu-button {
-    gap: 5px;
-    padding-inline: 6px;
-    font-size: 0.82rem;
-  }
-  .mnn-menu-button .mnn-icon { width: 18px; height: 18px; }
-  .mnn-back-link {
-    gap: 1px;
-    padding-inline: 0;
-    font-size: 0.8rem;
-  }
-  .mnn-back-link .mnn-icon { width: 16px; height: 16px; }
   .mnn-topbar-status {
     flex-direction: column;
     align-items: flex-end;
     justify-content: center;
-    gap: 2px;
+    gap: var(--space-1);
   }
   .mnn-current-section {
     font-size: 0.72rem;
     letter-spacing: 0.04em;
     line-height: 1.15;
   }
-  .mnn-beta-marker {
-    padding: 1px 6px;
-    font-size: 0.65rem;
-    line-height: 1.35;
-  }
-  .mnn-section-menu { margin-left: 16px; }
+  .mnn-section-menu { margin-left: var(--space-4); }
   .mnn-bar-head { align-items: flex-start; }
   .mnn-bar-figure { font-size: 0.92rem; }
   .mnn-breakdown-row {
@@ -2091,44 +2108,35 @@ img, svg { max-width: 100%; }
   :focus-visible { outline-color: Highlight; }
   .mnn-section-nav a.is-active {
     color: Highlight;
-    box-shadow: inset 4px 0 0 Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }
 
-/* Back to Atrium lives in the Sections menu, not the top bar. */
-.mnn-back-link { display: none; }
+/* Back to Atrium lives in the Sections menu, not the top
+   bar: the next row in the same list, set apart by one
+   stronger divider and nothing else. Row geometry is the
+   shared .mnn-section-nav a rule above; the chevron is
+   icon-md like every back button. */
 .mnn-section-menu-foot {
-  border-top: 1px solid var(--mnn-rule);
-  margin-top: 8px;
-  padding-top: 8px;
+  border-top: 1px solid var(--mnn-line-strong);
 }
 .mnn-section-menu-back {
-  align-items: center;
-  border-radius: 12px;
+  border: 0;
+  background: transparent;
   color: var(--mnn-ink);
-  display: flex;
-  font-weight: 700;
-  gap: 12px;
-  min-height: 48px;
-  padding: 10px 12px;
-  text-decoration: none;
 }
-.mnn-section-menu-back:hover,
-.mnn-section-menu-back:focus-visible {
-  background: var(--mnn-chip);
-  color: var(--mnn-red-ink);
-}
-.mnn-section-menu-back .mnn-icon { width: 20px; height: 20px; flex: none; }
+.mnn-section-menu-back:hover { background: var(--mnn-chip); }
 
 /* Live count reveal. */
-.mnn-live .mnn-download-btn { min-height: 48px; }
-.mnn-live-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.mnn-live .mnn-download-btn { min-height: var(--target); }
+.mnn-live-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .mnn-live-error { color: var(--mnn-red-ink); font-weight: 700; }
 .mnn-live-progress {
   background: var(--mnn-chip);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   height: 8px;
-  margin: 24px 0 8px;
+  margin: var(--space-5) 0 var(--space-2);
   overflow: hidden;
 }
 .mnn-live-progress-fill {
@@ -2139,11 +2147,11 @@ img, svg { max-width: 100%; }
 }
 .mnn-live-row {
   align-items: center;
-  border-bottom: 1px solid var(--mnn-rule);
+  border-bottom: 1px solid var(--mnn-line);
   display: flex;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 0;
+  gap: var(--space-3);
+  min-height: calc(var(--target) + var(--space-2));
+  padding: var(--space-2) 0;
 }
 .mnn-live-row:last-of-type { border-bottom: 0; }
 .mnn-live-copy { display: grid; flex: 1 1 auto; min-width: 0; }
@@ -2158,21 +2166,21 @@ img, svg { max-width: 100%; }
 .mnn-round-progress { display: grid; gap: 0; }
 .mnn-round-candidate {
   border-bottom: 1px solid var(--mnn-line);
-  padding: 14px 0;
+  padding: var(--space-3) 0;
   min-width: 0;
 }
-.mnn-round-candidate:last-child { border-bottom: 0; padding-bottom: 2px; }
+.mnn-round-candidate:last-child { border-bottom: 0; padding-bottom: var(--space-1); }
 .mnn-round-candidate.is-winner {
   background: var(--mnn-paper-soft);
   border-bottom: 0;
   border-left: 4px solid var(--party-colour, var(--mnn-red));
-  border-radius: 14px;
-  padding: 14px;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
 }
 .mnn-round-candidate-head {
   align-items: center;
   display: flex;
-  gap: 10px;
+  gap: var(--space-2);
   min-width: 0;
 }
 .mnn-round-candidate-copy { display: grid; flex: 1 1 auto; min-width: 0; }
@@ -2181,11 +2189,12 @@ img, svg { max-width: 100%; }
 .mnn-round-candidate-copy span { color: var(--mnn-muted); font-size: 0.9rem; }
 .mnn-round-outcome {
   background: var(--mnn-chip);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex: none;
   font-size: 0.8rem;
   font-weight: 800;
-  padding: 4px 10px;
+  min-height: calc(var(--target-min) - var(--space-4));
+  padding: var(--space-1) var(--space-3);
   white-space: nowrap;
 }
 .is-winner .mnn-round-outcome {
@@ -2195,37 +2204,36 @@ img, svg { max-width: 100%; }
 .mnn-round-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
   list-style: none;
-  margin: 12px 0 0;
+  margin: var(--space-3) 0 0;
   padding: 0;
 }
 .mnn-round-step {
   align-items: baseline;
   background: var(--mnn-paper-soft);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   display: inline-flex;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 12px;
+  gap: var(--space-2);
+  min-height: calc(var(--target-min) - var(--space-2));
+  padding: var(--space-2) var(--space-3);
 }
 .is-winner .mnn-round-step { background: var(--mnn-paper); }
 .mnn-round-step-label { color: var(--mnn-muted); font-size: 0.8rem; font-weight: 800; }
 .mnn-round-step.is-final { outline: 2px solid var(--party-colour, var(--mnn-red)); }
-.mnn-tracker { margin-top: 24px; padding: 16px; }
+.mnn-tracker { margin-top: var(--space-5); padding: var(--space-4); }
 .mnn-tracker .mnn-section-head {
   border-top: 0;
-  margin: 0 0 10px;
+  margin: 0 0 var(--space-2);
   padding-top: 0;
 }
 .mnn-tracker-status { margin: 0; }
-.mnn-tracker-policy { margin-top: 10px; }
-.mnn-tracker .mnn-text-link { margin-top: 6px; }
+.mnn-tracker-policy { margin-top: var(--space-2); }
+.mnn-tracker .mnn-text-link { margin-top: var(--space-2); }
 .mnn-download-status:empty { display: none; }
-.mnn-footer { margin-top: 40px; padding-top: 16px; }
+.mnn-footer { margin-top: var(--space-7); padding-top: var(--space-4); }
 @media (max-width: 560px) {
   .mnn-round-candidate-head { align-items: flex-start; }
   .mnn-round-outcome { white-space: normal; text-align: center; }
-  .mnn-downloads { gap: 8px; }
-  .mnn-download-btn { padding-inline: 14px; }
+  .mnn-downloads { gap: var(--space-3); }
 }

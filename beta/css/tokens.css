@@ -56,13 +56,16 @@
   --family-easy-going: #2e9e6b;
   --family-reserved: #7c5cbf;
 
-  /* Spacing scale: 4, 8, 12, 16, 24, 32. Nothing off-scale. */
+  /* Spacing scale: 4, 8, 12, 16, 24, 32, 40, 48. Nothing
+     off-scale in beta or MNN padding, margin or gap. */
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 40px;
+  --space-8: 48px;
   --pad-card: 20px;
   --gap-section: 24px;
   --target: 48px;
@@ -72,7 +75,13 @@
   --rail-width-wide: 232px;
   --bottomnav-height: 68px;
 
-  /* Radius: three values plus pill, rounder than live. */
+  /* Radius: three values plus pill, rounder than live.
+     One assignment everywhere, beta and MNN alike:
+     sm for controls (buttons, fields, menu rows, tiles),
+     md for cards, panels and option cards, lg for dialogs
+     and sheets, pill only for chips, nav destinations,
+     segmented controls, bars and icon discs. Literal radii
+     outside this file are 50% (portraits) and 0 only. */
   --radius-sm: 12px;
   --radius-md: 20px;
   --radius-lg: 28px;

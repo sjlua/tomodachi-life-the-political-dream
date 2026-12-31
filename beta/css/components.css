@@ -10,9 +10,10 @@
 .btn {
   --bs-btn-font-family: var(--font-body);
   --bs-btn-font-weight: var(--weight-bold);
-  --bs-btn-border-radius: var(--radius-pill);
-  --bs-btn-padding-x: var(--space-5);
-  --bs-btn-padding-y: var(--space-3);
+  --bs-btn-border-radius: var(--radius-sm);
+  --bs-btn-padding-x: var(--space-4);
+  --bs-btn-padding-y: var(--space-2);
+  --bs-btn-line-height: var(--leading-snug);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -72,19 +73,20 @@
 .btn-link {
   --bs-btn-color: var(--accent-ink);
   --bs-btn-hover-color: var(--accent-ink);
-  min-height: var(--target-min);
-  padding-inline: var(--space-3);
+  min-height: var(--target);
+  padding-inline: var(--space-4);
 }
 
 .btn-sm {
-  --bs-btn-padding-x: var(--space-4);
+  --bs-btn-padding-x: var(--space-3);
   --bs-btn-padding-y: var(--space-2);
   --bs-btn-font-size: var(--text-sm);
   min-height: var(--target-min);
 }
 
 .btn-lg {
-  --bs-btn-padding-x: var(--space-6);
+  --bs-btn-padding-x: var(--space-5);
+  --bs-btn-padding-y: var(--space-3);
   --bs-btn-font-size: var(--text-md);
   min-height: calc(var(--target) + var(--space-2));
 }
@@ -102,9 +104,9 @@
   width: 100%;
   min-height: var(--target);
   margin-top: var(--space-4);
-  padding: var(--space-3) var(--space-5);
+  padding: var(--space-2) var(--space-4);
   border: 4px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font-family: var(--font-body);
@@ -530,7 +532,7 @@ button.vote-row:hover { background: var(--surface-hover); }
    chart-safe colour identity.js sets, inside the same box. */
 .template-avatar-external {
   border: 3px solid var(--chart-colour, var(--accent));
-  padding: 2px;
+  padding: var(--space-1);
   background: var(--surface);
 }
 
@@ -736,7 +738,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .form-control,
 .form-select {
   min-height: var(--target);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 2px solid var(--line-strong);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -765,8 +767,8 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .modal-dialog {
-  margin: calc(16px + env(safe-area-inset-top, 0px)) auto
-    calc(16px + env(safe-area-inset-bottom, 0px));
+  margin: calc(var(--space-4) + env(safe-area-inset-top, 0px)) auto
+    calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
   max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
     - env(safe-area-inset-bottom, 0px));
 }
@@ -788,6 +790,11 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .modal-title { font-size: var(--text-lg); }
+.modal-footer { gap: var(--space-3); }
+@media (max-width: 560px) {
+  .modal-footer { display: grid; grid-template-columns: 1fr; }
+  .modal-footer .btn { width: 100%; margin: 0; }
+}
 
 .offcanvas {
   max-height: calc(100dvh - env(safe-area-inset-top, 0px));
@@ -808,10 +815,11 @@ button.vote-row:hover { background: var(--surface-hover); }
 .more-sheet .nav-destination {
   flex-direction: row;
   justify-content: flex-start;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 100%;
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
   font-size: var(--text-base);
   text-align: left;
 }
@@ -1005,7 +1013,7 @@ button.vote-row:hover { background: var(--surface-hover); }
   flex: none;
   width: 48px;
   height: 48px;
-  padding: 6px;
+  padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--surface);
@@ -1015,7 +1023,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .beta-brand-copy {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
@@ -1056,8 +1064,9 @@ button.vote-row:hover { background: var(--surface-hover); }
 .beta-current-link {
   display: inline-flex;
   align-items: center;
-  min-height: var(--target-min);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-pill);
   color: var(--accent-ink);
   font-size: var(--text-sm);
@@ -1124,7 +1133,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .vote-btn {
-  min-height: var(--target-min);
+  min-height: var(--target);
   padding: var(--space-2) var(--space-4);
   text-decoration: none;
   white-space: nowrap;
@@ -1286,8 +1295,8 @@ button.vote-row:hover { background: var(--surface-hover); }
   }
   .avatar-stack,
   .logo-stack {
-    flex-basis: calc(100% - 56px);
-    margin-left: 56px;
+    flex-basis: calc(100% - var(--portrait-md) - var(--space-1));
+    margin-left: calc(var(--portrait-md) + var(--space-1));
   }
 }
 
@@ -1452,7 +1461,7 @@ button.vote-row:hover { background: var(--surface-hover); }
   width: auto;
   max-width: 100%;
   min-height: var(--target);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
 }
 
 .party-list {
@@ -1820,9 +1829,9 @@ button.vote-row:hover { background: var(--surface-hover); }
   align-items: center;
   gap: var(--space-2);
   min-height: var(--target);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font-weight: var(--weight-bold);
   cursor: pointer;
@@ -1853,10 +1862,12 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .party-members-summary {
+  display: flex;
+  align-items: center;
   min-height: var(--target);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-4);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   font-weight: var(--weight-bold);
   cursor: pointer;
@@ -2065,7 +2076,7 @@ button.vote-row:hover { background: var(--surface-hover); }
     gap: var(--space-2) var(--space-3);
   }
   .flow-rating { gap: var(--space-1); }
-  .flow-scale { gap: 3px; }
+  .flow-scale { gap: var(--space-1); }
   .flow-person-value { grid-column: auto; text-align: right; }
 }
 
@@ -2522,9 +2533,9 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 .history-policy-btn {
   min-height: var(--target);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-4);
   border: 2px solid var(--line-strong);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -2561,7 +2572,7 @@ button.vote-row:hover { background: var(--surface-hover); }
   width: 100%;
   max-width: 100%;
   min-height: calc(var(--target) * 2);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-sm);
   overflow-wrap: break-word;
 }
 .history-note-actions {
@@ -2862,7 +2873,34 @@ button.vote-row:hover { background: var(--surface-hover); }
   padding: 0;
   margin: 0;
   background-size: 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
+}
+
+/* ---------- Back button: one component everywhere ----------
+   Tool, MNN and the Sections menu share this geometry: same
+   chevron (icon-md), height, padding, radius and label. The
+   MNN copy in mnn.css must keep these exact metrics; the
+   menu row variant only drops the border and surface. */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+  cursor: pointer;
+}
+.back-btn:hover { background: var(--surface-hover); color: var(--ink); }
+.back-btn .icon, .back-btn .mnn-icon {
+  width: var(--icon-md); height: var(--icon-md); flex: none;
 }
 
 /* ---------- Phase 5 editors ---------- */
@@ -2871,14 +2909,14 @@ button.vote-row:hover { background: var(--surface-hover); }
 .editor-head { justify-content:space-between; }
 .editor-head-copy { min-width:0; }
 .editor-kicker { margin:0; color:var(--ink-muted); font-size:var(--text-xs); font-weight:var(--weight-heavy); letter-spacing:.08em; text-transform:uppercase; }
-.editor-card { padding:var(--pad-card); overflow:hidden; }
-.editor-card > .party-band { margin:calc(-1 * var(--pad-card)) calc(-1 * var(--pad-card)) var(--space-4); }
+.editor-card { display:grid; gap:var(--space-4); align-content:start; padding:var(--pad-card); overflow:hidden; }
+.editor-card > .party-band { margin:calc(-1 * var(--pad-card)) calc(-1 * var(--pad-card)) 0; }
 .editor-grid { display:grid; gap:var(--space-4); min-width:0; }
 .editor-field { display:grid; gap:var(--space-2); min-width:0; }
 .editor-field label { font-size:var(--text-sm); font-weight:var(--weight-bold); }
 .editor-field textarea.form-control { resize:vertical; overflow-wrap:anywhere; }
-.editor-choice-grid { display:grid; gap:var(--space-3); }
-.editor-choice { display:grid; gap:var(--space-1); min-height:var(--target); padding:var(--space-4); border:2px solid var(--line-strong); border-radius:var(--radius-md); background:var(--surface); color:var(--ink); text-align:left; }
+.editor-choice-grid { display:grid; grid-auto-rows:1fr; gap:var(--space-3); }
+.editor-choice { display:grid; align-content:start; gap:var(--space-1); min-height:calc(var(--target) + var(--space-5)); padding:var(--space-4); font:inherit; cursor:pointer; border:2px solid var(--line-strong); border-radius:var(--radius-md); background:var(--surface); color:var(--ink); text-align:left; }
 .editor-choice[aria-pressed="true"] { border-color:var(--accent-ink); background:var(--accent-soft); }
 .editor-choice small,.editor-note { color:var(--ink-muted); }
 .editor-list { display:grid; gap:var(--space-3); margin:0; padding:0; list-style:none; }
@@ -2887,7 +2925,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .editor-list-main strong,.editor-list-main span { display:block; overflow-wrap:anywhere; }
 .editor-list-main span { color:var(--ink-muted); font-size:var(--text-sm); }
 .candidate-grid,.manual-grid,.stance-grid { display:grid; gap:var(--space-4); min-width:0; }
-.candidate-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); margin-bottom:var(--space-4); }
+.candidate-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); }
 .candidate-head-copy { flex:1 1 180px; min-width:0; overflow-wrap:anywhere; }
 .candidate-head-copy strong,.candidate-head-copy span { display:block; }
 .candidate-head-copy span { color:var(--ink-muted); font-size:var(--text-sm); }
@@ -2900,7 +2938,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .manual-rank-row { padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); }
 .manual-rank-main { flex:1 1 160px; min-width:0; overflow-wrap:anywhere; }
 .manual-rank-actions { display:flex; gap:var(--space-2); margin-left:auto; }
-.icon-btn { display:inline-grid; place-items:center; width:var(--target); height:var(--target); min-height:var(--target); padding:0; border:1px solid var(--line-strong); border-radius:999px; background:var(--surface); color:var(--ink); }
+.icon-btn { display:inline-grid; place-items:center; width:var(--target); height:var(--target); min-height:var(--target); padding:0; border:1px solid var(--line-strong); border-radius:var(--radius-pill); background:var(--surface); color:var(--ink); }
 .confirm-box { display:grid; gap:var(--space-3); padding:var(--space-4); border:2px solid var(--warning-ink); border-radius:var(--radius-md); background:var(--warning-soft); }
 .editor-error { color:var(--danger); font-weight:var(--weight-bold); }
 @container beta-main (min-width:640px) {
@@ -2911,7 +2949,11 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 @container beta-main (max-width:479px) {
   .editor-card { padding:var(--space-4); }
-  .editor-card > .party-band { margin:calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) var(--space-4); }
+  .editor-card > .party-band { margin:calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; }
   .segmented { grid-auto-flow:row; grid-auto-columns:auto; border-radius:var(--radius-md); }
-  .editor-actions .btn { flex:1 1 140px; }
+  .segmented button { border-radius:var(--radius-sm); }
+  /* Action pairs stack full width on phones: equal height,
+     no wrapped-label oval beside a one-line button. */
+  .editor-actions { display:grid; grid-template-columns:1fr; }
+  .editor-actions .btn, .editor-actions .back-btn { width:100%; }
 }

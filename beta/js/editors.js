@@ -196,7 +196,7 @@
       copy.appendChild(h);
       wrap.appendChild(copy);
       if (backHref) wrap.appendChild(link('Back to elections',
-        backHref, 'btn btn-outline-primary', 'editor-back', 'back'));
+        backHref, 'back-btn', 'editor-back', 'back'));
       return wrap;
     }
     function errorNode() {
