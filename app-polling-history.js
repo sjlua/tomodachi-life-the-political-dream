@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['polling-history'] = 182;
+window.__tlplParts['polling-history'] = 184;
   /* Polling history page, formatted like a polling aggregator:
      headline latest figures first, then a trend chart for one
      selected vote, then a compact table of saved polls. Detail
@@ -1097,31 +1097,25 @@ window.__tlplParts['polling-history'] = 182;
   }
 
 
-  /* The one party role a lean card names, depending on the
-     election: Deputy Leader for a mayoral poll, Leader for a
-     Presidential or other single-office poll. New polls snapshot
-     that role person, so later role changes do not rewrite the
-     card. Older polls recorded only the standing candidate, so
-     the role is derived from the election and party as they
-     stand, preferring the recorded candidate when they hold
-     that role. When the election is gone and its title was
-     never recorded, the recorded candidate is labelled plainly
-     as Candidate rather than guessing a role. An explicit
-     candidate who is not the role person is named separately,
-     so the share is never silently attributed to the Leader
-     or Deputy Leader. Independents have no party role and get
-     no row: their card already names them. */
+  /* The person a lean card names for a party, as polled.
+     Polls conducted since the role snapshot record the one
+     party role that election uses (Deputy Leader for a mayoral
+     poll, Leader for a Presidential or other single-office
+     poll, with the Leader as fallback when there is no Deputy
+     Leader), so later role changes do not rewrite the card,
+     and an explicit candidate who is not the role person is
+     named separately so the share is never silently
+     attributed to the Leader or Deputy Leader. A snapshot
+     poll with no role person recorded that absence as polled.
+     Older polls recorded only the standing candidate and not
+     their party role, so the recorded candidate is shown
+     plainly as Candidate, with the snapshot name and portrait:
+     the current Leader or Deputy Leader is never derived from
+     the party or election as they stand now, because they may
+     have taken the role after the poll. Independents have no
+     party role and get no row: their card already names them. */
   function pollLeanRoleInfo(row, poll) {
     if (!row || pollRowIsIndependent(row)) return null;
-    var election = poll && poll.kind !== 'referendum'
-      ? electionById(poll.itemId) : null;
-    var title = (poll && poll.winnerTitle) ||
-      (election && election.winnerTitle) ||
-      (poll && poll.kind === 'cabinet' ? 'President' : '');
-    var mayoral = !!title &&
-      normalisedOfficeTitle(title) === 'mayor' &&
-      (!poll || poll.kind !== 'cabinet');
-    var contextKnown = !!title;
     var candidateId = row.candidateId || '';
     var candidateName = row.candidateName || '';
     function info(id, name, roleLabel, note) {
@@ -1133,64 +1127,26 @@ window.__tlplParts['polling-history'] = 182;
       };
     }
     if (row.roleKind === 'leader' || row.roleKind === 'deputy') {
-      var snapshotPerson = row.roleCandidateId
-        ? islanderById(row.roleCandidateId) : null;
       return info(row.roleCandidateId,
         row.roleCandidateName ||
-          (snapshotPerson ? displayName(snapshotPerson) : '') ||
           (row.roleCandidateId === candidateId ? candidateName : ''),
         row.roleKind === 'deputy' ? 'Deputy Leader' : 'Leader',
         row.roleFallback ? 'No Deputy Leader yet' : '');
     }
     if (poll && poll.winnerTitle) {
-      /* A new-format poll with no role snapshot: the party had
-         no Leader, or no Deputy Leader and no Leader to fall
-         back to, when it was conducted. */
-      return info('', '', mayoral
-        ? 'No Deputy Leader yet' : 'No Leader yet', '');
-    }
-    var slot = null;
-    (election && election.parties || []).forEach(function (entry) {
-      if ((row.partyId && entry.partyId === row.partyId) ||
-          (candidateId && entry.leaderId === candidateId)) slot = entry;
-    });
-    var party = row.partyId ? partyById(row.partyId) : null;
-    var leaderId = slot ? slotPartyLeaderId(slot)
-      : (party ? partyLeaderId(party) : '');
-    var deputyId = slot ? slotPartyDeputyLeaderId(slot)
-      : (party ? partyDeputyLeaderId(party) : '');
-    function roleName(id) {
-      if (id && id === candidateId && candidateName) return candidateName;
-      var person = id ? islanderById(id) : null;
-      return person ? displayName(person) : '';
-    }
-    if (mayoral && deputyId && candidateId === deputyId) {
-      return info(deputyId, roleName(deputyId), 'Deputy Leader', '');
-    }
-    if (leaderId && candidateId === leaderId) {
-      return info(leaderId, roleName(leaderId), 'Leader',
-        mayoral && !deputyId ? 'No Deputy Leader yet' : '');
-    }
-    if (mayoral && deputyId) {
-      return info(deputyId, roleName(deputyId), 'Deputy Leader', '');
-    }
-    if (contextKnown && !mayoral && leaderId) {
-      return info(leaderId, roleName(leaderId), 'Leader', '');
-    }
-    if (contextKnown && (leaderId || deputyId || slot || party)) {
+      /* A snapshot-format poll with no role person: the party
+         had no Leader, or no Deputy Leader and no Leader to
+         fall back to, when it was conducted. The recorded
+         title, not the election as it stands now, says which. */
+      var mayoral = normalisedOfficeTitle(poll.winnerTitle) ===
+        'mayor' && poll.kind !== 'cabinet';
       return info('', '', mayoral
         ? 'No Deputy Leader yet' : 'No Leader yet', '');
     }
     if (candidateName) {
-      return info(candidateId, candidateName,
-        mayoral ? 'Deputy Leader'
-          : (contextKnown ? 'Leader' : 'Candidate'),
-        mayoral && !deputyId && leaderId
-          ? 'No Deputy Leader yet' : '');
+      return info(candidateId, candidateName, 'Candidate', '');
     }
-    return info('', '', mayoral
-      ? 'No Deputy Leader yet'
-      : (contextKnown ? 'No Leader yet' : 'Candidate not recorded'), '');
+    return info('', '', 'Candidate not recorded', '');
   }
 
   function pollLeanRoleRow(row, poll) {
@@ -1199,9 +1155,13 @@ window.__tlplParts['polling-history'] = 182;
     var line = document.createElement('div');
     line.className = 'polling-lean-role';
     if (role.name) {
+      /* The portrait follows the recorded person; the name
+         stays as recorded in the poll, and a deleted candidate
+         keeps a generated portrait from their recorded id. */
       var person = role.id ? islanderById(role.id) : null;
       var avatar = createTemplateAvatar(
-        person || { id: role.id || role.name, name: role.name },
+        person ? Object.assign({}, person, { name: role.name })
+          : { id: role.id || role.name, name: role.name },
         'small', pollRowColour(row));
       avatar.title = role.name + ', ' + role.roleLabel;
       line.appendChild(avatar);

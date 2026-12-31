@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['state'] = 182;
+window.__tlplParts['state'] = 184;
   /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
      icon-back is a left
      chevron; pass 'icon-flip' for right, 'icon-up' for up and
@@ -712,7 +712,11 @@ window.__tlplParts['state'] = 182;
     try {
       var data = JSON.parse(raw);
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Saved data must be a JSON object.');
-      return data;
+      if (Number(data.formatVersion) > 1 ||
+          Number(data.schemaVersion) > TLPLStorage.SCHEMA_VERSION) return data;
+      var migrated = TLPLStorage.migrateSave(data);
+      lastMigrationWarnings = migrated.warnings;
+      return migrated.state;
     } catch (e) {
       /* Keep the raw text: finishing setup would otherwise
          overwrite the only copy. */
@@ -725,6 +729,7 @@ window.__tlplParts['state'] = 182;
 
   function looksLikeIslandData(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    if (data.state && typeof data.state === 'object') data = data.state;
     if (typeof data.islandName === 'string' && data.islandName.trim()) return true;
     return Array.isArray(data.islanders);
   }
@@ -744,7 +749,7 @@ window.__tlplParts['state'] = 182;
   function downloadBackup() {
     try {
       normaliseState();
-      download('tomodachi-political-dream-backup-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
+      download('tomodachi-political-dream-backup-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(TLPLStorage.exportEnvelope(state), null, 2));
       return true;
     } catch (e) {
       return false;
@@ -1195,16 +1200,24 @@ window.__tlplParts['state'] = 182;
   }
 
   function setElectionVotes(election, votes, source) {
-    election.votes = votes;
-    election.electorateSnapshot = currentElectorateSnapshot(source || 'generated');
-    if (!election.electorateSnapshot) delete election.electorateSnapshot;
+    var snapshot = currentElectorateSnapshot(source || 'generated');
+    if (!syncStateStore().castBallots('election', election.id, votes,
+        source || 'generated', snapshot)) {
+      election.votes = votes;
+      election.electorateSnapshot = snapshot;
+    }
+    if (!snapshot) delete election.electorateSnapshot;
     return votes;
   }
 
   function setReferendumVotes(ref, votes, source) {
-    ref.votes = votes;
-    ref.electorateSnapshot = currentElectorateSnapshot(source || 'generated');
-    if (!ref.electorateSnapshot) delete ref.electorateSnapshot;
+    var snapshot = currentElectorateSnapshot(source || 'generated');
+    if (!syncStateStore().castBallots('referendum', ref.id, votes,
+        source || 'generated', snapshot)) {
+      ref.votes = votes;
+      ref.electorateSnapshot = snapshot;
+    }
+    if (!snapshot) delete ref.electorateSnapshot;
     return votes;
   }
 
@@ -1405,6 +1418,7 @@ window.__tlplParts['state'] = 182;
       loadDemo();
     } catch (e) {
       state = previousState;
+      syncStateStore('replaceState');
       try {
         if (localStorage.getItem(STORAGE_KEY) !== previousStoredRaw) {
           if (previousStoredRaw === null) localStorage.removeItem(STORAGE_KEY);

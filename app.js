@@ -12,7 +12,7 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 182;
+    return parts[name] !== 184;
   });
   if (missing.length) {
     var status = document.getElementById('dataStatus');
@@ -27,7 +27,7 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 182;
+  window.__tlplParts.boot = 184;
 })();
 
 /* Wrap the renderers once, after every part has defined them and
@@ -230,7 +230,7 @@ if (window.__tlplCoreMismatch) {
     var savedLocally = save();
     try {
       normaliseState();
-      download('tomodachi-political-dream-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(state, null, 2));
+      download('tomodachi-political-dream-' + saveFileTimestamp(new Date()) + '.json', JSON.stringify(TLPLStorage.exportEnvelope(state), null, 2));
       setDataStatus(savedLocally ? 'Backup downloaded.'
         : saveBlockedByOtherTab
           ? 'Backup downloaded. Your island was changed in another tab, so this tab has not saved over it. Reload this page to see the latest island.'
@@ -271,12 +271,15 @@ if (window.__tlplCoreMismatch) {
         var data = JSON.parse(reader.result);
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('The selected file must contain a JSON object.');
         if (!looksLikeIslandData(data)) throw new Error('That file does not look like Political Dream data. It needs an island name or a list of islanders.');
-        state = data;
+        var migrated = TLPLStorage.migrateSave(data);
+        state = migrated.state;
+        syncStateStore('importSave');
+        lastMigrationWarnings = migrated.warnings;
         normaliseState();
         syncAllElectionsFromManagedParties();
         /* save() normalises again, which clears the warnings, so
            keep this load's warnings before saving. */
-        var loadWarnings = normaliseWarnings.slice();
+        var loadWarnings = lastMigrationWarnings.map(function (entry) { return entry.message; }).concat(normaliseWarnings);
         prefillWizard();
         /* The user confirmed replacing the island, so this save is
            allowed past the other-tab check. */
@@ -289,6 +292,7 @@ if (window.__tlplCoreMismatch) {
         setDataStatus(message, !savedLocally || loadWarnings.length > 0);
       } catch (e) {
         state = previousState;
+        syncStateStore('replaceState');
         /* A failure after the new island was already written to
            storage must not leave storage and this tab disagreeing:
            put the previous island back. */
@@ -341,6 +345,7 @@ if (window.__tlplCoreMismatch) {
     }
     lastKnownStoredRaw = null;
     state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], polls: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+    syncStateStore('replaceState');
     $('clearDataConfirm').hidden = true;
     $('clearDataBtn').hidden = false;
     setNav(false);
@@ -530,7 +535,7 @@ if (window.__tlplCoreMismatch) {
         ? createMayoralElection(name)
         : createElection(DEFAULT_CANDIDATE_COUNT, name);
     state.elections.push(election);
-    state.activeElectionId = election.id;
+    syncStateStore().openElection(election.id);
     save();
     $('newElectionForm').hidden = true;
     renderMainPage();
@@ -948,12 +953,14 @@ if (window.__tlplCoreMismatch) {
     var initialState = state;
     try {
       state = saved;
+      syncStateStore('replaceState');
       normaliseState();
       syncAllElectionsFromManagedParties();
       prefillWizard();
       save();
     } catch (e) {
       state = initialState;
+      syncStateStore('replaceState');
       saved = null;
       /* The stored island is still intact. Protect it the same way
          as a damaged save, so finishing setup cannot replace an

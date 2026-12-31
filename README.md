@@ -61,7 +61,7 @@ Polling previews an uncounted election or referendum without touching the real v
 
 - Choose what share of islanders MNN polls, from 10% to 70%. More than 70% would give away the result, so that is the cap.
 - Every poll is saved, so sentiment can be followed over time. Removing or renaming a party never rewrites earlier polls.
-- Polling history starts with a small final-result section once the selected vote has been counted. Selecting it opens that election or referendum result, followed by a latest-poll summary, latest lean cards naming the Leader or Deputy Leader for that election, and one graph at a time. The vote picker sections elections above referendums, latest poll first in each section. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean. The two-candidate-preferred graph keeps only the latest final two as current shares, with earlier final-two parties shown as last recorded, and a detail section underneath shows other possible final twos counted from the same sampled ballots.
+- Polling history starts with a small final-result section once the selected vote has been counted. Selecting it opens that election or referendum result, followed by a latest-poll summary, latest lean cards naming the candidate as polled, with the Leader or Deputy Leader role only where the poll recorded it, and one graph at a time. The vote picker sections elections above referendums, latest poll first in each section. A segmented control switches between first preferences and two-candidate-preferred. The projected winner can differ from the first-preference leader, and the page names both. Referendums show Yes and No lean instead of party lean. The two-candidate-preferred graph keeps only the latest final two as current shares, with earlier final-two parties shown as last recorded, and a detail section underneath shows other possible final twos counted from the same sampled ballots.
 - Hover, tap or keyboard-focus any graph point for the exact percentage, date and sample size.
 
 ### History and policy tracking
@@ -103,7 +103,7 @@ Ties for last place are broken by first preferences, then by lot, with the count
 ## Save data and privacy
 
 - Your island lives in your browser's local storage on this device only. No account, no backend, no sync.
-- **Save data** downloads a backup file. **Load data** replaces your island after asking first. **Clear data** deletes everything on this device and downloads an automatic backup first.
+- **Save data** downloads a versioned backup file. Older backup files still load. **Load data** replaces your island after asking first. **Clear data** deletes everything on this device and downloads an automatic backup first.
 - Loading and trying the demo do not download a backup, so save first if you want a copy.
 - Appearance can be Light, Dark or System. Segmented choices split their bar into equal segments with centred labels, and sliders share one track, thumb and fill style in both themes. Party colours are adjusted for contrast in charts and text, so white parties stay visible in light mode and dark parties in dark mode.
 
@@ -117,7 +117,7 @@ cd tomodachi-life-the-political-dream
 python3 -m http.server
 ```
 
-Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `styles.css`, `app.css`, `core.js`, every `app-*.js` file, `app.js` and `.htaccess` to your web root.
+Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `app.css`, `core.js`, `storage.js`, `domain.js`, `store.js`, every `app-*.js` file, `app.js` and `.htaccess` to your web root.
 
 Pico CSS 2.1.1 (pinned) and the Fraunces heading font load from CDNs. If a CDN is unavailable the site still works, with local styles and Georgia headings.
 
@@ -126,9 +126,14 @@ Pico CSS 2.1.1 (pinned) and the Fraunces heading font load from CDNs. If a CDN i
 | File | What it is |
 |---|---|
 | `index.html` | Page structure for every screen |
-| `styles.css` | Base look, typefaces and spacing |
+| `css/tokens.css` | Design tokens for light and dark themes |
+| `css/base.css` | Base look, typefaces and spacing |
+| `css/components.css` | Foldable layout and component overrides |
 | `app.css` | Charts, cards and responsive layout |
 | `core.js` | Pure voting, ideology, colour and history logic |
+| `storage.js` | Save envelope, validation, migration and repair warnings |
+| `domain.js` | Pure ballot generation, tallying and poll math |
+| `store.js` | Named state transitions and subscribers |
 | `app-foundation.js` to `app-election.js` | App pages and behaviour, split by area into classic scripts loaded in order |
 | `app.js` | Boot file, loaded last: creator forms, page listeners and startup checks |
 | `DESIGN.md` | Design rules, read before changing the interface |

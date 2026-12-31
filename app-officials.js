@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 182;
+window.__tlplParts['officials'] = 184;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -1865,9 +1865,6 @@ window.__tlplParts['officials'] = 182;
      sampled voters instead, so a poll uses the same model without
      touching the election's stored votes. */
   function generateVotes(election, voters) {
-    var candidateIds = getCandidateIds(election);
-    /* The sitting President gets a small incumbency bonus when
-       standing again. Ministers get none. */
     var sittingPresidentId = null;
     if (isCabinetElection(election)) {
       var sitting = currentGovernment();
@@ -1876,64 +1873,13 @@ window.__tlplParts['officials'] = 182;
         sittingPresidentId = sitting.president.holder.holderId;
       }
     }
-    var candidates = candidateIds.map(islanderById).filter(function (c) { return !!c; });
-    var votes = {};
-    (voters || state.islanders).forEach(function (voter) {
-      var ranked = candidates.slice();
-      var ownPartyCandidate = null;
-      var ownSlot = null;
-      var i;
-      for (i = 0; i < election.parties.length; i++) {
-        if (election.parties[i].leaderId === voter.id) { ownPartyCandidate = voter.id; ownSlot = election.parties[i]; break; }
-      }
-      if (!ownPartyCandidate) {
-        for (i = 0; i < election.parties.length; i++) {
-          var slot = election.parties[i];
-          if (!slot.leaderId) continue;
-          if ((slot.memberIds || []).indexOf(voter.id) !== -1) { ownPartyCandidate = slot.leaderId; ownSlot = slot; break; }
-        }
-      }
-      /* Cache one randomised score per candidate so sorting stays
-         consistent while regenerating votes can still vary. A party
-         candidate is judged on the slot's party ideology; a draft
-         party with no ideology chosen yet falls back to the
-         candidate's personal ideology. */
-      var scoreByCandidate = {};
-      candidates.forEach(function (cand) {
-        var slot = null;
-        for (var j = 0; j < election.parties.length; j++) {
-          if (election.parties[j].leaderId === cand.id) { slot = election.parties[j]; break; }
-        }
-        /* Each role has its own rating and an election uses
-           exactly one: the Deputy Leader rating in a mayoral
-           election with a Deputy Leader, the Leader rating
-           otherwise, including the Leader standing for Mayor
-           as fallback. The role person gets the extra
-           candidate component; an explicit candidate who is
-           not that role gets the party component only. A
-           missing role has no effect. Polling samples through
-           this same model, so it follows the same rule. */
-        var likeability = slotLikeabilityInfo(slot, election);
-        scoreByCandidate[cand.id] =
-          scoreCandidateForVoter(cand, voter, {
-            candidateIdeology: candidateIdeology(cand, slot),
-            leaderLikeability: likeability.value,
-            candidateIsLeader: !!likeability.roleId &&
-              likeability.roleId === cand.id
-          }) +
-          swingBonus(ownSlot, cand, election) +
-          (cand.id === sittingPresidentId ? PRESIDENT_INCUMBENCY_BONUS : 0);
-      });
-      function scoreWithSwing(cand) { return scoreByCandidate[cand.id]; }
-      /* Loyalty puts the own-party candidate first; everything
-         below the top choice is re-ordered with extra seeded
-         jitter, so the lower preferences differ more. */
-      ranked = orderBallotForVoter(ranked, ownPartyCandidate, scoreWithSwing, function (cand) {
-        return scoreWithSwing(cand) + seededRandom(voter.name + '|low|' + cand.name) * 2;
-      });
-      votes[voter.id] = ranked.map(function (c) { return c.id; });
+    return TLPLDomain.generateElectionBallots({
+      election: election,
+      voters: voters || state.islanders,
+      islanders: state.islanders,
+      sittingPresidentId: sittingPresidentId,
+      likeabilityForSlot: slotLikeabilityInfo
     });
-    return votes;
   }
 
   /* Generate every voter's Yes/No from their party stance and
@@ -1948,16 +1894,11 @@ window.__tlplParts['officials'] = 182;
      weights live in core referendumYesChance. Polling samples
      through this same model. */
   function generateReferendumVotes(ref, voters) {
-    var votes = {};
-    (voters || state.islanders).forEach(function (voter) {
-      var party = partyForIslander(voter.id);
-      var stance = party ? referendumStanceFor(ref, party.id) : 'maybe';
-      var ideologyStance = referendumIdeologyStanceFor(ref, voter.ideology);
-      var lean = (seededRandom(voter.name + '|ref') - 0.5) * 0.2;
-      var yesChance = referendumYesChance(stance, ideologyStance, lean);
-      votes[voter.id] = Math.random() < yesChance ? 'yes' : 'no';
+    return TLPLDomain.generateReferendumBallots({
+      referendum: ref,
+      voters: voters || state.islanders,
+      partyForIslander: partyForIslander
     });
-    return votes;
   }
 
   /* Islanders shape auto votes through their personality family and

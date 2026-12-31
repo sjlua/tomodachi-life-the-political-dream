@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 182;
+window.__tlplParts['election'] = 184;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */
@@ -1653,16 +1653,17 @@ window.__tlplParts['election'] = 182;
     }
     var winner = islanderById(result.winner);
     var presidentBefore = sittingPresidentId();
-    election.countResult = result;
+    var countedAt = Date.now();
+    syncStateStore().tallyElection(election.id, result, countedAt, {
+      winnerId: result.winner,
+      winnerName: winner ? winner.name : (election.winnerName || ''),
+      resultStale: false
+    });
     snapshotCountedCandidateNames(election);
-    election.countedAt = Date.now();
     lockElectorateSnapshotForCount(election,
       (Number(result.formal) || 0) + (Number(result.informal) || 0),
       election.countedAt);
-    election.winnerId = result.winner;
-    election.winnerName = winner ? winner.name : (election.winnerName || '');
-    election.resultStale = false;
-    state.activeElectionId = election.id;
+    syncStateStore().openElection(election.id);
     /* A President-elect does not displace the sitting government:
        only forming the new government does. A Mayor winner who
        holds a government role vacates that role now, dissolving

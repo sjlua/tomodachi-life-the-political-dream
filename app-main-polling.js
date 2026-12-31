@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['main-polling'] = 182;
+window.__tlplParts['main-polling'] = 184;
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -1243,8 +1243,7 @@ window.__tlplParts['main-polling'] = 182;
      the only state change polling makes: the election or
      referendum votes, results, offices and history are untouched. */
   function savePollRecord(record) {
-    if (!Array.isArray(state.polls)) state.polls = [];
-    state.polls.push(record);
+    syncStateStore().archiveSnapshot('polls', record);
     var saved = save();
     if (lastPoll) {
       lastPoll.recordId = record.id;

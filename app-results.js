@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 182;
+window.__tlplParts['results'] = 184;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -3037,7 +3037,7 @@ window.__tlplParts['results'] = 182;
     election.winnerId = result.winner;
     election.winnerName = winner ? winner.name : (election.winnerName || '');
     election.resultStale = false;
-    state.activeElectionId = election.id;
+    syncStateStore().openElection(election.id);
     rebuildOfficeIfEnded(election);
     applyDualOfficeRuleAfterMayoralWin(election);
     refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);

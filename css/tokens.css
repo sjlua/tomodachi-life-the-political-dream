@@ -1,0 +1,71 @@
+/* The Political Dream design tokens. Loaded first. */
+:root {
+  color-scheme: light;
+  /* Spacing scale: 4, 8, 12, 16, 24, 32px. Card padding, gaps and
+     section margins use these tokens so spacing stays consistent
+     across pages instead of drifting into one-off values. */
+  --s0: 4px;
+  --s1: 8px;
+  --s-mid: 12px;
+  --s2: 16px;
+  --s3: 24px;
+  --s4: 32px;
+  --pad-card: 24px;
+  --input-h: 48px;
+  --radius-card: 16px;
+  --radius-item: 16px;
+  --radius-pill: 999px;
+
+  --cream: #f0f8ec;
+  --cream-dark: #dcefd5;
+  --cream-deep: #c2e3b4;
+  --ink: #1b2419;
+  --muted: #4d5c48;
+  --orange: #129d00;
+  --orange-dark: #0b6e00;
+  --focus: #0b6e00;
+  --orange-soft: #dcf0d4;
+  --sky: #5ec49a;
+  --sky-light: #c8ecd9;
+  --sky-dark: #0f766e;
+  --sky-pale: #e2f4e9;
+  --card: #ffffff;
+  --line-soft: #c8dcc0;
+  --line-input: #b3cba6;
+  --yellow: #ffc400;
+  --yellow-light: #ffd94d;
+  --page-top: #c2e3b4;
+  --green: #129d00;
+  --red: #b3261e;
+  --focus-ring: #0b6e00;
+  --focus-tint: #eaf6e3;
+  /* Pico scales :root from 100% to 118.75% by viewport width, so the
+     root size is pinned here instead of letting it drift. */
+  --pico-font-size: 100%;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cream: #181b1f;
+  --cream-dark: #252a2f;
+  --cream-deep: #343a40;
+  --page-top: #202429;
+  --ink: #f1f3f5;
+  --muted: #b3bac1;
+  --orange: #129d00;
+  --orange-dark: #1eb400;
+  --focus: #35d41a;
+  --orange-soft: #2e3d2c;
+  --sky: #6fc4a0;
+  --sky-light: #2c4a3a;
+  --sky-dark: #9fd8b8;
+  --sky-pale: #1e2e24;
+  --card: #24292e;
+  --line-soft: #3d444b;
+  --line-input: #505861;
+  --yellow: #8a6d00;
+  --yellow-light: #8a6d00;
+  --green: #7bc47f;
+  --red: #ff9d94;
+  --focus-ring: #7bc47f;
+  --focus-tint: #293329;
+}

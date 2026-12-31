@@ -1,0 +1,118 @@
+/* The Political Dream component and foldable layout rules.
+   Loaded after css/tokens.css, css/base.css and app.css. The large
+   established component sheet remains app.css for this phase; new
+   foldable behaviour lives here so it can be reviewed on its own. */
+
+html,
+body {
+  min-height: 100dvh;
+}
+
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.app-shell {
+  min-height: 100dvh;
+  padding-left: max(var(--s2), env(safe-area-inset-left));
+  padding-right: max(var(--s2), env(safe-area-inset-right));
+  padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
+}
+
+/* Unfolded foldable and small tablet widths: a real master-detail
+   split instead of a centred phone column. The sidebar becomes the
+   master column and the page content is the detail column. */
+@media (min-width: 700px) and (max-width: 1199px) {
+  body {
+    padding-top: 0;
+  }
+
+  .mobile-topbar,
+  .nav-backdrop,
+  .drawer-header {
+    display: none;
+  }
+
+  .app-shell {
+    max-width: none;
+    display: grid;
+    grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+    gap: var(--s3);
+    align-items: start;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: calc(var(--s2) + env(safe-area-inset-top));
+    transform: none;
+    width: auto;
+    max-height: calc(100dvh - var(--s3) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+  }
+
+  main,
+  .main-column {
+    min-width: 0;
+  }
+}
+
+@media (min-width: 841px) and (max-width: 1199px) {
+  .app-shell {
+    grid-template-columns: minmax(280px, 336px) minmax(0, 1fr);
+  }
+}
+
+/* Dialogs and cards stay inside one viewport segment where the
+   browser exposes hinge geometry. Grid and flex rules above are the
+   fallback for browsers without viewport segment support. */
+.art-picker-dialog,
+.polling-picker-dialog {
+  max-width: min(720px, calc(100dvw - 32px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+
+@media (horizontal-viewport-segments: 2) {
+  .app-shell {
+    grid-template-columns:
+      minmax(240px, env(viewport-segment-width 0 0))
+      minmax(0, env(viewport-segment-width 1 0));
+    column-gap: calc(
+      env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0) + var(--s3)
+    );
+  }
+
+  .art-picker-dialog,
+  .polling-picker-dialog {
+    width: min(640px, calc(env(viewport-segment-width 0 0) - 32px));
+    margin-left: max(16px, env(safe-area-inset-left));
+    margin-right: auto;
+  }
+}
+
+@media (vertical-viewport-segments: 2) {
+  .art-picker-dialog,
+  .polling-picker-dialog {
+    max-height: calc(env(viewport-segment-height 0 0) - 32px);
+    margin-top: max(16px, env(safe-area-inset-top));
+    margin-bottom: auto;
+  }
+}
+
+/* Primary actions stay in the lower thumb zone on folded phones
+   without becoming fixed overlays that cover content. */
+@media (max-width: 699px) {
+  .sidebar-save,
+  .form-actions,
+  .count-actions {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .btn,
+  button {
+    min-height: 44px;
+  }
+}

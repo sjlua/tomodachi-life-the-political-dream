@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 182 };
+window.__tlplParts = { foundation: 184 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -68,7 +68,15 @@ window.__tlplParts = { foundation: 182 };
     'isFormedGovernment', 'governmentFormedAt', 'electoralSwing',
     'referendumSwing'
   ];
+  var TLPLStorage = window.TLPLStorage || {};
+  var TLPLDomain = window.TLPLDomain || {};
+  var TLPLStore = window.TLPLStore || {};
   var coreMismatch = !window.TLPLCore ||
+    typeof TLPLStorage.migrateSave !== 'function' ||
+    typeof TLPLStorage.exportEnvelope !== 'function' ||
+    typeof TLPLDomain.generateElectionBallots !== 'function' ||
+    typeof TLPLDomain.generateReferendumBallots !== 'function' ||
+    typeof TLPLStore.createStore !== 'function' ||
     REQUIRED_CORE_CONSTANTS.some(function (name) {
       return typeof TLPLCore[name] === 'undefined';
     }) ||
@@ -527,6 +535,21 @@ window.__tlplParts = { foundation: 182 };
      everyone by hand will take a while. It never blocks anything. */
   var LARGE_FIELD_THRESHOLD = 8;
   var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], polls: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], appointments: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
+  var stateStore = TLPLStore.createStore(state);
+  var resizePreserver = typeof TLPLStore.createResizePreserver === 'function'
+    ? TLPLStore.createResizePreserver(window, stateStore, 120) : null;
+  var lastMigrationWarnings = [];
+  function syncStateStore(type) {
+    if (stateStore.getState() !== state) stateStore.replaceState(state, type);
+    stateStore.setUiSelection({
+      selectedElectionId: state.activeElectionId || null,
+      selectedReferendumId: typeof editingReferendumId !== 'undefined'
+        ? editingReferendumId : null,
+      activeTab: typeof pollSelection !== 'undefined' && pollSelection
+        ? pollSelection.kind : null
+    });
+    return stateStore;
+  }
   var generatedSvgCounter = 0;
 
   /* Dynamic info tooltip for rendered sections, matching the

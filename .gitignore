@@ -1,2 +1,7 @@
 .DS_Store
 node_modules/
+
+# Private save fixtures: never commit real island data.
+*political-dream-*.json
+fixtures/private/
+tests/fixtures/private/
