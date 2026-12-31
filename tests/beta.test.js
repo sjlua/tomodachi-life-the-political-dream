@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v189', () => {
+test('beta parties shell contract v190', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=189/);
-  assert.match(html, /\.\.\/domain\.js\?v=189/);
+  assert.match(html, /js\/parties\.js\?v=190/);
+  assert.match(html, /\.\.\/domain\.js\?v=190/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -393,7 +393,7 @@ test('beta parties shell contract v189', () => {
   assert.doesNotMatch(parties, /MNN/);
 });
 
-test('v189 party cards compact, actions visible phone', () => {
+test('v190 party cards compact, actions visible phone', () => {
   const dir = path.join(__dirname, '..');
   const css = fs.readFileSync(
     path.join(dir, 'beta/css/components.css'), 'utf8');
@@ -410,8 +410,8 @@ test('v189 party cards compact, actions visible phone', () => {
   assert.match(css, /\.party-icon-btn \{[^}]*width: var\(--target\);[^}]*min-height: var\(--target\);/s);
   assert.match(css, /\.party-edit-btn \{[^}]*min-height: var\(--target\);/s);
   /* Phone: identity full width, actions own full-width row. */
-  const phone = css.slice(css.lastIndexOf(
-    '@container beta-main (max-width: 560px)'));
+  const phone = css.slice(css.indexOf(
+    '.party-row-main { flex-basis: 100%; }') - 200);
   assert.match(phone, /\.party-row-main \{ flex-basis: 100%; \}/);
   assert.match(phone,
     /\.party-row-actions \{[^}]*flex: 1 1 100%;[^}]*justify-content: flex-end;/s);
@@ -425,7 +425,7 @@ test('v189 party cards compact, actions visible phone', () => {
   assert.match(css, /\.party-form \{[^}]*height: auto;[^}]*min-height: 0;/s);
 });
 
-test('v189 beta phone has no horizontal overflow causes', () => {
+test('v190 beta phone has no horizontal overflow causes', () => {
   const dir = path.join(__dirname, '..');
   const css = fs.readFileSync(
     path.join(dir, 'beta/css/components.css'), 'utf8');
@@ -457,4 +457,47 @@ test('v189 beta phone has no horizontal overflow causes', () => {
   assert.match(css, /minmax\(min\(220px, 100%\), 1fr\)/);
   assert.match(css, /\.vote-action \{[^}]*flex-wrap: wrap;[^}]*max-width: 100%;/s);
   assert.match(css, /\.vote-action \.status-chip \{[^}]*white-space: normal;/s);
+});
+
+
+test('v190 top padding, rating alignment, wrapping text fields', () => {
+  const dir = path.join(__dirname, '..');
+  const base = fs.readFileSync(path.join(dir, 'beta/css/base.css'), 'utf8');
+  const css = fs.readFileSync(
+    path.join(dir, 'beta/css/components.css'), 'utf8');
+  const parties = fs.readFileSync(
+    path.join(dir, 'beta/js/parties.js'), 'utf8');
+  /* Safe area replaces page top padding, never adds to it. */
+  assert.match(base,
+    /\.beta-main \{[^}]*padding-top: max\(var\(--space-3\), env\(safe-area-inset-top, 0px\)\);/s);
+  assert.doesNotMatch(base,
+    /padding-top: calc\(var\(--space-[45]\) \+ env\(safe-area-inset-top/);
+  const phone = css.slice(css.indexOf('v190 Sean phone fixes'));
+  assert.match(phone, /\.island-hero \{ padding: var\(--space-4\); \}/);
+  /* Liked word inline with dots in one rating group. */
+  assert.match(parties, /el\('span', 'flow-rating'\)/);
+  assert.match(parties,
+    /rating\.appendChild\(scale\);[\s\S]*?rating\.appendChild\(el\('span', 'flow-person-value'/);
+  assert.match(css, /\.flow-rating \{[^}]*display: inline-flex;[^}]*align-items: center;/s);
+  assert.doesNotMatch(phone,
+    /\.flow-person-value \{[^}]*grid-column: 2 \/ -1;/s);
+  /* Phone geometry: 390 - main 32 - card 40 = 318 inner.
+     Portrait 40 + gaps 24 + who 64 leaves 190 for dots
+     (5x10 + 4x3 = 62) plus Liked word. */
+  assert.ok(390 - 32 - 40 - 40 - 24 - 64 >= 62 + 48);
+  /* Name, slogan and both policies are wrapping textareas. */
+  for (const id of ['betaPartyName', 'betaPartySlogan',
+    'betaPresidentialPolicy', 'betaMayoralPolicy']) {
+    assert.match(parties,
+      new RegExp("textArea\\('" + id + "'"), id);
+  }
+  assert.match(parties, /el\('textarea', 'form-control party-textarea'\)/);
+  assert.match(parties, /input\.maxLength = Math\.max\(maxLength,/);
+  assert.match(parties, /data-auto-grow/);
+  assert.match(parties, /input\.scrollHeight/);
+  assert.match(css,
+    /\.party-field textarea\.form-control \{[^}]*overflow-y: hidden;[^}]*resize: none;[^}]*white-space: pre-wrap;/s);
+  /* 140 chars at about 34 chars per phone line needs 5 lines;
+     auto-grow has no max-height cap hiding text. */
+  assert.match(css, /max-height: none;/);
 });

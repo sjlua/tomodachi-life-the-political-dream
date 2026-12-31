@@ -435,9 +435,11 @@
           }
           scale.appendChild(dot);
         });
-        row.appendChild(scale);
-        row.appendChild(el('span', 'flow-person-value',
+        var rating = el('span', 'flow-rating');
+        rating.appendChild(scale);
+        rating.appendChild(el('span', 'flow-person-value',
           role[1] ? core.likeabilityLabel(role[2]) : 'Not rated'));
+        row.appendChild(rating);
         card.appendChild(row);
       });
 
@@ -561,12 +563,46 @@
         input.setAttribute('data-focus-key', id);
         return input;
       }
+      function autoGrow(input) {
+        if (!input || input.tagName !== 'TEXTAREA') return;
+        input.style.height = 'auto';
+        input.style.height = Math.max(48, input.scrollHeight) + 'px';
+      }
+      function textArea(id, value, maxLength, placeholder) {
+        var input = el('textarea', 'form-control party-textarea');
+        input.id = id;
+        input.rows = 1;
+        input.value = value || '';
+        /* Grandfathered longer text stays editable, never cut. */
+        if (maxLength) {
+          input.maxLength = Math.max(maxLength,
+            String(value || '').length);
+        }
+        if (placeholder) input.placeholder = placeholder;
+        input.autocomplete = 'off';
+        input.setAttribute('data-focus-key', id);
+        input.setAttribute('data-auto-grow', '');
+        return input;
+      }
       function bindText(input, key) {
         input.addEventListener('input', function () {
+          /* Single-line fields: Enter must not add a newline. */
+          if (input.tagName === 'TEXTAREA' &&
+              /\n/.test(input.value)) {
+            var pos = input.selectionStart;
+            input.value = input.value.replace(/\s*\n\s*/g, ' ');
+            if (pos !== null) {
+              input.setSelectionRange(Math.min(pos,
+                input.value.length), Math.min(pos,
+                input.value.length));
+            }
+          }
           draft[key] = input.value;
           draft.error = '';
+          autoGrow(input);
           onDraftChange(draft, false);
         });
+        autoGrow(input);
       }
       function selectInput(id, options, value) {
         var select = el('select', 'form-select');
@@ -588,7 +624,7 @@
       var identitySection = section('Identity', 'flag');
       var identityGrid = el('div', 'party-form-grid');
       identitySection.appendChild(identityGrid);
-      var nameInput = textInput('betaPartyName', draft.name, 60);
+      var nameInput = textArea('betaPartyName', draft.name, 60);
       bindText(nameInput, 'name');
       field(identityGrid, 'Party name', nameInput);
       var colourWrap = el('div', 'party-colour-row');
@@ -634,7 +670,7 @@
       logoDetails.appendChild(logoGrid);
       colourWrap.appendChild(logoDetails);
       field(identityGrid, 'Colour and emblem', colourWrap);
-      var sloganInput = textInput('betaPartySlogan', draft.slogan, 48,
+      var sloganInput = textArea('betaPartySlogan', draft.slogan, 48,
         'e.g. Look after each other.');
       bindText(sloganInput, 'slogan');
       field(identityGrid, 'Slogan', sloganInput,
@@ -704,13 +740,13 @@
       var platform = section('Platform', 'book');
       var platformGrid = el('div', 'party-form-grid');
       platform.appendChild(platformGrid);
-      var presInput = textInput('betaPresidentialPolicy',
+      var presInput = textArea('betaPresidentialPolicy',
         draft.presidentialPolicy, 140,
         'e.g. Build a new library and open it every day.');
       bindText(presInput, 'presidentialPolicy');
       field(platformGrid, 'Presidential Policy', presInput,
         'One island-wide promise. Up to 140 characters.');
-      var mayorInput = textInput('betaMayoralPolicy',
+      var mayorInput = textArea('betaMayoralPolicy',
         draft.mayoralPolicy, 140,
         'e.g. Fix the town paths and keep the hall open late.');
       bindText(mayorInput, 'mayoralPolicy');
@@ -961,6 +997,21 @@
       return form;
     }
 
+    /* Textareas measure only once in the document. */
+    if (typeof window !== 'undefined' &&
+        window.requestAnimationFrame) {
+      var growInputs = fragment.querySelectorAll
+        ? Array.prototype.slice.call(
+            fragment.querySelectorAll('textarea[data-auto-grow]'))
+        : [];
+      window.requestAnimationFrame(function () {
+        growInputs.forEach(function (input) {
+              input.style.height = 'auto';
+              input.style.height =
+                Math.max(48, input.scrollHeight) + 'px';
+            });
+      });
+    }
     return fragment;
   }
 

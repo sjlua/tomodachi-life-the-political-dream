@@ -2018,3 +2018,57 @@ button.vote-row:hover { background: var(--surface-hover); }
   }
   .party-swing-slider { grid-column: 1 / -1; order: 3; }
 }
+
+
+/* ---------- v190 Sean phone fixes ---------- */
+/* Hero top padding steps down on phone; page top padding in
+   base.css no longer adds safe area on top of page padding. */
+@container beta-main (max-width: 560px) {
+  .island-hero { padding: var(--space-4); }
+  .island-hero .gov-card {
+    padding: var(--space-4);
+    padding-top: calc(var(--space-4) + var(--space-3));
+  }
+  .parties-head,
+  .party-form { margin-top: 0; }
+}
+
+/* Rating word sits with its dots, never detached under role. */
+.flow-person {
+  grid-template-columns: var(--portrait-sm) minmax(72px, 1fr) auto;
+}
+.flow-rating {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  text-align: right;
+}
+.flow-person-value {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+@container beta-main (max-width: 560px) {
+  .flow-person {
+    grid-template-columns: var(--portrait-sm) minmax(64px, 1fr) auto;
+    gap: var(--space-2) var(--space-3);
+  }
+  .flow-rating { gap: var(--space-1); }
+  .flow-scale { gap: 3px; }
+  .flow-person-value { grid-column: auto; text-align: right; }
+}
+
+/* Long text wraps in place: every typed character stays visible.
+   Textareas auto-grow in parties.js; field-sizing is the
+   progressive enhancement where supported. */
+.party-field textarea.form-control {
+  field-sizing: content;
+  min-height: var(--target);
+  max-height: none;
+  overflow-y: hidden;
+  resize: none;
+  overflow-wrap: break-word;
+  white-space: pre-wrap;
+}
