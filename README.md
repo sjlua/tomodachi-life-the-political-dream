@@ -119,7 +119,7 @@ python3 -m http.server
 
 Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `styles.css`, `app.css`, `core.js`, every `app-*.js` file, `app.js` and `.htaccess` to your web root.
 
-Pico CSS and the Fraunces heading font load from CDNs. If a CDN is unavailable the site still works, with local styles and Georgia headings.
+Pico CSS 2.1.1 (pinned) and the Fraunces heading font load from CDNs. If a CDN is unavailable the site still works, with local styles and Georgia headings.
 
 ## Development
 

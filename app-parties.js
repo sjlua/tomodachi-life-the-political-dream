@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['parties'] = 180;
+window.__tlplParts['parties'] = 181;
   /* Likeability and preference flow cards in Manage
      parties. Flow is inbound and recorded: the share of each
      other party's first-preference voters in recent MNN polls
@@ -52,36 +52,28 @@ window.__tlplParts['parties'] = 180;
     });
   }
 
-  function visualiserHeading(container, title, noteText) {
-    var heading = document.createElement('h3');
-    heading.className = 'party-visualiser-title';
-    heading.textContent = title;
-    container.appendChild(heading);
-    var note = document.createElement('p');
-    note.className = 'field-hint party-visualiser-note';
-    note.textContent = noteText;
-    container.appendChild(note);
-  }
-
   /* Per-party likeability and preference flow cards, in
-     Manage parties below the party list. No scatter graph, and
-     no duplicate in the polling section. */
+     Manage parties below the party list. The heading and its
+     explanation tooltip are static in index.html; only the
+     basis line and cards render here. One row per person:
+     portrait, name and role, then dots and rating word. No
+     scatter graph, and no duplicate in the polling section. */
   function renderPartyVisualiser() {
-    var container = $('partyVisualiser');
-    if (!container) return;
+    var section = $('partyVisualiser');
+    var container = $('partyVisualiserBody');
+    if (!section || !container) return;
     container.innerHTML = '';
+    section.hidden = !state.parties.length;
     if (!state.parties.length) return;
     var flowData = recentPreferenceFlow();
-    visualiserHeading(container, 'Likeability and preference flow',
-      'Leader and Deputy Leader ratings, latest poll share and inbound preferences for each party. Preferences from shows the share of another party\'s first-preference voters whose next preference was this party. Association only: polling also moves with ideology, membership, swing and the sample.');
     if (flowData) {
       var flowBasis = document.createElement('p');
       flowBasis.className = 'field-hint party-visualiser-flow-basis';
-      flowBasis.textContent = 'Based on the last ' + flowData.polls.length +
+      flowBasis.textContent = 'Last ' + flowData.polls.length +
         (flowData.polls.length === 1 ? ' poll' : ' polls') + ' of ' +
         flowData.itemName + ' (' +
         formatPollDateShort(flowData.latestAt) + ', ' +
-        flowData.sampledBallots + ' sampled ballots).';
+        flowData.sampledBallots + ' sampled ballots)';
       container.appendChild(flowBasis);
     }
     var partyData = partyVisualiserData();
@@ -96,55 +88,38 @@ window.__tlplParts['parties'] = 180;
       var head = document.createElement('div');
       head.className = 'party-visualiser-head';
       head.appendChild(createPartyLogo(partyColour(party), party.logoId, 'list'));
-      var headCopy = document.createElement('div');
-      headCopy.className = 'party-visualiser-head-copy';
       var partyName = document.createElement('strong');
+      partyName.className = 'party-visualiser-name';
       partyName.textContent = party.name || 'Unnamed party';
-      headCopy.appendChild(partyName);
-      var leaderLine = document.createElement('span');
-      leaderLine.className = 'party-visualiser-leader';
-      leaderLine.textContent = entry.leader
-        ? displayName(entry.leader) + ' · Leader' : 'No Leader';
-      if (entry.leader) leaderLine.title = 'Leader and Presidential candidate';
-      headCopy.appendChild(leaderLine);
-      var deputyLine = document.createElement('span');
-      deputyLine.className = 'party-visualiser-deputy';
-      deputyLine.textContent = entry.deputyLeader
-        ? displayName(entry.deputyLeader) + ' · Deputy Leader'
-        : 'No Deputy Leader yet';
-      if (entry.deputyLeader) {
-        deputyLine.title = 'Deputy Leader and Mayoral candidate';
-      }
-      headCopy.appendChild(deputyLine);
-      head.appendChild(headCopy);
-      var roleAvatars = document.createElement('span');
-      roleAvatars.className = 'party-visualiser-role-avatars';
-      if (entry.leader) {
-        var leaderAvatar = createTemplateAvatar(
-          entry.leader, 'small', partyColour(party));
-        leaderAvatar.title = displayName(entry.leader) + ', Leader';
-        roleAvatars.appendChild(leaderAvatar);
-      }
-      if (entry.deputyLeader) {
-        var deputyAvatar = createTemplateAvatar(
-          entry.deputyLeader, 'small', partyColour(party));
-        deputyAvatar.title = displayName(entry.deputyLeader) + ', Deputy Leader';
-        roleAvatars.appendChild(deputyAvatar);
-      }
-      if (roleAvatars.childNodes.length) head.appendChild(roleAvatars);
+      head.appendChild(partyName);
       card.appendChild(head);
 
-      /* Both ratings, one compact row each, labelled by role
-         so the dots are never mistaken for the other rating. */
-      [['Leader', entry.leader, entry.likeability],
-       ['Deputy Leader', entry.deputyLeader, entry.deputyLikeability]
+      [['Leader', entry.leader, entry.likeability,
+        'Leader and Presidential candidate'],
+       ['Deputy Leader', entry.deputyLeader, entry.deputyLikeability,
+        'Deputy Leader and Mayoral candidate']
       ].forEach(function (role) {
-        var likeRow = document.createElement('div');
-        likeRow.className = 'party-visualiser-like-row';
-        var roleLabel = document.createElement('span');
-        roleLabel.className = 'party-visualiser-like-role';
-        roleLabel.textContent = role[0];
-        likeRow.appendChild(roleLabel);
+        var row = document.createElement('div');
+        row.className = 'party-visualiser-person';
+        if (role[1]) {
+          var avatar = createTemplateAvatar(
+            role[1], 'small', partyColour(party));
+          avatar.title = displayName(role[1]) + ', ' + role[0];
+          row.appendChild(avatar);
+        }
+        var who = document.createElement('span');
+        who.className = 'party-visualiser-who';
+        var personName = document.createElement('span');
+        personName.className = 'party-visualiser-person-name';
+        personName.textContent = role[1]
+          ? displayName(role[1]) : 'No ' + role[0] + ' yet';
+        if (role[1]) personName.title = role[3];
+        who.appendChild(personName);
+        var roleName = document.createElement('span');
+        roleName.className = 'party-visualiser-person-role';
+        roleName.textContent = role[0];
+        who.appendChild(roleName);
+        row.appendChild(who);
         var scale = document.createElement('span');
         scale.className = 'party-visualiser-scale';
         scale.setAttribute('role', 'img');
@@ -159,13 +134,13 @@ window.__tlplParts['parties'] = 180;
           dot.title = label;
           scale.appendChild(dot);
         });
-        likeRow.appendChild(scale);
+        row.appendChild(scale);
         var likeValue = document.createElement('span');
-        likeValue.className = 'party-visualiser-row-value';
+        likeValue.className = 'party-visualiser-row-value party-visualiser-like-value';
         likeValue.textContent = role[1]
           ? likeabilityLabel(role[2]) : 'Not rated';
-        likeRow.appendChild(likeValue);
-        headCopy.appendChild(likeRow);
+        row.appendChild(likeValue);
+        card.appendChild(row);
       });
 
       var pollRow = document.createElement('div');

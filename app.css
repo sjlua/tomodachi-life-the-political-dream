@@ -1626,20 +1626,6 @@ body {
 }
 
 #manualVotes:not([hidden]) { display: grid; gap: 12px; }
-.voter-card {
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  padding: 12px 16px;
-  margin-top: 12px;
-}
-.voter-name { margin: 0 0 8px; font-weight: 700; }
-.voter-ranks {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.voter-ranks .field { margin-bottom: 0; }
-.voter-ranks select { min-height: 44px; }
 .manual-voter-card {
   overflow: hidden;
   background: var(--card);
@@ -2843,7 +2829,6 @@ body {
 .appearance-segmented,
 .feature-card,
 .results-card,
-.voter-card,
 .manual-voter-card,
 .mnn-story,
 .mnn-reaction,
@@ -3300,25 +3285,10 @@ textarea,
 .history-stats { margin-top: var(--s3); }
 .history-stats-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.15rem; margin: 0 0 var(--s-mid); }
 .history-stats-subtitle { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.05rem; margin: var(--s2) 0 var(--s-mid); overflow-wrap: break-word; }
-.history-stat-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-mid); }
-.history-stat-tile { padding: var(--s-mid); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); text-align: center; }
-.history-stat-value { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.6rem; line-height: 1.15; overflow-wrap: break-word; }
-.history-stat-tile-name .history-stat-value { font-size: 1.2rem; }
-.history-stat-label { overflow-wrap: break-word; margin-top: var(--s0); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.history-stat-sub { margin-top: var(--s0); font-size: 0.85rem; color: var(--muted); overflow-wrap: break-word; }
 .history-charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); margin-top: var(--s2); }
 .history-chart { min-width: 0; padding: var(--s2); border: 1px solid var(--line-soft); border-radius: 12px; background: var(--card); }
 .history-chart-title { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.1rem; margin: 0 0 var(--s0); text-align: center; overflow-wrap: break-word; }
-.history-donut { width: min(140px, 58vw); aspect-ratio: 1; margin: var(--s-mid) auto; border-radius: 50%; border: 1px solid var(--line-soft); display: flex; align-items: center; justify-content: center; }
-.history-donut-centre { width: 62%; height: 62%; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden; }
-.history-donut-total { font-family: "Fraunces", Georgia, "Times New Roman", serif; font-size: 1.3rem; font-weight: 700; line-height: 1; color: var(--ink); }
-.history-donut-caption { margin-top: var(--s0); max-width: 100%; font-size: 0.56rem; font-weight: 800; line-height: 1.15; letter-spacing: 0.035em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
-.history-donut-caption-long { font-size: 0.5rem; letter-spacing: 0.02em; }
-.history-legend { list-style: none; margin: var(--s-mid) 0 0; padding: 0; display: grid; gap: var(--s0); font-size: 0.9rem; }
-.history-legend li { display: flex; align-items: baseline; gap: var(--s1); }
 .history-legend-swatch { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 3px; align-self: center; }
-.history-legend-label { flex: 1 1 auto; overflow-wrap: break-word; }
-.history-legend-value { flex: 0 0 auto; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .history-wing { margin-top: var(--s3); }
 .history-archived { margin-top: var(--s3); min-width: 0; }
 .history-archived-toggle { min-height: 44px; max-width: 100%; overflow-wrap: break-word; }
@@ -3366,7 +3336,6 @@ textarea,
 .history-status-transferred { background: #6a1b9a; }
 @media (max-width: 768px) {
   .history-exhibits { grid-template-columns: 1fr; }
-  .history-stat-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .history-charts { grid-template-columns: 1fr; }
 }
 
@@ -3826,7 +3795,6 @@ textarea,
 }
 .gov-history-portfolio { list-style: disc; min-width: 0; padding-left: 0.15em; overflow-wrap: break-word; }
 .gov-history-no-leader { font-weight: 400; color: var(--muted); font-size: 0.95rem; }
-.history-legend > li { list-style: none; }
 @media (max-width: 560px) {
   .gov-manage-card, .gov-history-card { padding: var(--s-mid); }
   .gov-role-row, .gov-history-term { padding: var(--s1); }
@@ -4114,7 +4082,6 @@ textarea,
   min-width: 0;
 }
 .polling-legend-share { font-weight: 800; white-space: nowrap; }
-.polling-legend-note { grid-column: 2 / -1; color: var(--muted); font-size: 0.85rem; overflow-wrap: break-word; }
 .polling-chart-legend-wrap { display: grid; gap: 10px; min-width: 0; }
 .polling-chart-endlabel.is-historical { font-size: 11px; font-weight: 700; opacity: 0.82; }
 .polling-legend-history { display: grid; gap: 4px; min-width: 0; }
@@ -4388,8 +4355,6 @@ textarea,
 .party-card { border-top: 6px solid var(--chart-colour, var(--line-soft)); }
 :root[data-theme="dark"] .party-card { border-top-color: var(--chart-colour-dark, var(--line-soft)); }
 /* History donuts: gradient stops adjusted per theme in app.js. */
-.history-donut { background: var(--history-donut-light, var(--cream-dark)); }
-:root[data-theme="dark"] .history-donut { background: var(--history-donut-dark, var(--cream-dark)); }
 .history-legend-swatch { border: 1px solid var(--line-soft); }
 /* Referendum Yes/No bar stays readable on dark cards. */
 :root[data-theme="dark"] .ref-bar-yes { background: #8fd694; }
@@ -4786,18 +4751,6 @@ textarea,
 }
 :root[data-theme="dark"] .history-stats-title { color: #90caf9; border-bottom-color: #90caf9; }
 .history-stats-subtitle { margin: var(--s3) 0 var(--s-mid); font-size: 1.25rem; }
-.history-summary-strip {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  border: 1px solid var(--line-soft); border-radius: 12px;
-  background: var(--card); overflow: hidden;
-}
-.history-summary-item {
-  display: grid; gap: 2px; padding: var(--s-mid);
-  border-left: 1px solid var(--line-soft); min-width: 0;
-}
-.history-summary-item:first-child { border-left: 0; }
-.history-summary-value { font-family: "Fraunces", Georgia, serif; font-size: 1.7rem; line-height: 1.1; }
-.history-summary-label { font-size: 0.72rem; font-weight: 800; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
 .history-highlights { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--s-mid); margin-top: var(--s-mid); }
 .history-highlight {
   display: flex; align-items: center; gap: var(--s-mid); min-width: 0;
@@ -4821,7 +4774,6 @@ textarea,
 .history-bar-track { height: 12px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
 .history-bar-fill { height: 100%; min-width: 4px; border-radius: 999px; background: var(--chart-colour, #757575); }
 :root[data-theme="dark"] .history-bar-fill { background: var(--chart-colour-dark, #9e9e9e); }
-.history-ending-line { margin: var(--s-mid) 0 0; color: var(--muted); overflow-wrap: break-word; }
 .history-wing-head { border-bottom: 2px solid #1565c0; }
 :root[data-theme="dark"] .history-wing-head { border-bottom-color: #90caf9; }
 .history-exhibits { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); justify-content: stretch; }
@@ -4844,18 +4796,12 @@ textarea,
 .gov-history-portfolio-title { overflow-wrap: break-word; }
 .gov-history-portfolio-chain { color: var(--muted); overflow-wrap: break-word; }
 @media (max-width: 640px) {
-  .history-summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .history-summary-item:nth-child(odd) { border-left: 0; }
-  .history-summary-item:nth-child(n+3) { border-top: 1px solid var(--line-soft); }
   .history-exhibits, .gov-history-terms, .gov-history-cabinet, .history-charts, .history-highlights { grid-template-columns: 1fr; }
   .history-bar-value { white-space: normal; text-align: right; }
 }
 
 .history-charts { align-items: start; }
 @media (max-width: 640px) {
-  .history-summary-strip[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .history-summary-strip[data-count="3"] .history-summary-item { border-top: 0; }
-  .history-summary-strip[data-count="3"] .history-summary-item:nth-child(2) { border-left: 1px solid var(--line-soft); }
 }
 
 /* History governments: the leader exhibit spans the card so its
@@ -5026,12 +4972,15 @@ textarea,
    policy tracker (results), term timeline (History). Party
    colours arrive as --poll-colour / --poll-colour-dark, adjusted
    to pass 4.5:1 on the card in each theme. */
-.party-visualiser { display: grid; gap: 10px; min-width: 0; margin: 20px 0; }
+.party-visualiser { display: grid; gap: 8px; min-width: 0; margin: 20px 0; }
+.party-visualiser-heading {
+  display: flex; align-items: center; gap: 4px; min-width: 0;
+}
 .party-visualiser-title {
   font-family: "Fraunces", Georgia, "Times New Roman", serif;
   font-size: 1.25rem; margin: 0; overflow-wrap: break-word;
 }
-.party-visualiser-note { margin: 0; overflow-wrap: break-word; }
+.party-visualiser-body { display: grid; gap: 8px; min-width: 0; }
 .party-visualiser-flow-basis { margin: 0; overflow-wrap: break-word; }
 .party-visualiser-cards {
   display: grid; gap: 12px; min-width: 0;
@@ -5048,31 +4997,27 @@ textarea,
 .party-visualiser-head {
   display: flex; align-items: center; gap: 10px; min-width: 0;
 }
-/* Logo and leader portrait share one outer diameter. */
-.party-visualiser-head .party-logo { width: 44px; height: 44px; flex: none; }
-.party-visualiser-head .template-avatar { --avatar-size: 44px; flex: none; }
-.party-visualiser-head-copy { display: grid; gap: 2px; min-width: 0; flex: 1; }
-.party-visualiser-head-copy strong { overflow-wrap: break-word; word-break: normal; }
-.party-visualiser-leader,
-.party-visualiser-deputy { overflow-wrap: break-word; }
-.party-visualiser-deputy { color: var(--muted); font-size: 0.9rem; }
-.party-visualiser-role-avatars {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
+.party-visualiser-head .party-logo { width: 36px; height: 36px; flex: none; }
+.party-visualiser-name {
+  font-size: 1.1rem; min-width: 0;
+  overflow-wrap: break-word; word-break: normal;
 }
-.party-visualiser-role-avatars .template-avatar + .template-avatar {
-  margin-left: -10px;
+/* One row per person: portrait, name over role, dots and
+   rating word. The name column takes the spare width so the
+   dots line up across cards; long names wrap in place. */
+.party-visualiser-person {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  flex-wrap: wrap;
 }
-.party-visualiser-leader { color: var(--muted); overflow-wrap: break-word; word-break: normal; }
-.party-visualiser-like-row {
-  display: flex; align-items: center; gap: 8px; min-width: 0;
-  flex-wrap: wrap; margin-top: 2px;
+.party-visualiser-person .template-avatar { --avatar-size: 36px; flex: none; }
+.party-visualiser-who {
+  display: grid; gap: 0; min-width: 110px; flex: 1 1 110px;
 }
-.party-visualiser-like-role {
-  flex: 0 0 92px; color: var(--muted); font-size: 0.85rem;
-  overflow-wrap: break-word;
+.party-visualiser-person-name {
+  font-weight: 700; overflow-wrap: break-word; word-break: normal;
 }
+.party-visualiser-person-role { color: var(--muted); font-size: 0.85rem; }
+.party-visualiser-like-value { min-width: 76px; }
 .party-visualiser-row {
   display: flex; align-items: center; gap: 10px; min-width: 0;
   flex-wrap: wrap;
@@ -6074,7 +6019,6 @@ textarea,
   .party-details > .party-policy-field { grid-column: auto; }
 }
 @container setup-card (max-width: 480px) {
-  .voter-ranks { grid-template-columns: minmax(0, 1fr); }
   .party-save-actions { justify-content: stretch; }
   .party-save-actions .btn { flex: 1 1 auto; min-height: 44px; }
 }

@@ -12,7 +12,7 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 180;
+    return parts[name] !== 181;
   });
   if (missing.length) {
     var status = document.getElementById('dataStatus');
@@ -27,7 +27,7 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 180;
+  window.__tlplParts.boot = 181;
 })();
 
 /* Wrap the renderers once, after every part has defined them and
@@ -611,6 +611,7 @@ if (window.__tlplCoreMismatch) {
   setupInfoTooltip('pollingInfoBtn', 'pollingInfoTooltip');
   setupInfoTooltip('deputyLeaderInfoBtn', 'deputyLeaderTooltip');
   setupInfoTooltip('likeabilityInfoBtn', 'likeabilityTooltip');
+  setupInfoTooltip('partyVisualiserInfoBtn', 'partyVisualiserTooltip');
   if ($('pollingShare')) {
     $('pollingShare').addEventListener('input', function () {
       var value = Number($('pollingShare').value);
@@ -740,10 +741,11 @@ if (window.__tlplCoreMismatch) {
     if (!ref) return;
     $('generateDraftReferendumConfirm').hidden = true;
     var wasCounted = !!ref.result;
-    if (pendingReferendumGenerateSwitch) ref.voteMode = 'auto';
     pendingReferendumGenerateSwitch = false;
-    setReferendumVotes(ref, generateReferendumVotes(ref),
-      ref.voteMode === 'manual' ? 'manual' : 'generated');
+    /* Like an election, generating draft votes switches the
+       referendum to Generate mode. */
+    ref.voteMode = 'auto';
+    setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
     ref.result = null;
     ref.countedAt = null;
     delete ref.ideologyBreakdown;

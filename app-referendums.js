@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['referendums'] = 180;
+window.__tlplParts['referendums'] = 181;
   /* One Yes / Maybe / No stance picker per party. Leaderless
      parties can still take a stance; a party with no members
      simply has no voters. Counted referendums are locked, so the

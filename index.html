@@ -28,12 +28,12 @@
       } catch (e) { /* private mode: stay light */ }
     })();
   </script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=191">
+  <link rel="stylesheet" href="app.css?v=192">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -187,7 +187,7 @@
             <input type="number" id="onboardingCandidateCount" name="onboardingCandidateCount" value="4" min="2" step="1" inputmode="numeric" aria-describedby="onboardingCandidateHint onboardingLargeFieldNote">
             <button type="button" id="onboardingCandidatePlus" class="candidate-count-step" aria-label="One more candidate"><span aria-hidden="true">+</span></button>
           </div>
-          <p class="field-hint" id="onboardingCandidateHint">At least 2, with no maximum. This is the starting number of candidate slots. You can add or remove slots later on the election page.</p>
+          <p class="field-hint" id="onboardingCandidateHint">At least 2, no maximum. Slots can change later.</p>
           <p class="field-hint large-field-note" id="onboardingLargeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
         </div>
         <p class="field-hint">You can finish setup after naming your island and add islanders later.</p>
@@ -495,12 +495,12 @@
         <div class="field" id="residentIdeologyField" hidden>
           <label for="residentAddIdeology">Ideology</label>
           <select id="residentAddIdeology"></select>
-          <p class="field-hint">Where they sit, from Progressive to Traditional. It shapes how they vote. A new islander is given an outlook from their personality, and you can change it here.</p>
+          <p class="field-hint">Progressive to Traditional. Shapes how they vote.</p>
         </div>
         <div class="field">
           <label for="residentAddMiiShareUrl">Tomodachi Share Mii URL (optional)</label>
           <input type="url" id="residentAddMiiShareUrl" maxlength="300" autocomplete="url" placeholder="https://tomodachishare.com/mii/48640">
-          <p class="field-hint">Use a Mii page link or its direct image URL. If it cannot load, the Micah portrait is used instead.</p>
+          <p class="field-hint">Mii page link or direct image URL.</p>
           <p class="field-warning" id="residentAddMiiWarning" hidden></p>
         </div>
         <p class="field-error" id="residentAddError" hidden></p>
@@ -530,7 +530,14 @@
         </label>
       </div>
       <div id="partyList"></div>
-      <section id="partyVisualiser" class="party-visualiser" aria-label="Likeability and preference flow"></section>
+      <section id="partyVisualiser" class="party-visualiser" aria-label="Likeability and preference flow" hidden>
+        <div class="party-visualiser-heading info-tooltip-anchor">
+          <h3 class="party-visualiser-title">Likeability and preference flow</h3>
+          <button type="button" class="info-tooltip-btn" id="partyVisualiserInfoBtn" aria-label="About likeability and preference flow" aria-expanded="false" aria-describedby="partyVisualiserTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+          <span class="info-tooltip" id="partyVisualiserTooltip" role="tooltip" hidden>Preferences from shows the share of another party's first-preference voters whose next preference was this party, in recent MNN polls. Association only: polling also moves with ideology, membership, swing and the sample.</span>
+        </div>
+        <div id="partyVisualiserBody" class="party-visualiser-body"></div>
+      </section>
       <button type="button" id="addPartyBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a party</button>
       <form id="partyForm" class="party-form" hidden>
         <h3 id="partyFormTitle">New party</h3>
@@ -607,7 +614,7 @@
           <div class="field party-ideology-field">
           <label for="partyIdeology">Ideology</label>
           <select id="partyIdeology"></select>
-          <p class="field-hint">Where the party sits, from Progressive to Traditional. Voters favour parties close to their own outlook.</p>
+          <p class="field-hint">Progressive to Traditional. Voters favour parties close to their outlook.</p>
           </div>
           </div>
         </section>
@@ -622,14 +629,14 @@
           <svg class="icon icon-down party-member-selection-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
           </summary>
           <div class="party-member-selection-content">
-          <p class="field-hint">The Leader is rank 1 and the Deputy Leader is rank 2. Both are always members. Members always put their own party first when it runs in an election.</p>
+          <p class="field-hint">Leader is rank 1, Deputy Leader rank 2. Members put their party first.</p>
           <div id="partyMembers" class="member-checklist"></div>
           </div>
           </details>
           </fieldset>
           <fieldset class="field party-ranking-field">
           <legend>Member ranking</legend>
-          <p class="field-hint">The leader is rank 1. Use the arrows to order the other members.</p>
+          <p class="field-hint">Use the arrows to order members.</p>
           <div id="partyRanking" class="party-ranking"></div>
           </fieldset>
           </div>
@@ -639,7 +646,7 @@
           <div class="party-form-section-fields">
           <fieldset class="field party-swing-field">
           <legend>Swing</legend>
-          <p class="field-hint">How this party leans towards the other parties, and towards independents as a group, in further preferences. This nudges generated votes, it does not guarantee them.</p>
+          <p class="field-hint">Further-preference lean. Nudges generated votes, never guarantees them.</p>
           <div id="partySwing" class="swing-list"></div>
           </fieldset>
           </div>
@@ -696,7 +703,7 @@
           </div>
           <button type="button" class="manage-parties-pill" id="managePartiesFromElection">Manage parties</button>
         </div>
-        <p class="field-hint">Each candidate needs a different islander. At least 2 candidates, with no maximum. Remove a slot from its card.</p>
+        <p class="field-hint">At least 2 candidates, no maximum.</p>
         <div id="electionPartyList"></div>
         <p class="field-hint large-field-note" id="largeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
         <button type="button" class="btn btn-secondary" id="addCandidateSlotBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a candidate</button>
@@ -737,7 +744,7 @@
         </div>
         <p class="count-summary" id="countSummary"></p>
         <button type="button" class="btn btn-primary" id="countBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-play"/></svg> Run the election</button>
-        <p class="field-hint" id="tieBreakRuleHint">Ties are broken by first preferences, then elimination ties are decided by lot. You only choose when the final two are tied.</p>
+        <p class="field-hint" id="tieBreakRuleHint">Elimination ties are decided by lot. You choose only a tied final two.</p>
         <div id="tieBreakArea" class="tie-break-area" hidden>
           <p class="tie-break-text" id="tieBreakText"></p>
           <div id="tieBreakOptions" class="tie-break-options"></div>
@@ -792,7 +799,7 @@
 
       <div class="election-card">
         <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Party stances</h3>
-        <p class="field-hint">Where does each party stand? Yes parties mostly vote Yes, No parties mostly vote No, and a Maybe party splits about evenly before ideology is counted.</p>
+        <p class="field-hint">Yes parties mostly vote Yes, No parties mostly vote No, Maybe splits evenly.</p>
         <div id="referendumStanceList"></div>
       </div>
 
@@ -802,7 +809,7 @@
           <button type="button" class="info-tooltip-btn" id="referendumIdeologyInfoBtn" aria-label="About ideology stances" aria-expanded="false" aria-describedby="referendumIdeologyInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
           <span class="info-tooltip" id="referendumIdeologyInfoTooltip" role="tooltip" hidden>Ideology stances sway the undecided voters. In a Maybe party or with no party, an islander votes Yes about 70% of the time when their outlook stands for Yes, about 30% when it stands for No, and about evenly when it is Maybe. Party members mostly stay loyal: a Yes party member votes Yes 90% of the time when their outlook also stands for Yes, 80% when it is Maybe, and 70% when it stands for No. A No party mirrors that.</span>
         </div>
-        <p class="field-hint">Where does each outlook stand? This sways undecided voters in Maybe parties and independents, and nudges party members a little.</p>
+        <p class="field-hint">Sways undecided voters, nudges party members a little.</p>
         <div id="referendumIdeologyStanceList"></div>
       </div>
 
@@ -921,18 +928,18 @@
     </div>
   </dialog>
 <script src="core.js?v=31"></script>
-<script src="app-foundation.js?v=180"></script>
-<script src="app-state.js?v=180"></script>
-<script src="app-normalise.js?v=180"></script>
-<script src="app-officials.js?v=180"></script>
-<script src="app-history.js?v=180"></script>
-<script src="app-results.js?v=180"></script>
-<script src="app-main-polling.js?v=180"></script>
-<script src="app-polling-history.js?v=180"></script>
-<script src="app-referendums.js?v=180"></script>
-<script src="app-parties.js?v=180"></script>
-<script src="app-election.js?v=180"></script>
-<script src="app.js?v=180"></script>
+<script src="app-foundation.js?v=181"></script>
+<script src="app-state.js?v=181"></script>
+<script src="app-normalise.js?v=181"></script>
+<script src="app-officials.js?v=181"></script>
+<script src="app-history.js?v=181"></script>
+<script src="app-results.js?v=181"></script>
+<script src="app-main-polling.js?v=181"></script>
+<script src="app-polling-history.js?v=181"></script>
+<script src="app-referendums.js?v=181"></script>
+<script src="app-parties.js?v=181"></script>
+<script src="app-election.js?v=181"></script>
+<script src="app.js?v=181"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
