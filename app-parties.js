@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['parties'] = 175;
+window.__tlplParts['parties'] = 177;
   /* Leader likeability and preference flow cards in Manage
      parties. Flow is inbound and recorded: the share of each
      other party's first-preference voters in recent MNN polls
@@ -634,7 +634,8 @@ window.__tlplParts['parties'] = 175;
       leaderSelect.appendChild(opt);
     });
     $('partySlogan').value = party ? party.slogan : '';
-    $('partyPolicy').value = party ? party.policy : '';
+    $('partyPresidentialPolicy').value = party ? (party.presidentialPolicy || '') : '';
+    $('partyMayoralPolicy').value = party ? (party.mayoralPolicy || '') : '';
     /* Ideology must be chosen for a new party. An existing party
        shows the ideology already saved for it. */
     fillIdeologyOptions($('partyIdeology'), party ? party.ideology : null, 'Choose an ideology');
@@ -886,7 +887,8 @@ window.__tlplParts['parties'] = 175;
     var name = $('partyName').value.trim();
     var leaderId = $('partyLeader').value;
     var slogan = $('partySlogan').value.trim();
-    var policy = $('partyPolicy').value.trim();
+    var presidentialPolicy = $('partyPresidentialPolicy').value.trim();
+    var mayoralPolicy = $('partyMayoralPolicy').value.trim();
     var colour = $('partyColour').value || DEFAULT_PARTY_COLOURS[0];
     var logoId = editingPartyLogoId;
     var ideology = normaliseIdeology(parseInt($('partyIdeology').value, 10));
@@ -954,7 +956,9 @@ window.__tlplParts['parties'] = 175;
       savedParty.name = name;
       savedParty.leaderId = leaderId;
       savedParty.slogan = slogan;
-      savedParty.policy = policy;
+      savedParty.presidentialPolicy = presidentialPolicy;
+      savedParty.mayoralPolicy = mayoralPolicy;
+      delete savedParty.policy;
       savedParty.colour = colour;
       savedParty.logoId = logoId;
       savedParty.memberIds = memberIds;
@@ -962,7 +966,7 @@ window.__tlplParts['parties'] = 175;
       savedParty.ideology = ideology;
       savedParty.leaderLikeability = leaderLikeability;
     } else {
-      savedParty = { id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, policy: policy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability };
+      savedParty = { id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, presidentialPolicy: presidentialPolicy, mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability };
       state.parties.push(savedParty);
     }
     var previousLeaders = {}; previousLeaders[savedParty.id] = previousLeaderId;

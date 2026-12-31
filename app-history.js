@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['history'] = 175;
+window.__tlplParts['history'] = 177;
   /* A free-text note per official (per term), keyed by the term id.
      The note explains why an official left office or any other
      context. It is stored on state, so save() keeps it. */
@@ -637,6 +637,7 @@ window.__tlplParts['history'] = 175;
       statusLabel: policyStatusLabel(trackerState.status),
       partyName: trackerState.snapshot.partyName,
       policy: trackerState.snapshot.policy,
+      policyKind: trackerState.snapshot.policyKind || 'key',
       colour: trackerState.snapshot.colour
     };
   }
@@ -1010,7 +1011,7 @@ window.__tlplParts['history'] = 175;
           policyHead.className = 'history-timeline-policy-head';
           var policyTitle = document.createElement('strong');
           policyTitle.className = 'history-timeline-policy-title';
-          policyTitle.textContent = 'Tracked policy';
+          policyTitle.textContent = policyKindLabel(entry.policy.policyKind || 'key');
           policyHead.appendChild(policyTitle);
           var policyChip = document.createElement('span');
           policyChip.className = 'policy-status-badge policy-status-' +

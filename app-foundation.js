@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 175 };
+window.__tlplParts = { foundation: 177 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -13,7 +13,7 @@ window.__tlplParts = { foundation: 175 };
    election is created at setup only if at least one islander exists;
    the plus button adds more. Each election can be edited: race type,
    candidate slots (at least 2, no maximum),
-   parties (leader, slogan, key policy), votes (generated or manual),
+   parties (leader, slogan, presidential and mayoral policies), votes (generated or manual),
    and a preferential count with a timer. Counted elections have a
    results page (first preferences, two-candidate preferred, round by
    round, and an editable vote breakdown). Data is saved locally under
@@ -347,9 +347,65 @@ window.__tlplParts = { foundation: 175 };
     }
     return officeCount === 0 ? 'No single offices yet' : offices;
   }
-  /* Slogan as a quoted tagline, key policy labelled as the
-     commitment, so the two never read as the same thing. */
-  function appendPartySloganPolicy(container, party) {
+  /* Parties carry two commitments: a Presidential Policy for
+     island-wide government and a Mayoral Policy for the elected
+     local office. An election uses one or the other, never both:
+     President and government elections, and other single offices,
+     use the Presidential Policy; a Mayor election uses the
+     Mayoral Policy. The old single key policy becomes the
+     Presidential Policy on load. It is never copied into the
+     Mayoral Policy, and a counted legacy Mayor election keeps
+     its recorded text labelled Key policy. */
+  function electionPolicyKind(election) {
+    var title = String((election && election.winnerTitle) || '')
+      .trim().replace(/\s+/g, ' ').toLowerCase();
+    return election && election.kind !== 'cabinet' && title === 'mayor'
+      ? 'mayoral' : 'presidential';
+  }
+  function policyKindLabel(kind) {
+    return kind === 'mayoral' ? 'Mayoral policy'
+      : kind === 'key' ? 'Key policy' : 'Presidential policy';
+  }
+  function policyFieldForKind(kind) {
+    return kind === 'mayoral' ? 'mayoralPolicy' : 'presidentialPolicy';
+  }
+  function recordPolicyText(record, kind) {
+    if (!record) return '';
+    var field = policyFieldForKind(kind);
+    if (typeof record[field] === 'string') return record[field];
+    if (kind === 'presidential' && typeof record.policy === 'string') {
+      return record.policy;
+    }
+    return '';
+  }
+  function slotPolicyInfo(slot, election) {
+    var kind = electionPolicyKind(election);
+    if (!slot) return { text: '', kind: kind, label: policyKindLabel(kind) };
+    var field = policyFieldForKind(kind);
+    if (typeof slot[field] === 'string' ||
+        slot.policyKind === 'presidential' || slot.policyKind === 'mayoral') {
+      return { text: typeof slot[field] === 'string' ? slot[field] : '',
+        kind: kind, label: policyKindLabel(kind) };
+    }
+    if (typeof slot.policy === 'string' && slot.policy) {
+      return { text: slot.policy, kind: 'key', label: 'Key policy' };
+    }
+    return { text: '', kind: kind, label: policyKindLabel(kind) };
+  }
+  function refreshSlotPolicy(slot, election) {
+    if (!slot || slot.isIndependent) return;
+    var info = slotPolicyInfo(slot, election);
+    if (info.kind !== 'key') {
+      slot.policy = info.text;
+      slot.policyKind = info.kind;
+    }
+  }
+  /* Slogan as a quoted tagline, policies labelled as the
+     commitments, so none of them read as the same thing. With
+     no kind given both policies show, each labelled, for the
+     party list. With a kind, only that election's policy shows,
+     plus a small honest note when a mayoral policy is missing. */
+  function appendPartySloganPolicy(container, party, policyKind) {
     if (!party) return;
     if (party.slogan) {
       var tagline = document.createElement('div');
@@ -357,16 +413,21 @@ window.__tlplParts = { foundation: 175 };
       tagline.textContent = '"' + party.slogan + '"';
       container.appendChild(tagline);
     }
-    if (party.policy) {
+    var kinds = policyKind ? [policyKind] : ['presidential', 'mayoral'];
+    kinds.forEach(function (kind) {
+      var text = kind === 'key' ? (party.policy || '')
+        : recordPolicyText(party, kind);
+      if (!text && !(policyKind === 'mayoral')) return;
       var policyLine = document.createElement('div');
       policyLine.className = 'party-key-policy';
       var policyLabel = document.createElement('span');
       policyLabel.className = 'party-key-policy-label';
-      policyLabel.textContent = 'Key policy: ';
+      policyLabel.textContent = policyKindLabel(kind) + ': ';
       policyLine.appendChild(policyLabel);
-      policyLine.appendChild(document.createTextNode(party.policy));
+      policyLine.appendChild(document.createTextNode(
+        text || 'No mayoral policy yet.'));
       container.appendChild(policyLine);
-    }
+    });
   }
   var STORAGE_KEY = 'tlpl-v1';
   var THEME_KEY = 'tlpl-theme';
@@ -378,8 +439,8 @@ window.__tlplParts = { foundation: 175 };
 
   var DEFAULT_CANDIDATE_COUNT = 4;
   var MIN_CANDIDATE_COUNT = 2;
-  /* A slogan is the short tagline people remember; a key policy
-     is the specific commitment, so it gets the longer limit.
+  /* A slogan is the short tagline people remember; each policy
+     is a specific commitment, so it gets the longer limit.
      Existing saved text over a limit is grandfathered: it loads
      and saves unchanged, and maxlength only limits new typing. */
   var SLOGAN_MAX_LENGTH = 48;
@@ -393,10 +454,11 @@ window.__tlplParts = { foundation: 175 };
   var editingElectionId = null;
   var electionEditMode = false;
   /* Main-page Elections and Referendums each show the newest
-     two votes first. Older votes stay behind a SEE MORE button
+     three votes first. Older votes stay behind a SEE MORE button
      so a long island history does not bury polling below it.
      Each section remembers its own open state across rerenders;
      a fresh page load starts collapsed again. */
+  var MAIN_LIST_VISIBLE_COUNT = 3;
   var showOlderElections = false;
   var showOlderReferendums = false;
   /* Unsaved election names typed in Manage elections, keyed by
@@ -463,11 +525,32 @@ window.__tlplParts = { foundation: 175 };
       });
     }
     var party = partyId ? partyById(partyId) : null;
-    ['slogan', 'policy'].forEach(function (field) {
-      if (!info[field] && slot && slot[field]) info[field] = slot[field];
-      if (!info[field] && party && party[field]) info[field] = party[field];
-      if (typeof info[field] !== 'string') info[field] = '';
-    });
+    if (!info.slogan && slot && slot.slogan) info.slogan = slot.slogan;
+    if (!info.slogan && party && party.slogan) info.slogan = party.slogan;
+    if (typeof info.slogan !== 'string') info.slogan = '';
+    /* Policy fallback stays inside the election's own kind. A
+       mayoral snapshot with no mayoral policy never borrows the
+       Presidential Policy; a counted legacy snapshot keeps its
+       recorded key policy under that label. */
+    var kind = electionPolicyKind(election);
+    var slotInfo = slot ? slotPolicyInfo(slot, election) : null;
+    if (typeof info[policyFieldForKind(kind)] === 'string' ||
+        info.policyKind === 'presidential' || info.policyKind === 'mayoral') {
+      info.policy = recordPolicyText(info, kind);
+      info.policyKind = kind;
+    } else if (typeof info.policy === 'string' && info.policy) {
+      info.policyKind = kind === 'mayoral' ? 'key' : 'presidential';
+    } else if (slotInfo && slotInfo.text) {
+      info.policy = slotInfo.text;
+      info.policyKind = slotInfo.kind;
+    } else if (party) {
+      info.policy = recordPolicyText(party, kind);
+      info.policyKind = kind;
+    } else {
+      info.policy = '';
+      info.policyKind = kind;
+    }
+    info.policyLabel = policyKindLabel(info.policyKind);
     return info;
   }
 

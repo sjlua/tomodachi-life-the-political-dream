@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 175;
+window.__tlplParts['officials'] = 177;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -1597,7 +1597,7 @@ window.__tlplParts['officials'] = 175;
 
   /* Live party sync: until an election is counted, a candidate
      slot linked to a Manage parties record mirrors that record:
-     name, colour, logo, slogan, key policy, ideology, leader
+     name, colour, logo, slogan, policies, ideology, leader
      likeability, swing and members in ranking order. The slot
      candidate follows the party leader unless the user explicitly
      chose a non-leader candidate in the election, in which case
@@ -1633,7 +1633,11 @@ window.__tlplParts['officials'] = 175;
     set('colour', partyColour(party), false);
     set('logoId', party.logoId, false);
     set('slogan', party.slogan || '', false);
-    set('policy', party.policy || '', false);
+    set('presidentialPolicy', party.presidentialPolicy || '', false);
+    set('mayoralPolicy', party.mayoralPolicy || '', false);
+    var policyKind = electionPolicyKind(election);
+    set('policyKind', policyKind, false);
+    set('policy', recordPolicyText(party, policyKind), false);
     var rankedMembers = rankedMemberIds(party.memberIds || [], party.leaderId);
     /* Ranking order alone does not shape votes, so a pure reorder
        updates the slot without reshuffling stored auto ballots.

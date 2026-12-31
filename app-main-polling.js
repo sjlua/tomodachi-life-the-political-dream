@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['main-polling'] = 175;
+window.__tlplParts['main-polling'] = 177;
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -211,7 +211,7 @@ window.__tlplParts['main-polling'] = 175;
     renderPolling();
   }
 
-  /* The divider button between the newest two main-page votes
+  /* The divider button between the newest main-page votes
      and the older ones. It stays in place when opened, so the
      older votes appear below the button the user just pressed
      and scroll and focus do not jump. */
@@ -257,8 +257,8 @@ window.__tlplParts['main-polling'] = 175;
     editButton.title = editButtonLabel;
     list.innerHTML = '';
     var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
-    if (sorted.length < 3) showOlderElections = false;
-    var olderElectionCount = Math.max(0, sorted.length - 2);
+    if (sorted.length <= MAIN_LIST_VISIBLE_COUNT) showOlderElections = false;
+    var olderElectionCount = Math.max(0, sorted.length - MAIN_LIST_VISIBLE_COUNT);
     var olderElectionControls = [];
     for (var olderIndex = 0; olderIndex < olderElectionCount; olderIndex++) {
       olderElectionControls.push('olderElectionItem' + olderIndex);
@@ -270,7 +270,7 @@ window.__tlplParts['main-polling'] = 175;
       list.appendChild(empty);
     }
     sorted.forEach(function (election, electionIndex) {
-      if (electionIndex === Math.min(3, sorted.length - 1) && olderElectionCount > 0) {
+      if (electionIndex === MAIN_LIST_VISIBLE_COUNT && olderElectionCount > 0) {
         list.appendChild(mainListOlderToggle(
           'elections', olderElectionCount, showOlderElections,
           olderElectionControls, function () {
@@ -284,8 +284,8 @@ window.__tlplParts['main-polling'] = 175;
       li.className = 'election-item' + (electionEditMode ? ' is-managing' : '') +
         ((election.winnerName || (government && election.formation)) ? ' has-winner' : '') +
         (government ? ' is-government' : '');
-      if (electionIndex >= 2) {
-        li.id = 'olderElectionItem' + (electionIndex - 2);
+      if (electionIndex >= MAIN_LIST_VISIBLE_COUNT) {
+        li.id = 'olderElectionItem' + (electionIndex - MAIN_LIST_VISIBLE_COUNT);
         li.classList.add('is-older-main-item');
         li.hidden = !showOlderElections;
       }
@@ -507,8 +507,8 @@ window.__tlplParts['main-polling'] = 175;
     var list = $('referendumList');
     list.innerHTML = '';
     var sorted = state.referendums.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
-    if (sorted.length < 3) showOlderReferendums = false;
-    var olderReferendumCount = Math.max(0, sorted.length - 2);
+    if (sorted.length <= MAIN_LIST_VISIBLE_COUNT) showOlderReferendums = false;
+    var olderReferendumCount = Math.max(0, sorted.length - MAIN_LIST_VISIBLE_COUNT);
     var olderReferendumControls = [];
     for (var olderRefIndex = 0; olderRefIndex < olderReferendumCount; olderRefIndex++) {
       olderReferendumControls.push('olderReferendumItem' + olderRefIndex);
@@ -520,7 +520,7 @@ window.__tlplParts['main-polling'] = 175;
       list.appendChild(empty);
     }
     sorted.forEach(function (ref, referendumIndex) {
-      if (referendumIndex === 2) {
+      if (referendumIndex === MAIN_LIST_VISIBLE_COUNT && olderReferendumCount > 0) {
         list.appendChild(mainListOlderToggle(
           'referendums', olderReferendumCount, showOlderReferendums,
           olderReferendumControls, function () {
@@ -530,8 +530,8 @@ window.__tlplParts['main-polling'] = 175;
       }
       var li = document.createElement('li');
       li.className = 'election-item';
-      if (referendumIndex >= 2) {
-        li.id = 'olderReferendumItem' + (referendumIndex - 2);
+      if (referendumIndex >= MAIN_LIST_VISIBLE_COUNT) {
+        li.id = 'olderReferendumItem' + (referendumIndex - MAIN_LIST_VISIBLE_COUNT);
         li.classList.add('is-older-main-item');
         li.hidden = !showOlderReferendums;
       }

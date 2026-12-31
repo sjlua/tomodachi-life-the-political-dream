@@ -39,7 +39,7 @@ No account. No install. Your island is saved on your device only.
 ### Islanders and parties
 
 - Add islanders with a name and personality. Personalities group into Confident, Energetic, Easy-going and Reserved, and each islander has an ideology from Progressive to Traditional. Twin names are fine.
-- Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, key policy, ideology, leader, ranked members, and relationship swing toward other parties and independents. Moving a member to rank 1 makes them leader.
+- Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, Presidential Policy and Mayoral Policy, ideology, leader, ranked members, and relationship swing toward other parties and independents. Moving a member to rank 1 makes them leader.
 - Leaders have a likeability rating from Very disliked to Very liked. Manage parties shows how each leader sits beside their party's latest polling share and the preferences flowing to that party in recent polling.
 - Party details in an uncounted election stay live from Manage parties. Counting locks the election as counted; regenerate its votes from the results page to run it again. Auto votes refresh when islanders or party membership change in ways that shape voting, while manual and counted votes stay put.
 
@@ -67,7 +67,7 @@ Polling previews an uncounted election or referendum without touching the real v
 ### History and policy tracking
 
 - History is an MNN Archive of every government and office term, with portraits, current holders, time-in-office breakdowns by party, longest-serving highlights, a term timeline of governments and offices, with referendums counted during the selected term listed in its detail, including how that leader or office holder voted. A sitting government replaced after an election by different governing parties is marked Lost; if the same governing parties form again it is marked Re-elected, and a government dissolved first stays Dissolved.
-- Each counted result tracks the winning party's key policy as counted in that election: Not started, In progress, Delivered or Broken.
+- Each counted result tracks the winning party's policy for that election as counted (Presidential Policy, or Mayoral Policy in a Mayor election): Not started, In progress, Delivered or Broken.
 - Once a government or office term ends, its tracked policy and final status also appear in History.
 
 ## How voting works

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 175;
+window.__tlplParts['election'] = 177;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */
@@ -206,10 +206,12 @@ window.__tlplParts['election'] = 175;
       });
       cardHeader.appendChild(removeSlotBtn);
       card.appendChild(cardHeader);
-      if (!independentSlot && (party.slogan || party.policy)) {
+      var slotPolicy = slotPolicyInfo(party, election);
+      if (!independentSlot && (party.slogan || slotPolicy.text ||
+          slotPolicy.kind === 'mayoral')) {
         var slotSummary = document.createElement('div');
         slotSummary.className = 'party-card-summary';
-        appendPartySloganPolicy(slotSummary, party);
+        appendPartySloganPolicy(slotSummary, party, slotPolicy.kind);
         card.appendChild(slotSummary);
       }
       if (party.partyDeleted) {
@@ -233,7 +235,7 @@ window.__tlplParts['election'] = 175;
       partyLabel.textContent = 'Choose a party or independent';
       var partySelect = document.createElement('select');
       partySelect.className = 'party-picker';
-      var hasDraftDetails = !!(party.name || party.leaderId || party.slogan || party.policy ||
+      var hasDraftDetails = !!(party.name || party.leaderId || party.slogan || party.presidentialPolicy || party.mayoralPolicy ||
         (party.memberIds || []).length || party.colour || normaliseIdeology(party.ideology) !== null);
       var isNewDraft = !independentSlot && !party.partyId &&
         (!!party.isDraft || hasDraftDetails);
@@ -290,6 +292,9 @@ window.__tlplParts['election'] = 175;
           party.leaderId = keepLeaderId;
           party.slogan = '';
           party.policy = '';
+          party.presidentialPolicy = '';
+          party.mayoralPolicy = '';
+          delete party.policyKind;
           party.memberIds = keepLeaderId ? [keepLeaderId] : [];
           assignIndependentIdentity(party, election, i);
           party.swing = {};
@@ -320,6 +325,9 @@ window.__tlplParts['election'] = 175;
           party.leaderId = '';
           party.slogan = '';
           party.policy = '';
+          party.presidentialPolicy = '';
+          party.mayoralPolicy = '';
+          delete party.policyKind;
           party.memberIds = [];
           party.colour = '';
           party.logoId = defaultPartyLogoId(election.id + '-' + i);
@@ -359,7 +367,9 @@ window.__tlplParts['election'] = 175;
         party.name = savedParty.name;
         party.leaderId = savedParty.leaderId;
         party.slogan = savedParty.slogan;
-        party.policy = savedParty.policy;
+        party.presidentialPolicy = savedParty.presidentialPolicy || '';
+        party.mayoralPolicy = savedParty.mayoralPolicy || '';
+        refreshSlotPolicy(party, election);
         party.colour = partyColour(savedParty);
         party.logoId = savedParty.logoId;
         party.memberIds = (savedParty.memberIds || []).slice();
@@ -536,18 +546,23 @@ window.__tlplParts['election'] = 175;
       var policyField = document.createElement('div');
       policyField.className = 'field party-policy-field';
       var policyLabel = document.createElement('label');
-      policyLabel.textContent = 'Key policy';
+      var policyKind = electionPolicyKind(election);
+      policyLabel.textContent = policyKindLabel(policyKind);
       var policyInput = document.createElement('input');
       policyInput.type = 'text';
       policyInput.maxLength = POLICY_MAX_LENGTH;
-      policyInput.placeholder = 'e.g. Build a new library and open it every day.';
-      policyInput.value = party.policy || '';
+      policyInput.placeholder = policyKind === 'mayoral'
+        ? 'e.g. Fix the town paths and keep the hall open late.'
+        : 'e.g. Build a new library and open it every day.';
+      policyInput.value = slotPolicyInfo(party, election).text;
       policyInput.setAttribute('aria-describedby', 'partySlotPolicyHint' + i);
-      policyInput.addEventListener('change', function () { writeThroughPartyField(party, 'policy', policyInput.value.trim()); save(); renderParties(); });
+      policyInput.addEventListener('change', function () { writeThroughPartyField(party, policyFieldForKind(policyKind), policyInput.value.trim()); refreshSlotPolicy(party, election); save(); renderParties(); });
       var policyHint = document.createElement('p');
       policyHint.className = 'field-hint';
       policyHint.id = 'partySlotPolicyHint' + i;
-      policyHint.textContent = 'One specific promise the party will deliver. Up to 140 characters.';
+      policyHint.textContent = policyKind === 'mayoral'
+        ? 'One local promise for the Mayor to deliver. Up to 140 characters.'
+        : 'One island-wide promise the party will deliver. Up to 140 characters.';
       policyField.appendChild(policyLabel);
       policyField.appendChild(policyInput);
       policyField.appendChild(policyHint);
@@ -649,7 +664,8 @@ window.__tlplParts['election'] = 175;
             name: name,
             leaderId: party.leaderId,
             slogan: party.slogan || '',
-            policy: party.policy || '',
+            presidentialPolicy: party.presidentialPolicy || '',
+            mayoralPolicy: party.mayoralPolicy || '',
             colour: partyColour(party),
             logoId: party.logoId,
             memberIds: memberIds,
@@ -662,7 +678,9 @@ window.__tlplParts['election'] = 175;
           savedParty.name = name;
           savedParty.leaderId = party.leaderId;
           savedParty.slogan = party.slogan || '';
-          savedParty.policy = party.policy || '';
+          savedParty.presidentialPolicy = party.presidentialPolicy || '';
+          savedParty.mayoralPolicy = party.mayoralPolicy || '';
+          delete savedParty.policy;
           savedParty.colour = partyColour(party);
           savedParty.logoId = party.logoId;
           savedParty.memberIds = memberIds;
@@ -1632,7 +1650,14 @@ window.__tlplParts['election'] = 175;
     election.winnerTitle = title ||
       (isCabinetElection(election) ? 'President' : 'Mayor');
     $('raceTypeInput').value = election.winnerTitle;
+    /* The winner title decides which party policy this election
+       uses, so retitling Mayor to another office, or back,
+       switches every slot to that policy. */
+    (election.parties || []).forEach(function (slot) {
+      refreshSlotPolicy(slot, election);
+    });
     save();
+    renderParties();
   });
 
   $('addCandidateSlotBtn').addEventListener('click', function () {

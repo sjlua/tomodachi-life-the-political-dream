@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['normalise'] = 175;
+window.__tlplParts['normalise'] = 177;
   function normaliseState() {
     normaliseWarnings = [];
     function isRecord(value) {
@@ -237,7 +237,16 @@ window.__tlplParts['normalise'] = 175;
       if (typeof party.name !== 'string') party.name = '';
       if (typeof party.leaderId !== 'string' || !islanderIds[party.leaderId]) party.leaderId = '';
       if (typeof party.slogan !== 'string') party.slogan = '';
-      if (typeof party.policy !== 'string') party.policy = '';
+      /* The old single key policy becomes the Presidential
+         Policy. The Mayoral Policy starts empty; the old text
+         was not written for the mayoralty, so it is not copied
+         across and presented as if it were. */
+      if (typeof party.presidentialPolicy !== 'string') {
+        party.presidentialPolicy = typeof party.policy === 'string'
+          ? party.policy : '';
+      }
+      if (typeof party.mayoralPolicy !== 'string') party.mayoralPolicy = '';
+      delete party.policy;
       ensureArray(party, 'memberIds', 'Party members');
       party.memberIds = party.memberIds.filter(function (id, memberIndex, members) {
         return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
@@ -436,7 +445,7 @@ window.__tlplParts['normalise'] = 175;
       }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false });
+        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -446,7 +455,7 @@ window.__tlplParts['normalise'] = 175;
       election.parties.forEach(function (slot, index) {
         if (!isRecord(slot)) {
           normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
-          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
+          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
           slot = election.parties[index];
         }
         var slotCounted = !!(election.countResult || election.countedAt);
@@ -467,12 +476,37 @@ window.__tlplParts['normalise'] = 175;
         }
         if (typeof slot.slogan !== 'string') slot.slogan = '';
         if (typeof slot.policy !== 'string') slot.policy = '';
-        if (!election.countedAt && slot.partyId) {
-          var linkedParty = partyById(slot.partyId);
-          if (linkedParty) {
-            if (!slot.slogan && linkedParty.slogan) slot.slogan = linkedParty.slogan;
-            if (!slot.policy && linkedParty.policy) slot.policy = linkedParty.policy;
+        /* Slot policies snapshot both commitments, with policy
+           holding the one this election uses. A counted legacy
+           slot keeps only its recorded key policy, untouched. An
+           uncounted legacy slot takes both policies from its
+           linked party; a draft slot's old key policy was typed
+           for this election, so it becomes that election's kind. */
+        var slotPolicyKind = electionPolicyKind(election);
+        var slotHasSplitPolicy =
+          typeof slot.presidentialPolicy === 'string' ||
+          typeof slot.mayoralPolicy === 'string';
+        if (!slotHasSplitPolicy && slotCounted) {
+          delete slot.presidentialPolicy;
+          delete slot.mayoralPolicy;
+          delete slot.policyKind;
+        } else {
+          if (!slotHasSplitPolicy && slot.policy && !slot.partyId) {
+            slot[policyFieldForKind(slotPolicyKind)] = slot.policy;
           }
+          if (typeof slot.presidentialPolicy !== 'string') {
+            slot.presidentialPolicy = '';
+          }
+          if (typeof slot.mayoralPolicy !== 'string') slot.mayoralPolicy = '';
+          if (!slotCounted && slot.partyId) {
+            var linkedParty = partyById(slot.partyId);
+            if (linkedParty) {
+              if (!slot.slogan && linkedParty.slogan) slot.slogan = linkedParty.slogan;
+              slot.presidentialPolicy = linkedParty.presidentialPolicy || '';
+              slot.mayoralPolicy = linkedParty.mayoralPolicy || '';
+            }
+          }
+          refreshSlotPolicy(slot, election);
         }
         /* A counted election is fully historical: every named
            candidate keeps their slot after that islander is
@@ -549,6 +583,9 @@ window.__tlplParts['normalise'] = 175;
           if (!slotCounted) {
             slot.slogan = '';
             slot.policy = '';
+            slot.presidentialPolicy = '';
+            slot.mayoralPolicy = '';
+            delete slot.policyKind;
             slot.memberIds = slot.leaderId ? [slot.leaderId] : [];
             slot.ideology = null;
             slot.leaderLikeability = 0;
@@ -601,7 +638,7 @@ window.__tlplParts['normalise'] = 175;
           slot.logoId = linked ? linked.logoId : defaultPartyLogoId(election.id + '-' + index);
         }
         if (typeof slot.isDraft !== 'boolean') {
-          slot.isDraft = !slot.partyId && !!(slot.name || slot.leaderId || slot.slogan || slot.policy || slot.memberIds.length);
+          slot.isDraft = !slot.partyId && !!(slot.name || slot.leaderId || slot.slogan || slot.policy || slot.presidentialPolicy || slot.mayoralPolicy || slot.memberIds.length);
         }
         if (slot.partyId || slot.isIndependent) slot.isDraft = false;
       });
@@ -762,6 +799,9 @@ window.__tlplParts['normalise'] = 175;
         election.policyTracker = {
           status: election.policyTracker.status,
           policy: election.policyTracker.policy,
+          policyKind: ['presidential', 'mayoral', 'key']
+            .indexOf(election.policyTracker.policyKind) !== -1
+            ? election.policyTracker.policyKind : 'key',
           partyName: typeof election.policyTracker.partyName === 'string'
             ? election.policyTracker.partyName : '',
           winnerId: typeof election.policyTracker.winnerId === 'string'

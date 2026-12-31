@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 175;
+window.__tlplParts['results'] = 177;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -206,7 +206,7 @@ window.__tlplParts['results'] = 175;
       var partyName = party.name ||
         slotPartyDisplayName(presidentSlotOf(election), election.winnerName);
       if (party.slogan) lines.push(partyName + ': "' + party.slogan + '"');
-      if (party.policy) lines.push('Key policy: ' + party.policy);
+      if (party.policy) lines.push((party.policyLabel || 'Presidential policy') + ': ' + party.policy);
     });
     var tracker = policyTrackerState(election);
     if (tracker && tracker.recorded) {
@@ -937,7 +937,7 @@ window.__tlplParts['results'] = 175;
         key: key, label: label, colour: colour || '',
         logoId: typeof logoId === 'number' ? logoId : null,
         isIndependent: !!isIndependent,
-        slogan: slogan || '', policy: policy || ''
+        slogan: slogan || '', presidentialPolicy: policy || '', policy: policy || ''
       });
     }
     var presidentKey = presidentPartyKeyOf(election);
@@ -952,7 +952,7 @@ window.__tlplParts['results'] = 175;
         presidentSlot ? partyInfoWithFallback(presidentSlot, election).policy : '');
     }
     state.parties.forEach(function (party) {
-      add(party.id, party.name, partyColour(party), party.logoId, false, party.slogan, party.policy);
+      add(party.id, party.name, partyColour(party), party.logoId, false, party.slogan, party.presidentialPolicy);
     });
     (election.parties || []).forEach(function (slot) {
       if (slot.partyId || !slot.leaderId) return;
@@ -1105,7 +1105,7 @@ window.__tlplParts['results'] = 175;
       var labelCopy = document.createElement('span');
       labelCopy.className = 'gov-formation-party-copy';
       labelCopy.appendChild(labelText);
-      appendPartySloganPolicy(labelCopy, option);
+      appendPartySloganPolicy(labelCopy, option, 'presidential');
       label.appendChild(labelCopy);
       partiesField.appendChild(label);
     });
@@ -1971,8 +1971,8 @@ window.__tlplParts['results'] = 175;
      still announces the ministry as the centrepiece, explains
      the conversion, and lists the original seat results. No
      vote figures are invented. */
-  /* Policy tracker for one counted election. The key policy is
-     the winning party's policy as counted in that election, and
+  /* Policy tracker for one counted election. The policy for this election is
+     the winning party's policy for this election as counted in that election, and
      the status belongs to that election only: a later election,
      a party edit, or deleting the party does not move it. The
      tracker stores its own snapshot of the policy, party and
@@ -2014,6 +2014,7 @@ window.__tlplParts['results'] = 175;
     if (info.isIndependent || !info.policy) return null;
     return {
       policy: info.policy,
+      policyKind: info.policyKind || electionPolicyKind(election),
       partyName: info.name ||
         slotPartyDisplayName(slot, election.winnerName),
       winnerId: election.winnerId || '',
@@ -2068,7 +2069,8 @@ window.__tlplParts['results'] = 175;
     policyLine.className = 'policy-tracker-policy';
     var policyLabel = document.createElement('span');
     policyLabel.className = 'party-key-policy-label';
-    policyLabel.textContent = snapshot.partyName + ' key policy: ';
+    policyLabel.textContent = snapshot.partyName + ' ' +
+        policyKindLabel(snapshot.policyKind || 'key').toLowerCase() + ': ';
     policyLine.appendChild(policyLabel);
     policyLine.appendChild(document.createTextNode(snapshot.policy));
     card.appendChild(policyLine);
@@ -2225,7 +2227,9 @@ window.__tlplParts['results'] = 175;
       var partyName = party.name ||
         slotPartyDisplayName(presidentSlotOf(election), election.winnerName);
       if (party.slogan) details.push(partyName + ' under the slogan "' + party.slogan + '"');
-      if (party.policy) details.push(partyName + ' with the key policy commitment "' + party.policy + '"');
+      if (party.policy) details.push(partyName + ' with the ' +
+          (party.policyLabel || 'Presidential policy').toLowerCase() +
+          ' commitment "' + party.policy + '"');
     });
     if (details.length) {
       lede += (formation ? ' The government campaigned with ' : ' The winning campaign ran ') +
@@ -2541,7 +2545,9 @@ window.__tlplParts['results'] = 175;
       var winPartyName = slotPartyDisplayName(winSlot, winner ? winner.name : election.winnerName);
       var partyDetails = [];
       if (winSlot.slogan) partyDetails.push('under the slogan "' + winSlot.slogan + '"');
-      if (winSlot.policy) partyDetails.push('with the key policy commitment "' + winSlot.policy + '"');
+      var winPolicy = slotPolicyInfo(winSlot, election);
+      if (winPolicy.text) partyDetails.push('with the ' +
+        winPolicy.label.toLowerCase() + ' commitment "' + winPolicy.text + '"');
       if (partyDetails.length) lede += ' The ' + winPartyName + ' campaigned ' + partyDetails.join(', ') + '.';
     }
     standfirst.textContent = lede;

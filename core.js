@@ -1155,7 +1155,8 @@
         leaderId: snapshot.leaderId || '',
         memberIds: Array.isArray(snapshot.memberIds) ? snapshot.memberIds.slice() : [],
         slogan: snapshot.slogan || '',
-        policy: snapshot.policy || '',
+        policy: snapshot.presidentialPolicy || snapshot.policy || '',
+        policyKind: 'presidential',
         candidateName: typeof snapshot.candidateName === 'string'
           ? snapshot.candidateName : ''
       };
@@ -1187,7 +1188,8 @@
         leaderId: slot.leaderId || '',
         memberIds: slot.memberIds || [],
         slogan: slot.slogan || '',
-        policy: slot.policy || '',
+        policy: slot.presidentialPolicy || slot.policy || '',
+        policyKind: 'presidential',
         candidateName: typeof slot.candidateName === 'string'
           ? slot.candidateName : ''
       });
@@ -1209,7 +1211,8 @@
       leaderId: independent ? partyKey.slice('independent:'.length) : '',
       memberIds: independent ? [partyKey.slice('independent:'.length)] : [],
       slogan: '',
-      policy: ''
+      policy: '',
+      policyKind: 'presidential'
     };
   }
 
@@ -1720,7 +1723,7 @@
      invented: the converted result carries no count, and the
      results page says it was converted from the seat results.
      parties and islanders supply current party details (slogan,
-     key policy, ranking) for snapshots where they still exist. */
+     presidential policy, ranking) for snapshots where they still exist. */
   function convertLegacyGovernmentElection(election, parties, islanders) {
     var warnings = [];
     var seats = Array.isArray(election.seats) ? election.seats : [];
@@ -1746,7 +1749,8 @@
           ? rankedMemberIds(linked.memberIds, linked.leaderId)
           : (Array.isArray(candidate.memberIds) ? candidate.memberIds.slice() : []),
         slogan: linked ? (linked.slogan || '') : '',
-        policy: linked ? (linked.policy || '') : ''
+        policy: linked ? (linked.presidentialPolicy || linked.policy || '') : '',
+        policyKind: 'presidential'
       };
     }
     function slotFor(candidate) {
@@ -1757,7 +1761,10 @@
         name: snapshot.isIndependent ? 'Independent' : snapshot.name,
         leaderId: candidate.candidateId,
         slogan: snapshot.slogan,
+        presidentialPolicy: snapshot.policy,
+        mayoralPolicy: '',
         policy: snapshot.policy,
+        policyKind: 'presidential',
         memberIds: snapshot.memberIds.slice(),
         colour: snapshot.colour,
         logoId: snapshot.logoId,
@@ -1934,7 +1941,7 @@
           governingParties.push({
             key: key, partyId: '', name: 'Independent', colour: '',
             logoId: null, isIndependent: true, leaderId: personId,
-            memberIds: [personId], slogan: '', policy: '',
+            memberIds: [personId], slogan: '', policy: '', policyKind: 'presidential',
             candidateName: person ? person.name : ''
           });
         } else if (partyByIdMap[key]) {
@@ -1944,7 +1951,7 @@
             colour: linkedParty.colour, logoId: linkedParty.logoId,
             isIndependent: false, leaderId: linkedParty.leaderId,
             memberIds: rankedMemberIds(linkedParty.memberIds || [], linkedParty.leaderId),
-            slogan: linkedParty.slogan || '', policy: linkedParty.policy || ''
+            slogan: linkedParty.slogan || '', policy: linkedParty.presidentialPolicy || linkedParty.policy || '', policyKind: 'presidential'
           });
         }
       });
