@@ -317,16 +317,16 @@
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
     manageHead.appendChild(el('p', 'section-note',
-      'These screens open in the current site while beta grows.'));
+      'Parties opens in beta. Other screens open in the current site while beta grows.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {
       return !office.ended;
     });
     var grid = el('div', 'manage-grid');
-    function manageCard(title, sub, stack, iconName) {
+    function manageCard(title, sub, stack, iconName, href) {
       var card = el('a', 'manage-card card');
-      card.href = mainHref;
+      card.href = href || mainHref;
       card.appendChild(iconTile(iconName, 'manage-icon'));
       var copy = el('span', 'manage-copy');
       copy.appendChild(el('strong', 'manage-title', title));
@@ -368,7 +368,7 @@
     manageCard('Parties',
       state.parties.length + ' part' +
         (state.parties.length === 1 ? 'y' : 'ies'),
-      logoStack(), 'flag');
+      logoStack(), 'flag', '#parties');
     manageCard('Officials',
       (government ? 'Government in office · ' : '') +
         offices.length + ' single office' +

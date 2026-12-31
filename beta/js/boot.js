@@ -8,12 +8,15 @@
     TLPLCore: ['currentGovernment', 'getCurrentLeaders',
       'winningPartyOf', 'isCabinetElection', 'referendumOutcome'],
     TLPLStorage: ['migrateSave', 'exportEnvelope', 'validateState'],
-    TLPLDomain: ['generateElectionBallots', 'tallyElection'],
+    TLPLDomain: ['generateElectionBallots', 'tallyElection',
+      'saveParty', 'removeParty', 'moveParty',
+      'recentPreferenceFlow'],
     TLPLStore: ['createStore', 'createResizePreserver'],
     TLPLIdentity: ['createTemplateAvatar', 'createPartyLogo',
       'createIslandFlag'],
     TLPLBetaSave: ['createSaveGuard'],
-    TLPLBetaHome: ['renderHome']
+    TLPLBetaHome: ['renderHome'],
+    TLPLBetaParties: ['renderParties', 'newDraft', 'reconcileDraft']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -85,6 +88,31 @@
       localStorage.getItem('tlpl-multi-leadership') === 'true';
   } catch (e) { /* keep single leader */ }
 
+  var partyDraft = null;
+  var partyConfirmDeleteId = null;
+  var partySortMode = 'custom';
+  try {
+    partySortMode =
+      sessionStorage.getItem('tlpl-beta-party-sort') || 'custom';
+  } catch (e) { /* custom order */ }
+  function currentScreen() {
+    return window.location.hash === '#parties' ? 'parties' : 'home';
+  }
+  function syncNav() {
+    var screen = currentScreen();
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-nav-screen]'),
+      function (link) {
+        var active = link.getAttribute('data-nav-screen') === screen;
+        link.classList.toggle('is-active', active);
+        if (active) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+      });
+    document.title = screen === 'parties'
+      ? 'Parties - The Political Dream (beta)'
+      : 'The Political Dream - Beta redesign';
+  }
+
   function showBanner(text, readonly) {
     var banner = $('betaBanner');
     banner.hidden = !text;
@@ -132,6 +160,133 @@
       empty.appendChild(copy);
       empty.appendChild(link);
       mount.appendChild(empty);
+      return;
+    }
+    syncNav();
+    if (currentScreen() === 'parties') {
+      mount.appendChild(window.TLPLBetaParties.renderParties(
+        document, state, {
+          writesEnabled: guard.writesEnabled(),
+          sortMode: partySortMode,
+          draft: partyDraft,
+          confirmDeleteId: partyConfirmDeleteId,
+          onAdd: function () {
+            partyDraft = window.TLPLBetaParties.newDraft(
+              state, null, window.TLPLIdentity);
+            partyConfirmDeleteId = null;
+            render({ focusKey: 'betaPartyName', scrollY: window.scrollY });
+          },
+          onEdit: function (partyId) {
+            var party = state.parties.filter(function (entry) {
+              return entry.id === partyId;
+            })[0];
+            if (!party) return;
+            partyDraft = window.TLPLBetaParties.newDraft(
+              state, party, window.TLPLIdentity);
+            partyConfirmDeleteId = null;
+            render({ focusKey: 'betaPartyName', scrollY: window.scrollY });
+          },
+          onCancelForm: function () {
+            var focusKey = partyDraft && partyDraft.id
+              ? 'edit-' + partyDraft.id : 'add-party';
+            partyDraft = null;
+            partyConfirmDeleteId = null;
+            render({ focusKey: focusKey, scrollY: window.scrollY });
+          },
+          onDraftChange: function (draft, rerender) {
+            partyDraft = draft;
+            if (rerender) {
+              var active = document.activeElement;
+              render({
+                focusKey: active && active.getAttribute
+                  ? active.getAttribute('data-focus-key') : null,
+                scrollY: window.scrollY
+              });
+            }
+          },
+          onSaveForm: function () {
+            if (!partyDraft || !guard.writesEnabled()) return;
+            var result = window.TLPLDomain.saveParty(state, {
+              id: partyDraft.id, name: partyDraft.name,
+              leaderId: partyDraft.leaderId,
+              deputyLeaderId: partyDraft.deputyLeaderId,
+              ranking: partyDraft.ranking,
+              slogan: partyDraft.slogan,
+              presidentialPolicy: partyDraft.presidentialPolicy,
+              mayoralPolicy: partyDraft.mayoralPolicy,
+              colour: partyDraft.colour, logoId: partyDraft.logoId,
+              ideology: partyDraft.ideology,
+              leaderLikeability: partyDraft.leaderLikeability,
+              deputyLeaderLikeability:
+                partyDraft.deputyLeaderLikeability,
+              swing: partyDraft.swing
+            }, function () {
+              return 'p' + Date.now().toString(36) +
+                Math.random().toString(36).slice(2, 6);
+            });
+            if (result.error) {
+              partyDraft.error = result.error;
+              render({ focusKey: 'party-save',
+                scrollY: window.scrollY });
+              return;
+            }
+            try {
+              guard.write(state);
+            } catch (e) {
+              partyDraft.error = e.message;
+              render({ focusKey: 'party-save',
+                scrollY: window.scrollY });
+              return;
+            }
+            var savedId = result.party.id;
+            partyDraft = null;
+            partyConfirmDeleteId = null;
+            showBanner('', false);
+            render({ focusKey: 'edit-' + savedId,
+              scrollY: window.scrollY });
+          },
+          onConfirmDelete: function (partyId) {
+            partyConfirmDeleteId = partyId;
+            render({
+              focusKey: partyId ? 'delete-confirm' : 'add-party',
+              scrollY: window.scrollY
+            });
+          },
+          onDelete: function (partyId) {
+            if (!guard.writesEnabled()) return;
+            window.TLPLDomain.removeParty(state, partyId);
+            try { guard.write(state); } catch (e) {
+              showBanner(e.message, true);
+              return;
+            }
+            partyDraft = null;
+            partyConfirmDeleteId = null;
+            render({ focusKey: 'add-party', scrollY: window.scrollY });
+          },
+          onMove: function (partyId, offset) {
+            if (!guard.writesEnabled()) return;
+            if (!window.TLPLDomain.moveParty(state, partyId, offset)) {
+              return;
+            }
+            try { guard.write(state); } catch (e) {
+              showBanner(e.message, true);
+              return;
+            }
+            render({
+              focusKey: 'move-' + (offset < 0 ? 'up' : 'down') +
+                '-' + partyId,
+              scrollY: window.scrollY
+            });
+          },
+          onSortChange: function (mode) {
+            partySortMode = mode;
+            try {
+              sessionStorage.setItem('tlpl-beta-party-sort', mode);
+            } catch (e) { /* this visit only */ }
+            render({ focusKey: 'party-sort', scrollY: window.scrollY });
+          }
+        }));
+      if (anchor) restoreAnchor(anchor);
       return;
     }
     mount.appendChild(window.TLPLBetaHome.renderHome(
@@ -189,6 +344,36 @@
       window.requestAnimationFrame(settle);
     }
   }
+
+  /* In-place rerenders keep scroll and focus: restore the
+     exact scroll position and refocus the replacement control
+     without scrolling. */
+  function restoreAnchor(anchor) {
+    function settle() {
+      if (typeof anchor.scrollY === 'number') {
+        window.scrollTo({ top: anchor.scrollY, behavior: 'instant' });
+      }
+      if (anchor.focusKey) {
+        var target = document.querySelector(
+          '[data-focus-key="' + anchor.focusKey + '"]');
+        if (target && !target.disabled) {
+          target.focus({ preventScroll: true });
+        }
+      }
+    }
+    settle();
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(settle);
+    }
+  }
+
+  window.addEventListener('hashchange', function () {
+    partyConfirmDeleteId = null;
+    render();
+    var title = document.querySelector('[data-screen-title]');
+    if (title) title.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  });
 
   function syncWriteControls() {
     var enabled = guard.writesEnabled();
@@ -301,6 +486,8 @@
         return;
       }
       state = migrated.state;
+      partyDraft = null;
+      partyConfirmDeleteId = null;
       store = window.TLPLStore.createStore(state);
       loaded = { state: state, warnings: migrated.warnings,
         readOnly: false, reason: '', hasSave: true };

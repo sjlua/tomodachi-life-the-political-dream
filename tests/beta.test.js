@@ -263,3 +263,132 @@ test('see more anchor maths and expanded persistence', () => {
   assert.match(boot, /back_forward/);
   assert.match(base, /overflow-anchor: none/);
 });
+
+/* Phase 1 Parties: shared domain transitions and beta contract. */
+const domain = require('../domain.js');
+const betaParties = require('../beta/js/parties.js');
+const fs = require('node:fs');
+const path = require('node:path');
+
+function partyState() {
+  return {
+    islandName: 'Synthetic Island',
+    islanders: [
+      { id: 'a', name: 'Ana', type: 'Leader', family: 'Confident', ideology: -1 },
+      { id: 'b', name: 'Ben', type: 'Optimist', family: 'Easy-going', ideology: -1 },
+      { id: 'c', name: 'Cid', type: 'Charmer', family: 'Energetic', ideology: 1 },
+      { id: 'd', name: 'Dee', type: 'Thinker', family: 'Reserved', ideology: 1 }
+    ],
+    parties: [{
+      id: 'p1', name: 'Red', leaderId: 'a', deputyLeaderId: 'b',
+      memberIds: ['a', 'b'], slogan: '', presidentialPolicy: '',
+      mayoralPolicy: '', colour: '#b91c1c', logoId: 0, ideology: -1,
+      leaderLikeability: 1, deputyLeaderLikeability: -1, swing: {}
+    }],
+    elections: [
+      { id: 'e-open', kind: 'office', winnerTitle: 'Mayor',
+        countedAt: null, voteMode: 'manual', votes: { a: ['b'] },
+        tieBreaks: {}, parties: [{
+          partyId: 'p1', name: 'Red', leaderId: 'b',
+          partyLeaderId: 'a', partyDeputyLeaderId: 'b',
+          candidateExplicit: false, memberIds: ['a', 'b'],
+          colour: '#b91c1c', logoId: 0, swing: {}, ideology: -1
+        }] },
+      { id: 'e-counted', kind: 'office', winnerTitle: 'Mayor',
+        countedAt: 10, voteMode: 'manual', votes: { a: ['b'] },
+        tieBreaks: {}, countResult: { winnerId: 'b' }, parties: [{
+          partyId: 'p1', name: 'Red as counted', leaderId: 'b',
+          partyLeaderId: 'a', partyDeputyLeaderId: 'b',
+          memberIds: ['a', 'b'], colour: '#b91c1c', logoId: 0,
+          swing: {}, ideology: -1
+        }] }
+    ],
+    referendums: [], polls: [], formatVersion: 1
+  };
+}
+
+test('saveParty syncs uncounted slot, counted stays locked', () => {
+  const state = partyState();
+  const result = domain.saveParty(state, {
+    id: 'p1', name: 'Red', leaderId: 'a', deputyLeaderId: 'b',
+    ranking: ['a', 'b'], slogan: 'New slogan.',
+    presidentialPolicy: '', mayoralPolicy: 'Mayoral promise.',
+    colour: '#b91c1c', logoId: 0, ideology: -1,
+    leaderLikeability: 1, deputyLeaderLikeability: -1, swing: {}
+  }, () => 'p-new');
+  assert.equal(result.error, undefined);
+  assert.equal(state.elections[0].parties[0].slogan, 'New slogan.');
+  assert.equal(state.elections[0].parties[0].policy,
+    'Mayoral promise.');
+  assert.equal(state.elections[1].parties[0].name, 'Red as counted');
+  assert.equal(state.elections[1].parties[0].slogan, undefined);
+});
+
+test('saveParty rejects one person in two parties', () => {
+  const state = partyState();
+  const result = domain.saveParty(state, {
+    id: '', name: 'Blue', leaderId: 'c', deputyLeaderId: '',
+    ranking: ['c', 'a'], slogan: '', presidentialPolicy: '',
+    mayoralPolicy: '', colour: '#1d4ed8', logoId: 0, ideology: 1,
+    leaderLikeability: 0, deputyLeaderLikeability: 0, swing: {}
+  }, () => 'p-new');
+  assert.match(result.error, /already in Red/);
+  assert.equal(state.parties.length, 1);
+});
+
+test('removeParty keeps counted snapshot, marks uncounted slot', () => {
+  const state = partyState();
+  domain.removeParty(state, 'p1');
+  assert.equal(state.parties.length, 0);
+  assert.equal(state.elections[0].parties[0].partyDeleted, true);
+  assert.equal(state.elections[0].parties[0].partyId, '');
+  assert.equal(state.elections[1].parties[0].partyId, 'p1');
+  assert.equal(state.elections[1].parties[0].name, 'Red as counted');
+});
+
+test('moveParty reorders custom list only', () => {
+  const state = partyState();
+  state.parties.push({ id: 'p2', name: 'Blue', leaderId: 'c',
+    memberIds: ['c'] });
+  assert.equal(domain.moveParty(state, 'p1', 1), true);
+  assert.deepEqual(state.parties.map((p) => p.id), ['p2', 'p1']);
+  assert.equal(domain.moveParty(state, 'p1', 1), false);
+});
+
+test('beta parties order and draft ranking rules', () => {
+  const state = partyState();
+  state.parties.push({ id: 'p2', name: 'Blue', leaderId: 'c',
+    memberIds: ['c'] });
+  assert.deepEqual(
+    betaParties.partyListOrder(state.parties, 'alphabetical')
+      .map((p) => p.name), ['Blue', 'Red']);
+  assert.deepEqual(
+    betaParties.partyListOrder(state.parties, 'custom').map((p) => p.id),
+    ['p1', 'p2']);
+  const draft = betaParties.newDraft(state, state.parties[0], null);
+  assert.equal(draft.leaderId, 'a');
+  assert.equal(draft.deputyLeaderId, 'b');
+  draft.leaderId = 'b';
+  betaParties.reconcileDraft(draft);
+  assert.deepEqual(draft.ranking, ['b']);
+  assert.equal(draft.deputyLeaderId, '');
+});
+
+test('beta parties shell contract v188', () => {
+  const dir = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
+  assert.match(html, /href="#parties" data-nav-screen="parties"/);
+  assert.match(html, /js\/parties\.js\?v=188/);
+  assert.match(html, /\.\.\/domain\.js\?v=188/);
+  ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
+    .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
+  const css = fs.readFileSync(
+    path.join(dir, 'beta/css/components.css'), 'utf8');
+  assert.match(css, /\.party-row/);
+  assert.match(css, /\.flow-card/);
+  assert.match(css, /@container beta-main/);
+  const parties = fs.readFileSync(
+    path.join(dir, 'beta/js/parties.js'), 'utf8');
+  assert.doesNotMatch(parties, /window\.(confirm|alert|prompt)/);
+  assert.doesNotMatch(parties, /MNN/);
+});

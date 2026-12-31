@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 187 };
+window.__tlplParts = { foundation: 188 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -77,6 +77,8 @@ window.__tlplParts = { foundation: 187 };
     typeof TLPLStorage.exportEnvelope !== 'function' ||
     typeof TLPLDomain.generateElectionBallots !== 'function' ||
     typeof TLPLDomain.generateReferendumBallots !== 'function' ||
+    typeof TLPLDomain.saveParty !== 'function' ||
+    typeof TLPLDomain.syncAllElectionsFromManagedParties !== 'function' ||
     typeof TLPLStore.createStore !== 'function' ||
     typeof TLPLIdentity.createTemplateAvatar !== 'function' ||
     typeof TLPLIdentity.createPartyLogo !== 'function' ||
@@ -370,10 +372,7 @@ window.__tlplParts = { foundation: 187 };
      Mayoral Policy, and a counted legacy Mayor election keeps
      its recorded text labelled Key policy. */
   function electionPolicyKind(election) {
-    var title = String((election && election.winnerTitle) || '')
-      .trim().replace(/\s+/g, ' ').toLowerCase();
-    return election && election.kind !== 'cabinet' && title === 'mayor'
-      ? 'mayoral' : 'presidential';
+    return TLPLDomain.electionPolicyKind(election);
   }
   function policyKindLabel(kind) {
     return kind === 'mayoral' ? 'Mayoral policy'
@@ -389,35 +388,19 @@ window.__tlplParts = { foundation: 187 };
      back to the Leader and says so. Other single offices use
      the Leader, matching their Presidential Policy. */
   function partyLeaderId(party) {
-    return party && party.leaderId ? party.leaderId : '';
+    return TLPLDomain.partyLeaderId(party);
   }
   function partyDeputyLeaderId(party) {
-    if (!party) return '';
-    if (party.deputyLeaderId && party.deputyLeaderId !== partyLeaderId(party)) {
-      return party.deputyLeaderId;
-    }
-    if (!partyLeaderId(party)) return '';
-    var ranked = rankedMemberIds(party.memberIds, partyLeaderId(party), party.deputyLeaderId);
-    return ranked.length > 1 ? ranked[1] : '';
+    return TLPLDomain.partyDeputyLeaderId(party);
   }
   function partyCandidateIdForElection(party, election) {
-    if (!party) return '';
-    if (electionPolicyKind(election) === 'mayoral') {
-      return partyDeputyLeaderId(party) || partyLeaderId(party);
-    }
-    return partyLeaderId(party);
+    return TLPLDomain.partyCandidateIdForElection(party, election);
   }
   function slotPartyLeaderId(slot) {
-    return slot && slot.partyLeaderId ? slot.partyLeaderId : '';
+    return TLPLDomain.slotPartyLeaderId(slot);
   }
   function slotPartyDeputyLeaderId(slot) {
-    if (!slot) return '';
-    if (slot.partyDeputyLeaderId && slot.partyDeputyLeaderId !== slotPartyLeaderId(slot)) {
-      return slot.partyDeputyLeaderId;
-    }
-    if (!slotPartyLeaderId(slot)) return '';
-    var ranked = rankedMemberIds(slot.memberIds, slotPartyLeaderId(slot), slot.partyDeputyLeaderId);
-    return ranked.length > 1 ? ranked[1] : '';
+    return TLPLDomain.slotPartyDeputyLeaderId(slot);
   }
   function slotDefaultCandidateId(slot, election) {
     if (!slot || slot.independent) return '';
@@ -439,24 +422,7 @@ window.__tlplParts = { foundation: 187 };
      party with neither role counts nowhere. A draft slot with
      no party record yet treats its candidate as its Leader. */
   function slotLikeabilityInfo(slot, election) {
-    var none = { value: null, roleId: '', field: '', roleLabel: '' };
-    if (!slot || isIndependentSlot(slot)) return none;
-    var leaderId = slotPartyLeaderId(slot);
-    var deputyId = slotPartyDeputyLeaderId(slot);
-    if (!leaderId && !deputyId && !slot.partyId && !slot.partyDeleted) {
-      leaderId = slot.leaderId || '';
-    }
-    if (electionPolicyKind(election) === 'mayoral' && deputyId) {
-      var deputyValue = normaliseLikeability(slot.deputyLeaderLikeability);
-      return { value: deputyValue === null ? 0 : deputyValue,
-        roleId: deputyId, field: 'deputyLeaderLikeability',
-        roleLabel: 'Deputy Leader' };
-    }
-    if (!leaderId) return none;
-    var leaderValue = normaliseLikeability(slot.leaderLikeability);
-    return { value: leaderValue === null ? 0 : leaderValue,
-      roleId: leaderId, field: 'leaderLikeability',
-      roleLabel: 'Leader' };
+    return TLPLDomain.slotLikeabilityInfo(slot, election);
   }
   function recordPolicyText(record, kind) {
     if (!record) return '';

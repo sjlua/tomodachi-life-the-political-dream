@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['parties'] = 187;
+window.__tlplParts['parties'] = 188;
   /* Likeability and preference flow cards in Manage
      parties. Flow is inbound and recorded: the share of each
      other party's first-preference voters in recent MNN polls
@@ -14,28 +14,7 @@ window.__tlplParts['parties'] = 187;
      cards show its combined effect in polling instead of the
      raw sliders. Association only, never causation. */
   function latestPollShareForParty(partyId) {
-    var entries = [];
-    (state.polls || []).forEach(function (poll) {
-      (poll.partyShares || []).forEach(function (row) {
-        if (row.partyId === partyId || row.partyKey === partyId) {
-          entries.push({ poll: poll, row: row });
-        }
-      });
-    });
-    entries.sort(function (a, b) {
-      return a.poll.conductedAt - b.poll.conductedAt;
-    });
-    if (!entries.length) return null;
-    var latest = entries[entries.length - 1];
-    var previous = null;
-    for (var i = entries.length - 2; i >= 0; i--) {
-      if (entries[i].poll.itemId === latest.poll.itemId &&
-          entries[i].poll.kind === latest.poll.kind) {
-        previous = entries[i];
-        break;
-      }
-    }
-    return { latest: latest, previous: previous };
+    return TLPLDomain.latestPollShareForParty(state, partyId);
   }
 
   function partyVisualiserData() {
@@ -433,8 +412,7 @@ window.__tlplParts['parties'] = 187;
     var from = state.parties.findIndex(function (party) { return party.id === id; });
     var to = from + offset;
     if (from < 0 || to < 0 || to >= state.parties.length) return;
-    var moved = state.parties.splice(from, 1)[0];
-    state.parties.splice(to, 0, moved);
+    TLPLDomain.moveParty(state, id, offset);
     save();
     renderPartyPage();
     var items = $('partyList').querySelectorAll('.party-item');
@@ -472,36 +450,11 @@ window.__tlplParts['parties'] = 187;
   }
 
   function removeParty(id) {
-    var removedParty = partyById(id);
-    state.parties = state.parties.filter(function (p) { return p.id !== id; });
-    /* Elections keep their own copy of the party details, so they are
-       unaffected; only the link back to the party is cleared. */
-    state.elections.forEach(function (election) {
-      /* Counted elections keep their snapshot exactly, link
-         included. An uncounted slot keeps its last party details
-         and is marked party deleted, so it still stands as that
-         party's candidate without pretending to be live. */
-      if (electionIsCounted(election)) return;
-      election.parties.forEach(function (slot) {
-        if (slot.partyId === id) {
-          if (removedParty) {
-            slot.partyLeaderId = partyLeaderId(removedParty);
-            slot.partyDeputyLeaderId = partyDeputyLeaderId(removedParty);
-          }
-          slot.deletedPartyId = id;
-          slot.partyId = '';
-          slot.partyDeleted = true;
-          slot.candidateExplicit = true;
-        }
-      });
-    });
-    /* Referendums only store the party's stance, so the stance goes
-       with the party. Its members' votes stay as they were cast. */
-    state.referendums.forEach(function (ref) {
-      if (!ref.countedAt && !ref.result && ref.stances) delete ref.stances[id];
-    });
-    regenerateUncountedAutoReferendumVotes();
+
+    TLPLDomain.removeParty(state, id);
+
     save();
+
   }
 
   /* The Leader and Deputy Leader are always members. The
@@ -932,22 +885,8 @@ window.__tlplParts['parties'] = 187;
      null when everyone is free. The party being edited is excluded,
      so its own leader and members never conflict with themselves. */
   function findPartyConflict(leaderId, memberIds, excludePartyId) {
-    var people = {};
-    if (leaderId) people[leaderId] = true;
-    memberIds.forEach(function (id) { people[id] = true; });
-    for (var i = 0; i < state.parties.length; i++) {
-      var other = state.parties[i];
-      if (other.id === excludePartyId) continue;
-      if (other.leaderId && people[other.leaderId]) {
-        return { personId: other.leaderId, otherPartyName: other.name };
-      }
-      for (var j = 0; j < (other.memberIds || []).length; j++) {
-        if (people[other.memberIds[j]]) {
-          return { personId: other.memberIds[j], otherPartyName: other.name };
-        }
-      }
-    }
-    return null;
+    return TLPLDomain.findPartyConflict(
+      state, leaderId, memberIds, excludePartyId);
   }
 
   /* The party an islander already belongs to (as leader or member),
@@ -955,14 +894,7 @@ window.__tlplParts['parties'] = 187;
      skipped, so its own leader and members never show as belonging
      elsewhere. Same membership check as findPartyConflict. */
   function partyForIslander(islanderId, excludePartyId) {
-    if (!islanderId) return null;
-    for (var i = 0; i < state.parties.length; i++) {
-      var other = state.parties[i];
-      if (other.id === excludePartyId) continue;
-      if (other.leaderId === islanderId) return other;
-      if ((other.memberIds || []).indexOf(islanderId) !== -1) return other;
-    }
-    return null;
+    return TLPLDomain.partyForIslander(state, islanderId, excludePartyId);
   }
 
   $('partyForm').addEventListener('submit', function (e) {
@@ -993,77 +925,23 @@ window.__tlplParts['parties'] = 187;
         if (v) swing[slider.dataset.targetId] = v;
       }
     );
-    if (!name || !leaderId) {
-      $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a Leader.';
+    var result = TLPLDomain.saveParty(state, {
+      id: editingPartyId, name: name, leaderId: leaderId,
+      deputyLeaderId: deputyLeaderId, ranking: partyFormRanking,
+      slogan: slogan, presidentialPolicy: presidentialPolicy,
+      mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId,
+      ideology: ideology, leaderLikeability: leaderLikeability,
+      deputyLeaderLikeability: deputyLeaderLikeability, swing: swing
+    }, function () { return uid('p'); });
+    if (result.error) {
+      $('partyFormError').textContent = result.error;
       $('partyFormError').hidden = false;
-      if (!name) $('partyName').focus(); else $('partyLeader').focus();
-      return;
-    }
-    if (!partyColourPasses(colour)) {
-      $('partyFormError').textContent = 'Choose a darker or lighter colour. This one does not have enough contrast for its text.';
-      $('partyFormError').hidden = false;
-      $('partyColour').focus();
-      return;
-    }
-    if (ideology === null) {
-      $('partyFormError').textContent = 'Choose the party ideology.';
-      $('partyFormError').hidden = false;
-      $('partyIdeology').focus();
-      return;
-    }
-    var conflict = findPartyConflict(leaderId, memberIds, editingPartyId);
-    if (conflict) {
-      var person = islanderById(conflict.personId);
-      $('partyFormError').textContent = (person ? person.name : 'That person') + ' is already in ' + conflict.otherPartyName + '. A person can only be in one party.';
-      $('partyFormError').hidden = false;
+      var focusId = { name: 'partyName', leader: 'partyLeader',
+        colour: 'partyColour', ideology: 'partyIdeology' }[result.field];
+      if (focusId) $(focusId).focus();
       return;
     }
     $('partyFormError').hidden = true;
-    var savedParty = editingPartyId ? partyById(editingPartyId) : null;
-    if (savedParty && savedParty.swing && typeof savedParty.swing === 'object') {
-      /* Swing toward a deleted party still standing in an election
-         has no slider here, because that party is gone from Manage
-         parties. Keep the recorded swing so saving this party for
-         any other reason does not silently change the vote model. */
-      Object.keys(savedParty.swing).forEach(function (targetId) {
-        if (swing[targetId] !== undefined || partyById(targetId)) return;
-        var stillStanding = state.elections.some(function (election) {
-          return (election.parties || []).some(function (slot) {
-            return slot.deletedPartyId === targetId ||
-              ((election.countResult || election.countedAt) &&
-                slot.partyId === targetId);
-          });
-        });
-        if (stillStanding) swing[targetId] = savedParty.swing[targetId];
-      });
-    }
-    var previousLeaderId = savedParty ? partyLeaderId(savedParty) : '';
-    var previousDeputyLeaderId = savedParty ? partyDeputyLeaderId(savedParty) : '';
-    var previousMemberIds = savedParty ? (savedParty.memberIds || []).slice() : [];
-    if (savedParty) {
-      savedParty.name = name;
-      savedParty.leaderId = leaderId;
-      savedParty.deputyLeaderId = deputyLeaderId;
-      savedParty.slogan = slogan;
-      savedParty.presidentialPolicy = presidentialPolicy;
-      savedParty.mayoralPolicy = mayoralPolicy;
-      delete savedParty.policy;
-      savedParty.colour = colour;
-      savedParty.logoId = logoId;
-      savedParty.memberIds = memberIds;
-      savedParty.swing = swing;
-      savedParty.ideology = ideology;
-      savedParty.leaderLikeability = leaderLikeability;
-      savedParty.deputyLeaderLikeability = deputyLeaderLikeability;
-    } else {
-      savedParty = { id: uid('p'), name: name, leaderId: leaderId, deputyLeaderId: deputyLeaderId, slogan: slogan, presidentialPolicy: presidentialPolicy, mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability, deputyLeaderLikeability: deputyLeaderLikeability };
-      state.parties.push(savedParty);
-    }
-    var previousLeaders = {}; previousLeaders[savedParty.id] = { leaderId: previousLeaderId, deputyLeaderId: previousDeputyLeaderId };
-    syncAllElectionsFromManagedParties(previousLeaders);
-    if (!sameMemberSet(previousMemberIds, memberIds)) {
-      regenerateUncountedAutoReferendumVotes();
-    }
     save();
     closePartyForm();
     renderPartyPage();

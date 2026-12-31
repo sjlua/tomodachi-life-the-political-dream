@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['main-polling'] = 187;
+window.__tlplParts['main-polling'] = 188;
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -1188,55 +1188,7 @@ window.__tlplParts['main-polling'] = 187;
      existing party share snapshot. Returns null when no poll
      has recorded flow yet. */
   function recentPreferenceFlow() {
-    var recorded = (state.polls || []).filter(function (poll) {
-      return poll.kind !== 'referendum' &&
-        poll.preferenceFlow &&
-        typeof poll.preferenceFlow === 'object' &&
-        !Array.isArray(poll.preferenceFlow) &&
-        Object.keys(poll.preferenceFlow).length > 0;
-    }).sort(function (a, b) { return b.conductedAt - a.conductedAt; });
-    if (!recorded.length) return null;
-    var latest = recorded[0];
-    var polls = recorded.filter(function (poll) {
-      return poll.itemId === latest.itemId && poll.kind === latest.kind;
-    }).slice(0, 3);
-    var sources = {};
-    var targets = {};
-    var sampledBallots = 0;
-    polls.forEach(function (poll) {
-      sampledBallots += poll.sampleSize || 0;
-      var grouped = pollFlowGroups(poll.partyShares);
-      grouped.groups.forEach(function (group) {
-        if (!sources[group.key]) {
-          sources[group.key] = {
-            identity: group.identity, voters: 0, flowTo: {}
-          };
-        }
-        sources[group.key].voters += group.voters;
-        if (!targets[group.key]) targets[group.key] = group.identity;
-      });
-      Object.keys(poll.preferenceFlow).forEach(function (sourceIndex) {
-        var sourceGroup = grouped.groups[Number(sourceIndex)];
-        if (!sourceGroup) return;
-        Object.keys(poll.preferenceFlow[sourceIndex])
-          .forEach(function (targetIndex) {
-            var targetGroup = grouped.groups[Number(targetIndex)];
-            if (!targetGroup) return;
-            var source = sources[sourceGroup.key];
-            source.flowTo[targetGroup.key] =
-              (source.flowTo[targetGroup.key] || 0) +
-              (poll.preferenceFlow[sourceIndex][targetIndex] || 0);
-          });
-      });
-    });
-    return {
-      polls: polls,
-      itemName: latest.itemName,
-      latestAt: latest.conductedAt,
-      sampledBallots: sampledBallots,
-      sources: sources,
-      targets: targets
-    };
+    return TLPLDomain.recentPreferenceFlow(state);
   }
 
   /* Save one conducted poll as a snapshot record. This append is

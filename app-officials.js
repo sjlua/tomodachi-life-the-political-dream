@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 187;
+window.__tlplParts['officials'] = 188;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -1923,10 +1923,9 @@ window.__tlplParts['officials'] = 187;
   }
 
   function regenerateUncountedAutoReferendumVotes() {
-    (state.referendums || []).forEach(function (ref) {
-      if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
-      setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
-    });
+
+    TLPLDomain.regenerateUncountedAutoReferendumVotes(state);
+
   }
 
   /* The sitting President is the only incumbency input to the
@@ -2050,175 +2049,20 @@ window.__tlplParts['officials'] = 187;
      the party details around them update. Counted elections are
      locked snapshots and never sync. */
   function electionIsCounted(election) {
-    return !!(election && (election.countResult || election.countedAt));
-  }
-
-  function syncSlotFromManagedParty(election, slot, party, previousRoles) {
-    var result = { changed: false, voteChanged: false, candidateFrom: '', candidateTo: '' };
-    if (!slot || !party || electionIsCounted(election)) return result;
-    function set(field, value, affectsVotes) {
-      var same = Array.isArray(value) || (value && typeof value === 'object')
-        ? JSON.stringify(slot[field] || (Array.isArray(value) ? [] : {})) === JSON.stringify(value)
-        : slot[field] === value;
-      if (same) return;
-      slot[field] = Array.isArray(value) ? value.slice()
-        : (value && typeof value === 'object' ? Object.assign({}, value) : value);
-      result.changed = true;
-      if (affectsVotes) result.voteChanged = true;
-    }
-    var previousLeaderId = typeof previousRoles === 'string'
-      ? previousRoles : (previousRoles && previousRoles.leaderId) || '';
-    var previousDeputyLeaderId = previousRoles &&
-      typeof previousRoles === 'object'
-      ? (previousRoles.deputyLeaderId || '') : slotPartyDeputyLeaderId(slot);
-    var mayoral = electionPolicyKind(election) === 'mayoral';
-    var previousDefaultCandidateId = mayoral
-      ? (previousDeputyLeaderId || previousLeaderId) : previousLeaderId;
-    var defaultCandidateId = partyCandidateIdForElection(party, election);
-    if (typeof slot.candidateExplicit !== 'boolean') {
-      slot.candidateExplicit = !!(slot.leaderId && defaultCandidateId &&
-        slot.leaderId !== defaultCandidateId &&
-        slot.leaderId !== previousDefaultCandidateId);
-    }
-    if (previousDefaultCandidateId &&
-        slot.leaderId === previousDefaultCandidateId &&
-        defaultCandidateId &&
-        defaultCandidateId !== previousDefaultCandidateId) {
-      slot.candidateExplicit = false;
-    }
-    /* Role snapshots only shape ballots when they change the
-       likeability this election actually uses: which rating
-       applies, its value, or whether the standing candidate
-       gets the extra component. Changing the Deputy Leader
-       rating does not reshuffle a Presidential election, and
-       changing the Leader rating does not reshuffle a mayoral
-       election with a Deputy Leader. A pure ranking reorder
-       behind an explicit candidate must not reshuffle stored
-       auto ballots either. A default candidate change below
-       still marks the votes changed. */
-    var candidateBeforeSync = slot.leaderId || '';
-    var likeabilityBefore = slotLikeabilityInfo(slot, election);
-    var likeabilityAfter = slotLikeabilityInfo({
-      partyId: party.id,
-      partyLeaderId: partyLeaderId(party),
-      partyDeputyLeaderId: partyDeputyLeaderId(party),
-      leaderLikeability: party.leaderLikeability,
-      deputyLeaderLikeability: party.deputyLeaderLikeability,
-      memberIds: party.memberIds || [],
-      leaderId: candidateBeforeSync
-    }, election);
-    var bonusBefore = likeabilityBonus(likeabilityBefore.value,
-      !!likeabilityBefore.roleId &&
-        likeabilityBefore.roleId === candidateBeforeSync);
-    var bonusAfter = likeabilityBonus(likeabilityAfter.value,
-      !!likeabilityAfter.roleId &&
-        likeabilityAfter.roleId === candidateBeforeSync);
-    if (bonusBefore !== bonusAfter) result.voteChanged = true;
-    set('partyLeaderId', partyLeaderId(party), false);
-    set('partyDeputyLeaderId', partyDeputyLeaderId(party), false);
-    set('name', party.name || '', false);
-    set('colour', partyColour(party), false);
-    set('logoId', party.logoId, false);
-    set('slogan', party.slogan || '', false);
-    set('presidentialPolicy', party.presidentialPolicy || '', false);
-    set('mayoralPolicy', party.mayoralPolicy || '', false);
-    var policyKind = electionPolicyKind(election);
-    set('policyKind', policyKind, false);
-    set('policy', recordPolicyText(party, policyKind), false);
-    var rankedMembers = rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party));
-    /* Ranking order alone does not shape votes, so a pure reorder
-       updates the slot without reshuffling stored auto ballots.
-       Only a change to who is a member does that. */
-    set('memberIds', rankedMembers, !sameMemberSet(slot.memberIds, rankedMembers));
-    set('swing', party.swing || {}, true);
-    set('ideology', normaliseIdeology(party.ideology), true);
-    var likeability = normaliseLikeability(party.leaderLikeability);
-    set('leaderLikeability', likeability === null ? 0 : likeability, false);
-    var deputyLikeability =
-      normaliseLikeability(party.deputyLeaderLikeability);
-    set('deputyLeaderLikeability',
-      deputyLikeability === null ? 0 : deputyLikeability, false);
-    if (slot.partyDeleted) { slot.partyDeleted = false; slot.deletedPartyId = ''; result.changed = true; }
-    if (slot.isDraft) { slot.isDraft = false; result.changed = true; }
-    if (slot.isIndependent) { slot.isIndependent = false; result.changed = true; }
-    if (typeof slot.independentIdentityAuto === 'boolean') {
-      clearIndependentIdentity(slot);
-      result.changed = true;
-    }
-    if (!slot.candidateExplicit && defaultCandidateId &&
-        slot.leaderId !== defaultCandidateId) {
-      var duplicate = election.parties.some(function (other) {
-        return other !== slot && other.leaderId === defaultCandidateId;
-      });
-      if (!duplicate) {
-        result.candidateFrom = slot.leaderId || '';
-        result.candidateTo = defaultCandidateId;
-        slot.leaderId = defaultCandidateId;
-        result.changed = true;
-        result.voteChanged = true;
-      }
-    }
-    if (slot.candidateExplicit && slot.leaderId === defaultCandidateId) {
-      slot.candidateExplicit = false;
-      result.changed = true;
-    }
-    return result;
+    return TLPLDomain.electionIsCounted(election);
   }
 
   function syncElectionFromManagedParties(election, previousLeaders) {
-    if (!election || electionIsCounted(election)) return false;
-    var changed = false;
-    var voteChanged = false;
-    var replacements = {};
-    election.parties.forEach(function (slot) {
-      if (!slot.partyId) return;
-      var party = partyById(slot.partyId);
-      if (!party) {
-        if (!slot.partyDeleted) {
-          slot.partyDeleted = true;
-          slot.deletedPartyId = slot.partyId;
-          slot.partyId = '';
-          slot.candidateExplicit = true;
-          changed = true;
-        }
-        return;
-      }
-      var previousRoles = previousLeaders && previousLeaders[party.id];
-      var synced = syncSlotFromManagedParty(election, slot, party, previousRoles);
-      if (synced.changed) changed = true;
-      if (synced.voteChanged) voteChanged = true;
-      if (synced.candidateFrom && synced.candidateTo) {
-        replacements[synced.candidateFrom] = synced.candidateTo;
-      }
-    });
-    if (!changed) return false;
-    if (voteChanged) {
-      if (election.voteMode === 'manual') {
-        var candidateIds = getCandidateIds(election);
-        Object.keys(election.votes || {}).forEach(function (voterId) {
-          election.votes[voterId] = (election.votes[voterId] || [])
-            .map(function (candidateId) {
-              return replacements[candidateId] || candidateId;
-            })
-            .filter(function (candidateId, index, ballot) {
-              return candidateIds.indexOf(candidateId) !== -1 &&
-                ballot.indexOf(candidateId) === index;
-            });
-        });
-      } else if (getCandidateIds(election).length >= MIN_CANDIDATE_COUNT) {
-        setElectionVotes(election, generateVotes(election), 'generated');
-      }
-      election.tieBreaks = {};
-    }
-    return true;
+    return TLPLDomain.syncElectionFromManagedParties(
+      state, election, previousLeaders);
   }
 
   function syncAllElectionsFromManagedParties(previousLeaders) {
-    var changed = false;
-    state.elections.forEach(function (election) {
-      if (syncElectionFromManagedParties(election, previousLeaders)) changed = true;
-    });
-    return changed;
+
+    return TLPLDomain.syncAllElectionsFromManagedParties(
+
+      state, previousLeaders);
+
   }
 
   function showElectionPage(electionId) {
