@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['main-polling'] = 181;
+window.__tlplParts['main-polling'] = 182;
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;
@@ -248,6 +248,32 @@ window.__tlplParts['main-polling'] = 181;
     return row;
   }
 
+
+  /* Main-page vote lists order by most recent occurrence: a
+     counted vote by its voted date, an uncounted vote by its
+     created date. An election created earlier but counted
+     later therefore moves to the top when it runs, ahead of a
+     vote created after it but counted before it. Regenerating
+     votes clears countedAt, so the vote falls back to its
+     created date until it is counted again, and a recount
+     stamps a fresh countedAt. Ties keep the newer created
+     date first, then the saved order, so the list is stable
+     across rerenders. No new timestamp is stored: countedAt
+     and createdAt already carry both dates, and normalisation
+     fills either when an older save is missing it. */
+  function mainListOccurrenceAt(item) {
+    return (item && (item.countedAt || item.createdAt)) || 0;
+  }
+  function sortMainListItems(items) {
+    return (items || []).map(function (item, index) {
+      return { item: item, index: index };
+    }).sort(function (a, b) {
+      return mainListOccurrenceAt(b.item) - mainListOccurrenceAt(a.item) ||
+        ((b.item.createdAt || 0) - (a.item.createdAt || 0)) ||
+        (a.index - b.index);
+    }).map(function (entry) { return entry.item; });
+  }
+
   function renderElections() {
     var list = $('electionList');
     var editButton = $('editElectionsBtn');
@@ -256,7 +282,7 @@ window.__tlplParts['main-polling'] = 181;
     editButton.setAttribute('aria-label', editButtonLabel);
     editButton.title = editButtonLabel;
     list.innerHTML = '';
-    var sorted = state.elections.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    var sorted = sortMainListItems(state.elections);
     if (sorted.length <= MAIN_LIST_VISIBLE_COUNT) showOlderElections = false;
     var olderElectionCount = Math.max(0, sorted.length - MAIN_LIST_VISIBLE_COUNT);
     var olderElectionControls = [];
@@ -500,13 +526,13 @@ window.__tlplParts['main-polling'] = 181;
 
   /* ---------- Referendums ---------- */
 
-  /* Referendums on the main page, most recent first. A counted
+  /* Referendums on the main page, most recent occurrence first. A counted
      referendum is locked: no Edit button, just the result and a
      "See result" button. Clicking a row opens the referendum page. */
   function renderReferendums() {
     var list = $('referendumList');
     list.innerHTML = '';
-    var sorted = state.referendums.slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
+    var sorted = sortMainListItems(state.referendums);
     if (sorted.length <= MAIN_LIST_VISIBLE_COUNT) showOlderReferendums = false;
     var olderReferendumCount = Math.max(0, sorted.length - MAIN_LIST_VISIBLE_COUNT);
     var olderReferendumControls = [];
@@ -913,6 +939,10 @@ window.__tlplParts['main-polling'] = 181;
           partyName: row.partyName || 'Independent',
           candidateId: row.candidateId || '',
           candidateName: row.candidateName || '',
+          roleKind: row.roleKind || '',
+          roleCandidateId: row.roleCandidateId || '',
+          roleCandidateName: row.roleCandidateName || '',
+          roleFallback: row.roleFallback === true,
           isIndependent: independent,
           colour: independent
             ? independentColourForRecord(row, row.candidateId || key,
@@ -975,6 +1005,10 @@ window.__tlplParts['main-polling'] = 181;
         partyName: row.partyName,
         candidateId: row.candidateId,
         candidateName: row.candidateName,
+        roleKind: row.roleKind || '',
+        roleCandidateId: row.roleCandidateId || '',
+        roleCandidateName: row.roleCandidateName || '',
+        roleFallback: row.roleFallback === true,
         isIndependent: row.isIndependent,
         colour: row.colour,
         logoId: row.logoId,
@@ -1041,6 +1075,10 @@ window.__tlplParts['main-polling'] = 181;
             partyName: row.partyName,
             candidateId: row.candidateId,
             candidateName: row.candidateName,
+            roleKind: row.roleKind || '',
+            roleCandidateId: row.roleCandidateId || '',
+            roleCandidateName: row.roleCandidateName || '',
+            roleFallback: row.roleFallback === true,
             isIndependent: row.isIndependent,
             colour: row.colour,
             logoId: row.logoId,
@@ -1245,12 +1283,37 @@ window.__tlplParts['main-polling'] = 181;
         });
         var slotPartyId = slot ? (slot.partyId || slot.deletedPartyId || '') : '';
         var independent = isIndependentSlot(slot);
+        /* Snapshot the one party role this election uses, so
+           polling cards can name the Leader in a Presidential
+           or other single-office poll and the Deputy Leader in
+           a mayoral poll even after roles later change. A
+           mayoral party with no Deputy Leader falls back to
+           its Leader, and the snapshot says so. An explicit
+           candidate who is neither role stays recorded as the
+           candidate, separate from the role person. */
+        var mayoralPoll = electionPolicyKind(election) === 'mayoral';
+        var pollLeaderId = slot ? slotPartyLeaderId(slot) : '';
+        var pollDeputyId = slot ? slotPartyDeputyLeaderId(slot) : '';
+        var roleKind = independent ? 'independent'
+          : (mayoralPoll && pollDeputyId ? 'deputy'
+            : (pollLeaderId ? 'leader' : ''));
+        var roleCandidateId = independent ? id
+          : (roleKind === 'deputy' ? pollDeputyId
+            : (roleKind === 'leader' ? pollLeaderId : ''));
+        var rolePerson = roleCandidateId
+          ? islanderById(roleCandidateId) : null;
         var namedParty = !!(slot && !independent && slot.name &&
           slot.name !== 'Independent');
         var candidateRow = {
           candidateId: id,
           candidateName: person ? displayName(person)
             : (recordedCandidateName(election, id) || id),
+          roleKind: roleKind,
+          roleCandidateId: roleCandidateId,
+          roleCandidateName: rolePerson ? displayName(rolePerson)
+            : (roleCandidateId === id && person ? displayName(person) : ''),
+          roleFallback: !independent && mayoralPoll &&
+            !pollDeputyId && !!pollLeaderId,
           partyId: slotPartyId,
           partyKey: slotPartyId ||
             (namedParty ? 'named-party:' + id : 'independent:' + id),
@@ -1285,7 +1348,9 @@ window.__tlplParts['main-polling'] = 181;
         aggregatePollPartyShares(candidateRows, sample.length);
       savePollRecord({
         id: uid('poll'), conductedAt: conductedAt, kind: item.kind,
-        itemId: item.id, itemName: item.name, percent: pollPercent,
+        itemId: item.id, itemName: item.name,
+        winnerTitle: election.winnerTitle || '',
+        percent: pollPercent,
         sampleSize: sample.length, electorateSize: state.islanders.length,
         manual: election.voteMode === 'manual',
         outcomeText: winnerRow

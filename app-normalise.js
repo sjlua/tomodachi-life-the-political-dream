@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['normalise'] = 181;
+window.__tlplParts['normalise'] = 182;
   function normaliseState() {
     normaliseWarnings = [];
     function isRecord(value) {
@@ -574,7 +574,12 @@ window.__tlplParts['normalise'] = 181;
         }
         if (slotCounted && slot.leaderId) {
           var countedCandidate = islanderById(slot.leaderId);
-          if (countedCandidate) {
+          if (typeof slot.candidateName === 'string' &&
+              slot.candidateName.trim()) {
+            /* The snapshot from count time stands: a later
+               rename never rewrites a counted lineup. */
+            slot.candidateName = slot.candidateName.trim();
+          } else if (countedCandidate) {
             slot.candidateName = countedCandidate.name;
           } else if (typeof slot.candidateName !== 'string' ||
               !slot.candidateName.trim()) {
@@ -1055,6 +1060,11 @@ window.__tlplParts['normalise'] = 181;
           partyName: pollText(row.partyName) || 'Independent',
           candidateId: pollText(row.candidateId),
           candidateName: pollText(row.candidateName),
+          roleKind: ['leader', 'deputy', 'independent']
+            .indexOf(row.roleKind) !== -1 ? row.roleKind : '',
+          roleCandidateId: pollText(row.roleCandidateId),
+          roleCandidateName: pollText(row.roleCandidateName),
+          roleFallback: row.roleFallback === true,
           isIndependent: row.isIndependent === true,
           colour: validColour(row.colour) ? row.colour : DEFAULT_PARTY_COLOURS[0],
           logoId: Number.isInteger(row.logoId) && row.logoId >= 0 &&
@@ -1128,6 +1138,7 @@ window.__tlplParts['normalise'] = 181;
       }
       poll.itemId = pollText(poll.itemId);
       poll.itemName = pollText(poll.itemName) || 'Untitled vote';
+      poll.winnerTitle = pollText(poll.winnerTitle);
       poll.percent = Math.max(POLL_MIN_PERCENT, Math.min(POLL_MAX_PERCENT,
         pollNumber(poll.percent) || POLL_DEFAULT_PERCENT));
       poll.sampleSize = pollNumber(poll.sampleSize);
@@ -1142,6 +1153,12 @@ window.__tlplParts['normalise'] = 181;
           var cleanCandidate = {
             candidateId: pollText(candidate.candidateId),
             candidateName: pollText(candidate.candidateName),
+            roleKind: ['leader', 'deputy', 'independent']
+              .indexOf(candidate.roleKind) !== -1
+              ? candidate.roleKind : '',
+            roleCandidateId: pollText(candidate.roleCandidateId),
+            roleCandidateName: pollText(candidate.roleCandidateName),
+            roleFallback: candidate.roleFallback === true,
             partyId: pollText(candidate.partyId),
             partyKey: pollText(candidate.partyKey),
             partyName: pollText(candidate.partyName) || 'Independent',

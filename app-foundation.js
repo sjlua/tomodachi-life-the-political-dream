@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 181 };
+window.__tlplParts = { foundation: 182 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -528,6 +528,60 @@ window.__tlplParts = { foundation: 181 };
   var LARGE_FIELD_THRESHOLD = 8;
   var state = { formatVersion: 1, islandName: '', islanders: [], parties: [], elections: [], referendums: [], polls: [], retirements: [], endedOffices: [], officialNotes: {}, officeRenames: {}, transfers: [], appointments: [], governmentTransfers: [], governmentRetirements: [], dissolvedGovernments: [], activeElectionId: null, createdAt: null, islandFlagId: null };
   var generatedSvgCounter = 0;
+
+  /* Dynamic info tooltip for rendered sections, matching the
+     static heading tooltips: hover and focus open it, a tap or
+     click pins it, Escape or tapping elsewhere dismisses it.
+     Explanation detail lives here instead of a paragraph. */
+  var dynamicTooltipCounter = 0;
+  function createInfoTooltip(label, text) {
+    dynamicTooltipCounter++;
+    var tooltipId = 'dynamicInfoTooltip' + dynamicTooltipCounter;
+    var wrap = document.createElement('span');
+    wrap.className = 'info-tooltip-anchor dynamic-info-tooltip';
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'info-tooltip-btn';
+    button.setAttribute('aria-label', label);
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-describedby', tooltipId);
+    button.appendChild(svgIcon('info'));
+    var tooltip = document.createElement('span');
+    tooltip.className = 'info-tooltip';
+    tooltip.id = tooltipId;
+    tooltip.setAttribute('role', 'tooltip');
+    tooltip.hidden = true;
+    tooltip.textContent = text;
+    var pinned = false;
+    function setOpen(open) {
+      tooltip.hidden = !open;
+      button.setAttribute('aria-expanded', String(open));
+    }
+    button.addEventListener('mouseenter', function () { setOpen(true); });
+    button.addEventListener('mouseleave', function () {
+      if (!pinned) setOpen(false);
+    });
+    button.addEventListener('focus', function () { setOpen(true); });
+    button.addEventListener('blur', function () {
+      if (!pinned) setOpen(false);
+    });
+    button.addEventListener('click', function () {
+      pinned = !pinned;
+      setOpen(pinned);
+    });
+    button.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { pinned = false; setOpen(false); }
+    });
+    document.addEventListener('click', function (ev) {
+      if (pinned && ev.target !== button && !button.contains(ev.target)) {
+        pinned = false;
+        setOpen(false);
+      }
+    });
+    wrap.appendChild(button);
+    wrap.appendChild(tooltip);
+    return wrap;
+  }
   var editingPartyLogoId = 0;
   var editingElectionId = null;
   var electionEditMode = false;

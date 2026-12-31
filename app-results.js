@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 181;
+window.__tlplParts['results'] = 182;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -684,8 +684,14 @@ window.__tlplParts['results'] = 181;
   function lineupShareModel(election) {
     var candidates = election.parties.slice(0, election.candidateCount).map(function (party, index) {
       var leader = islanderById(party.leaderId);
-      var name = leader ? leader.name
-        : (party.candidateName || 'Candidate');
+      /* Counted lineups read the name snapshot from count time,
+         so a later rename or deletion never rewrites them.
+         Uncounted lineups stay live. Party name, colour and
+         logo already come from the election slot snapshot. */
+      var name = electionIsCounted(election) && party.candidateName
+        ? party.candidateName
+        : (leader ? leader.name
+          : (party.candidateName || 'Candidate'));
       var partyName = slotPartyDisplayName(party, leader ? leader.name : name);
       return {
         number: index + 1, name: name, partyName: partyName,
@@ -2068,9 +2074,13 @@ window.__tlplParts['results'] = 181;
       recorded: !!matches
     };
   }
-  /* Options: history true renders the ended-term version for
-     History, with a status badge and correction controls that
-     rerender History; context names how the term ended. */
+  /* Options: history true renders the flat History version,
+     with a status badge and correction controls that rerender
+     History; context names how the term ended, or that it is
+     current, and sits in the info tooltip instead of a
+     paragraph. Current terms show the same tracker in History
+     as on the results page, so a current card is never left
+     empty beside an ended one. */
   function buildPolicyTracker(election, options) {
     options = options || {};
     var trackerState = policyTrackerState(election);
@@ -2087,6 +2097,14 @@ window.__tlplParts['results'] = 181;
     title.appendChild(svgIcon('book', 'icon-small'));
     title.appendChild(document.createTextNode(
       options.history ? ' Tracked policy' : ' Policy tracker'));
+    title.appendChild(createInfoTooltip(
+      'About this tracked policy',
+      (options.context ? options.context + ' ' : '') +
+        'The policy is the one counted in ' + election.name +
+        ', kept as recorded even if the party changes it later. ' +
+        (options.history
+          ? 'Correct the status here if it needs changing.'
+          : 'Update the status here as it progresses.')));
     card.appendChild(title);
     if (options.history) {
       var badge = document.createElement('span');
@@ -2107,18 +2125,12 @@ window.__tlplParts['results'] = 181;
     card.appendChild(policyLine);
     var note = document.createElement('p');
     note.className = 'field-hint policy-tracker-note';
-    note.textContent = options.history
-      ? (options.context ? options.context + ' ' : '') +
-        'Policy from ' + election.name + ', as counted in that election. ' +
-        'Correct the final status here if it needs changing.' +
-        (trackerState.updatedAt
-          ? ' Last updated ' + formatShortDate(trackerState.updatedAt) + '.'
-          : '')
-      : 'This tracker is for ' + election.name +
-        ' only, using the policy as counted in this election.' +
-        (trackerState.updatedAt
-          ? ' Last updated ' + formatShortDate(trackerState.updatedAt) + '.'
-          : '');
+    note.textContent = (options.history
+      ? 'From ' + election.name + '. Correct the status if needed.'
+      : 'For ' + election.name + ' only, as counted.') +
+      (trackerState.updatedAt
+        ? ' Updated ' + formatShortDate(trackerState.updatedAt) + '.'
+        : '');
     card.appendChild(note);
     var controls = document.createElement('div');
     controls.className = 'policy-tracker-controls';
@@ -2155,6 +2167,63 @@ window.__tlplParts['results'] = 181;
     });
     card.appendChild(controls);
     return card;
+  }
+
+  /* Download buttons under a counted result: the MNN report
+     and, beside it, the candidate lineup, which cannot be
+     opened from the election page once the vote is counted.
+     The lineup image is built from the counted slot snapshots,
+     so it stays historical after residents or parties are
+     renamed or deleted. Converted seat governments have no
+     single lineup, so they keep the report button alone.
+     Referendums have no share image and their counted stances
+     stay readable on the referendum page, so there is no
+     equivalent button to add there. */
+  function buildResultsShareButtons(election, createReport, reportHeight,
+      reportCaption, includeLineup) {
+    var actions = document.createElement('div');
+    actions.className = 'share-image-actions';
+    var reportButton = document.createElement('button');
+    reportButton.type = 'button';
+    reportButton.className = 'btn btn-secondary share-image-button';
+    reportButton.appendChild(svgIcon('share', 'icon-small'));
+    reportButton.appendChild(document.createTextNode(
+      isMobileDevice() ? ' Share MNN report' : ' Download MNN report'));
+    reportButton.addEventListener('click', function () {
+      try {
+        shareSvgImage(createReport(), 1200, reportHeight,
+          safeShareFileName(election.name) + '-mnn-results.png',
+          'MNN results: ' + election.name, reportCaption);
+      } catch (error) {
+        console.error(error);
+        setDataStatus('Could not prepare the MNN report image.', true);
+      }
+    });
+    actions.appendChild(reportButton);
+    if (includeLineup) {
+      var lineupButton = document.createElement('button');
+      lineupButton.type = 'button';
+      lineupButton.className =
+        'btn btn-secondary share-image-button share-lineup-button';
+      lineupButton.appendChild(svgIcon('share', 'icon-small'));
+      lineupButton.appendChild(document.createTextNode(isMobileDevice()
+        ? ' Share candidate lineup' : ' Download candidate lineup'));
+      lineupButton.addEventListener('click', function () {
+        try {
+          shareSvgImage(createLineupShareSvg(election), 1200,
+            lineupShareHeight(election),
+            safeShareFileName(election.name) + '-candidate-lineup.png',
+            'Candidate lineup: ' + election.name,
+            'The candidates who stood in ' + election.name + ' on ' +
+              (state.islandName || 'the island') + '.');
+        } catch (error) {
+          console.error(error);
+          setDataStatus('Could not prepare the candidate lineup image.', true);
+        }
+      });
+      actions.appendChild(lineupButton);
+    }
+    return actions;
   }
 
   function renderConvertedCabinetResults(election, content) {
@@ -2354,29 +2423,12 @@ window.__tlplParts['results'] = 181;
     signoff.appendChild(svgIcon('news', 'icon-small'));
     signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News Network.'));
     content.appendChild(signoff);
-    var shareResultsButton = document.createElement('button');
-    shareResultsButton.type = 'button';
-    shareResultsButton.className = 'btn btn-secondary share-image-button';
-    shareResultsButton.appendChild(svgIcon('share', 'icon-small'));
-    shareResultsButton.appendChild(document.createTextNode(
-      isMobileDevice() ? ' Share MNN report' : ' Download MNN report'));
-    shareResultsButton.addEventListener('click', function () {
-      try {
-        shareSvgImage(
-          createMnnShareSvg(election),
-          1200,
-          cabinetShareHeight(election),
-          safeShareFileName(election.name) + '-mnn-results.png',
-          'MNN results: ' + election.name,
-          (election.winnerName || 'The President') + ' leads the government from ' +
-            election.name + ' on ' + (state.islandName || 'the island') + '.'
-        );
-      } catch (error) {
-        console.error(error);
-        setDataStatus('Could not prepare the MNN report image.', true);
-      }
-    });
-    content.appendChild(shareResultsButton);
+    content.appendChild(buildResultsShareButtons(election,
+      function () { return createMnnShareSvg(election); },
+      cabinetShareHeight(election),
+      (election.winnerName || 'The President') + ' leads the government from ' +
+        election.name + ' on ' + (state.islandName || 'the island') + '.',
+      false));
 
     var danger = document.createElement('div');
     danger.className = 'danger-zone';
@@ -2776,32 +2828,16 @@ window.__tlplParts['results'] = 181;
     signoff.appendChild(svgIcon('news', 'icon-small'));
     signoff.appendChild(document.createTextNode(' Thanks for watching! This has been Mii News Network.'));
     content.appendChild(signoff);
-    var shareResultsButton = document.createElement('button');
-    shareResultsButton.type = 'button';
-    shareResultsButton.className = 'btn btn-secondary share-image-button';
-    shareResultsButton.appendChild(svgIcon('share', 'icon-small'));
-    shareResultsButton.appendChild(document.createTextNode(isMobileDevice() ? ' Share MNN report' : ' Download MNN report'));
-    shareResultsButton.addEventListener('click', function () {
-      try {
-        shareSvgImage(
-          createMnnShareSvg(election),
-          1200,
-          mnnShareHeight(election),
-          safeShareFileName(election.name) + '-mnn-results.png',
-          'MNN results: ' + election.name,
-          isCabinetElection(election)
-            ? (election.formation
-              ? joinNames(governingNames) + ' form government on ' + (state.islandName || 'the island') + '.'
-              : (winner ? winner.name : election.winnerName) + ' elected ' +
-                (election.winnerTitle || 'President') + ' on ' + (state.islandName || 'the island') + '.')
-            : (winner ? winner.name : election.winnerName) + ' wins ' + election.name + ' on ' + (state.islandName || 'the island') + '.'
-        );
-      } catch (error) {
-        console.error(error);
-        setDataStatus('Could not prepare the MNN report image.', true);
-      }
-    });
-    content.appendChild(shareResultsButton);
+    content.appendChild(buildResultsShareButtons(election,
+      function () { return createMnnShareSvg(election); },
+      mnnShareHeight(election),
+      isCabinetElection(election)
+        ? (election.formation
+          ? joinNames(governingNames) + ' form government on ' + (state.islandName || 'the island') + '.'
+          : (winner ? winner.name : election.winnerName) + ' elected ' +
+            (election.winnerTitle || 'President') + ' on ' + (state.islandName || 'the island') + '.')
+        : (winner ? winner.name : election.winnerName) + ' wins ' + election.name + ' on ' + (state.islandName || 'the island') + '.',
+      true));
 
     /* Vote breakdown: minimised by default. Expand it to see and
        change each voter's ranking, then rerun the count. */

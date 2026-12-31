@@ -2320,6 +2320,22 @@ body {
 }
 .share-image-button[hidden] { display: none; }
 #resultsContent > .share-image-button { grid-column: 1 / -1; margin-top: 0; }
+/* Report and candidate lineup downloads sit side by side at
+   equal height, stacking on phones. A lone report button
+   (converted seat government) keeps the full width. */
+.share-image-actions {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px; min-width: 0;
+}
+.share-image-actions > .share-image-button {
+  margin-top: 0; min-height: 52px; height: 100%;
+  white-space: normal; overflow-wrap: break-word; text-align: center;
+}
+.share-image-actions > .share-image-button:only-child { grid-column: 1 / -1; }
+#resultsContent > .share-image-actions { grid-column: 1 / -1; }
+@media (max-width: 560px) {
+  .share-image-actions { grid-template-columns: minmax(0, 1fr); }
+}
 
 @media (min-width: 920px) {
   #resultsContent { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -3314,9 +3330,9 @@ textarea,
 .history-exhibit-office { margin: var(--s0) 0 0; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); overflow-wrap: break-word; }
 .history-exhibit-party { display: flex; align-items: center; justify-content: center; gap: var(--s1); margin: var(--s1) 0 0; font-weight: 700; overflow-wrap: break-word; }
 .history-plaque-panel { margin: var(--s-mid) 0 0; padding: var(--s-mid) var(--s2); border: 1px solid var(--line-soft); border-radius: 8px; background: var(--plaque-tint); }
-.history-plaque { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: var(--s0) var(--s-mid); text-align: left; font-size: 0.9rem; }
+.history-plaque { margin: 0; display: grid; grid-template-columns: minmax(92px, 124px) minmax(0, 1fr); gap: var(--s0) var(--s-mid); text-align: left; font-size: 0.9rem; }
 .history-plaque dt { font-variant: small-caps; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
-.history-plaque dd { margin: 0; overflow-wrap: break-word; }
+.history-plaque dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .history-plaque-note { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s1); flex-wrap: wrap; }
 .history-plaque-note-text { flex: 1 1 auto; }
 /* The row button is small: its text matches the plaque text size,
@@ -3893,8 +3909,28 @@ textarea,
 }
 .polling-lean-figure { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
 .polling-lean-share { font-size: 2rem; font-weight: 800; line-height: 1; color: var(--ink); }
+/* One compact role row per lean card: the Deputy Leader in a
+   mayoral poll, the Leader otherwise. Portrait, name and role
+   on one line that wraps at word boundaries for long names. */
+.polling-lean-role {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  min-height: 32px;
+}
+.polling-lean-role .template-avatar { --avatar-size: 32px; flex: none; }
+.polling-lean-role-who {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  gap: 2px 6px; min-width: 0;
+}
+.polling-lean-role-name {
+  font-weight: 700; overflow-wrap: break-word; min-width: 0;
+}
+.polling-lean-role-label,
+.polling-lean-candidate-note {
+  color: var(--muted); font-size: 0.85rem;
+  overflow-wrap: break-word; min-width: 0;
+}
 .polling-lean-source {
-  margin: 0;
+  margin: auto 0 0;
   color: var(--muted);
   font-size: 0.85rem;
   line-height: 1.4;
@@ -4831,7 +4867,7 @@ textarea,
 .gov-history-term-name { font-size: 1.45rem; line-height: 1.15; }
 .gov-history-term-party { color: var(--muted); }
 .gov-history-plaque {
-  grid-template-columns: minmax(150px, 190px) minmax(0, 1fr);
+  grid-template-columns: minmax(112px, 152px) minmax(0, 1fr);
   gap: var(--s1) var(--s2); margin-top: var(--s-mid);
   padding-top: var(--s-mid); border-top: 1px solid var(--line-soft);
 }
@@ -5099,7 +5135,7 @@ textarea,
   .party-visualiser-bar { flex-basis: 90px; min-width: 64px; }
 }
 
-.policy-tracker { border-top: 4px solid var(--poll-colour); }
+.policy-tracker { border-top: 4px solid var(--poll-colour); container-type: inline-size; }
 :root[data-theme="dark"] .policy-tracker { border-top-color: var(--poll-colour-dark); }
 .policy-tracker-policy { overflow-wrap: break-word; margin: 0; }
 .policy-tracker-note { margin: 0; overflow-wrap: break-word; }
@@ -5124,11 +5160,6 @@ textarea,
 }
 @container (min-width: 520px) {
   .policy-tracker-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (min-width: 720px) {
-  .history-policy-tracker .policy-tracker-controls {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 .policy-status-btn.is-selected {
   background: var(--poll-colour); border-color: var(--poll-colour);
@@ -5220,16 +5251,37 @@ textarea,
 }
 .history-timeline-detail span { color: var(--muted); }
 
-/* Tracked policies in History for ended governments and
-   office terms. */
+/* Tracked policy in History sits flat inside the term or
+   government card: a divider and heading, no nested card.
+   Title and status badge share one row; policy, note and
+   status buttons span the card width below. */
 .history-policy-tracker {
   display: grid; gap: 8px; min-width: 0; margin-top: 12px;
-  background: var(--card); border: 1px solid var(--line-soft);
-  border-top: 4px solid var(--poll-colour);
-  border-radius: 12px; padding: 14px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  background: transparent; border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0; padding: 12px 0 0;
 }
-:root[data-theme="dark"] .history-policy-tracker {
-  border-top-color: var(--poll-colour-dark);
+.history-policy-tracker .policy-tracker-policy,
+.history-policy-tracker .policy-tracker-note,
+.history-policy-tracker .policy-tracker-controls {
+  grid-column: 1 / -1;
+}
+.history-policy-tracker .policy-status-badge {
+  justify-self: end; white-space: nowrap;
+}
+.history-policy-empty {
+  margin: 12px 0 0; padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted); font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+.dynamic-info-tooltip { display: inline-flex; vertical-align: middle; }
+.dynamic-info-tooltip .info-tooltip-btn { width: 36px; height: 36px; }
+.dynamic-info-tooltip .info-tooltip {
+  left: 50%; right: auto; transform: translateX(-50%);
+  width: min(280px, 78vw);
 }
 .history-policy-title {
   display: flex; align-items: center; gap: 6px; margin: 0;
@@ -5257,7 +5309,7 @@ textarea,
   background: #7f1d1d; border-color: #ff8a80; color: #ffffff;
 }
 .history-timeline-policy { overflow-wrap: break-word; }
-.gov-history-card .history-policy-tracker { margin-top: 0; }
+.gov-history-card .history-policy-tracker { margin-top: 4px; }
 
 /* Narrow results cards stack the final two, whatever the viewport.
    This sits at the end so it wins over the base two-column rule. */
@@ -5764,6 +5816,7 @@ textarea,
   .polling-lean-head { min-width: 0; }
   .polling-lean-figure { justify-content: flex-end; flex-wrap: nowrap; }
   .polling-lean-share { font-size: 1.45rem; }
+  .polling-lean-role { grid-column: 1 / -1; }
   .polling-lean-source { grid-column: 1 / -1; }
   .polling-graph-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
   .polling-graph-segmented { flex-basis: auto; width: 100%; }
@@ -6065,6 +6118,7 @@ textarea,
   }
   .polling-lean-figure { justify-content: flex-end; flex-wrap: nowrap; }
   .polling-lean-share { font-size: 1.45rem; }
+  .polling-lean-role { grid-column: 1 / -1; }
   .polling-lean-source { grid-column: 1 / -1; }
   .polling-graph-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
   .polling-graph-segmented { width: 100%; }
@@ -6108,7 +6162,9 @@ textarea,
    full column instead of a 270px column plus overflow. */
 .history-exhibits {
   grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
+  align-items: start;
 }
+.history-exhibit { container-type: inline-size; }
 .gov-history-cabinet,
 .history-highlights {
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
@@ -6675,19 +6731,17 @@ textarea,
   height: 100%;
   min-height: 44px;
   margin: 0;
-  padding: 8px 10px;
+  padding: 8px 6px;
   border: 2px solid var(--line-input);
   border-radius: 12px;
   text-align: center;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  white-space: normal;
   overflow-wrap: break-word;
 }
 @container (min-width: 520px) {
   .policy-tracker-controls[role="group"] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-@media (min-width: 720px) {
-  .history-policy-tracker .policy-tracker-controls[role="group"] {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -7572,4 +7626,15 @@ input[type="range"]:disabled {
 :root[data-theme="dark"] .history-glance-panel .history-highlight .template-avatar-external,
 :root[data-theme="dark"] .history-timeline-detail-head .template-avatar-external {
   border-color: var(--chart-colour-dark, var(--green-ink));
+}
+
+/* History term cards key detail rows off card width, not the
+   viewport: a narrow card on a wide screen stacks each label
+   above its value instead of squeezing the value column. */
+@container (max-width: 340px) {
+  .history-exhibit .history-plaque {
+    grid-template-columns: minmax(0, 1fr); gap: 2px;
+  }
+  .history-exhibit .history-plaque dt { margin-top: 6px; }
+  .history-exhibit .history-plaque dt:first-child { margin-top: 0; }
 }

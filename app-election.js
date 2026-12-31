@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 181;
+window.__tlplParts['election'] = 182;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */
@@ -93,7 +93,14 @@ window.__tlplParts['election'] = 181;
     if (!election || !isValidCandidateCount(election.candidateCount)) return false;
     var candidateIds = getCandidateIds(election);
     return candidateIds.length === election.candidateCount && candidateIds.every(function (id, index) {
-      return !!islanderById(id) && candidateIds.indexOf(id) === index;
+      if (candidateIds.indexOf(id) !== index) return false;
+      if (islanderById(id)) return true;
+      /* A counted lineup stays downloadable after a candidate
+         is deleted: the name snapshot taken at count time is
+         enough, so the historical lineup never depends on the
+         resident still existing. */
+      return electionIsCounted(election) &&
+        !!recordedCandidateName(election, id);
     });
   }
 

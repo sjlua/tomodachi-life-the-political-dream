@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['polling-history'] = 181;
+window.__tlplParts['polling-history'] = 182;
   /* Polling history page, formatted like a polling aggregator:
      headline latest figures first, then a trend chart for one
      selected vote, then a compact table of saved polls. Detail
@@ -1096,6 +1096,147 @@ window.__tlplParts['polling-history'] = 181;
     return section;
   }
 
+
+  /* The one party role a lean card names, depending on the
+     election: Deputy Leader for a mayoral poll, Leader for a
+     Presidential or other single-office poll. New polls snapshot
+     that role person, so later role changes do not rewrite the
+     card. Older polls recorded only the standing candidate, so
+     the role is derived from the election and party as they
+     stand, preferring the recorded candidate when they hold
+     that role. When the election is gone and its title was
+     never recorded, the recorded candidate is labelled plainly
+     as Candidate rather than guessing a role. An explicit
+     candidate who is not the role person is named separately,
+     so the share is never silently attributed to the Leader
+     or Deputy Leader. Independents have no party role and get
+     no row: their card already names them. */
+  function pollLeanRoleInfo(row, poll) {
+    if (!row || pollRowIsIndependent(row)) return null;
+    var election = poll && poll.kind !== 'referendum'
+      ? electionById(poll.itemId) : null;
+    var title = (poll && poll.winnerTitle) ||
+      (election && election.winnerTitle) ||
+      (poll && poll.kind === 'cabinet' ? 'President' : '');
+    var mayoral = !!title &&
+      normalisedOfficeTitle(title) === 'mayor' &&
+      (!poll || poll.kind !== 'cabinet');
+    var contextKnown = !!title;
+    var candidateId = row.candidateId || '';
+    var candidateName = row.candidateName || '';
+    function info(id, name, roleLabel, note) {
+      return {
+        id: id || '', name: name || '', roleLabel: roleLabel,
+        note: note || '',
+        explicitName: candidateName && candidateId !== (id || '')
+          ? candidateName : ''
+      };
+    }
+    if (row.roleKind === 'leader' || row.roleKind === 'deputy') {
+      var snapshotPerson = row.roleCandidateId
+        ? islanderById(row.roleCandidateId) : null;
+      return info(row.roleCandidateId,
+        row.roleCandidateName ||
+          (snapshotPerson ? displayName(snapshotPerson) : '') ||
+          (row.roleCandidateId === candidateId ? candidateName : ''),
+        row.roleKind === 'deputy' ? 'Deputy Leader' : 'Leader',
+        row.roleFallback ? 'No Deputy Leader yet' : '');
+    }
+    if (poll && poll.winnerTitle) {
+      /* A new-format poll with no role snapshot: the party had
+         no Leader, or no Deputy Leader and no Leader to fall
+         back to, when it was conducted. */
+      return info('', '', mayoral
+        ? 'No Deputy Leader yet' : 'No Leader yet', '');
+    }
+    var slot = null;
+    (election && election.parties || []).forEach(function (entry) {
+      if ((row.partyId && entry.partyId === row.partyId) ||
+          (candidateId && entry.leaderId === candidateId)) slot = entry;
+    });
+    var party = row.partyId ? partyById(row.partyId) : null;
+    var leaderId = slot ? slotPartyLeaderId(slot)
+      : (party ? partyLeaderId(party) : '');
+    var deputyId = slot ? slotPartyDeputyLeaderId(slot)
+      : (party ? partyDeputyLeaderId(party) : '');
+    function roleName(id) {
+      if (id && id === candidateId && candidateName) return candidateName;
+      var person = id ? islanderById(id) : null;
+      return person ? displayName(person) : '';
+    }
+    if (mayoral && deputyId && candidateId === deputyId) {
+      return info(deputyId, roleName(deputyId), 'Deputy Leader', '');
+    }
+    if (leaderId && candidateId === leaderId) {
+      return info(leaderId, roleName(leaderId), 'Leader',
+        mayoral && !deputyId ? 'No Deputy Leader yet' : '');
+    }
+    if (mayoral && deputyId) {
+      return info(deputyId, roleName(deputyId), 'Deputy Leader', '');
+    }
+    if (contextKnown && !mayoral && leaderId) {
+      return info(leaderId, roleName(leaderId), 'Leader', '');
+    }
+    if (contextKnown && (leaderId || deputyId || slot || party)) {
+      return info('', '', mayoral
+        ? 'No Deputy Leader yet' : 'No Leader yet', '');
+    }
+    if (candidateName) {
+      return info(candidateId, candidateName,
+        mayoral ? 'Deputy Leader'
+          : (contextKnown ? 'Leader' : 'Candidate'),
+        mayoral && !deputyId && leaderId
+          ? 'No Deputy Leader yet' : '');
+    }
+    return info('', '', mayoral
+      ? 'No Deputy Leader yet'
+      : (contextKnown ? 'No Leader yet' : 'Candidate not recorded'), '');
+  }
+
+  function pollLeanRoleRow(row, poll) {
+    var role = pollLeanRoleInfo(row, poll);
+    if (!role) return null;
+    var line = document.createElement('div');
+    line.className = 'polling-lean-role';
+    if (role.name) {
+      var person = role.id ? islanderById(role.id) : null;
+      var avatar = createTemplateAvatar(
+        person || { id: role.id || role.name, name: role.name },
+        'small', pollRowColour(row));
+      avatar.title = role.name + ', ' + role.roleLabel;
+      line.appendChild(avatar);
+    }
+    var who = document.createElement('span');
+    who.className = 'polling-lean-role-who';
+    if (role.name) {
+      var personName = document.createElement('span');
+      personName.className = 'polling-lean-role-name';
+      personName.textContent = role.name;
+      who.appendChild(personName);
+    }
+    var roleLabel = document.createElement('span');
+    roleLabel.className = 'polling-lean-role-label';
+    roleLabel.textContent = role.roleLabel +
+      (role.note ? ' · ' + role.note : '');
+    who.appendChild(roleLabel);
+    if (role.explicitName) {
+      var candidateNote = document.createElement('span');
+      candidateNote.className = 'polling-lean-candidate-note';
+      candidateNote.textContent = 'Candidate: ' + role.explicitName;
+      who.appendChild(candidateNote);
+    }
+    line.appendChild(who);
+    line.setAttribute('aria-label', role.name
+      ? role.name + ', ' + role.roleLabel +
+        (role.note ? '. ' + role.note : '') +
+        (role.explicitName
+          ? '. Candidate in this poll: ' + role.explicitName : '')
+      : role.roleLabel +
+        (role.explicitName
+          ? '. Candidate in this poll: ' + role.explicitName : ''));
+    return line;
+  }
+
   function renderPollingHistory() {
     var container = $('pollingHistory');
     if (!container) return;
@@ -1572,6 +1713,8 @@ window.__tlplParts['polling-history'] = 181;
         figure.appendChild(pollChangeChip(
           row.share, entry.previous ? entry.previous.row.share : null));
         card.appendChild(figure);
+        var roleRow = pollLeanRoleRow(row, entry.latest.poll);
+        if (roleRow) card.appendChild(roleRow);
         var source = document.createElement('p');
         source.className = 'polling-lean-source';
         source.textContent = (inLatestPoll ? 'in ' : 'Last recorded in ') +
@@ -1600,8 +1743,14 @@ window.__tlplParts['polling-history'] = 181;
           item.className = 'polling-legend-history-item';
           item.appendChild(pollPartyLogo(entry.latest.row));
           var text = document.createElement('span');
+          var historicalRole = pollLeanRoleInfo(
+            entry.latest.row, entry.latest.poll);
           text.textContent = pollPartyDisplayName(
-            entry.latest.row, entry.latest.poll) + ' last recorded ' +
+            entry.latest.row, entry.latest.poll) +
+            (historicalRole && historicalRole.name
+              ? ' (' + historicalRole.name + ', ' +
+                historicalRole.roleLabel + ')'
+              : '') + ' last recorded ' +
             formatPollShare(entry.latest.row.share) + ' on ' +
             formatPollDateShort(entry.latest.poll.conductedAt) +
             ' · Not in latest poll';

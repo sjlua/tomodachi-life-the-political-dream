@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['history'] = 181;
+window.__tlplParts['history'] = 182;
   /* A free-text note per official (per term), keyed by the term id.
      The note explains why an official left office or any other
      context. It is stored on state, so save() keeps it. */
@@ -326,18 +326,25 @@ window.__tlplParts['history'] = 181;
     return formatShortDate(term.endAt);
   }
 
-  /* Tracked policy for an ended government or office term, for
-     History. Current terms keep their tracker on the results
-     page only, so History does not duplicate it early. The
-     snapshot and status belong to the election, so they survive
-     party edits, party deletion and save/load, and the status
-     can be corrected from History. */
+  /* Tracked policy for a government or office term in History,
+     current terms included so a current card carries the same
+     flat policy section as an ended one instead of empty space.
+     A term taken over by transfer is the exception: the policy
+     waits until that successor term ends, so it is never shown
+     twice for one election. The snapshot and status belong to
+     the election, so they survive party edits, party deletion
+     and save/load, and the status can be corrected here. When
+     the winning slot recorded no policy, a small honest line
+     stands in its place. */
   function buildHistoryPolicy(electionId, context) {
-    if (!electionId) return null;
-    var election = electionById(electionId);
-    if (!election) return null;
-    return buildPolicyTracker(election,
-      { history: true, context: context });
+    var election = electionId ? electionById(electionId) : null;
+    var tracker = election ? buildPolicyTracker(election,
+      { history: true, context: context }) : null;
+    if (tracker) return tracker;
+    var empty = document.createElement('p');
+    empty.className = 'history-policy-empty';
+    empty.textContent = 'No tracked policy for this term.';
+    return empty;
   }
 
   function buildGovernmentHistorySection(governments) {
@@ -518,9 +525,11 @@ window.__tlplParts['history'] = 181;
         pmList.appendChild(vacant);
       }
       card.appendChild(pmList);
-      if (!government.isCurrent) {
+      {
         var govPolicy = buildHistoryPolicy(government.electionId,
-          governmentEndOutcome(government) === 'lost'
+          government.isCurrent
+            ? 'This government is currently in office.'
+            : governmentEndOutcome(government) === 'lost'
             ? 'This government lost the election and left office on ' +
               formatShortDate(government.endAt) + '.'
             : governmentEndOutcome(government) === 'returned'
@@ -1649,15 +1658,18 @@ window.__tlplParts['history'] = 181;
         plaque.appendChild(noteDd);
         panel.appendChild(plaque);
         card.appendChild(panel);
-        if (term.endReason && term.endReason !== 'transferred') {
+        if (term.endReason !== 'transferred' &&
+            !(term.viaTransfer && !term.endReason)) {
           var termPolicy = buildHistoryPolicy(term.electionId,
-            term.endReason === 'retired'
-              ? 'This term ended when ' + term.winnerName +
-                ' retired on ' + formatShortDate(term.endAt) + '.'
-              : 'This term ended on ' + formatShortDate(term.endAt) +
-                (term.replacedBy ? ', replaced by ' + term.replacedBy : '') +
-                '.');
-          if (termPolicy) card.appendChild(termPolicy);
+            !term.endReason
+              ? term.winnerName + ' is currently in office.'
+              : term.endReason === 'retired'
+                ? 'This term ended when ' + term.winnerName +
+                  ' retired on ' + formatShortDate(term.endAt) + '.'
+                : 'This term ended on ' + formatShortDate(term.endAt) +
+                  (term.replacedBy ? ', replaced by ' + term.replacedBy : '') +
+                  '.');
+          card.appendChild(termPolicy);
         }
         if (pendingNoteTermId === term.termId) {
           var editor = document.createElement('div');
