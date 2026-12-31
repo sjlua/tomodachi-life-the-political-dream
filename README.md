@@ -40,12 +40,13 @@ No account. No install. Your island is saved on your device only.
 
 - Add islanders with a name and personality. Personalities group into Confident, Energetic, Easy-going and Reserved, and each islander has an ideology from Progressive to Traditional. Twin names are fine.
 - Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, key policy, ideology, leader, ranked members, and relationship swing toward other parties and independents. Moving a member to rank 1 makes them leader.
-- Leaders have a likeability rating from Very disliked to Very liked. Manage parties shows how each leader sits beside their party's latest polling share and swing.
+- Leaders have a likeability rating from Very disliked to Very liked. Manage parties shows how each leader sits beside their party's latest polling share and the preferences flowing to that party in recent polling.
 - Party details in an uncounted election stay live from Manage parties. Counting locks the election as counted; regenerate its votes from the results page to run it again. Auto votes refresh when islanders or party membership change in ways that shape voting, while manual and counted votes stay put.
 
 ### Elections and government
 
-- **Single-office elections** for a Mayor, President, Captain or any title you choose. At least 2 candidates, no maximum.
+- **Single-office elections** for a President, Captain or any title you choose. At least 2 candidates, no maximum.
+- **Mayoral elections** use a preset for the Mayor, the elected local office beside the island-wide President and government. Earlier single-office Mayor elections count as mayoral history for numbering, swing and office continuity, while a distinct office such as East Mayor stays separate.
 - **President and government elections.** One preferential vote elects the island leader. You then choose the coalition and build a cabinet of 1 to 8 portfolios, from Deputy President and Treasurer to Minister for Beaches and Minister for Naps.
 - Candidates in either election type can stand for a party or as an independent. Independent candidates are judged on their own outlook, and each party uses its Independents (all) swing towards them. An independent gets their own seeded colour and logo rather than keeping a party identity, and a colour picked by hand stays put when the candidate changes.
 - Votes can be generated from ideology, personality, party membership, leader likeability, swing and, for President and government elections, sitting-President incumbency, or ranked by hand. Stored generated votes refresh when those inputs change. Party members always put their own party first.
@@ -116,7 +117,7 @@ cd tomodachi-life-the-political-dream
 python3 -m http.server
 ```
 
-Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `styles.css`, `app.css`, `core.js`, `app.js` and `.htaccess` to your web root.
+Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `styles.css`, `app.css`, `core.js`, every `app-*.js` file, `app.js` and `.htaccess` to your web root.
 
 Pico CSS and the Fraunces heading font load from CDNs. If a CDN is unavailable the site still works, with local styles and Georgia headings.
 
@@ -128,11 +129,12 @@ Pico CSS and the Fraunces heading font load from CDNs. If a CDN is unavailable t
 | `styles.css` | Base look, typefaces and spacing |
 | `app.css` | Charts, cards and responsive layout |
 | `core.js` | Pure voting, ideology, colour and history logic |
-| `app.js` | Pages, forms, polling, saving and share images |
+| `app-foundation.js` to `app-election.js` | App pages and behaviour, split by area into classic scripts loaded in order |
+| `app.js` | Boot file, loaded last: creator forms, page listeners and startup checks |
 | `DESIGN.md` | Design rules, read before changing the interface |
 | `docs/images/` | README screenshots from the demo island |
 
-- Edit the files and reload. Bump the asset version query in `index.html`, such as `app.css?v=155`, when you change a file so browsers fetch the new copy, and bump the site cache name in `sw.js` when the worker itself changes. If `app.js` starts using a new `core.js` export, add it to the required-exports check at the top of `app.js` so a stale cached core stops with a reload message instead of failing partway through loading.
+- Edit the files and reload. Bump the asset version query in `index.html`, such as `app.css?v=155`, when you change a file so browsers fetch the new copy, and bump the site cache name in `sw.js` when the worker itself changes. The app scripts are classic scripts sharing one global scope, loaded in the order listed in `index.html`, so the site keeps working from `file://` with no build step. If the app starts using a new `core.js` export, add it to the required-exports check at the top of `app-foundation.js` so a stale cached core stops with a reload message instead of failing partway through loading.
 - Behaviour suites run with Node and jsdom, covering counting, ties, polling snapshots, save round trips, cabinet formation, History and contrast-safe colours.
 - Check interface changes rendered at phone, tablet and desktop widths in light and dark. A screenshot alone can show a stale cached stylesheet.
 - Save-format changes need repeated load and save checks. Saved polls and counted results must stay exactly as recorded.

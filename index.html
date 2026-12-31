@@ -381,15 +381,23 @@
               </div>
               <div class="election-kind-choice">
                 <label class="candidate-segment">
+                  <input type="radio" name="newElectionKind" value="mayoral">
+                  <span>Mayoral</span>
+                </label>
+                <button type="button" class="info-tooltip-btn" id="mayoralInfoBtn" aria-label="About mayoral elections" aria-expanded="false" aria-describedby="mayoralInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+              </div>
+              <div class="election-kind-choice">
+                <label class="candidate-segment">
                   <input type="radio" name="newElectionKind" value="cabinet">
                   <span>President and government</span>
                 </label>
                 <button type="button" class="info-tooltip-btn" id="cabinetInfoBtn" aria-label="About President and government elections" aria-expanded="false" aria-describedby="cabinetInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
               </div>
             </div>
-            <span class="info-tooltip election-kind-tooltip" id="singleOfficeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, such as Mayor. Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
+            <span class="info-tooltip election-kind-tooltip" id="singleOfficeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
+            <span class="info-tooltip election-kind-tooltip" id="mayoralInfoTooltip" role="tooltip" hidden>A mayoral election chooses the Mayor, the elected local office beside the island-wide President and government. It is a single-office election, so earlier Mayor elections count as its history for swing and numbering.</span>
             <span class="info-tooltip election-kind-tooltip" id="cabinetInfoTooltip" role="tooltip" hidden>One preferential vote chooses the leader. After the count, you decide whether they govern alone or in coalition, then choose the cabinet portfolios and ministers.</span>
-            <p class="field-hint" id="newElectionKindHint">One winner takes one job, such as Mayor.</p>
+            <p class="field-hint" id="newElectionKindHint">One winner takes one job.</p>
           </fieldset>
           <div class="form-actions">
             <button type="button" class="btn btn-secondary" id="newElectionCancel">Cancel</button>
@@ -645,7 +653,7 @@
         <div class="election-card-title-row info-tooltip-anchor">
           <h3 class="election-card-title" id="raceTypeCardTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Race type</h3>
           <button type="button" class="info-tooltip-btn" id="electionTypeInfoBtn" aria-label="About this election type" aria-expanded="false" aria-describedby="electionTypeInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          <span class="info-tooltip" id="electionTypeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, such as Mayor. Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
+          <span class="info-tooltip" id="electionTypeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
         </div>
         <div class="field">
           <label for="electionNameInput">Election name</label>
@@ -891,7 +899,18 @@
     </div>
   </dialog>
 <script src="core.js?v=28"></script>
-<script src="app.js?v=174"></script>
+<script src="app-foundation.js?v=175"></script>
+<script src="app-state.js?v=175"></script>
+<script src="app-normalise.js?v=175"></script>
+<script src="app-officials.js?v=175"></script>
+<script src="app-history.js?v=175"></script>
+<script src="app-results.js?v=175"></script>
+<script src="app-main-polling.js?v=175"></script>
+<script src="app-polling-history.js?v=175"></script>
+<script src="app-referendums.js?v=175"></script>
+<script src="app-parties.js?v=175"></script>
+<script src="app-election.js?v=175"></script>
+<script src="app.js?v=175"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {
