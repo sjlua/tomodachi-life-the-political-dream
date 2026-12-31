@@ -5,12 +5,373 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 177;
+window.__tlplParts['officials'] = 178;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
     if (!isOfficeEnded(key)) return;
     state.endedOffices = (state.endedOffices || []).filter(function (entry) { return entry.titleKey !== key; });
+  }
+
+  /* ---------- President, cabinet and Mayor: one person, one side ----------
+
+     The Mayor is the elected local office beside the island-wide
+     President and government, so nobody holds the Mayor office and
+     a government role at the same time. Standing for the other
+     side is always allowed; winning or taking the new role is what
+     vacates the old one:
+
+     - The sitting President (whatever the government leader title
+       is) wins, is appointed to, or is transferred the Mayor
+       office: the whole government is dissolved at that moment,
+       using the existing dissolution record, so History marks it
+       Dissolved and every cabinet term ends with it. It is not
+       Lost (no successor government election beat it) and not
+       Replaced (that label is only the neutral fallback for
+       records that cannot show their timing).
+     - A cabinet minister takes the Mayor office the same ways:
+       they retire from their portfolio, which stays vacant until
+       a replacement is appointed. The government carries on.
+     - The sitting Mayor becomes President or a minister, by
+       forming a government after winning a President and
+       government election, by being chosen in that cabinet, or by
+       a later appointment or transfer in Manage officials: the
+       mayoralty is retired at that moment and stays vacant until
+       the next Mayor election or appointment. Winning the
+       presidential count alone changes nothing, because a
+       President-elect does not displace the sitting government
+       until formation, and the same moment is when they actually
+       take the new role. A President-elect who then wins the
+       mayoralty is simply Mayor until formation, which vacates it.
+     - East Mayor, West Mayor and every other single office are
+       distinct offices, so holding one beside the presidency, a
+       portfolio or the Mayor office is allowed, as before. The
+       rule keys on the Mayor office identity (its original winner
+       title), so renaming the Mayor office display name does not
+       escape it, and renaming another office to display as Mayor
+       does not bring it under the rule.
+     - A save from before this rule where one person already holds
+       both sides is left exactly as recorded on load. Nothing is
+       dissolved or retired retroactively, because the date it
+       should have happened cannot be known; the next win,
+       appointment, transfer or formation involving that person
+       applies the rule from then on.
+
+     Each vacating record carries a vacatedFor tag naming the
+     election that caused it, so regenerating or deleting that
+     election can put things back when nothing has moved on since:
+     a dissolved government returns only while it is still the
+     latest government and its President is not Mayor again, a
+     retired portfolio returns only while it is still vacant in
+     the sitting government, and a retired mayoralty returns only
+     while that same term is still the latest Mayor term with
+     nobody in it. Once a successor government has formed, a
+     replacement minister or Mayor has taken over, or the person
+     holds the other side again, the record stays and History
+     keeps the ending as recorded. Nothing is ever restored by
+     deleting a later record. */
+  var MAYOR_TITLE_KEY = 'mayor';
+
+  function mayorOfficeRecord() {
+    var found = null;
+    officesFor().forEach(function (office) {
+      if (office.titleKey === MAYOR_TITLE_KEY) found = office;
+    });
+    return found;
+  }
+
+  function currentMayorHolder() {
+    if (isOfficeEnded(MAYOR_TITLE_KEY)) return null;
+    return currentLeaderForTitle(MAYOR_TITLE_KEY);
+  }
+
+  function mayorDisplayTitle() {
+    var office = mayorOfficeRecord();
+    return office ? office.displayTitle : 'Mayor';
+  }
+
+  /* The government role one person currently holds, if any: the
+     presidency first, then a portfolio. Only the sitting
+     government counts; a role in an ended government, or being
+     President-elect of an unformed one, is not a current role. */
+  function governmentRoleOf(personId) {
+    if (!personId) return null;
+    var government = currentGovernment();
+    if (!government) return null;
+    if (government.president.holder &&
+        government.president.holder.holderId === personId) {
+      return { kind: 'president', government: government,
+        holder: government.president.holder, entry: null };
+    }
+    var found = null;
+    government.cabinet.forEach(function (entry) {
+      if (!found && entry.holder && entry.holder.holderId === personId) {
+        found = { kind: 'portfolio', government: government,
+          holder: entry.holder, entry: entry };
+      }
+    });
+    return found;
+  }
+
+  /* Plain words for what taking the Mayor office would do to the
+     government role this person holds, or '' when they hold none.
+     Used before a count (for each candidate who could trigger it,
+     without giving away the winner), and before an appointment or
+     transfer of the Mayor office. */
+  function mayorWinConsequence(personId, personName) {
+    var role = governmentRoleOf(personId);
+    if (!role) return '';
+    var name = personName || role.holder.holderName;
+    if (role.kind === 'president') {
+      return name + ' is the current ' + role.government.leaderTitle +
+        '. If ' + name + ' becomes ' + mayorDisplayTitle() +
+        ', the government will be dissolved and every minister ' +
+        'will leave office.';
+    }
+    return name + ' currently holds the ' + role.entry.displayTitle +
+      ' portfolio. If ' + name + ' becomes ' + mayorDisplayTitle() +
+      ', ' + name + ' will leave that portfolio and it will be vacant.';
+  }
+
+  /* Vacate the government role of someone who has just taken the
+     Mayor office. Returns what happened, or null. */
+  function vacateGovernmentRoleForMayor(personId, at, cause) {
+    var role = governmentRoleOf(personId);
+    if (!role) return null;
+    var government = role.government;
+    if (role.kind === 'president') {
+      if (!Array.isArray(state.dissolvedGovernments)) {
+        state.dissolvedGovernments = [];
+      }
+      var already = state.dissolvedGovernments.some(function (entry) {
+        return entry.electionId === government.electionId;
+      });
+      if (already) return null;
+      state.dissolvedGovernments.push({
+        id: uid('gd'),
+        electionId: government.electionId,
+        formedAt: government.formedAt,
+        dissolvedAt: at,
+        presidentId: role.holder.holderId,
+        presidentName: role.holder.holderName,
+        vacatedFor: cause
+      });
+      return { type: 'dissolved', government: government };
+    }
+    if (!Array.isArray(state.governmentRetirements)) {
+      state.governmentRetirements = [];
+    }
+    state.governmentRetirements.push({
+      id: uid('gr'),
+      electionId: government.electionId,
+      formedAt: government.formedAt,
+      role: 'portfolio',
+      portfolioId: role.entry.portfolioId,
+      termId: role.holder.termId,
+      holderId: role.holder.holderId,
+      holderName: role.holder.holderName,
+      partyKey: role.holder.partyKey,
+      retiredAt: at,
+      vacatedFor: cause
+    });
+    return { type: 'portfolio-retired', government: government,
+      entry: role.entry };
+  }
+
+  /* Vacate the mayoralty of someone who has just taken a
+     government role. Returns the retirement, or null when they
+     are not the sitting Mayor. */
+  function vacateMayorForGovernmentRole(personId, at, cause) {
+    var holder = currentMayorHolder();
+    if (!holder || holder.winnerId !== personId) return null;
+    if (retirementFor(holder.termId)) return null;
+    var office = mayorOfficeRecord();
+    if (!Array.isArray(state.retirements)) state.retirements = [];
+    var record = {
+      termId: holder.termId,
+      title: office ? office.title : 'Mayor',
+      titleKey: MAYOR_TITLE_KEY,
+      holderId: holder.winnerId || '',
+      holderName: holder.winnerName || '',
+      retiredAt: at,
+      vacatedFor: cause
+    };
+    state.retirements.push(record);
+    return record;
+  }
+
+  /* After a Mayor election is counted: the winner cannot keep a
+     government role as well. Other single offices, including
+     East Mayor and West Mayor, never trigger this. */
+  function applyDualOfficeRuleAfterMayoralWin(election) {
+    if (!isMayoralElection(election) || !election.winnerId) return null;
+    return vacateGovernmentRoleForMayor(election.winnerId,
+      election.countedAt || Date.now(),
+      { kind: 'mayor-election', electionId: election.id });
+  }
+
+  /* After a government is formed: the President and every chosen
+     minister cannot keep the mayoralty as well. Only the sitting
+     Mayor is affected, so at most one retirement is written. */
+  function applyDualOfficeRuleAfterFormation(election) {
+    if (!election.formation) return null;
+    var at = election.formation.formedAt || Date.now();
+    var cause = { kind: 'government-formation', electionId: election.id };
+    var people = [election.formation.presidentId];
+    (election.formation.cabinet || []).forEach(function (entry) {
+      people.push(entry.ministerId);
+    });
+    var vacated = null;
+    people.forEach(function (personId) {
+      if (!vacated && personId) {
+        vacated = vacateMayorForGovernmentRole(personId, at, cause);
+      }
+    });
+    return vacated;
+  }
+
+  /* Candidates in an uncounted Mayor election whose win would
+     vacate a government role, with the words to warn with. The
+     count asks first with these, naming every candidate it could
+     apply to, so the reveal is not spoiled. */
+  function mayoralCountConflicts(election) {
+    if (!isMayoralElection(election)) return [];
+    var conflicts = [];
+    getCandidateIds(election).forEach(function (personId) {
+      var person = islanderById(personId);
+      var text = mayorWinConsequence(personId,
+        person ? person.name : '');
+      if (text) conflicts.push({ personId: personId, text: text });
+    });
+    return conflicts;
+  }
+
+  /* Whether forming this draft government would vacate the
+     mayoralty, and the words to warn with. */
+  function formationMayorConflict(election, draft) {
+    var holder = currentMayorHolder();
+    if (!holder) return null;
+    var role = '';
+    if (election.winnerId === holder.winnerId) {
+      role = leaderTitleOf(election);
+    } else {
+      (draft.cabinet || []).forEach(function (entry) {
+        if (entry.ministerId === holder.winnerId) {
+          role = entry.title && entry.title.trim()
+            ? entry.title.trim() : 'a minister';
+        }
+      });
+    }
+    if (!role) return null;
+    return {
+      holder: holder,
+      text: holder.winnerName + ' is the current ' +
+        mayorDisplayTitle() + '. Forming this government makes ' +
+        holder.winnerName + ' ' +
+        (role === 'a minister' ? 'a minister' : 'the ' + role) +
+        ', so the ' + mayorDisplayTitle() +
+        ' office will be vacated and stay vacant until the next ' +
+        mayorDisplayTitle() + ' election or appointment.'
+    };
+  }
+
+  /* What giving a government role to this person would vacate,
+     when they are the sitting Mayor. roleLabel is the presidency
+     title or portfolio name they would take. */
+  function governmentRoleMayorConflict(personId, personName, roleLabel) {
+    var holder = currentMayorHolder();
+    if (!holder || holder.winnerId !== personId) return '';
+    var name = personName || holder.winnerName;
+    return name + ' is the current ' + mayorDisplayTitle() +
+      '. Taking ' + roleLabel + ' will vacate the ' +
+      mayorDisplayTitle() + ' office, which will stay vacant ' +
+      'until the next ' + mayorDisplayTitle() +
+      ' election or appointment.';
+  }
+
+  function vacatedForElection(record, electionId) {
+    return !!(record && record.vacatedFor &&
+      record.vacatedFor.electionId === electionId);
+  }
+
+  function hasVacatedRecordsForElection(electionId) {
+    return (state.dissolvedGovernments || []).some(function (entry) {
+        return vacatedForElection(entry, electionId);
+      }) ||
+      (state.governmentRetirements || []).some(function (entry) {
+        return vacatedForElection(entry, electionId);
+      }) ||
+      (state.retirements || []).some(function (entry) {
+        return vacatedForElection(entry, electionId);
+      });
+  }
+
+  /* The honest line for regenerate and delete confirmations when
+     this election vacated another office. */
+  function vacatedRestorationNote(electionId) {
+    if (!hasVacatedRecordsForElection(electionId)) return '';
+    return ' This election vacated another office. That office ' +
+      'will be restored only if it is still vacant and has not ' +
+      'been filled or replaced since; otherwise the vacancy stays.';
+  }
+
+  /* Put back what one election vacated, after that election has
+     been regenerated (result cleared) or deleted. Each record is
+     removed only while restoring it cannot create a dual holder
+     or overwrite a successor, as set out above. Returns short
+     descriptions of what was restored. */
+  function restoreVacatedOfficesForElection(electionId) {
+    var restored = [];
+    /* A government dissolved because its President became Mayor. */
+    (state.dissolvedGovernments || []).slice().forEach(function (entry) {
+      if (!vacatedForElection(entry, electionId) ||
+          entry.vacatedFor.kind !== 'mayor-election') return;
+      var history = buildGovernmentHistory();
+      var latest = history[0] || null;
+      if (!latest || latest.electionId !== entry.electionId ||
+          latest.endReason !== 'dissolved') return;
+      var mayor = currentMayorHolder();
+      if (mayor && mayor.winnerId === entry.presidentId) return;
+      state.dissolvedGovernments = state.dissolvedGovernments
+        .filter(function (other) { return other !== entry; });
+      restored.push('government');
+    });
+    /* A portfolio retired because its minister became Mayor. */
+    (state.governmentRetirements || []).slice().forEach(function (entry) {
+      if (!vacatedForElection(entry, electionId) ||
+          entry.vacatedFor.kind !== 'mayor-election') return;
+      var government = currentGovernment();
+      if (!government || government.electionId !== entry.electionId) return;
+      var portfolio = null;
+      government.cabinet.forEach(function (item) {
+        if (item.portfolioId === entry.portfolioId) portfolio = item;
+      });
+      if (!portfolio || portfolio.holder) return;
+      if (!portfolio.lastHolder ||
+          portfolio.lastHolder.termId !== entry.termId) return;
+      var mayor = currentMayorHolder();
+      if (mayor && mayor.winnerId === entry.holderId) return;
+      if (governmentRoleOf(entry.holderId)) return;
+      state.governmentRetirements = state.governmentRetirements
+        .filter(function (other) { return other !== entry; });
+      restored.push('portfolio');
+    });
+    /* A mayoralty retired because its holder joined the
+       government this election formed, at formation or by a
+       later appointment or transfer into it. */
+    (state.retirements || []).slice().forEach(function (entry) {
+      if (!vacatedForElection(entry, electionId) ||
+          ['government-formation', 'government-appointment',
+            'government-transfer'].indexOf(entry.vacatedFor.kind) === -1) return;
+      var lastHolder = currentHolderForTitle(MAYOR_TITLE_KEY);
+      if (!lastHolder || lastHolder.termId !== entry.termId) return;
+      if (currentMayorHolder()) return;
+      if (governmentRoleOf(entry.holderId)) return;
+      state.retirements = state.retirements
+        .filter(function (other) { return other !== entry; });
+      restored.push('mayoralty');
+    });
+    return restored;
   }
 
   /* Which office is waiting for a retire confirmation on the Manage
@@ -39,6 +400,10 @@ window.__tlplParts['officials'] = 177;
   var pendingNoteDraft = null;
   var pendingTransferTitleKey = null;
   var pendingTransferCandidateId = null;
+  /* Set when a Mayor office transfer is waiting for the second,
+     explicit confirmation that it will vacate the new Mayor's
+     government role. */
+  var pendingTransferConfirmVacate = false;
 
   /* Retire the occupier of an office (the person), not the office
      itself. The office is vacant until the next election for that
@@ -57,6 +422,27 @@ window.__tlplParts['officials'] = 177;
   var appointFormOpen = false;
   var appointFormTitle = '';
   var appointFormPersonId = '';
+  /* Set when the appoint form is waiting for the second, explicit
+     confirmation that appointing this person as Mayor will vacate
+     their government role. Reset whenever title or person changes. */
+  var appointConfirmVacate = false;
+  /* What appointing this person to this title would vacate, when
+     the title resolves to the Mayor office and they hold a
+     government role. Any other title, including East Mayor,
+     vacates nothing. */
+  function appointMayorConflict(title, personId) {
+    var requestedKey = String(title || '').trim().toLocaleLowerCase();
+    if (!requestedKey || !personId) return '';
+    var existing = officesFor().filter(function (office) {
+      return office.titleKey === requestedKey ||
+        office.displayTitle.toLocaleLowerCase() === requestedKey;
+    })[0];
+    var titleKey = existing ? existing.titleKey : requestedKey;
+    if (titleKey !== MAYOR_TITLE_KEY) return '';
+    if (existing && existing.holder) return '';
+    var person = islanderById(personId);
+    return mayorWinConsequence(personId, person ? person.name : '');
+  }
   function appointOfficial(title, personId) {
     title = String(title || '').trim();
     var person = islanderById(personId);
@@ -73,15 +459,25 @@ window.__tlplParts['officials'] = 177;
       return existing.displayTitle + ' already has a current holder, ' +
         existing.holder.winnerName + '. Retire them or transfer the role first.';
     }
-    state.appointments = state.appointments || [];
-    state.appointments.push({
+    var presidentBefore = sittingPresidentId();
+    var appointment = {
       id: uid('a'), title: title, titleKey: titleKey,
       personId: person.id, personName: person.name,
       party: affiliationSnapshot(person), appointedAt: Date.now()
-    });
+    };
+    state.appointments = state.appointments || [];
+    state.appointments.push(appointment);
+    /* Appointing the President or a minister as Mayor vacates
+       their government role at the same moment. */
+    if (titleKey === MAYOR_TITLE_KEY) {
+      vacateGovernmentRoleForMayor(person.id, appointment.appointedAt,
+        { kind: 'mayor-appointment', appointmentId: appointment.id });
+      refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
+    }
     appointFormOpen = false;
     appointFormTitle = '';
     appointFormPersonId = '';
+    appointConfirmVacate = false;
     save();
     return '';
   }
@@ -154,7 +550,8 @@ window.__tlplParts['officials'] = 177;
     if (holder.winnerId === toId) return;
     var offices = listOffices();
     var office = offices.filter(function (o) { return o.titleKey === titleKey; })[0];
-    state.transfers.push({
+    var presidentBefore = sittingPresidentId();
+    var transfer = {
       id: uid('t'),
       title: holder.election ? holder.election.winnerTitle : (office ? office.title : titleKey),
       titleKey: titleKey,
@@ -166,10 +563,20 @@ window.__tlplParts['officials'] = 177;
       electionId: holder.election ? holder.election.id : '',
       appointmentId: holder.appointment ? holder.appointment.id : '',
       party: holder.appointed ? affiliationSnapshot(candidate) : null
-    });
+    };
+    state.transfers.push(transfer);
+    /* Transferring the Mayor office to the President or a
+       minister vacates their government role at the same moment.
+       Transferring any other office vacates nothing. */
+    if (titleKey === MAYOR_TITLE_KEY) {
+      vacateGovernmentRoleForMayor(candidate.id, transfer.transferredAt,
+        { kind: 'mayor-transfer', transferId: transfer.id });
+      refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
+    }
     pendingEndRoleTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
+    pendingTransferConfirmVacate = false;
     pendingRenameTitleKey = null;
     save();
     renderOfficialsPage();
@@ -321,7 +728,7 @@ window.__tlplParts['officials'] = 177;
     var from = record.holder || record.lastHolder;
     if (!from && !appointment) return;
     if (!Array.isArray(state.governmentTransfers)) state.governmentTransfers = [];
-    state.governmentTransfers.push({
+    var govTransfer = {
       id: uid('gt'),
       electionId: government.electionId,
       formedAt: government.formedAt,
@@ -334,7 +741,14 @@ window.__tlplParts['officials'] = 177;
       partyKey: governmentCandidatePartyKey(government, role, portfolioId, candidate.id),
       appointment: appointment,
       transferredAt: Date.now()
-    });
+    };
+    state.governmentTransfers.push(govTransfer);
+    /* The sitting Mayor taking the presidency or a portfolio,
+       by transfer or appointment, vacates the mayoralty at the
+       same moment. */
+    vacateMayorForGovernmentRole(candidate.id, govTransfer.transferredAt,
+      { kind: appointment ? 'government-appointment' : 'government-transfer',
+        electionId: government.electionId, transferId: govTransfer.id });
     pendingGovAction = null;
     refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
@@ -775,19 +1189,45 @@ window.__tlplParts['officials'] = 177;
         candidateBtn.appendChild(candidateCopy);
         candidateBtn.addEventListener('click', function () {
           pendingGovAction.candidateId = candidate.id;
+          pendingGovAction.confirmMayorVacate = false;
           renderOfficialsList();
         });
         picker.appendChild(candidateBtn);
       });
       var selected = pending.candidateId ? islanderById(pending.candidateId) : null;
+      var mayorConflict = selected
+        ? governmentRoleMayorConflict(selected.id, selected.name,
+            isPresident ? 'the ' + government.leaderTitle + ' role'
+              : 'the ' + entry.displayTitle + ' portfolio')
+        : '';
+      if (selected && mayorConflict && pending.confirmMayorVacate) {
+        picker.appendChild(confirmBlock(mayorConflict,
+          (pending.type === 'appoint' ? 'Appoint ' : 'Transfer to ') +
+            selected.name,
+          function () {
+            transferGovernmentRole(role,
+              isPresident ? null : entry.portfolioId, selected.id);
+          },
+          function () {
+            pendingGovAction.confirmMayorVacate = false;
+            renderOfficialsList();
+          }));
+      }
       var pickerActions = document.createElement('div');
       pickerActions.className = 'transfer-confirm';
-      if (selected) {
+      if (selected && !(mayorConflict && pending.confirmMayorVacate)) {
         var confirmBtn = document.createElement('button');
         confirmBtn.type = 'button';
         confirmBtn.className = 'btn btn-primary gov-transfer-confirm-btn';
         confirmBtn.textContent = (pending.type === 'appoint' ? 'Appoint ' : 'Transfer to ') + selected.name;
         confirmBtn.addEventListener('click', function () {
+          /* Giving the role to the sitting Mayor vacates the
+             mayoralty, so it asks once more with that stated. */
+          if (mayorConflict && !pendingGovAction.confirmMayorVacate) {
+            pendingGovAction.confirmMayorVacate = true;
+            renderOfficialsList();
+            return;
+          }
           transferGovernmentRole(role, isPresident ? null : entry.portfolioId, selected.id);
         });
         pickerActions.appendChild(confirmBtn);
@@ -970,6 +1410,7 @@ window.__tlplParts['officials'] = 177;
     titleInput.value = appointFormTitle || '';
     titleInput.addEventListener('input', function () {
       appointFormTitle = titleInput.value;
+      appointConfirmVacate = false;
     });
     titleLabel.appendChild(titleInput);
     form.appendChild(titleLabel);
@@ -986,6 +1427,7 @@ window.__tlplParts['officials'] = 177;
     });
     personSelect.addEventListener('change', function () {
       appointFormPersonId = personSelect.value;
+      appointConfirmVacate = false;
     });
     personLabel.appendChild(personSelect);
     form.appendChild(personLabel);
@@ -993,13 +1435,47 @@ window.__tlplParts['officials'] = 177;
     error.className = 'field-error appoint-official-error';
     error.hidden = true;
     form.appendChild(error);
+    /* Appointing the President or a minister as Mayor vacates
+       their government role, so the first Appoint press states
+       that and asks for an explicit second press. */
+    var appointConflict = appointConfirmVacate
+      ? appointMayorConflict(appointFormTitle,
+          appointFormPersonId || personSelect.value)
+      : '';
+    if (appointConflict) {
+      form.appendChild(confirmBlock(appointConflict, 'Appoint anyway',
+        function () {
+          var message = appointOfficial(titleInput.value,
+            personSelect.value);
+          if (message) {
+            error.textContent = message;
+            error.hidden = false;
+            return;
+          }
+          renderOfficialsPage();
+          renderMainPage();
+        },
+        function () {
+          appointConfirmVacate = false;
+          renderOfficialsList();
+        }));
+    }
     var actions = document.createElement('div');
     actions.className = 'form-actions';
     var saveBtn = document.createElement('button');
     saveBtn.type = 'button';
     saveBtn.className = 'btn btn-primary';
     saveBtn.textContent = 'Appoint';
+    saveBtn.hidden = !!appointConflict;
     saveBtn.addEventListener('click', function () {
+      appointFormTitle = titleInput.value;
+      appointFormPersonId = personSelect.value;
+      if (appointMayorConflict(titleInput.value, personSelect.value) &&
+          !appointConfirmVacate) {
+        appointConfirmVacate = true;
+        renderOfficialsList();
+        return;
+      }
       var message = appointOfficial(titleInput.value, personSelect.value);
       if (message) {
         error.textContent = message;
@@ -1017,6 +1493,7 @@ window.__tlplParts['officials'] = 177;
       appointFormOpen = false;
       appointFormTitle = '';
       appointFormPersonId = '';
+      appointConfirmVacate = false;
       renderOfficialsList();
     });
     actions.appendChild(saveBtn);
@@ -1291,19 +1768,40 @@ window.__tlplParts['officials'] = 177;
             candidateBtn.appendChild(candidateName);
             candidateBtn.addEventListener('click', function () {
               pendingTransferCandidateId = candidate.id;
+              pendingTransferConfirmVacate = false;
               renderOfficialsList();
             });
             picker.appendChild(candidateBtn);
           });
           var selected = pendingTransferCandidateId ? islanderById(pendingTransferCandidateId) : null;
-          if (selected) {
+          var mayorConflict = selected && office.titleKey === MAYOR_TITLE_KEY
+            ? mayorWinConsequence(selected.id, selected.name) : '';
+          if (selected && mayorConflict && pendingTransferConfirmVacate) {
+            picker.appendChild(confirmBlock(mayorConflict,
+              'Transfer to ' + selected.name,
+              function () { transferOffice(office.titleKey, selected.id); },
+              function () {
+                pendingTransferConfirmVacate = false;
+                renderOfficialsList();
+              }));
+          } else if (selected) {
             var confirmRow = document.createElement('div');
             confirmRow.className = 'transfer-confirm';
             var confirmBtn = document.createElement('button');
             confirmBtn.type = 'button';
             confirmBtn.className = 'btn btn-primary';
             confirmBtn.textContent = 'Transfer to ' + selected.name;
-            confirmBtn.addEventListener('click', function () { transferOffice(office.titleKey, selected.id); });
+            confirmBtn.addEventListener('click', function () {
+              /* Transferring Mayor to the President or a minister
+                 vacates their government role, so it asks once
+                 more with that stated. */
+              if (mayorConflict && !pendingTransferConfirmVacate) {
+                pendingTransferConfirmVacate = true;
+                renderOfficialsList();
+                return;
+              }
+              transferOffice(office.titleKey, selected.id);
+            });
             var pickerCancel = document.createElement('button');
             pickerCancel.type = 'button';
             pickerCancel.className = 'btn btn-secondary';
@@ -1311,6 +1809,7 @@ window.__tlplParts['officials'] = 177;
             pickerCancel.addEventListener('click', function () {
               pendingTransferTitleKey = null;
               pendingTransferCandidateId = null;
+              pendingTransferConfirmVacate = false;
               renderOfficialsList();
             });
             confirmRow.appendChild(confirmBtn);

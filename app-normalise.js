@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['normalise'] = 177;
+window.__tlplParts['normalise'] = 178;
   function normaliseState() {
     normaliseWarnings = [];
     function isRecord(value) {
@@ -22,6 +22,31 @@ window.__tlplParts['normalise'] = 177;
     function setUniqueId(record, prefix, seen) {
       if (typeof record.id !== 'string' || !record.id || seen[record.id]) record.id = uid(prefix);
       seen[record.id] = true;
+    }
+    /* A vacatedFor tag names the election, appointment or
+       transfer that vacated another office, so regenerating or
+       deleting that election can restore it while nothing has
+       replaced it. Older saves have no tags. A malformed tag is
+       dropped; the retirement or dissolution itself stays. */
+    function cleanVacatedFor(entry) {
+      if (typeof entry.vacatedFor === 'undefined') return;
+      var tag = entry.vacatedFor;
+      var kinds = ['mayor-election', 'government-formation',
+        'government-appointment', 'government-transfer',
+        'mayor-appointment', 'mayor-transfer'];
+      if (!isRecord(tag) || kinds.indexOf(tag.kind) === -1) {
+        delete entry.vacatedFor;
+        return;
+      }
+      var clean = { kind: tag.kind };
+      ['electionId', 'appointmentId', 'transferId'].forEach(function (key) {
+        if (typeof tag[key] === 'string' && tag[key]) clean[key] = tag[key];
+      });
+      if (!clean.electionId && !clean.appointmentId && !clean.transferId) {
+        delete entry.vacatedFor;
+        return;
+      }
+      entry.vacatedFor = clean;
     }
     function validColour(colour) {
       return typeof colour === 'string' && /^#[0-9a-f]{6}$/i.test(colour);
@@ -139,6 +164,7 @@ window.__tlplParts['normalise'] = 177;
       if (typeof entry.holderId !== 'string') entry.holderId = '';
       if (typeof entry.holderName !== 'string') entry.holderName = '';
       if (typeof entry.retiredAt !== 'number' || !isFinite(entry.retiredAt) || entry.retiredAt <= 0) entry.retiredAt = Date.now();
+      cleanVacatedFor(entry);
       return true;
     });
 
@@ -1310,6 +1336,7 @@ window.__tlplParts['normalise'] = 177;
       if (typeof entry.partyKey !== 'string') entry.partyKey = '';
       if (typeof entry.retiredAt !== 'number' || !isFinite(entry.retiredAt) ||
           entry.retiredAt <= 0) return false;
+      cleanVacatedFor(entry);
       return true;
     });
     var dissolvedIds = Object.create(null);
@@ -1330,6 +1357,7 @@ window.__tlplParts['normalise'] = 177;
       }
       delete entry.primeMinisterId;
       delete entry.primeMinisterName;
+      cleanVacatedFor(entry);
       return true;
     });
 

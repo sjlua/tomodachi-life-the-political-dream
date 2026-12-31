@@ -951,11 +951,39 @@ body {
 .ref-bar-yes { background: #0b6e00; min-width: 0; flex-shrink: 1; }
 .ref-bar-no { background: #5b6470; min-width: 0; flex-shrink: 1; }
 .ref-bar-labels { margin: 0; color: var(--muted); font-size: 0.9rem; }
-/* How each party voted: one row per party with its Yes/No split. */
-.ref-breakdown { display: flex; flex-direction: column; gap: 8px; }
-.ref-breakdown-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* How each party voted: label, Yes/No proportion bar and exact
+   counts in aligned columns, capped at a readable width so the
+   counts stay beside the bar instead of hugging the far edge of
+   a wide card. The ideology breakdown uses the same columns. */
+.ref-breakdown { display: flex; flex-direction: column; gap: 8px; max-width: 720px; }
+.ref-breakdown-row {
+  display: grid;
+  grid-template-columns: minmax(0, 240px) minmax(96px, 1fr) 118px;
+  align-items: center;
+  column-gap: 14px;
+  min-height: 32px;
+}
 .ref-breakdown-party { display: flex; align-items: center; gap: 8px; min-width: 0; font-weight: 700; }
-.ref-breakdown-votes { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.ref-breakdown-party .party-logo { flex: 0 0 auto; }
+.ref-breakdown-logo-gap { flex: 0 0 32px; width: 32px; height: 32px; }
+.ref-breakdown-name { min-width: 0; overflow-wrap: break-word; }
+.ref-breakdown-bar {
+  display: flex;
+  height: 12px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--cream-dark);
+  min-width: 0;
+}
+.ref-breakdown-votes { color: var(--muted); font-size: 0.9rem; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) {
+  .ref-breakdown-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 6px;
+  }
+  .ref-breakdown-bar { grid-column: 1 / -1; grid-row: 2; }
+  .ref-breakdown-votes { grid-column: 2; grid-row: 1; }
+}
 /* Ideology stance rows reuse the party stance shape; the badge
    label wraps at word boundaries and keeps no top margin in a
    row. The breakdown stance note sits beside the badge. */
@@ -5853,22 +5881,10 @@ textarea,
 .count-result .mnn-reporter { margin-top: 0; }
 .count-rounds-title { margin: 0; }
 .ref-breakdown { gap: var(--s1); }
-.ref-breakdown-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: var(--s-mid);
-  min-height: 32px;
-}
 .ref-breakdown-party { min-width: 0; }
-.ref-breakdown-party > span:last-child { overflow-wrap: break-word; }
-.ref-breakdown-votes { text-align: right; font-variant-numeric: tabular-nums; }
 .ref-ideology-breakdown-row .ref-breakdown-party {
-  display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  align-items: center;
-  column-gap: var(--s1);
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  row-gap: var(--s0);
 }
 .ref-ideology-breakdown-row .ideology-badge {
   margin-top: 0;
@@ -5876,13 +5892,6 @@ textarea,
   overflow-wrap: normal;
 }
 .ref-breakdown-stance { white-space: nowrap; }
-@media (max-width: 480px) {
-  .ref-ideology-breakdown-row .ref-breakdown-party {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: var(--s0);
-    justify-items: start;
-  }
-}
 .ref-stance-row,
 .ref-manual-row { gap: var(--s1); padding: var(--s-mid) 0; }
 .ref-stance-row:first-child,

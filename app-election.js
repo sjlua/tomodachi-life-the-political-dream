@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 177;
+window.__tlplParts['election'] = 178;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */
@@ -847,9 +847,10 @@ window.__tlplParts['election'] = 177;
       manual.hidden = true;
       draftButton.hidden = false;
       draftLabel.textContent = 'Regenerate votes';
-      draftConfirmText.textContent = isCabinetElection(election)
+      draftConfirmText.textContent = (isCabinetElection(election)
         ? 'Replace the counted votes with new generated votes? The result and any government formed will be cleared, along with its transfers, retirements and any dissolution.'
-        : 'Replace the counted votes with new generated votes? The result will be cleared.';
+        : 'Replace the counted votes with new generated votes? The result will be cleared.') +
+        vacatedRestorationNote(election.id);
       return;
     }
     Array.prototype.forEach.call(document.querySelectorAll('input[name="voteMode"]'), function (r) {
@@ -1258,6 +1259,28 @@ window.__tlplParts['election'] = 177;
       n.textContent = note;
       area.appendChild(n);
     });
+    /* What this Mayor win vacated, read back from the tagged
+       record so it still shows when the result is reopened. */
+    var vacatedNote = '';
+    (state.dissolvedGovernments || []).forEach(function (entry) {
+      if (vacatedForElection(entry, election.id)) {
+        vacatedNote = 'The government was dissolved because ' +
+          winnerName + ' became ' + mayorDisplayTitle() + '.';
+      }
+    });
+    (state.governmentRetirements || []).forEach(function (entry) {
+      if (vacatedForElection(entry, election.id)) {
+        vacatedNote = winnerName + ' left their cabinet portfolio ' +
+          'on becoming ' + mayorDisplayTitle() +
+          '. The portfolio is vacant.';
+      }
+    });
+    if (vacatedNote) {
+      var vacatedEl = document.createElement('p');
+      vacatedEl.className = 'count-result-note';
+      vacatedEl.textContent = vacatedNote;
+      area.appendChild(vacatedEl);
+    }
     var roundsTitle = document.createElement('h4');
     roundsTitle.className = 'count-rounds-title';
     roundsTitle.textContent = 'Round-by-round count';
@@ -1324,11 +1347,30 @@ window.__tlplParts['election'] = 177;
     area.appendChild(resultsBtn);
   }
 
-  function startCount() {
+  function startCount(confirmedVacate) {
     var election = getEditingElection();
     if (!election || electionIsCounted(election)) return;
     var candidateIds = getCandidateIds(election);
     if (candidateIds.length !== election.candidateCount) return;
+    /* A Mayor win by the President or a minister vacates their
+       government role the moment the count lands. Ask first,
+       naming every candidate that could apply to, so the timed
+       reveal still does not give away the winner. A final-two
+       tie choice passes confirmedVacate, because the tie area
+       already states the same consequence beside each choice. */
+    var conflicts = confirmedVacate ? [] : mayoralCountConflicts(election);
+    if (conflicts.length) {
+      var area = $('countResult');
+      area.innerHTML = '';
+      area.hidden = false;
+      area.appendChild(confirmBlock(
+        conflicts.map(function (conflict) { return conflict.text; })
+          .join(' ') + ' Run the election?',
+        'Run the election',
+        function () { startCount(true); },
+        function () { renderCountArea(); }));
+      return;
+    }
     var ballots = electionBallots(election);
     var result = countPreferential(ballots, candidateIds, election.tieBreaks,
       lotCountOptions(ballots, candidateIds));
@@ -1400,8 +1442,15 @@ window.__tlplParts['election'] = 177;
     var area = $('tieBreakArea');
     area.hidden = false;
     var votes = tie.counts[tie.candidates[0]];
+    var tieConflicts = isMayoralElection(election)
+      ? tie.candidates.map(function (id) {
+          var cand = islanderById(id);
+          return mayorWinConsequence(id, cand ? cand.name : '');
+        }).filter(Boolean)
+      : [];
     $('tieBreakText').textContent =
-      'Tied at ' + votes + ' votes each in the final round. Choose the winner. Ties are broken by first preferences, then elimination ties are decided by lot. You only choose when the final two are tied.';
+      'Tied at ' + votes + ' votes each in the final round. Choose the winner. Ties are broken by first preferences, then elimination ties are decided by lot. You only choose when the final two are tied.' +
+      (tieConflicts.length ? ' ' + tieConflicts.join(' ') : '');
     var options = $('tieBreakOptions');
     options.innerHTML = '';
     tie.candidates.forEach(function (id) {
@@ -1416,7 +1465,7 @@ window.__tlplParts['election'] = 177;
         election.tieBreaks[String(tie.round)] = { winner: id };
         save();
         area.hidden = true;
-        startCount();
+        startCount(true);
       });
       options.appendChild(btn);
     });
@@ -1525,6 +1574,7 @@ window.__tlplParts['election'] = 177;
       return;
     }
     var winner = islanderById(result.winner);
+    var presidentBefore = sittingPresidentId();
     election.countResult = result;
     snapshotCountedCandidateNames(election);
     election.countedAt = Date.now();
@@ -1536,8 +1586,12 @@ window.__tlplParts['election'] = 177;
     election.resultStale = false;
     state.activeElectionId = election.id;
     /* A President-elect does not displace the sitting government:
-       only forming the new government does. */
+       only forming the new government does. A Mayor winner who
+       holds a government role vacates that role now, dissolving
+       the government if they are its President. */
     if (!isCabinetElection(election)) rebuildOfficeIfEnded(election);
+    applyDualOfficeRuleAfterMayoralWin(election);
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderElectionPage();
     renderMainPage();
@@ -1596,10 +1650,19 @@ window.__tlplParts['election'] = 177;
       var remaining = state.elections.slice().sort(function (x, y) { return (y.createdAt || 0) - (x.createdAt || 0); });
       state.activeElectionId = remaining.length > 0 ? remaining[0].id : null;
     }
+    /* Deleting the election that vacated another office puts
+       that office back only while nothing has replaced it. */
+    restoreVacatedOfficesForElection(id);
     refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
   }
   $('deleteElectionBtn').addEventListener('click', function () {
+    var election = getEditingElection();
+    var confirmText = $('deleteElectionConfirm').querySelector('p');
+    if (confirmText && election) {
+      confirmText.textContent = 'Delete this election? This cannot be undone.' +
+        vacatedRestorationNote(election.id);
+    }
     $('deleteElectionConfirm').hidden = false;
     $('deleteElectionBtn').hidden = true;
   });
@@ -1695,6 +1758,7 @@ window.__tlplParts['election'] = 177;
         election.winnerName = null;
         election.winnerId = null;
         election.resultStale = false;
+        restoreVacatedOfficesForElection(election.id);
       }
       election.tieBreaks = {};
       if (election.voteMode === 'manual' && Object.keys(election.votes).length === 0) {
@@ -1730,6 +1794,7 @@ window.__tlplParts['election'] = 177;
     pendingElectionGenerateSwitch = false;
     $('generateDraftConfirm').hidden = true;
     var wasCounted = electionIsCounted(election);
+    var presidentBefore = sittingPresidentId();
     election.voteMode = 'auto';
     setElectionVotes(election, generateVotes(election), 'generated');
     if (isCabinetElection(election)) clearGovernmentResult(election);
@@ -1739,6 +1804,12 @@ window.__tlplParts['election'] = 177;
     election.winnerId = null;
     election.resultStale = false;
     election.tieBreaks = {};
+    /* Regenerating the election that vacated another office puts
+       that office back only while nothing has replaced it, so a
+       recount can reverse the vacating without rewriting a
+       successor government, minister or Mayor. */
+    restoreVacatedOfficesForElection(election.id);
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     $('tieBreakArea').hidden = true;
     save();
     if (wasCounted) {

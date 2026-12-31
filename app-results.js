@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 177;
+window.__tlplParts['results'] = 178;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -1040,6 +1040,10 @@ window.__tlplParts['results'] = 177;
       })
     };
     delete formationDrafts[election.id];
+    /* Formation is when the President-elect and chosen ministers
+       actually take their roles, so it is when a sitting Mayor
+       among them vacates the mayoralty. The count alone did not. */
+    applyDualOfficeRuleAfterFormation(election);
     refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     return check;
@@ -1092,6 +1096,7 @@ window.__tlplParts['results'] = 177;
             return key !== option.key;
           });
         }
+        draft.confirmMayorVacate = false;
         rerender();
       });
       label.appendChild(input);
@@ -1191,6 +1196,7 @@ window.__tlplParts['results'] = 177;
       });
       ministerSelect.addEventListener('change', function () {
         entry.ministerId = ministerSelect.value;
+        draft.confirmMayorVacate = false;
         rerender();
       });
       ministerField.appendChild(ministerSelect);
@@ -1205,6 +1211,7 @@ window.__tlplParts['results'] = 177;
         (entry.title ? ' (' + entry.title + ')' : ''));
       removeBtn.addEventListener('click', function () {
         draft.cabinet.splice(index, 1);
+        draft.confirmMayorVacate = false;
         rerender();
       });
       row.appendChild(removeBtn);
@@ -1244,13 +1251,7 @@ window.__tlplParts['results'] = 177;
     error.hidden = true;
     wrap.appendChild(error);
 
-    var actions = document.createElement('div');
-    actions.className = 'form-actions';
-    var formBtn = document.createElement('button');
-    formBtn.type = 'button';
-    formBtn.className = 'btn btn-primary gov-form-btn';
-    formBtn.textContent = 'Form government';
-    formBtn.addEventListener('click', function () {
+    function attemptFormGovernment() {
       draft.cabinet.forEach(function (entry) {
         entry.title = String(entry.title || '').trim();
       });
@@ -1268,6 +1269,36 @@ window.__tlplParts['results'] = 177;
       }
       rerender();
       renderMainPage();
+    }
+    /* Forming with the sitting Mayor as President or a minister
+       vacates the mayoralty, so it asks once more with that
+       stated. Changing any choice resets the confirmation. */
+    var mayorConflict = formationMayorConflict(election, draft);
+    if (mayorConflict && draft.confirmMayorVacate) {
+      wrap.appendChild(confirmBlock(mayorConflict.text,
+        'Form government', attemptFormGovernment, function () {
+          draft.confirmMayorVacate = false;
+          rerender();
+        }));
+    }
+    var actions = document.createElement('div');
+    actions.className = 'form-actions';
+    var formBtn = document.createElement('button');
+    formBtn.type = 'button';
+    formBtn.className = 'btn btn-primary gov-form-btn';
+    formBtn.textContent = 'Form government';
+    formBtn.hidden = !!(mayorConflict && draft.confirmMayorVacate);
+    formBtn.addEventListener('click', function () {
+      draft.cabinet.forEach(function (entry) {
+        entry.title = String(entry.title || '').trim();
+      });
+      if (formationMayorConflict(election, draft) &&
+          !draft.confirmMayorVacate) {
+        draft.confirmMayorVacate = true;
+        rerender();
+        return;
+      }
+      attemptFormGovernment();
     });
     actions.appendChild(formBtn);
     wrap.appendChild(actions);
@@ -2906,9 +2937,10 @@ window.__tlplParts['results'] = 177;
     delBtn.className = 'btn btn-danger';
     delBtn.appendChild(svgIcon('trash', 'icon-small'));
     delBtn.appendChild(document.createTextNode(' Delete election'));
-    var delConfirm = confirmBlock(isCabinetElection(election)
+    var delConfirm = confirmBlock((isCabinetElection(election)
       ? 'Delete this election? Its government, results and history entries will disappear too. This cannot be undone.'
-      : 'Delete this election? Its results and history entries will disappear too. This cannot be undone.', 'Delete', function () {
+      : 'Delete this election? Its results and history entries will disappear too. This cannot be undone.') +
+      vacatedRestorationNote(election.id), 'Delete', function () {
       deleteElection(election.id);
       showMainPage();
     }, function () { delConfirm.hidden = true; delBtn.hidden = false; });
@@ -2954,6 +2986,7 @@ window.__tlplParts['results'] = 177;
       return;
     }
     var previousWinnerId = election.winnerId;
+    var presidentBefore = sittingPresidentId();
     var winner = islanderById(result.winner);
     var cabinetWinnerChanged = isCabinetElection(election) &&
       previousWinnerId && previousWinnerId !== result.winner &&
@@ -2970,6 +3003,8 @@ window.__tlplParts['results'] = 177;
     election.resultStale = false;
     state.activeElectionId = election.id;
     rebuildOfficeIfEnded(election);
+    applyDualOfficeRuleAfterMayoralWin(election);
+    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderResultsPage();
     renderMainPage();

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['referendums'] = 177;
+window.__tlplParts['referendums'] = 178;
   /* One Yes / Maybe / No stance picker per party. Leaderless
      parties can still take a stance; a party with no members
      simply has no voters. Counted referendums are locked, so the
@@ -584,20 +584,57 @@ window.__tlplParts['referendums'] = 177;
     }
   }
 
+  /* One breakdown row shape for both sections: label, Yes/No
+     proportion bar, then the exact counts in a fixed column
+     beside the bar. The bar fills the space between label and
+     counts, so at wide widths the counts no longer sit stranded
+     at the far edge. The bar is decorative; the counts carry the
+     exact figures. */
+  function refBreakdownBar(yes, no) {
+    var total = yes + no;
+    var bar = document.createElement('span');
+    bar.className = 'ref-breakdown-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    var yesSeg = document.createElement('span');
+    yesSeg.className = 'ref-bar-yes';
+    yesSeg.style.width = (total > 0 ? (yes / total) * 100 : 0) + '%';
+    var noSeg = document.createElement('span');
+    noSeg.className = 'ref-bar-no';
+    noSeg.style.width = (total > 0 ? (no / total) * 100 : 0) + '%';
+    bar.appendChild(yesSeg);
+    bar.appendChild(noSeg);
+    return bar;
+  }
+
+  function refBreakdownCounts(yes, no) {
+    var counts = document.createElement('span');
+    counts.className = 'ref-breakdown-votes';
+    counts.textContent = 'Yes ' + yes + ' · No ' + no;
+    return counts;
+  }
+
   function refBreakdownRow(name, colour, logoId, yes, no) {
     var row = document.createElement('div');
     row.className = 'ref-breakdown-row';
     var label = document.createElement('span');
     label.className = 'ref-breakdown-party';
-    if (colour) label.appendChild(createPartyLogo(colour, logoId, 'small'));
+    if (colour) {
+      label.appendChild(createPartyLogo(colour, logoId, 'small'));
+    } else {
+      /* The Independent row keeps the same label column as the
+         party rows, logo-sized gap included. */
+      var gap = document.createElement('span');
+      gap.className = 'ref-breakdown-logo-gap';
+      gap.setAttribute('aria-hidden', 'true');
+      label.appendChild(gap);
+    }
     var nameEl = document.createElement('span');
+    nameEl.className = 'ref-breakdown-name';
     nameEl.textContent = name;
     label.appendChild(nameEl);
     row.appendChild(label);
-    var counts = document.createElement('span');
-    counts.className = 'ref-breakdown-votes';
-    counts.textContent = 'Yes ' + yes + ' · No ' + no;
-    row.appendChild(counts);
+    row.appendChild(refBreakdownBar(yes, no));
+    row.appendChild(refBreakdownCounts(yes, no));
     return row;
   }
 
@@ -612,10 +649,8 @@ window.__tlplParts['referendums'] = 177;
     stance.textContent = 'stance ' + stanceLabel;
     label.appendChild(stance);
     row.appendChild(label);
-    var counts = document.createElement('span');
-    counts.className = 'ref-breakdown-votes';
-    counts.textContent = 'Yes ' + yes + ' · No ' + no;
-    row.appendChild(counts);
+    row.appendChild(refBreakdownBar(yes, no));
+    row.appendChild(refBreakdownCounts(yes, no));
     return row;
   }
 
