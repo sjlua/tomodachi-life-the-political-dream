@@ -709,7 +709,7 @@ test('v195 MNN hamburger categories, article dividers, dialog fix', () => {
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const beta = read('beta/index.html');
   assert.equal(
-    [...beta.matchAll(/href="mnn\/index\.html"/g)].length, 2);
+    [...beta.matchAll(/href="mnn\/index\.html"/g)].length, 3);
   assert.equal([...beta.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(beta, /<span>History<\/span>/);
   assert.match(read('beta/js/home.js'), /mnn-history-card/);
