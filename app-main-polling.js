@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['main-polling'] = 198;
+window.__tlplParts['main-polling'] = 199;
   function goToPage(n) {
     var isPage1 = n === 1;
     pageIslandEl.hidden = !isPage1;

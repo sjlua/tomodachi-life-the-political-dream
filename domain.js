@@ -4616,6 +4616,1261 @@
     return { referendum: found.referendum };
   }
 
+  /* ---------- Islanders, officials, formation, onboarding ----------
+     Phase 6 shared transitions. Main delegates to these and beta
+     calls them directly, so a resident edit, an appointment, a
+     retirement, a transfer, a dissolution, a formation and a
+     finished setup write exactly the same save shape in both
+     shells. Counted elections and referendums are historical
+     snapshots: deleting a resident never rewrites them, while
+     uncounted votes stay live and update. */
+
+  function regenerateUncountedAutoVotes(state, now) {
+    if (!ensureStateArrays(state)) return false;
+    var at = nowValue(now);
+    state.elections.forEach(function (election) {
+      if (electionIsCounted(election) ||
+          election.voteMode === 'manual') return;
+      if (candidateIdsFor(election).length < MIN_CANDIDATE_COUNT) {
+        return;
+      }
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'generated', at);
+      election.tieBreaks = {};
+    });
+    regenerateUncountedAutoReferendumVotes(state, at);
+    return true;
+  }
+
+  /* Add or edit one islander. Name and personality are required;
+     family follows the type. A new islander's outlook is
+     generated from their personality and only editable later.
+     miiShareUrl arrives already parsed and normalised by the
+     caller (identity.js owns that URL shape); sharing one Mii
+     with another resident is allowed for twins but returns a
+     warning first unless confirmDuplicateMii is set. Name,
+     personality and outlook shape generated votes, so changing
+     them rebuilds uncounted auto votes. A portrait-only edit
+     does not reshuffle stored ballots. */
+  function saveIslander(state, input, makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    input = input || {};
+    var name = String(input.name || '').trim();
+    var type = String(input.type || '').trim();
+    if (!name) {
+      return transitionError('Give the islander a name.',
+        { field: 'name' });
+    }
+    if (!type || !(core.TYPE_TO_FAMILY || {})[type]) {
+      return transitionError('Choose a personality.',
+        { field: 'type' });
+    }
+    var miiShareUrl = String(input.miiShareUrl || '').trim();
+    var existing = input.id ? islanderInState(state, input.id) : null;
+    if (input.id && !existing) {
+      return transitionError('That islander no longer exists.',
+        { field: 'name' });
+    }
+    if (miiShareUrl && !input.confirmDuplicateMii) {
+      var otherUser = null;
+      state.islanders.forEach(function (other) {
+        if (other.id !== (existing ? existing.id : null) &&
+            other.miiShareUrl === miiShareUrl) otherUser = other;
+      });
+      if (otherUser) {
+        return transitionError(otherUser.name +
+          ' already uses this Mii. If they are twins, that is ' +
+          'fine. Save again to confirm.',
+          { field: 'miiShareUrl', duplicateMii: true,
+            duplicateName: otherUser.name });
+      }
+    }
+    var voteShapingChange = false;
+    var person;
+    if (existing) {
+      var editedIdeology = input.ideology === undefined
+        ? null : core.normaliseIdeology(input.ideology);
+      voteShapingChange = existing.name !== name ||
+        existing.type !== type ||
+        (editedIdeology !== null &&
+          existing.ideology !== editedIdeology);
+      existing.name = name;
+      existing.type = type;
+      existing.family = core.TYPE_TO_FAMILY[type];
+      existing.miiShareUrl = miiShareUrl;
+      if (editedIdeology !== null) existing.ideology = editedIdeology;
+      person = existing;
+    } else {
+      person = {
+        id: domainUid('m', makeId),
+        name: name,
+        type: type,
+        family: core.TYPE_TO_FAMILY[type],
+        miiShareUrl: miiShareUrl,
+        ideology: core.generateIdeology(type)
+      };
+      state.islanders.push(person);
+      voteShapingChange = true;
+    }
+    if (voteShapingChange && input.regenerateVotes !== false) {
+      regenerateUncountedAutoVotes(state, now);
+    }
+    return { islander: person,
+      voteShapingChange: voteShapingChange };
+  }
+
+  /* What a resident is involved in, for delete confirmations:
+     party Leader, Deputy Leader or member, candidate, winner,
+     minister, President and office holder, with counted results
+     named as keeping the person's name. */
+  function describeIslanderInvolvement(state, id) {
+    if (!ensureStateArrays(state)) return [];
+    var person = islanderInState(state, id);
+    var name = person ? person.name : 'This resident';
+    var lines = [];
+    state.parties.forEach(function (party) {
+      if (partyLeaderId(party) === id) {
+        lines.push(name + ' is Leader of the ' +
+          (party.name || 'Unnamed party') + '.');
+      } else if (partyDeputyLeaderId(party) === id) {
+        lines.push(name + ' is Deputy Leader of the ' +
+          (party.name || 'Unnamed party') +
+          '. The next member will become Deputy Leader.');
+      } else if ((party.memberIds || []).indexOf(id) !== -1) {
+        lines.push(name + ' is a member of the ' +
+          (party.name || 'Unnamed party') + '.');
+      }
+    });
+    state.elections.forEach(function (election) {
+      var isCandidate = false;
+      var isWinner = election.winnerId === id;
+      (election.parties || []).forEach(function (slot) {
+        if (slot.leaderId === id) isCandidate = true;
+      });
+      if (core.isCabinetElection(election)) {
+        var formation = election.formation;
+        var ministerEntry = null;
+        if (formation) {
+          (formation.cabinet || []).forEach(function (entry) {
+            if (entry.ministerId === id) ministerEntry = entry;
+          });
+        }
+        if (formation && formation.presidentId === id) {
+          lines.push(name + ' formed the government from ' +
+            election.name + ' as ' +
+            (election.winnerTitle || 'President') +
+            '. The result and history will keep ' + name +
+            "'s name, but " + name +
+            ' will no longer be an islander. The role can then ' +
+            'be retired and a replacement appointed.');
+        } else if (ministerEntry) {
+          lines.push(name + ' is ' + ministerEntry.title +
+            ' in the government from ' + election.name +
+            '. The result, ministry and history will keep ' +
+            name + "'s name, but " + name +
+            ' will no longer be an islander. The portfolio can ' +
+            'then be retired and a replacement appointed.');
+        } else if (isWinner && election.countedAt) {
+          lines.push(name + ' was elected ' +
+            (election.winnerTitle || 'President') + ' in ' +
+            election.name + ' and is still to form a government. ' +
+            'The result will keep ' + name + "'s name, but " +
+            name + ' will no longer be an islander.');
+        } else if (isCandidate && election.countedAt) {
+          lines.push(name + ' was a candidate in ' +
+            election.name + '. The result' +
+            (formation ? ', government' : '') +
+            ' and history will keep ' + name + "'s name, but " +
+            name + ' will no longer be an islander.');
+        } else if (isCandidate) {
+          lines.push(name + ' is standing for ' +
+            (election.winnerTitle || 'President') + ' in ' +
+            election.name + '.');
+        }
+        return;
+      }
+      if (isWinner) {
+        lines.push(name + ' is the winner of ' + election.name +
+          '. The result will keep ' + name + "'s name, but " +
+          name + ' will no longer be an islander.');
+      } else if (isCandidate && election.countResult) {
+        lines.push(name + ' was a candidate in ' + election.name +
+          '. The result and history will keep ' + name +
+          "'s name, but " + name +
+          ' will no longer be an islander.');
+      } else if (isCandidate) {
+        lines.push(name + ' is a candidate in ' + election.name +
+          '.');
+      }
+    });
+    core.officesFor(state).forEach(function (office) {
+      if (office.ended) return;
+      var holder = office.lastHolder;
+      if (holder && holder.winnerId === id &&
+          (!holder.election || holder.election.winnerId !== id)) {
+        lines.push(name + ' currently holds the ' +
+          office.displayTitle + ' office' +
+          (holder.appointed
+            ? ' as an appointed official. The appointment will ' +
+              'keep ' + name + "'s name and party record, but " +
+              name + ' will no longer be an islander.'
+            : '.'));
+      }
+    });
+    var government = core.currentGovernment(state);
+    if (government) {
+      if (government.president.holder &&
+          government.president.holder.holderId === id) {
+        lines.push(name + ' is the current ' +
+          government.leaderTitle + '. The role will keep ' +
+          name + "'s name until it is transferred, retired or " +
+          'the government is dissolved.');
+      }
+      government.cabinet.forEach(function (entry) {
+        if (!entry.holder || entry.holder.holderId !== id) return;
+        var announced = null;
+        ((government.election.formation || {}).cabinet || [])
+          .forEach(function (item) {
+            if (item.id === entry.portfolioId) announced = item;
+          });
+        if (announced && announced.ministerId === id) return;
+        lines.push(name + ' currently holds the ' +
+          entry.displayTitle + ' portfolio. The role will keep ' +
+          name + "'s name until it is retired or the " +
+          'government is dissolved.');
+      });
+    }
+    var countedVotes = 0;
+    state.referendums.forEach(function (ref) {
+      if (ref.result && ref.countedVotes &&
+          (ref.countedVotes[id] === 'yes' ||
+            ref.countedVotes[id] === 'no')) countedVotes++;
+    });
+    state.elections.forEach(function (election) {
+      if (election.countResult && election.votes &&
+          Array.isArray(election.votes[id])) countedVotes++;
+    });
+    if (countedVotes > 0) {
+      lines.push(name + ' voted in ' + countedVotes + ' counted ' +
+        (countedVotes === 1 ? 'result' : 'results') +
+        '. Counted results remain as recorded.');
+    }
+    return lines;
+  }
+
+  /* Remove one resident. Parties lose them as Leader, Deputy
+     Leader or member (removing the Deputy promotes the next
+     ranked member; removing the Leader leaves the party
+     leaderless with the Deputy in place). A counted election is
+     fully historical: named candidates keep their slot and
+     recorded name, ballots, totals, rounds, 2PP, government
+     and History stand. An uncounted election stays live: the
+     slot clears, the ballot goes, and its votes are repaired.
+     A counted referendum keeps result, breakdowns, counted
+     ballots and electorate; an uncounted one loses the vote. */
+  function removeIslander(state, id, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var removedIslander = islanderInState(state, id);
+    if (!removedIslander) {
+      return transitionError('That islander no longer exists.');
+    }
+    var at = nowValue(now);
+    var removedCandidateFrom = [];
+    var leaderlessAutoElections = [];
+    state.elections.forEach(function (election) {
+      (election.parties || []).forEach(function (slot) {
+        if (slot.leaderId === id && !electionIsCounted(election)) {
+          removedCandidateFrom.push(election);
+        }
+        if (slot.partyLeaderId === id && slot.leaderId !== id &&
+            !electionIsCounted(election) &&
+            election.voteMode !== 'manual' &&
+            leaderlessAutoElections.indexOf(election) === -1) {
+          leaderlessAutoElections.push(election);
+        }
+      });
+    });
+    state.islanders = state.islanders.filter(function (person) {
+      return person.id !== id;
+    });
+    state.parties.forEach(function (party) {
+      var wasDeputyLeader = partyDeputyLeaderId(party) === id;
+      if (party.leaderId === id) party.leaderId = '';
+      if (party.deputyLeaderId === id) party.deputyLeaderId = '';
+      party.memberIds = core.rankedMemberIds(
+        (party.memberIds || []).filter(function (memberId) {
+          return memberId !== id;
+        }), party.leaderId, party.deputyLeaderId);
+      if (wasDeputyLeader && party.leaderId) {
+        party.deputyLeaderId = party.memberIds.length > 1
+          ? party.memberIds[1] : '';
+      }
+    });
+    /* Let uncounted slots follow a promoted Deputy Leader
+       before the deleted candidate is cleared below. Counted
+       slots never sync. */
+    syncAllElectionsFromManagedParties(state);
+    state.elections.forEach(function (election) {
+      var counted = electionIsCounted(election);
+      (election.parties || []).forEach(function (slot) {
+        if (slot.leaderId === id) {
+          if (counted) {
+            slot.candidateName = removedIslander.name;
+          } else {
+            slot.leaderId = '';
+            delete slot.candidateName;
+          }
+        }
+        if (slot.partyLeaderId === id && !counted) {
+          slot.partyLeaderId = '';
+        }
+        if (slot.partyDeputyLeaderId === id && !counted) {
+          slot.partyDeputyLeaderId = '';
+        }
+        if (!counted) {
+          slot.memberIds = (slot.memberIds || [])
+            .filter(function (memberId) { return memberId !== id; });
+        }
+      });
+      if (election.votes && !counted) delete election.votes[id];
+    });
+    state.referendums.forEach(function (ref) {
+      /* The live vote goes; a counted referendum keeps its
+         result, breakdowns and countedVotes snapshot exactly
+         as recorded, matching main. */
+      if (ref.votes) delete ref.votes[id];
+    });
+    removedCandidateFrom.forEach(function (election) {
+      election.tieBreaks = {};
+      if (election.voteMode === 'auto') {
+        setGeneratedVotes(state, election,
+          generateVotesFor(state, election), 'generated', at);
+      } else {
+        Object.keys(election.votes || {}).forEach(function (voterId) {
+          election.votes[voterId] = election.votes[voterId]
+            .filter(function (candidateId) {
+              return candidateId !== id;
+            });
+        });
+      }
+    });
+    leaderlessAutoElections.forEach(function (election) {
+      if (removedCandidateFrom.indexOf(election) !== -1) return;
+      if (candidateIdsFor(election).length < MIN_CANDIDATE_COUNT) {
+        return;
+      }
+      setGeneratedVotes(state, election,
+        generateVotesFor(state, election), 'generated', at);
+      election.tieBreaks = {};
+    });
+    return { islander: removedIslander };
+  }
+
+  /* The party identity snapshot stored on an appointment or an
+     appointed transfer, so the record keeps name, colour and
+     logo even if the party or person later changes. */
+  function affiliationSnapshot(state, person) {
+    var party = partyForIslander(state, person.id);
+    if (party) {
+      return { id: party.id, partyId: party.id, name: party.name,
+        colour: partyColourValue(party), logoId: party.logoId,
+        isIndependent: false, leaderId: person.id,
+        memberIds: [person.id] };
+    }
+    return { id: '', partyId: '',
+      name: historyIndependentDisplayName(person.name),
+      colour: '#757575', logoId: 0, isIndependent: true,
+      leaderId: person.id, memberIds: [person.id] };
+  }
+
+  function officeRecordFor(state, titleKey) {
+    var found = null;
+    core.officesFor(state).forEach(function (office) {
+      if (office.titleKey === titleKey) found = office;
+    });
+    return found;
+  }
+
+  /* What appointing this person to this title would vacate,
+     when the title resolves to the Mayor office and they hold
+     a government role. East Mayor and every other title
+     vacate nothing. */
+  function appointMayorConflict(state, title, personId) {
+    var requestedKey = String(title || '').trim().toLocaleLowerCase();
+    if (!requestedKey || !personId) return '';
+    var existing = core.officesFor(state).filter(function (office) {
+      return office.titleKey === requestedKey ||
+        office.displayTitle.toLocaleLowerCase() === requestedKey;
+    })[0];
+    var titleKey = existing ? existing.titleKey : requestedKey;
+    if (titleKey !== MAYOR_TITLE_KEY) return '';
+    if (existing && existing.holder) return '';
+    var person = islanderInState(state, personId);
+    return mayorWinConsequence(state, personId,
+      person ? person.name : '');
+  }
+
+  /* Appoint someone to a position. Using a renamed vacant
+     office's display title fills the original office instead
+     of creating a duplicate. Appointing the President or a
+     minister as Mayor vacates their government role. */
+  function appointOfficial(state, title, personId, makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    title = String(title || '').trim();
+    var person = islanderInState(state, personId);
+    if (!title) {
+      return transitionError('Give the position a title, for ' +
+        'example Governor or Chief Justice.', { field: 'title' });
+    }
+    if (!person) {
+      return transitionError('Choose who to appoint.',
+        { field: 'person' });
+    }
+    var requestedKey = title.toLocaleLowerCase();
+    var existing = core.officesFor(state).filter(function (office) {
+      return office.titleKey === requestedKey ||
+        office.displayTitle.toLocaleLowerCase() === requestedKey;
+    })[0];
+    var titleKey = existing ? existing.titleKey : requestedKey;
+    if (existing) title = existing.title;
+    if (existing && existing.holder) {
+      return transitionError(existing.displayTitle +
+        ' already has a current holder, ' +
+        existing.holder.winnerName +
+        '. Retire them or transfer the role first.',
+        { field: 'title' });
+    }
+    var presidentBefore = sittingPresidentId(state);
+    var appointment = {
+      id: domainUid('a', makeId), title: title,
+      titleKey: titleKey, personId: person.id,
+      personName: person.name,
+      party: affiliationSnapshot(state, person),
+      appointedAt: nowValue(now)
+    };
+    state.appointments.push(appointment);
+    if (titleKey === MAYOR_TITLE_KEY) {
+      vacateGovernmentRoleForMayor(state, person.id,
+        appointment.appointedAt,
+        { kind: 'mayor-appointment',
+          appointmentId: appointment.id });
+      refreshCabinetAutoVotesAfterGovernmentChange(
+        state, presidentBefore, appointment.appointedAt);
+    }
+    return { appointment: appointment };
+  }
+
+  /* Retire the occupier of an office, not the office itself.
+     The office is vacant until the next election or
+     appointment for that title, and the title stays free. */
+  function retireOccupier(state, titleKey, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var holder = core.currentLeaderForTitle(state, titleKey);
+    if (!holder) {
+      return transitionError('That office has no current holder.');
+    }
+    var office = null;
+    core.listOffices(state).forEach(function (entry) {
+      if (entry.titleKey === titleKey) office = entry;
+    });
+    if (!office || core.retirementFor(state, holder.termId)) {
+      return transitionError('That office has no current holder.');
+    }
+    var retirement = {
+      termId: holder.termId, title: office.title,
+      titleKey: titleKey, holderId: holder.winnerId || '',
+      holderName: holder.winnerName || '',
+      retiredAt: nowValue(now)
+    };
+    state.retirements.push(retirement);
+    return { retirement: retirement };
+  }
+
+  /* End a vacant role permanently. The office card goes,
+     history is unchanged, and the title can be used fresh
+     later with no link to past holders. No undo. */
+  function endRole(state, titleKey, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var office = null;
+    core.listOffices(state).forEach(function (entry) {
+      if (entry.titleKey === titleKey) office = entry;
+    });
+    if (!office || core.isOfficeEnded(state, titleKey)) {
+      return transitionError('That office no longer exists.');
+    }
+    var sitting = core.officesFor(state).filter(function (entry) {
+      return entry.titleKey === titleKey && !entry.ended;
+    })[0];
+    if (sitting && sitting.holder) {
+      return transitionError('Retire the holder before ending ' +
+        'this role. End role is only for a vacant office.');
+    }
+    var lastHolder = core.currentHolderForTitle(state, titleKey);
+    var ended = {
+      title: office.title, titleKey: titleKey,
+      endedAt: nowValue(now),
+      lastHolderId: lastHolder ? (lastHolder.winnerId || '') : '',
+      lastHolderName: lastHolder ? (lastHolder.winnerName || '') : '',
+      lastTermId: lastHolder ? (lastHolder.termId || '') : ''
+    };
+    state.endedOffices.push(ended);
+    return { endedOffice: ended };
+  }
+
+  /* Hand an office to another islander. The election record is
+     not changed: the original winner stays the winner.
+     Transferring the Mayor office to the President or a
+     minister vacates their government role. */
+  function transferOffice(state, titleKey, toId, makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var holder = core.currentLeaderForTitle(state, titleKey);
+    var candidate = islanderInState(state, toId);
+    if (!holder || !candidate) {
+      return transitionError('Choose who to transfer to.');
+    }
+    if (holder.winnerId === toId) {
+      return transitionError(candidate.name +
+        ' already holds this office.');
+    }
+    var office = null;
+    core.listOffices(state).forEach(function (entry) {
+      if (entry.titleKey === titleKey) office = entry;
+    });
+    var presidentBefore = sittingPresidentId(state);
+    var transfer = {
+      id: domainUid('t', makeId),
+      title: holder.election ? holder.election.winnerTitle
+        : (office ? office.title : titleKey),
+      titleKey: titleKey, fromId: holder.winnerId,
+      fromName: holder.winnerName, toId: candidate.id,
+      toName: candidate.name, transferredAt: nowValue(now),
+      electionId: holder.election ? holder.election.id : '',
+      appointmentId: holder.appointment ? holder.appointment.id : '',
+      party: holder.appointed
+        ? affiliationSnapshot(state, candidate) : null
+    };
+    state.transfers.push(transfer);
+    if (titleKey === MAYOR_TITLE_KEY) {
+      vacateGovernmentRoleForMayor(state, candidate.id,
+        transfer.transferredAt,
+        { kind: 'mayor-transfer', transferId: transfer.id });
+      refreshCabinetAutoVotesAfterGovernmentChange(
+        state, presidentBefore, transfer.transferredAt);
+    }
+    return { transfer: transfer };
+  }
+
+  /* Rename an office's display name. The original title stays
+     the identity; result reports keep the original title and
+     election names are unchanged. Blank or clashing names are
+     blocked; renaming back clears the entry. */
+  function saveOfficeRename(state, titleKey, rawValue) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    if (!state.officeRenames ||
+        typeof state.officeRenames !== 'object' ||
+        Array.isArray(state.officeRenames)) {
+      state.officeRenames = {};
+    }
+    var value = String(rawValue == null ? '' : rawValue).trim();
+    var offices = core.listOffices(state);
+    var office = null;
+    offices.forEach(function (entry) {
+      if (entry.titleKey === titleKey) office = entry;
+    });
+    if (!office) {
+      return transitionError('That office no longer exists.');
+    }
+    if (!value) {
+      return transitionError('Give the office a name.',
+        { field: 'name' });
+    }
+    var lower = value.toLocaleLowerCase();
+    if (lower === titleKey) {
+      delete state.officeRenames[titleKey];
+    } else {
+      var clash = null;
+      offices.forEach(function (entry) {
+        if (entry.titleKey === titleKey) return;
+        if (entry.titleKey === lower ||
+            entry.displayTitle.toLocaleLowerCase() === lower) {
+          clash = entry;
+        }
+      });
+      if (clash) {
+        return transitionError('There is already an office ' +
+          'called ' + clash.displayTitle +
+          '. Choose a different name.', { field: 'name' });
+      }
+      state.officeRenames[titleKey] = value;
+    }
+    return { office: office, displayTitle: value };
+  }
+
+  /* Vacate the mayoralty of someone who has just taken a
+     government role. */
+  function vacateMayorForGovernmentRole(state, personId, at, cause) {
+    if (!ensureStateArrays(state)) return null;
+    var holder = currentMayorHolder(state);
+    if (!holder || holder.winnerId !== personId) return null;
+    if (core.retirementFor(state, holder.termId)) return null;
+    var office = mayorOfficeRecord(state);
+    var record = {
+      termId: holder.termId,
+      title: office ? office.title : 'Mayor',
+      titleKey: MAYOR_TITLE_KEY,
+      holderId: holder.winnerId || '',
+      holderName: holder.winnerName || '',
+      retiredAt: at,
+      vacatedFor: cause
+    };
+    state.retirements.push(record);
+    return record;
+  }
+
+  function applyDualOfficeRuleAfterFormation(state, election) {
+    if (!election || !election.formation) return null;
+    var at = election.formation.formedAt || Date.now();
+    var cause = { kind: 'government-formation',
+      electionId: election.id };
+    var people = [election.formation.presidentId];
+    (election.formation.cabinet || []).forEach(function (entry) {
+      people.push(entry.ministerId);
+    });
+    var vacated = null;
+    people.forEach(function (personId) {
+      if (!vacated && personId) {
+        vacated = vacateMayorForGovernmentRole(
+          state, personId, at, cause);
+      }
+    });
+    return vacated;
+  }
+
+  function leaderTitleOf(election) {
+    return election && typeof election.winnerTitle === 'string' &&
+      election.winnerTitle.trim()
+      ? election.winnerTitle.trim() : 'President';
+  }
+
+  /* Whether forming this draft government would vacate the
+     mayoralty, and the words to warn with. */
+  function formationMayorConflict(state, election, draft) {
+    var holder = currentMayorHolder(state);
+    if (!holder || !election || !draft) return null;
+    var role = '';
+    if (election.winnerId === holder.winnerId) {
+      role = leaderTitleOf(election);
+    } else {
+      (draft.cabinet || []).forEach(function (entry) {
+        if (entry.ministerId === holder.winnerId) {
+          role = entry.title && entry.title.trim()
+            ? entry.title.trim() : 'a minister';
+        }
+      });
+    }
+    if (!role) return null;
+    return {
+      holder: holder,
+      text: holder.winnerName + ' is the current ' +
+        mayorDisplayTitle(state) + '. Forming this government ' +
+        'makes ' + holder.winnerName + ' ' +
+        (role === 'a minister' ? 'a minister' : 'the ' + role) +
+        ', so the ' + mayorDisplayTitle(state) +
+        ' office will be vacated and stay vacant until the ' +
+        'next ' + mayorDisplayTitle(state) +
+        ' election or appointment.'
+    };
+  }
+
+  /* What giving a government role to this person would
+     vacate, when they are the sitting Mayor. */
+  function governmentRoleMayorConflict(state, personId, personName,
+      roleLabel) {
+    var holder = currentMayorHolder(state);
+    if (!holder || holder.winnerId !== personId) return '';
+    var name = personName || holder.winnerName;
+    return name + ' is the current ' + mayorDisplayTitle(state) +
+      '. Taking ' + roleLabel + ' will vacate the ' +
+      mayorDisplayTitle(state) +
+      ' office, which will stay vacant until the next ' +
+      mayorDisplayTitle(state) + ' election or appointment.';
+  }
+
+  /* Which party a person belongs to for cabinet purposes:
+     their saved party, or their own independent key. */
+  function ministerPartyKeyFor(state, personId) {
+    var party = partyForIslander(state, personId);
+    return party ? party.id : 'independent:' + personId;
+  }
+
+  /* The governing party snapshot stored at formation, so the
+     announcement, banner and History keep the party as it was
+     even if the party record is later edited or deleted. An
+     independent is stored under their own key and named. */
+  function governingSnapshotFor(state, partyKey, election) {
+    if (core.isIndependentPartyKey(partyKey)) {
+      var personId = partyKey.slice('independent:'.length);
+      var person = islanderInState(state, personId);
+      var slot = null;
+      ((election && election.parties) || []).forEach(function (entry) {
+        if (entry.leaderId === personId &&
+            core.isIndependentSlot(entry)) slot = entry;
+      });
+      var snapshot = {
+        key: partyKey, partyId: '', name: 'Independent',
+        colour: slot ? partyColourValue(slot) : '',
+        logoId: slot && typeof slot.logoId === 'number'
+          ? slot.logoId : null,
+        isIndependent: true, leaderId: personId,
+        deputyLeaderId: '', leaderLikeability: 0,
+        deputyLeaderLikeability: 0, memberIds: [personId],
+        slogan: '', policy: '', policyKind: 'presidential',
+        candidateName: person ? person.name
+          : (slot && typeof slot.candidateName === 'string'
+            ? slot.candidateName : '')
+      };
+      if (slot && typeof slot.independentIdentityAuto === 'boolean') {
+        snapshot.independentIdentityAuto =
+          slot.independentIdentityAuto;
+      }
+      return snapshot;
+    }
+    var party = partyInState(state, partyKey);
+    var electionSlot = null;
+    ((election && election.parties) || []).forEach(function (entry) {
+      if (entry.partyId === partyKey ||
+          entry.deletedPartyId === partyKey ||
+          core.governmentPartyKey(entry) === partyKey) {
+        electionSlot = entry;
+      }
+    });
+    function likeability(value) {
+      var clean = core.normaliseLikeability(value);
+      return clean === null ? 0 : clean;
+    }
+    if (party) {
+      return {
+        key: partyKey, partyId: partyKey, name: party.name,
+        colour: partyColourValue(party), logoId: party.logoId,
+        isIndependent: false,
+        leaderId: partyLeaderId(party),
+        deputyLeaderId: partyDeputyLeaderId(party),
+        leaderLikeability: likeability(party.leaderLikeability),
+        deputyLeaderLikeability:
+          likeability(party.deputyLeaderLikeability),
+        memberIds: core.rankedMemberIds(party.memberIds || [],
+          partyLeaderId(party), partyDeputyLeaderId(party)),
+        slogan: (electionSlot && electionSlot.slogan) ||
+          party.slogan || '',
+        presidentialPolicy: party.presidentialPolicy || '',
+        mayoralPolicy: party.mayoralPolicy || '',
+        policy: party.presidentialPolicy || '',
+        policyKind: 'presidential',
+        candidateName: electionSlot &&
+          typeof electionSlot.candidateName === 'string'
+          ? electionSlot.candidateName : ''
+      };
+    }
+    return {
+      key: partyKey,
+      partyId: electionSlot
+        ? (electionSlot.partyId || electionSlot.deletedPartyId || '')
+        : partyKey,
+      name: electionSlot ? electionSlot.name : 'Party',
+      colour: electionSlot ? partyColourValue(electionSlot) : '',
+      logoId: electionSlot ? electionSlot.logoId : null,
+      isIndependent: false,
+      leaderId: electionSlot
+        ? slotPartyLeaderId(electionSlot) || electionSlot.leaderId : '',
+      deputyLeaderId: electionSlot
+        ? slotPartyDeputyLeaderId(electionSlot) : '',
+      leaderLikeability: electionSlot
+        ? likeability(electionSlot.leaderLikeability) : 0,
+      deputyLeaderLikeability: electionSlot
+        ? likeability(electionSlot.deputyLeaderLikeability) : 0,
+      memberIds: electionSlot ? core.rankedMemberIds(
+        electionSlot.memberIds || [],
+        slotPartyLeaderId(electionSlot),
+        slotPartyDeputyLeaderId(electionSlot)) : [],
+      slogan: electionSlot ? (electionSlot.slogan || '') : '',
+      presidentialPolicy: electionSlot
+        ? (electionSlot.presidentialPolicy || '') : '',
+      mayoralPolicy: electionSlot
+        ? (electionSlot.mayoralPolicy || '') : '',
+      policy: electionSlot
+        ? historyRecordPolicyText(electionSlot, 'presidential') : '',
+      policyKind: 'presidential',
+      candidateName: electionSlot &&
+        typeof electionSlot.candidateName === 'string'
+        ? electionSlot.candidateName : ''
+    };
+  }
+
+  /* The party key a candidate would take a government role
+     for: the President's own party for a transfer, the
+     governing party they belong to for a President
+     appointment, and their own party (or independent key) for
+     a minister appointment. */
+  function governmentCandidatePartyKey(state, government, role,
+      portfolioId, candidateId) {
+    if (role === 'president' && government.president.holder) {
+      return government.president.holder.partyKey;
+    }
+    if (role === 'portfolio') {
+      return ministerPartyKeyFor(state, candidateId);
+    }
+    var found = '';
+    government.governingPartyKeys.forEach(function (partyKey) {
+      if (found) return;
+      if (core.governmentPartyMemberIds(
+          state, government, partyKey).indexOf(candidateId) !== -1) {
+        found = partyKey;
+      }
+    });
+    return found || ministerPartyKeyFor(state, candidateId);
+  }
+
+  /* Transfer a government role within its party, or appoint
+     into a vacant one. The sitting Mayor taking the role
+     vacates the mayoralty at the same moment. */
+  function transferGovernmentRole(state, role, portfolioId, toId,
+      makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var presidentBefore = sittingPresidentId(state);
+    var government = core.currentGovernment(state);
+    var candidate = islanderInState(state, toId);
+    if (!government || !candidate) {
+      return transitionError('Choose who to appoint.');
+    }
+    var allowed = core.governmentTransferCandidates(
+      state, government, role, portfolioId)
+      .some(function (person) { return person.id === toId; });
+    if (!allowed) {
+      return transitionError(candidate.name +
+        ' cannot take this role right now.');
+    }
+    var record = role === 'president' ? government.president : null;
+    if (role === 'portfolio') {
+      government.cabinet.forEach(function (entry) {
+        if (entry.portfolioId === portfolioId) record = entry;
+      });
+    }
+    if (!record) {
+      return transitionError('That role no longer exists.');
+    }
+    var appointment = !record.holder;
+    var from = record.holder || record.lastHolder;
+    if (!from && !appointment) {
+      return transitionError('That role no longer exists.');
+    }
+    var govTransfer = {
+      id: domainUid('gt', makeId),
+      electionId: government.electionId,
+      formedAt: government.formedAt,
+      role: role,
+      portfolioId: role === 'portfolio' ? portfolioId : null,
+      fromId: from ? from.holderId : '',
+      fromName: from ? from.holderName : '',
+      toId: candidate.id, toName: candidate.name,
+      partyKey: governmentCandidatePartyKey(
+        state, government, role, portfolioId, candidate.id),
+      appointment: appointment,
+      transferredAt: nowValue(now)
+    };
+    state.governmentTransfers.push(govTransfer);
+    vacateMayorForGovernmentRole(state, candidate.id,
+      govTransfer.transferredAt,
+      { kind: appointment ? 'government-appointment'
+          : 'government-transfer',
+        electionId: government.electionId,
+        transferId: govTransfer.id });
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, govTransfer.transferredAt);
+    return { transfer: govTransfer, government: government };
+  }
+
+  /* Retire the President or a minister. The role or portfolio
+     stays vacant until a replacement is appointed; retiring
+     the President leaves the cabinet in place. */
+  function retireGovernmentRole(state, role, portfolioId, makeId,
+      now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var presidentBefore = sittingPresidentId(state);
+    var government = core.currentGovernment(state);
+    if (!government) {
+      return transitionError('No government is in office.');
+    }
+    var holder = null;
+    if (role === 'president') {
+      holder = government.president.holder;
+    } else {
+      government.cabinet.forEach(function (entry) {
+        if (entry.portfolioId === portfolioId) holder = entry.holder;
+      });
+    }
+    if (!holder) {
+      return transitionError('That role is already vacant.');
+    }
+    var retirement = {
+      id: domainUid('gr', makeId),
+      electionId: government.electionId,
+      formedAt: government.formedAt,
+      role: role,
+      portfolioId: role === 'portfolio' ? portfolioId : null,
+      termId: holder.termId, holderId: holder.holderId,
+      holderName: holder.holderName, partyKey: holder.partyKey,
+      retiredAt: nowValue(now)
+    };
+    state.governmentRetirements.push(retirement);
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, retirement.retiredAt);
+    return { retirement: retirement, government: government };
+  }
+
+  /* Dissolve the sitting government early. Its history stays;
+     a newer government is formed from a new election. */
+  function dissolveGovernment(state, makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var presidentBefore = sittingPresidentId(state);
+    var government = core.currentGovernment(state);
+    if (!government) {
+      return transitionError('No government is in office.');
+    }
+    var president = government.president.holder ||
+      government.president.lastHolder;
+    var dissolution = {
+      id: domainUid('gd', makeId),
+      electionId: government.electionId,
+      formedAt: government.formedAt,
+      dissolvedAt: nowValue(now),
+      presidentId: president ? president.holderId : '',
+      presidentName: president ? president.holderName : ''
+    };
+    state.dissolvedGovernments.push(dissolution);
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, dissolution.dissolvedAt);
+    return { dissolution: dissolution, government: government };
+  }
+
+  /* Rename a current portfolio. Only the display name changes:
+     Manage officials, the main page and History use the new
+     name while the result report keeps the announced name.
+     Blank reverts to the announced name. */
+  function savePortfolioRename(state, portfolioId, rawValue) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var government = core.currentGovernment(state);
+    var election = government ? government.election : null;
+    var portfolio = null;
+    ((election && election.formation &&
+      election.formation.cabinet) || []).forEach(function (item) {
+      if (item.id === portfolioId) portfolio = item;
+    });
+    if (!portfolio) {
+      return transitionError('That portfolio no longer exists.');
+    }
+    var value = String(rawValue == null ? '' : rawValue)
+      .trim().slice(0, 60);
+    if (!value) value = portfolio.title;
+    var clash = null;
+    (election.formation.cabinet || []).forEach(function (item) {
+      if (item.id === portfolio.id) return;
+      var otherName = item.displayTitle || item.title;
+      if (otherName &&
+          otherName.toLocaleLowerCase() ===
+            value.toLocaleLowerCase()) {
+        clash = otherName;
+      }
+    });
+    if (clash) {
+      return transitionError('There is already a portfolio ' +
+        'called ' + clash + '. Choose a different name.',
+        { field: 'name' });
+    }
+    portfolio.displayTitle = value;
+    return { portfolio: portfolio, displayTitle: value };
+  }
+
+  function presidentPartyKeyOf(election) {
+    if (election.formation &&
+        election.formation.presidentPartyKey) {
+      return election.formation.presidentPartyKey;
+    }
+    var slot = historyPresidentSlotOf(election);
+    return slot ? core.governmentPartyKey(slot) : '';
+  }
+
+  /* Coalition choices: every saved party and each independent
+     who stood. The President's party is always in. */
+  function coalitionOptionsFor(state, election) {
+    var options = [];
+    var seen = {};
+    function add(key, label, colour, logoId, isIndependent,
+        slogan, policy) {
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      options.push({
+        key: key, label: label, colour: colour || '',
+        logoId: typeof logoId === 'number' ? logoId : null,
+        isIndependent: !!isIndependent,
+        slogan: slogan || '',
+        presidentialPolicy: policy || '', policy: policy || ''
+      });
+    }
+    var presidentKey = presidentPartyKeyOf(election);
+    var presidentSlot = historyPresidentSlotOf(election);
+    if (presidentKey) {
+      add(presidentKey,
+        historySlotPartyDisplayName(state, presidentSlot,
+          election.winnerName),
+        presidentSlot ? partyColourValue(presidentSlot) : '',
+        presidentSlot ? presidentSlot.logoId : null,
+        core.isIndependentPartyKey(presidentKey),
+        presidentSlot
+          ? historyPartyInfoWithFallback(
+              state, presidentSlot, election).slogan : '',
+        presidentSlot
+          ? historyPartyInfoWithFallback(
+              state, presidentSlot, election).policy : '');
+    }
+    ((state && state.parties) || []).forEach(function (party) {
+      add(party.id, party.name, partyColourValue(party),
+        party.logoId, false, party.slogan,
+        party.presidentialPolicy);
+    });
+    ((election && election.parties) || []).forEach(function (slot) {
+      if (slot.partyId || !slot.leaderId) return;
+      var person = islanderInState(state, slot.leaderId);
+      add(core.governmentPartyKey(slot),
+        historySlotPartyDisplayName(state, slot,
+          person ? person.name : ''),
+        partyColourValue(slot), slot.logoId,
+        core.isIndependentSlot(slot), slot.slogan, slot.policy);
+    });
+    return options;
+  }
+
+  /* Minister picker order: governing party members first, in
+     party ranking order, then everyone else in name order.
+     The President is never a minister. */
+  function cabinetPickerOrder(state, election, partyKeys) {
+    var ordered = [];
+    var seen = {};
+    function add(id) {
+      if (!id || seen[id] || id === election.winnerId) return;
+      var person = islanderInState(state, id);
+      if (!person) return;
+      seen[id] = true;
+      ordered.push(person);
+    }
+    (partyKeys || []).forEach(function (partyKey) {
+      if (core.isIndependentPartyKey(partyKey)) {
+        add(partyKey.slice('independent:'.length));
+        return;
+      }
+      var party = partyInState(state, partyKey);
+      if (party) {
+        core.rankedMemberIds(party.memberIds || [],
+          partyLeaderId(party), partyDeputyLeaderId(party))
+          .forEach(add);
+      } else {
+        ((election && election.parties) || [])
+          .forEach(function (slot) {
+            if (core.governmentPartyKey(slot) === partyKey) {
+              core.rankedMemberIds(slot.memberIds || [],
+                slotPartyLeaderId(slot) || slot.leaderId,
+                slotPartyDeputyLeaderId(slot)).forEach(add);
+            }
+          });
+      }
+    });
+    ((state && state.islanders) || []).slice().sort(function (a, b) {
+      return a.name.localeCompare(b.name, 'en-AU',
+        { sensitivity: 'base' });
+    }).forEach(function (person) { add(person.id); });
+    return ordered;
+  }
+
+  function newFormationDraft(state, election) {
+    var draft = {
+      partyKeys: [presidentPartyKeyOf(election)],
+      cabinet: []
+    };
+    for (var i = 0; i < core.CABINET_DEFAULT_PORTFOLIOS; i++) {
+      draft.cabinet.push({ title: '', ministerId: '' });
+    }
+    return draft;
+  }
+
+  /* Form the government from a counted President and
+     government election. Coalition partners are the user's
+     choice with no majority rule; the cabinet holds 1 to 8
+     portfolios. Formation is when the President-elect and
+     chosen ministers take their roles, so a sitting Mayor
+     among them vacates the mayoralty then, not at the count. */
+  function formGovernment(state, electionId, draft, makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var election = typeof electionId === 'string'
+      ? electionInState(state, electionId) : electionId;
+    if (!election) {
+      return transitionError('That election no longer exists.');
+    }
+    draft = draft || {};
+    var presidentBefore = sittingPresidentId(state);
+    var check = core.validateCabinetFormation({
+      presidentId: election.winnerId,
+      presidentPartyKey: presidentPartyKeyOf(election),
+      partyKeys: draft.partyKeys,
+      cabinet: draft.cabinet
+    });
+    if (!check.ok) {
+      return { ok: false, errors: check.errors,
+        error: check.errors[0] || 'The government cannot form yet.',
+        election: election };
+    }
+    var at = nowValue(now);
+    election.formation = {
+      formedAt: at,
+      partyKeys: check.partyKeys,
+      governingParties: check.partyKeys.map(function (partyKey) {
+        return governingSnapshotFor(state, partyKey, election);
+      }),
+      presidentId: election.winnerId,
+      presidentName: election.winnerName || '',
+      presidentPartyKey: presidentPartyKeyOf(election),
+      cabinet: (draft.cabinet || []).map(function (entry, index) {
+        var minister = islanderInState(state, entry.ministerId);
+        var partyKey = ministerPartyKeyFor(state, entry.ministerId);
+        var snapshot = governingSnapshotFor(state, partyKey, election);
+        return {
+          id: 'portfolio-' + (index + 1) + '-' +
+            domainUid('pf', makeId),
+          title: String(entry.title || '').trim(),
+          displayTitle: String(entry.title || '').trim(),
+          ministerId: entry.ministerId,
+          ministerName: minister ? minister.name : '',
+          ministerPartyKey: partyKey,
+          ministerPartyName: snapshot.isIndependent
+            ? 'Independent' : snapshot.name,
+          colour: snapshot.colour,
+          logoId: snapshot.logoId
+        };
+      })
+    };
+    applyDualOfficeRuleAfterFormation(state, election);
+    refreshCabinetAutoVotesAfterGovernmentChange(
+      state, presidentBefore, at);
+    return { ok: true, errors: [], partyKeys: check.partyKeys,
+      election: election, formation: election.formation };
+  }
+
+  /* A fresh island state in main's exact shape, for onboarding
+     when no save exists. No beta-only fields, ever. */
+  function newIslandState(now) {
+    return {
+      formatVersion: 1, islandName: '', islanders: [],
+      parties: [], elections: [], referendums: [], polls: [],
+      retirements: [], endedOffices: [], officialNotes: {},
+      officeRenames: {}, transfers: [], appointments: [],
+      governmentTransfers: [], governmentRetirements: [],
+      dissolvedGovernments: [], activeElectionId: null,
+      createdAt: nowValue(now), islandFlagId: null
+    };
+  }
+
+  function islandHasContent(state) {
+    return !!(state && (String(state.islandName || '').trim() ||
+      (state.islanders || []).length ||
+      (state.parties || []).length ||
+      (state.elections || []).length));
+  }
+
+  /* Finish setup exactly as main does: finishing is never
+     blocked by having too few islanders. The first election is
+     created only when at least one islander exists and no
+     election does yet, sized by the starting candidate count
+     (at least 2, no maximum, default 4). Re-running setup with
+     an un-run first election resizes its slots; a counted
+     election keeps its count and result. */
+  function finishOnboarding(state, candidateCount, makeId, now) {
+    if (!ensureStateArrays(state)) {
+      return transitionError('No island state to change.');
+    }
+    var count = Number(candidateCount);
+    if (!isFinite(count)) count = DEFAULT_CANDIDATE_COUNT;
+    count = Math.max(MIN_CANDIDATE_COUNT, Math.floor(count));
+    var at = nowValue(now);
+    var created = null;
+    if (state.islanders.length > 0 && state.elections.length === 0) {
+      var result = createElection(state, {
+        kind: 'office', candidateCount: count, now: at
+      }, makeId);
+      if (result.error) return result;
+      created = result.election;
+    } else if (state.elections.length > 0 &&
+        state.islanders.length > 0) {
+      var first = state.elections[0];
+      if (first && !first.countResult) {
+        first.candidateCount = count;
+      }
+    }
+    if (!state.createdAt) state.createdAt = at;
+    return { election: created, candidateCount: count };
+  }
+
+  /* The officials page title and summary, shared so beta and
+     main never contradict themselves about a government
+     beside a zero single-office count. */
+  function officialsTitle(government, multiLeadership) {
+    return multiLeadership || government
+      ? 'Manage officials' : 'Manage official';
+  }
+
+  function officialsSummary(officeCount, vacantCount, government,
+      hasPastGovernment) {
+    var offices = officeCount === 0
+      ? 'no single offices'
+      : officeCount + (officeCount === 1
+          ? ' single office' : ' single offices') +
+        (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
+    if (government) {
+      return 'Government in office · ' + offices +
+        (government.president.holder ? ''
+          : (government.president.terms.length === 0
+            ? ' · leader to be appointed'
+            : ' · ' + government.leaderTitle + ' vacant'));
+    }
+    if (hasPastGovernment) {
+      return (officeCount === 0 ? 'No single offices' : offices) +
+        ' · No government in office';
+    }
+    return officeCount === 0 ? 'No single offices yet' : offices;
+  }
+
+
   return {
     candidateIds: candidateIds,
     generateElectionBallots: generateElectionBallots,
@@ -4742,6 +5997,49 @@
     referendumIdeologyBreakdown: referendumIdeologyBreakdown,
     referendumPartyBreakdown: referendumPartyBreakdown,
     countReferendum: countReferendum,
-    deleteReferendum: deleteReferendum
+    deleteReferendum: deleteReferendum,
+    regenerateUncountedAutoVotes: regenerateUncountedAutoVotes,
+    saveIslander: saveIslander,
+    describeIslanderInvolvement: describeIslanderInvolvement,
+    removeIslander: removeIslander,
+    affiliationSnapshot: affiliationSnapshot,
+    appointMayorConflict: appointMayorConflict,
+    appointOfficial: appointOfficial,
+    retireOccupier: retireOccupier,
+    endRole: endRole,
+    transferOffice: transferOffice,
+    saveOfficeRename: saveOfficeRename,
+    vacateMayorForGovernmentRole: vacateMayorForGovernmentRole,
+    applyDualOfficeRuleAfterFormation:
+      applyDualOfficeRuleAfterFormation,
+    formationMayorConflict: formationMayorConflict,
+    governmentRoleMayorConflict: governmentRoleMayorConflict,
+    ministerPartyKeyFor: ministerPartyKeyFor,
+    governingSnapshotFor: governingSnapshotFor,
+    governmentCandidatePartyKey: governmentCandidatePartyKey,
+    transferGovernmentRole: transferGovernmentRole,
+    retireGovernmentRole: retireGovernmentRole,
+    dissolveGovernment: dissolveGovernment,
+    savePortfolioRename: savePortfolioRename,
+    presidentPartyKeyOf: presidentPartyKeyOf,
+    coalitionOptionsFor: coalitionOptionsFor,
+    cabinetPickerOrder: cabinetPickerOrder,
+    newFormationDraft: newFormationDraft,
+    formGovernment: formGovernment,
+    newIslandState: newIslandState,
+    islandHasContent: islandHasContent,
+    finishOnboarding: finishOnboarding,
+    officialsTitle: officialsTitle,
+    officialsSummary: officialsSummary,
+    sittingPresidentId: sittingPresidentId,
+    refreshCabinetAutoVotesAfterGovernmentChange:
+      refreshCabinetAutoVotesAfterGovernmentChange,
+    mayorOfficeRecord: mayorOfficeRecord,
+    currentMayorHolder: currentMayorHolder,
+    mayorDisplayTitle: mayorDisplayTitle,
+    vacateGovernmentRoleForMayor: vacateGovernmentRoleForMayor,
+    applyDualOfficeRuleAfterMayoralWin:
+      applyDualOfficeRuleAfterMayoralWin,
+    leaderTitleOf: leaderTitleOf
   };
 });

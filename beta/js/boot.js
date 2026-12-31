@@ -11,7 +11,14 @@
     TLPLDomain: ['generateElectionBallots', 'tallyElection',
       'saveParty', 'removeParty', 'moveParty',
       'recentPreferenceFlow', 'buildHistoryGlance',
-      'setOfficialNote', 'setPolicyStatus'],
+      'setOfficialNote', 'setPolicyStatus', 'saveIslander',
+      'removeIslander', 'describeIslanderInvolvement',
+      'appointOfficial', 'retireOccupier', 'endRole',
+      'transferOffice', 'saveOfficeRename',
+      'transferGovernmentRole', 'retireGovernmentRole',
+      'dissolveGovernment', 'savePortfolioRename',
+      'formGovernment', 'newFormationDraft',
+      'finishOnboarding', 'islandHasContent', 'newIslandState'],
     TLPLStore: ['createStore', 'createResizePreserver'],
     TLPLIdentity: ['createTemplateAvatar', 'createPartyLogo',
       'createIslandFlag'],
@@ -19,7 +26,11 @@
     TLPLBetaHome: ['renderHome'],
     TLPLBetaParties: ['renderParties', 'newDraft', 'reconcileDraft'],
     TLPLBetaHistory: ['renderHistory', 'historyModel'],
-    TLPLBetaEditors: ['renderEditors', 'parseRoute']
+    TLPLBetaEditors: ['renderEditors', 'parseRoute'],
+    TLPLBetaDialogs: ['createHelpers'],
+    TLPLBetaIslanders: ['renderIslanders'],
+    TLPLBetaOfficials: ['renderOfficials', 'parseRoute'],
+    TLPLBetaOnboarding: ['renderOnboarding']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -102,6 +113,7 @@
   var historyNoteDraft = null;
   var partyConfirmDeleteId = null;
   var editorUi = {};
+  var peopleUi = {};
   var partySortMode = 'custom';
   try {
     partySortMode =
@@ -110,6 +122,10 @@
   function currentScreen() {
     if (window.location.hash === '#parties') return 'parties';
     if (window.location.hash === '#history') return 'history';
+    if (window.location.hash === '#islanders') return 'islanders';
+    if (window.TLPLBetaOfficials.parseRoute(window.location.hash)) {
+      return 'officials';
+    }
     if (window.TLPLBetaEditors.parseRoute(window.location.hash)) {
       return 'elections';
     }
@@ -131,7 +147,11 @@
         ? 'History - The Political Dream (beta)'
         : screen === 'elections'
           ? 'Elections - The Political Dream (beta)'
-        : 'The Political Dream - Beta redesign';
+          : screen === 'islanders'
+            ? 'Islanders - The Political Dream (beta)'
+            : screen === 'officials'
+              ? 'Officials - The Political Dream (beta)'
+              : 'The Political Dream - Beta redesign';
   }
 
   function showBanner(text, readonly) {
@@ -158,9 +178,59 @@
     return 'political-dream-backup-' + stamp + '.json';
   }
 
+  /* Shared options for islanders, officials and onboarding:
+     one ui object so drafts, confirms and pickers survive
+     in-place rerenders, persistence only through the guard. */
+  function peopleOptions() {
+    return {
+      writesEnabled: guard.writesEnabled(),
+      ui: peopleUi,
+      multiLeadership: multiLeadership,
+      storage: localStorage,
+      makeId: function (prefix) {
+        return (prefix || 'x') + Date.now().toString(36) +
+          Math.random().toString(36).slice(2, 7);
+      },
+      onUi: function (ui) { peopleUi = ui; },
+      onRerender: function (focusKey) {
+        render({ focusKey: focusKey, scrollY: window.scrollY });
+      },
+      onPersist: function (focusKey) {
+        try {
+          guard.write(state);
+          loaded.hasSave = true;
+          showBanner('', false);
+        } catch (e) {
+          showBanner(e.message, true);
+        }
+        render({ focusKey: focusKey, scrollY: window.scrollY });
+      },
+      onFinish: function () {
+        window.location.hash = '#home';
+      }
+    };
+  }
+
   function render(anchor) {
     var mount = $('betaHome');
     mount.innerHTML = '';
+    if (!state && !loaded.hasSave) {
+      /* No save at all: onboarding, following main. Finishing
+         creates the shared save; nothing is written before. */
+      state = window.TLPLDomain.newIslandState();
+      loaded = { state: state, warnings: [], readOnly: false,
+        reason: '', hasSave: false };
+      store = window.TLPLStore.createStore(state);
+    }
+    if (state && !window.TLPLDomain.islandHasContent(state)) {
+      syncNav();
+      document.title = 'Set up your island - ' +
+        'The Political Dream (beta)';
+      mount.appendChild(window.TLPLBetaOnboarding.renderOnboarding(
+        document, state, peopleOptions()));
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
     if (!state) {
       var empty = document.createElement('section');
       empty.className = 'card empty-card';
@@ -168,11 +238,9 @@
       title.className = 'island-name';
       title.textContent = 'No island yet';
       var copy = document.createElement('p');
-      copy.textContent = loaded.hasSave
-        ? 'Beta could not load your island, so nothing here can ' +
-          'change it. Open the current site to check your data.'
-        : 'Set up your island in the current site, or import a ' +
-          'save from More. Beta shares the same island.';
+      copy.textContent = 'Beta could not load your island, so ' +
+        'nothing here can change it. Open the current site to ' +
+        'check your data.';
       var link = document.createElement('a');
       link.className = 'btn btn-primary';
       link.href = '../index.html';
@@ -349,6 +417,21 @@
       if (anchor) restoreAnchor(anchor);
       return;
     }
+    if (currentScreen() === 'islanders') {
+      mount.appendChild(window.TLPLBetaIslanders.renderIslanders(
+        document, state, peopleOptions()));
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
+    if (currentScreen() === 'officials') {
+      var officialOptions = peopleOptions();
+      officialOptions.route =
+        window.TLPLBetaOfficials.parseRoute(window.location.hash);
+      mount.appendChild(window.TLPLBetaOfficials.renderOfficials(
+        document, state, officialOptions));
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
     if (currentScreen() === 'history') {
       mount.appendChild(window.TLPLBetaHistory.renderHistory(
         document, state, {
@@ -521,6 +604,7 @@
     partyConfirmDeleteId = null;
     historyNoteDraft = null;
     editorUi = {};
+    peopleUi = {};
     render();
     var title = document.querySelector('[data-screen-title]');
     if (title) title.focus({ preventScroll: true });
@@ -645,6 +729,8 @@
       historyReferendumsExpanded = false;
       historyNoteDraft = null;
       partyConfirmDeleteId = null;
+      editorUi = {};
+      peopleUi = {};
       store = window.TLPLStore.createStore(state);
       loaded = { state: state, warnings: migrated.warnings,
         readOnly: false, reason: '', hasSave: true };

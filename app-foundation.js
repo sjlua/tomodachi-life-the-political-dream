@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 198 };
+window.__tlplParts = { foundation: 199 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -305,9 +305,7 @@ window.__tlplParts = { foundation: 198 };
     return /\bisland$/i.test(name) ? name : name + ' Island';
   }
   function leaderTitleOf(election) {
-    return election && typeof election.winnerTitle === 'string' &&
-      election.winnerTitle.trim()
-      ? election.winnerTitle.trim() : 'President';
+    return TLPLDomain.leaderTitleOf(election);
   }
   function leaderElectLabel(election) {
     return leaderTitleOf(election) + '-elect';
@@ -346,26 +344,11 @@ window.__tlplParts = { foundation: 198 };
      contradiction beside a bare zero office count. A government
      also means several officials, whatever the leadership mode. */
   function officialsTitle(government) {
-    return multiLeadershipMode || government
-      ? 'Manage officials' : 'Manage official';
+    return TLPLDomain.officialsTitle(government, multiLeadershipMode);
   }
   function officialsSummary(officeCount, vacantCount, government, hasPastGovernment) {
-    var offices = officeCount === 0
-      ? 'no single offices'
-      : officeCount + (officeCount === 1 ? ' single office' : ' single offices') +
-        (vacantCount > 0 ? ', ' + vacantCount + ' vacant' : '');
-    if (government) {
-      return 'Government in office · ' + offices +
-        (government.president.holder ? ''
-          : (government.president.terms.length === 0
-            ? ' · leader to be appointed'
-            : ' · ' + government.leaderTitle + ' vacant'));
-    }
-    if (hasPastGovernment) {
-      return (officeCount === 0 ? 'No single offices' : offices) +
-        ' · No government in office';
-    }
-    return officeCount === 0 ? 'No single offices yet' : offices;
+    return TLPLDomain.officialsSummary(
+      officeCount, vacantCount, government, hasPastGovernment);
   }
   /* Parties carry two commitments: a Presidential Policy for
      island-wide government and a Mayoral Policy for the elected

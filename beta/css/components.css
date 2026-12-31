@@ -620,7 +620,9 @@ button.vote-row:hover { background: var(--surface-hover); }
   min-width: var(--target);
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
+  /* Active highlight is a rounded rectangle, not an oval:
+     small radius token, same in bottom nav and rail. */
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--ink-muted);
   font-family: var(--font-body);
@@ -2963,4 +2965,88 @@ button.vote-row:hover { background: var(--surface-hover); }
      no wrapped-label oval beside a one-line button. */
   .editor-actions { display:grid; grid-template-columns:1fr; }
   .editor-actions .btn, .editor-actions .back-btn { width:100%; }
+}
+
+/* ---------- Phase 6: islanders, officials, onboarding ----------
+   Monochrome surfaces; family, party and status colour only
+   as accents. One dialog shell (.beta-dialog) for inline
+   confirmations and the backup modal, one tooltip, wrapping
+   text everywhere, 48px targets. */
+.screen-sub { margin:var(--space-1) 0 0; color:var(--ink-muted); overflow-wrap:anywhere; }
+.people-screen .editor-card { overflow:visible; }
+.people-screen .editor-card > .party-band { border-radius:var(--radius-md) var(--radius-md) 0 0; }
+.people-tip { display:flex; align-items:center; gap:var(--space-2); margin:0; color:var(--ink-muted); }
+.people-tip > span { min-width:0; overflow-wrap:anywhere; }
+.family-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); }
+.family-title { color:var(--family-colour, var(--ink)); margin-right:auto; }
+.family-add { border-color:var(--family-colour, var(--line-strong)); color:var(--family-colour, var(--ink)); }
+.people-list { display:grid; gap:var(--space-3); margin:0; padding:0; list-style:none; min-width:0; }
+.people-row { display:flex; align-items:center; gap:var(--space-3); min-width:0; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface); }
+.people-copy { display:grid; gap:var(--space-1); flex:1 1 auto; min-width:0; }
+.people-name { overflow-wrap:anywhere; line-height:var(--leading-snug); }
+.people-sub { color:var(--ink-muted); font-size:var(--text-sm); overflow-wrap:anywhere; }
+.people-actions { display:flex; flex:none; gap:var(--space-2); }
+.people-form-row, .people-confirm-row { min-width:0; }
+.people-form { border:2px solid var(--line-strong); }
+.required-star { color:var(--danger); }
+.field-warning { margin:0; padding:var(--space-3); border:1px solid var(--warning-ink); border-radius:var(--radius-sm); background:var(--warning-soft); color:var(--ink); overflow-wrap:anywhere; }
+.ideology-badge { justify-self:start; }
+.people-detail { margin:0; color:var(--ink-muted); overflow-wrap:anywhere; }
+.people-subtitle { margin:0; font-size:var(--text-md); }
+.people-role { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface); overflow:hidden; }
+.people-role > .party-band { margin:calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; }
+.people-role.is-vacant, .people-office.is-vacant { border-style:dashed; }
+.people-role-head { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-2); min-width:0; }
+.people-role-title { margin-right:auto; min-width:0; overflow-wrap:anywhere; font-size:var(--text-md); }
+.people-profile { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+.people-party { display:flex; align-items:center; gap:var(--space-2); min-width:0; }
+.people-party > span { min-width:0; overflow-wrap:anywhere; }
+.status-chip.is-active { border-color:var(--accent-ink); color:var(--accent-ink); }
+.status-chip.is-vacant { border-color:var(--warning-ink); color:var(--warning-ink); }
+.status-chip.is-appointed { border-color:var(--line-strong); }
+.people-cabinet-grid, .people-office-grid { display:grid; gap:var(--space-4); min-width:0; }
+.people-offices { display:grid; gap:var(--space-4); min-width:0; }
+.people-office { align-content:start; }
+.people-picker { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-4); border:1px solid var(--line-strong); border-radius:var(--radius-md); background:var(--surface-sunken); }
+.people-picker-title { margin:0; font-weight:var(--weight-bold); overflow-wrap:anywhere; }
+.people-picker-list { display:grid; gap:var(--space-2); min-width:0; }
+.people-candidate { display:flex; align-items:center; gap:var(--space-3); width:100%; min-height:var(--target); padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
+.people-candidate:hover { background:var(--surface-hover); }
+.people-candidate.is-selected { border:2px solid var(--accent-ink); background:var(--accent-soft); }
+.people-check-list { display:grid; gap:var(--space-2); min-width:0; }
+.people-check { display:flex; align-items:center; gap:var(--space-3); min-height:var(--target); padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); cursor:pointer; }
+.people-check input { flex:none; width:24px; height:24px; accent-color:var(--accent-ink); }
+.people-cabinet-row { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-4); border:1px solid var(--line); border-radius:var(--radius-md); }
+.people-pending { border:2px solid var(--accent-ink); }
+/* One dialog shell: same radius and padding inline and in
+   the backup modal; phone actions stack like other editors. */
+.beta-dialog { border-radius:var(--radius-lg); }
+.confirm-box.beta-dialog { padding:var(--space-5); }
+.modal-content.beta-dialog { padding:var(--space-2); background:var(--surface); color:var(--ink); }
+.confirm-copy { margin:0; overflow-wrap:anywhere; }
+/* Info tooltip: 48px target, clamped to the card width. */
+.field-label-row { display:flex; align-items:center; gap:var(--space-1); min-width:0; }
+.info-tooltip-anchor { position:relative; display:inline-flex; flex:none; }
+.info-tooltip-btn { display:inline-grid; place-items:center; width:var(--target); height:var(--target); min-height:var(--target); padding:0; border:0; border-radius:var(--radius-pill); background:transparent; color:var(--ink-muted); cursor:pointer; }
+.info-tooltip-btn:hover, .info-tooltip-btn:focus-visible { background:var(--surface-hover); color:var(--ink); }
+.info-tooltip-btn .icon { width:var(--icon-md); height:var(--icon-md); }
+.info-tooltip { position:absolute; z-index:40; top:calc(100% + var(--space-1)); left:0; width:max-content; max-width:min(280px, 80vw); padding:var(--space-3); border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--surface); color:var(--ink); box-shadow:var(--shadow-raised); font-size:var(--text-sm); font-weight:var(--weight-regular); line-height:var(--leading-snug); overflow-wrap:anywhere; }
+.info-tooltip[hidden] { display:none; }
+/* Onboarding capped at 720px at every width. */
+.onboarding-screen { max-width:720px; margin-inline:auto; width:100%; }
+.onboarding-stepper { display:flex; align-items:center; gap:var(--space-3); }
+.onboarding-count { min-width:48px; text-align:center; font-size:var(--text-lg); font-weight:var(--weight-heavy); font-variant-numeric:tabular-nums; }
+.onboarding-features { display:grid; gap:var(--space-4); min-width:0; }
+.onboarding-feature .icon { width:var(--icon-lg); height:var(--icon-lg); color:var(--accent-ink); }
+.onboarding-feature p { margin:0; overflow-wrap:anywhere; }
+@container beta-main (min-width:680px) {
+  .people-cabinet-grid, .people-office-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .people-cabinet-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; align-items:end; }
+  .people-picker-list { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .onboarding-features { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@container beta-main (max-width:479px) {
+  .people-row { padding:var(--space-2); gap:var(--space-2); }
+  .people-actions { gap:var(--space-1); }
+  .confirm-box.beta-dialog { padding:var(--space-4); }
 }

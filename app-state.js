@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['state'] = 198;
+window.__tlplParts['state'] = 199;
   /* Icons use the hand-coded SVG sprite in index.html, not Material Symbols.
      icon-back is a left
      chevron; pass 'icon-flip' for right, 'icon-up' for up and
@@ -694,98 +694,13 @@ window.__tlplParts['state'] = 198;
      even if the party record is later edited or deleted. An
      independent is stored under their own key and named. */
   function governingSnapshotFor(partyKey, election) {
-    if (isIndependentPartyKey(partyKey)) {
-      var personId = partyKey.slice('independent:'.length);
-      var person = islanderById(personId);
-      var slot = null;
-      (election && election.parties || []).forEach(function (entry) {
-        if (entry.leaderId === personId && isIndependentSlot(entry)) slot = entry;
-      });
-      var snapshot = {
-        key: partyKey,
-        partyId: '',
-        name: 'Independent',
-        colour: slot ? partyColour(slot) : '',
-        logoId: slot && typeof slot.logoId === 'number' ? slot.logoId : null,
-        isIndependent: true,
-        leaderId: personId,
-        deputyLeaderId: '',
-        leaderLikeability: 0,
-        deputyLeaderLikeability: 0,
-        memberIds: [personId],
-        slogan: '',
-        policy: '',
-        policyKind: 'presidential',
-        candidateName: person ? person.name :
-          (slot && typeof slot.candidateName === 'string'
-            ? slot.candidateName : '')
-      };
-      if (slot && typeof slot.independentIdentityAuto === 'boolean') {
-        snapshot.independentIdentityAuto = slot.independentIdentityAuto;
-      }
-      return snapshot;
-    }
-    var party = partyById(partyKey);
-    var electionSlot = null;
-    (election && election.parties || []).forEach(function (entry) {
-      if (entry.partyId === partyKey || entry.deletedPartyId === partyKey ||
-          governmentPartyKey(entry) === partyKey) electionSlot = entry;
-    });
-    if (party) {
-      return {
-        key: partyKey,
-        partyId: partyKey,
-        name: party.name,
-        colour: partyColour(party),
-        logoId: party.logoId,
-        isIndependent: false,
-        leaderId: partyLeaderId(party),
-        deputyLeaderId: partyDeputyLeaderId(party),
-        leaderLikeability: normaliseLikeability(party.leaderLikeability) || 0,
-        deputyLeaderLikeability:
-          normaliseLikeability(party.deputyLeaderLikeability) || 0,
-        memberIds: rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party)),
-        slogan: (electionSlot && electionSlot.slogan) || party.slogan || '',
-        presidentialPolicy: party.presidentialPolicy || '',
-        mayoralPolicy: party.mayoralPolicy || '',
-        policy: party.presidentialPolicy || '',
-        policyKind: 'presidential',
-        candidateName: electionSlot &&
-          typeof electionSlot.candidateName === 'string'
-          ? electionSlot.candidateName : ''
-      };
-    }
-    return {
-      key: partyKey,
-      partyId: electionSlot ? (electionSlot.partyId ||
-        electionSlot.deletedPartyId || '') : partyKey,
-      name: electionSlot ? electionSlot.name : 'Party',
-      colour: electionSlot ? partyColour(electionSlot) : '',
-      logoId: electionSlot ? electionSlot.logoId : null,
-      isIndependent: false,
-      leaderId: electionSlot ? slotPartyLeaderId(electionSlot) || electionSlot.leaderId : '',
-      deputyLeaderId: electionSlot ? slotPartyDeputyLeaderId(electionSlot) : '',
-      leaderLikeability: electionSlot
-        ? normaliseLikeability(electionSlot.leaderLikeability) || 0 : 0,
-      deputyLeaderLikeability: electionSlot
-        ? normaliseLikeability(electionSlot.deputyLeaderLikeability) || 0 : 0,
-      memberIds: electionSlot ? rankedMemberIds(electionSlot.memberIds || [], slotPartyLeaderId(electionSlot), slotPartyDeputyLeaderId(electionSlot)) : [],
-      slogan: electionSlot ? (electionSlot.slogan || '') : '',
-      presidentialPolicy: electionSlot ? (electionSlot.presidentialPolicy || '') : '',
-      mayoralPolicy: electionSlot ? (electionSlot.mayoralPolicy || '') : '',
-      policy: electionSlot ? recordPolicyText(electionSlot, 'presidential') : '',
-      policyKind: 'presidential',
-      candidateName: electionSlot &&
-        typeof electionSlot.candidateName === 'string'
-        ? electionSlot.candidateName : ''
-    };
+    return TLPLDomain.governingSnapshotFor(state, partyKey, election);
   }
 
   /* Which party a person belongs to for cabinet purposes: their
      saved party, or Independent (Name) when they are in none. */
   function ministerPartyKeyFor(personId) {
-    var party = partyForIslander(personId);
-    return party ? party.id : 'independent:' + personId;
+    return TLPLDomain.ministerPartyKeyFor(state, personId);
   }
 
   /* ---------- Referendums ---------- */

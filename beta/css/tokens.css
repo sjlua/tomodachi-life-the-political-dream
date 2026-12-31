@@ -79,8 +79,10 @@
      One assignment everywhere, beta and MNN alike:
      sm for controls (buttons, fields, menu rows, tiles),
      md for cards, panels and option cards, lg for dialogs
-     and sheets, pill only for chips, nav destinations,
-     segmented controls, bars and icon discs. Literal radii
+     and sheets, pill only for chips, segmented
+     controls, bars and icon discs. Nav destinations use
+     the small radius: a rounded rectangle highlight, not
+     an oval. Literal radii
      outside this file are 50% (portraits) and 0 only. */
   --radius-sm: 12px;
   --radius-md: 20px;

@@ -11,6 +11,7 @@ function fakeStorage(seed) {
   return {
     getItem: (key) => (map.has(key) ? map.get(key) : null),
     setItem: (key, value) => map.set(key, String(value)),
+    removeItem: (key) => map.delete(key),
     map
   };
 }
@@ -374,12 +375,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v198', () => {
+test('beta parties shell contract v199', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=198/);
-  assert.match(html, /\.\.\/domain\.js\?v=198/);
+  assert.match(html, /js\/parties\.js\?v=199/);
+  assert.match(html, /\.\.\/domain\.js\?v=199/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -630,7 +631,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v198', () => {
+test('mnn shell contract v199', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +646,11 @@ test('mnn shell contract v198', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=198'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=199'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=198/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=198/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=198/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=199/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=199/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=199/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -687,10 +688,10 @@ test('mnn shell contract v198', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v198 across main, beta and app parts. */
+  /* Pins and markers are v199 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=198/, f);
+    assert.match(read(f), /\?v=199/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -699,7 +700,7 @@ test('mnn shell contract v198', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /198/, part);
+    assert.match(read(part), /199/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
@@ -1186,11 +1187,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v198', () => {
+test('beta history shell contract v199', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=198/);
+  assert.match(shell, /js\/history\.js\?v=199/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -2092,7 +2093,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=198/);
+  assert.match(shell, /js\/editors\.js\?v=199/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2246,4 +2247,376 @@ test('v198 segmented controls horizontal, stance rows compact', () => {
   }
   const stanceRowHeight = 40 + 8 + 58;
   assert.ok(stanceRowHeight < 120);
+});
+
+/* Phase 6 Islanders, Officials, onboarding, dialogs. */
+const betaIslanders = require('../beta/js/islanders.js');
+const betaOfficials = require('../beta/js/officials.js');
+const betaOnboarding = require('../beta/js/onboarding.js');
+
+test('phase6 islander add edit portrait duplicate and family', () => {
+  const state = phase5State();
+  const makeId = phase5Ids();
+  const added = domain.saveIslander(state,
+    { name: 'Gia', type: 'Thinker', miiShareUrl: '' }, makeId, 100);
+  assert.equal(added.islander.family, 'Reserved');
+  assert.ok(Number.isInteger(added.islander.ideology));
+  assert.ok(added.islander.ideology >= -2 &&
+    added.islander.ideology <= 2);
+  const groups = betaIslanders.familyGroups(state);
+  assert.deepEqual(groups.map((g) => g.family),
+    ['Easy-going', 'Energetic', 'Confident', 'Reserved']);
+  assert.ok(groups[3].members.some((m) => m.name === 'Gia'));
+
+  /* Portrait-only edit is not vote shaping. */
+  const portrait = domain.saveIslander(state, {
+    id: added.islander.id, name: 'Gia', type: 'Thinker',
+    ideology: added.islander.ideology,
+    miiShareUrl: 'https://tomodachishare.com/mii/123'
+  }, makeId, 200);
+  assert.equal(portrait.voteShapingChange, false);
+
+  /* Duplicate Mii warns first, then confirms. */
+  const dupe = domain.saveIslander(state, {
+    name: 'Hal', type: 'Leader',
+    miiShareUrl: 'https://tomodachishare.com/mii/123'
+  }, makeId, 300);
+  assert.equal(dupe.duplicateMii, true);
+  assert.match(dupe.error, /Gia already uses this Mii/);
+  assert.match(dupe.error, /twins/);
+  const confirmed = domain.saveIslander(state, {
+    name: 'Hal', type: 'Leader',
+    miiShareUrl: 'https://tomodachishare.com/mii/123',
+    confirmDuplicateMii: true
+  }, makeId, 300);
+  assert.equal(confirmed.islander.family, 'Confident');
+
+  /* Editing personality can move family; outlook is editable. */
+  const moved = domain.saveIslander(state, {
+    id: confirmed.islander.id, name: 'Hal', type: 'Dreamer',
+    ideology: 2, miiShareUrl: ''
+  }, makeId, 400);
+  assert.equal(moved.islander.family, 'Easy-going');
+  assert.equal(moved.islander.ideology, 2);
+  assert.equal(moved.voteShapingChange, true);
+  assert.match(domain.saveIslander(state,
+    { name: '', type: 'Leader' }, makeId).error, /name/);
+  assert.match(domain.saveIslander(state,
+    { name: 'Ivy', type: 'Nope' }, makeId).error, /personality/);
+});
+
+test('phase6 delete counted candidate keeps history, uncounted updates', () => {
+  const state = phase5State();
+  const counted = manualElection(state, 'Mayor', 'a', 'c');
+  domain.commitElectionCount(state, counted.id,
+    domain.previewElectionCount(state, counted.id).result, 5000);
+  const uncounted = manualElection(state, 'Archivist', 'a', 'e');
+  const ref = {
+    id: 'r1', question: 'Build it?', createdAt: 1, countedAt: 6000,
+    votes: { a: 'yes', b: 'yes', c: 'no' },
+    countedVotes: { a: 'yes', b: 'yes', c: 'no' },
+    result: { yes: 2, no: 1, total: 3, electorate: 6 },
+    breakdowns: { parties: [] }
+  };
+  state.referendums.push(ref);
+  const countedBefore = JSON.stringify({
+    parties: counted.parties, votes: counted.votes,
+    countResult: counted.countResult, winnerId: counted.winnerId,
+    winnerName: counted.winnerName, countedAt: counted.countedAt
+  });
+  const historyBefore = JSON.stringify(
+    domain.buildHistoryGlance(state));
+  const involvement = domain.describeIslanderInvolvement(state, 'a');
+  assert.ok(involvement.some((line) => /Leader of the Red/.test(line)));
+  assert.ok(involvement.some((line) =>
+    /counted|keeps|name/i.test(line)));
+
+  const clone = JSON.parse(JSON.stringify(state));
+  domain.removeIslander(clone, 'a', 7000);
+  const cloneCounted = clone.elections.find(
+    (e) => e.id === counted.id);
+  assert.equal(JSON.stringify({
+    parties: cloneCounted.parties, votes: cloneCounted.votes,
+    countResult: cloneCounted.countResult,
+    winnerId: cloneCounted.winnerId,
+    winnerName: cloneCounted.winnerName,
+    countedAt: cloneCounted.countedAt
+  }), countedBefore);
+  assert.equal(cloneCounted.winnerName, 'Ana');
+  const cloneRef = clone.referendums[0];
+  assert.deepEqual(cloneRef.countedVotes,
+    { a: 'yes', b: 'yes', c: 'no' });
+  assert.deepEqual(cloneRef.result, ref.result);
+  assert.equal(cloneRef.votes.a, undefined);
+  /* Uncounted election live-updates: Ana slot and votes clear. */
+  const cloneUncounted = clone.elections.find(
+    (e) => e.id === uncounted.id);
+  assert.ok(!cloneUncounted.parties.some(
+    (slot) => slot.leaderId === 'a'));
+  assert.equal(cloneUncounted.votes.a, undefined);
+  /* Party leaderless, deputy stays. */
+  const red = clone.parties.find((p) => p.id === 'p1');
+  assert.ok(!red.leaderId);
+  assert.equal(red.deputyLeaderId, 'b');
+  assert.ok(!clone.islanders.some((p) => p.id === 'a'));
+  assert.ok(historyBefore.length > 0);
+});
+
+test('phase6 officials appoint rename retire transfer end role', () => {
+  const state = phase5State();
+  const makeId = phase5Ids();
+  assert.deepEqual(betaOfficials.parseRoute('#officials'),
+    { name: 'list' });
+  assert.deepEqual(
+    betaOfficials.parseRoute('#officials/formation/e%201'),
+    { name: 'formation', id: 'e 1' });
+  assert.equal(betaOfficials.parseRoute('#islanders'), null);
+
+  const appointed = domain.appointOfficial(
+    state, 'Governor', 'e', makeId, 1000);
+  assert.ok(!appointed.error, appointed.error);
+  let offices = core.officesFor(state).filter((o) => !o.ended);
+  assert.equal(offices.length, 1);
+  assert.equal(offices[0].holder.winnerName, 'Eli');
+
+  /* Rename, clash, rename back clears. */
+  assert.ok(!domain.saveOfficeRename(
+    state, 'governor', 'Island Governor').error);
+  offices = core.officesFor(state).filter((o) => !o.ended);
+  assert.equal(offices[0].displayTitle, 'Island Governor');
+  domain.appointOfficial(state, 'Archivist', 'f', makeId, 1100);
+  assert.match(domain.saveOfficeRename(
+    state, 'archivist', 'Island Governor').error, /already|used/i);
+  assert.ok(!domain.saveOfficeRename(
+    state, 'governor', 'Governor').error);
+
+  /* Transfer then retire then appoint into the vacant office
+     by its display title fills the original office. */
+  assert.ok(!domain.transferOffice(
+    state, 'governor', 'b', makeId, 1200).error);
+  offices = core.officesFor(state).filter((o) => !o.ended);
+  assert.equal(offices.find((o) => o.titleKey === 'governor')
+    .holder.winnerName, 'Ben');
+  assert.ok(!domain.retireOccupier(state, 'governor', 1300).error);
+  domain.saveOfficeRename(state, 'governor', 'Island Governor');
+  const refill = domain.appointOfficial(
+    state, 'Island Governor', 'd', makeId, 1400);
+  assert.ok(!refill.error, refill.error);
+  offices = core.officesFor(state).filter((o) => !o.ended);
+  assert.equal(offices.filter(
+    (o) => o.titleKey === 'governor').length, 1);
+  assert.equal(offices.find((o) => o.titleKey === 'governor')
+    .holder.winnerName, 'Dee');
+
+  /* End role only when vacant; history title reusable fresh. */
+  assert.match(domain.endRole(state, 'governor', 1500).error,
+    /vacant|holder|retire/i);
+  domain.retireOccupier(state, 'governor', 1600);
+  assert.ok(!domain.endRole(state, 'governor', 1700).error);
+  offices = core.officesFor(state).filter((o) => !o.ended);
+  assert.ok(!offices.some((o) => o.titleKey === 'governor'));
+});
+
+test('phase6 government manage and formation transitions', () => {
+  const state = formedGovernmentState();
+  const makeId = phase5Ids();
+  /* Portfolio rename: blank reverts, clash blocked. */
+  assert.ok(!domain.savePortfolioRename(
+    state, 'port-1', 'Treasurer General').error);
+  let government = core.currentGovernment(state);
+  assert.equal(government.cabinet[0].displayTitle,
+    'Treasurer General');
+  assert.ok(!domain.savePortfolioRename(state, 'port-1', '').error);
+  government = core.currentGovernment(state);
+  assert.equal(government.cabinet[0].displayTitle, 'Treasurer');
+
+  /* Minister retire leaves vacancy; appoint fills it. */
+  assert.ok(!domain.retireGovernmentRole(
+    state, 'portfolio', 'port-1', makeId, 1000).error);
+  government = core.currentGovernment(state);
+  assert.equal(government.cabinet[0].holder, null);
+  assert.ok(!domain.transferGovernmentRole(
+    state, 'portfolio', 'port-1', 'e', makeId, 1100).error);
+  government = core.currentGovernment(state);
+  assert.equal(government.cabinet[0].holder.holderName, 'Eli');
+
+  /* President transfer within governing party, then retire
+     leaves cabinet in office, then dissolve ends it. */
+  assert.ok(!domain.transferGovernmentRole(
+    state, 'president', null, 'b', makeId, 1200).error);
+  government = core.currentGovernment(state);
+  assert.equal(government.president.holder.holderName, 'Ben');
+  assert.ok(!domain.retireGovernmentRole(
+    state, 'president', null, makeId, 1300).error);
+  government = core.currentGovernment(state);
+  assert.ok(government);
+  assert.equal(government.president.holder, null);
+  assert.ok(government.cabinet[0].holder);
+  assert.ok(!domain.dissolveGovernment(state, makeId, 1400).error);
+  assert.equal(core.currentGovernment(state), null);
+
+  /* Formation: validation, coalition, outside minister. */
+  const fresh = phase5State();
+  fresh.elections.push({
+    id: 'e-pres', kind: 'cabinet',
+    name: 'Presidential Election I', winnerTitle: 'President',
+    createdAt: 100, countedAt: 200, winnerId: 'a',
+    winnerName: 'Ana', candidateCount: 2,
+    parties: [
+      { partyId: 'p1', name: 'Red', leaderId: 'a',
+        candidateName: 'Ana', colour: '#b91c1c', logoId: 1,
+        memberIds: ['a', 'b'] },
+      { partyId: 'p2', name: 'Blue', leaderId: 'c',
+        candidateName: 'Cid', colour: '#1d4ed8', logoId: 2,
+        memberIds: ['c', 'd'] }
+    ],
+    voteMode: 'manual', votes: {}, tieBreaks: {},
+    countResult: { status: 'done', winner: 'a', formal: 6,
+      informal: 0, rounds: [], notes: [], tcp: null, tie: null },
+    formation: null
+  });
+  assert.equal(betaOfficials.pendingFormations(fresh).length, 1);
+  const election = fresh.elections[0];
+  const draft = domain.newFormationDraft(fresh, election);
+  assert.ok(draft.partyKeys.includes('p1'));
+  assert.ok(draft.cabinet.length >= 1);
+  const invalid = domain.formGovernment(fresh, 'e-pres', {
+    partyKeys: ['p2'],
+    cabinet: [{ title: '', ministerId: '' }]
+  }, makeId, 300);
+  assert.equal(invalid.ok, false);
+  assert.ok(invalid.errors.length >= 1);
+  const formed = domain.formGovernment(fresh, 'e-pres', {
+    partyKeys: ['p1'],
+    cabinet: [
+      { title: 'Treasurer', ministerId: 'c' },
+      { title: 'Beaches', ministerId: 'b' }
+    ]
+  }, makeId, 400);
+  assert.equal(formed.ok, true, JSON.stringify(formed.errors));
+  government = core.currentGovernment(fresh);
+  assert.equal(government.president.holder.holderName, 'Ana');
+  assert.equal(government.cabinet.length, 2);
+  assert.equal(betaOfficials.pendingFormations(fresh).length, 0);
+});
+
+test('phase6 Mayor conflict on appoint and government roles', () => {
+  const state = formedGovernmentState();
+  const makeId = phase5Ids();
+  /* Ana is President; appointing her Mayor conflicts and
+     appointing dissolves the government. */
+  const conflict = domain.appointMayorConflict(state, 'Mayor', 'a');
+  assert.match(conflict, /dissolved|vacate|leave/i);
+  assert.ok(!domain.appointOfficial(
+    state, 'Mayor', 'a', makeId, 1000).error);
+  assert.equal(core.currentGovernment(state), null);
+  const mayor = core.officesFor(state).find(
+    (o) => o.titleKey === 'mayor' && !o.ended);
+  assert.equal(mayor.holder.winnerName, 'Ana');
+  /* East Mayor is distinct and conflicts with nothing. */
+  assert.equal(domain.appointMayorConflict(
+    state, 'East Mayor', 'c'), '');
+});
+
+test('phase6 onboarding finish early and with islanders', () => {
+  const makeId = phase5Ids();
+  const empty = domain.newIslandState(100);
+  assert.equal(domain.islandHasContent(empty), false);
+  const zero = domain.finishOnboarding(empty, 4, makeId, 200);
+  assert.equal(zero.election, null);
+  assert.equal(empty.elections.length, 0);
+
+  const withPeople = domain.newIslandState(100);
+  withPeople.islandName = 'Synthetic Island';
+  domain.saveIslander(withPeople,
+    { name: 'Ana', type: 'Leader', regenerateVotes: false },
+    makeId, 150);
+  const finished = domain.finishOnboarding(withPeople, 1, makeId, 200);
+  assert.ok(finished.election);
+  assert.equal(finished.candidateCount, 2);
+  assert.equal(withPeople.elections.length, 1);
+  assert.equal(betaOnboarding.clampCandidateCount(1), 2);
+  assert.equal(betaOnboarding.clampCandidateCount('nope'), 4);
+  assert.equal(betaOnboarding.clampCandidateCount(12), 12);
+  const store = fakeStorage({});
+  betaOnboarding.writeDraft(store,
+    { step: 2, islandName: 'X Island', candidateCount: 3 });
+  assert.deepEqual(betaOnboarding.readDraft(store),
+    { step: 2, islandName: 'X Island', candidateCount: 3 });
+  betaOnboarding.clearDraft(store);
+  assert.equal(betaOnboarding.readDraft(store), null);
+});
+
+test('phase6 beta shell, routes, dialogs and nav highlight', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const shell = read('beta/index.html');
+  const order = ['js/save.js', 'js/home.js', 'js/parties.js',
+    'js/history.js', 'js/editors.js', 'js/dialogs.js',
+    'js/islanders.js', 'js/officials.js', 'js/onboarding.js',
+    'js/boot.js'];
+  let last = -1;
+  for (const file of order) {
+    const at = shell.indexOf(file);
+    assert.ok(at > last, file + ' load order');
+    last = at;
+  }
+  for (const icon of ['minus', 'arrow-right', 'check', 'ballot',
+    'users', 'crown', 'info', 'back']) {
+    assert.match(shell, new RegExp('id="icon-' + icon + '"'), icon);
+  }
+  assert.match(shell, /modal-content beta-dialog/);
+  const boot = read('beta/js/boot.js');
+  assert.match(boot, /#islanders/);
+  assert.match(boot, /TLPLBetaOfficials\.parseRoute/);
+  assert.match(boot, /renderOnboarding/);
+  assert.match(boot, /islandHasContent/);
+  assert.match(boot, /peopleUi = \{\}/);
+  const home = read('beta/js/home.js');
+  assert.match(home, /'users', '#islanders'/);
+  assert.match(home, /'crown', '#officials'/);
+  assert.match(home, /#officials\/formation\//);
+  assert.doesNotMatch(home, /govCard\.href = mainHref/);
+  const dialogs = read('beta/js/dialogs.js');
+  assert.match(dialogs, /confirm-box beta-dialog/);
+  assert.match(dialogs, /info-tooltip/);
+  assert.match(dialogs, /Escape/);
+  assert.match(dialogs, /segmented/);
+  const islanders = read('beta/js/islanders.js');
+  assert.match(islanders, /describeIslanderInvolvement/);
+  assert.match(islanders, /This cannot be undone/);
+  const officials = read('beta/js/officials.js');
+  for (const word of ['Dissolve government', 'End role',
+    'Form the government', 'Appointed positions',
+    'Outside the coalition']) {
+    assert.match(officials, new RegExp(word), word);
+  }
+  const onboarding = read('beta/js/onboarding.js');
+  assert.match(onboarding, /Step ' \+ wizard\.step \+ ' of 2/);
+  assert.match(onboarding, /Finish setup/);
+  assert.match(onboarding, /tlpl-wizard-draft/);
+  for (const src of [dialogs, islanders, officials, onboarding]) {
+    assert.doesNotMatch(src, /\b(alert|confirm|prompt)\s*\(/);
+    assert.doesNotMatch(src, /setAttribute\('title'/);
+  }
+  const css = read('beta/css/components.css');
+  /* Sean: active nav highlight less rounded. Rounded
+     rectangle with the small radius token, same component in
+     bottom nav and rail, icon and label centred, no oval. */
+  const nav = css.match(/\.nav-destination \{[^}]+\}/s)[0];
+  assert.match(nav, /border-radius: var\(--radius-sm\);/);
+  assert.doesNotMatch(nav, /radius-pill/);
+  assert.match(nav, /align-items: center;/);
+  assert.match(nav, /justify-content: center;/);
+  assert.match(css,
+    /\.nav-destination\.is-active,[^}]+\{[^}]*background: var\(--accent-soft\);/s);
+  assert.match(css, /\.beta-bottomnav \.nav-destination \{ flex: 1 1 0; \}/);
+  assert.match(css, /\.beta-rail \.nav-destination \{ width: 100%; \}/);
+  /* Phase 6 geometry: 48px targets, wrapping, grids. */
+  assert.match(css, /\.info-tooltip-btn \{[^}]*width:var\(--target\);[^}]*height:var\(--target\);/s);
+  assert.match(css, /\.people-candidate \{[^}]*min-height:var\(--target\);/s);
+  assert.match(css, /\.onboarding-screen \{ max-width:720px;/);
+  assert.match(css, /@container beta-main \(min-width:680px\) \{[^}]*people-cabinet-grid/s);
+  assert.match(css, /\.beta-dialog \{ border-radius:var\(--radius-lg\); \}/);
+  assert.match(css, /\.people-name \{ overflow-wrap:anywhere;/);
 });

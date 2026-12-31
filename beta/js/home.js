@@ -226,7 +226,7 @@
         ? identity.partyColour(president.party)
         : identity.partyColour(government.governingParties[0]);
       var govCard = el('a', 'gov-card');
-      govCard.href = mainHref;
+      govCard.href = '#officials';
       var govBand = el('span', 'party-band');
       govBand.setAttribute('aria-hidden', 'true');
       govBand.style.setProperty('--party-colour', govColour);
@@ -284,14 +284,14 @@
           (leader.election ? core.winningPartyOf(leader.election) : null);
         var colour = identity.partyColour(winParty);
         var card = el('a', 'mini-leader');
-        card.href = mainHref;
+        card.href = '#officials';
         var band = el('span', 'party-band');
         band.setAttribute('aria-hidden', 'true');
         band.style.setProperty('--party-colour', colour);
         card.appendChild(band);
         card.setAttribute('aria-label',
           leader.displayTitle + ': ' + winnerName +
-          '. Opens the current site.');
+          '. Opens Officials in beta.');
         var visuals = el('span', 'mini-leader-visuals');
         if (winner) visuals.appendChild(avatar(winner, 'regular', colour));
         if (winParty && !winParty.isIndependent) {
@@ -312,12 +312,13 @@
     }
     fragment.appendChild(hero);
 
-    /* Manage destinations. These screens are not redesigned yet,
-       so they open the current site, said once above the grid. */
+    /* Manage destinations. Islanders, Parties, Officials,
+       History and election editors open in beta. Polling opens
+       the current site while beta grows, said once above. */
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
     manageHead.appendChild(el('p', 'section-note',
-      'Parties, History and election editors open in beta. Other screens open in the current site while beta grows.'));
+      'Islanders, Parties, Officials, History and election editors open in beta. Polling opens in the current site while beta grows.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {
@@ -364,7 +365,7 @@
       state.islanders.length + ' resident' +
         (state.islanders.length === 1 ? '' : 's') +
         (state.islandName ? ' on ' + state.islandName : ''),
-      avatarStack(), 'users');
+      avatarStack(), 'users', '#islanders');
     manageCard('Parties',
       state.parties.length + ' part' +
         (state.parties.length === 1 ? 'y' : 'ies'),
@@ -372,7 +373,7 @@
     manageCard('Officials',
       (government ? 'Government in office · ' : '') +
         offices.length + ' single office' +
-        (offices.length === 1 ? '' : 's'), null, 'crown');
+        (offices.length === 1 ? '' : 's'), null, 'crown', '#officials');
     manageCard('History',
       'Every official and government, elected and retired', null,
       'book', '#history');
@@ -471,10 +472,8 @@
             (election.winnerTitle || 'President') + '-elect'));
           var form = el('a', 'btn btn-primary vote-btn',
             'Form the government');
-          form.href = mainHref;
-          form.addEventListener('click', function () {
-            onOpenElection(election.id);
-          });
+          form.href = '#officials/formation/' +
+            encodeURIComponent(election.id);
           action.appendChild(form);
         } else {
           action.appendChild(el('span', 'status-chip', 'Not run yet'));

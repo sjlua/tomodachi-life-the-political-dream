@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 198;
+window.__tlplParts['results'] = 199;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -902,25 +902,13 @@ window.__tlplParts['results'] = 198;
   function presidentSlotOf(election) {
     return TLPLDomain.presidentSlotOf(election);
   }
-
   function presidentPartyKeyOf(election) {
-    if (election.formation && election.formation.presidentPartyKey) {
-      return election.formation.presidentPartyKey;
-    }
-    var slot = presidentSlotOf(election);
-    return slot ? governmentPartyKey(slot) : '';
+    return TLPLDomain.presidentPartyKeyOf(election);
   }
-
   function formationDraftFor(election) {
     var draft = formationDrafts[election.id];
     if (!draft) {
-      draft = {
-        partyKeys: [presidentPartyKeyOf(election)],
-        cabinet: []
-      };
-      for (var i = 0; i < CABINET_DEFAULT_PORTFOLIOS; i++) {
-        draft.cabinet.push({ title: '', ministerId: '' });
-      }
+      draft = TLPLDomain.newFormationDraft(state, election);
       formationDrafts[election.id] = draft;
     }
     return draft;
@@ -930,123 +918,24 @@ window.__tlplParts['results'] = 198;
      still join a coalition and supply ministers) and each
      independent who stood. The President's party is always in. */
   function coalitionOptionsFor(election) {
-    var options = [];
-    var seen = {};
-    function add(key, label, colour, logoId, isIndependent, slogan, policy) {
-      if (!key || seen[key]) return;
-      seen[key] = true;
-      options.push({
-        key: key, label: label, colour: colour || '',
-        logoId: typeof logoId === 'number' ? logoId : null,
-        isIndependent: !!isIndependent,
-        slogan: slogan || '', presidentialPolicy: policy || '', policy: policy || ''
-      });
-    }
-    var presidentKey = presidentPartyKeyOf(election);
-    var presidentSlot = presidentSlotOf(election);
-    if (presidentKey) {
-      add(presidentKey,
-        slotPartyDisplayName(presidentSlot, election.winnerName),
-        presidentSlot ? partyColour(presidentSlot) : '',
-        presidentSlot ? presidentSlot.logoId : null,
-        isIndependentPartyKey(presidentKey),
-        presidentSlot ? partyInfoWithFallback(presidentSlot, election).slogan : '',
-        presidentSlot ? partyInfoWithFallback(presidentSlot, election).policy : '');
-    }
-    state.parties.forEach(function (party) {
-      add(party.id, party.name, partyColour(party), party.logoId, false, party.slogan, party.presidentialPolicy);
-    });
-    (election.parties || []).forEach(function (slot) {
-      if (slot.partyId || !slot.leaderId) return;
-      var person = islanderById(slot.leaderId);
-      add(governmentPartyKey(slot),
-        slotPartyDisplayName(slot, person ? person.name : ''),
-        partyColour(slot), slot.logoId, isIndependentSlot(slot),
-        slot.slogan, slot.policy);
-    });
-    return options;
+    return TLPLDomain.coalitionOptionsFor(state, election);
   }
 
   /* Minister picker order: governing party members first, in
      party ranking order (Leader rank 1, Deputy Leader rank 2), then everyone else in
      name order. Party ranking is kept for this ordering. */
   function cabinetPickerOrder(election, partyKeys) {
-    var ordered = [];
-    var seen = {};
-    function add(id) {
-      if (!id || seen[id] || id === election.winnerId) return;
-      var person = islanderById(id);
-      if (!person) return;
-      seen[id] = true;
-      ordered.push(person);
-    }
-    partyKeys.forEach(function (partyKey) {
-      if (isIndependentPartyKey(partyKey)) {
-        add(partyKey.slice('independent:'.length));
-        return;
-      }
-      var party = partyById(partyKey);
-      if (party) {
-        rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party)).forEach(add);
-      } else {
-        (election.parties || []).forEach(function (slot) {
-          if (governmentPartyKey(slot) === partyKey) {
-            rankedMemberIds(slot.memberIds || [], slotPartyLeaderId(slot) || slot.leaderId, slotPartyDeputyLeaderId(slot)).forEach(add);
-          }
-        });
-      }
-    });
-    state.islanders.slice().sort(function (a, b) {
-      return a.name.localeCompare(b.name, 'en-AU', { sensitivity: 'base' });
-    }).forEach(function (person) { add(person.id); });
-    return ordered;
+    return TLPLDomain.cabinetPickerOrder(state, election, partyKeys);
   }
 
   function ministerOptionLabel(person) {
     return islanderPickerLabel(person);
   }
-
   function formGovernment(election, draft) {
-    var presidentBefore = sittingPresidentId();
-    var check = validateCabinetFormation({
-      presidentId: election.winnerId,
-      presidentPartyKey: presidentPartyKeyOf(election),
-      partyKeys: draft.partyKeys,
-      cabinet: draft.cabinet
-    });
+    var check = TLPLDomain.formGovernment(
+      state, election.id, draft, uid);
     if (!check.ok) return check;
-    election.formation = {
-      formedAt: Date.now(),
-      partyKeys: check.partyKeys,
-      governingParties: check.partyKeys.map(function (partyKey) {
-        return governingSnapshotFor(partyKey, election);
-      }),
-      presidentId: election.winnerId,
-      presidentName: election.winnerName || '',
-      presidentPartyKey: presidentPartyKeyOf(election),
-      cabinet: draft.cabinet.map(function (entry, index) {
-        var minister = islanderById(entry.ministerId);
-        var partyKey = ministerPartyKeyFor(entry.ministerId);
-        var snapshot = governingSnapshotFor(partyKey, election);
-        return {
-          id: 'portfolio-' + (index + 1) + '-' + uid('pf'),
-          title: entry.title.trim(),
-          displayTitle: entry.title.trim(),
-          ministerId: entry.ministerId,
-          ministerName: minister ? minister.name : '',
-          ministerPartyKey: partyKey,
-          ministerPartyName: snapshot.isIndependent ? 'Independent' : snapshot.name,
-          colour: snapshot.colour,
-          logoId: snapshot.logoId
-        };
-      })
-    };
     delete formationDrafts[election.id];
-    /* Formation is when the President-elect and chosen ministers
-       actually take their roles, so it is when a sitting Mayor
-       among them vacates the mayoralty. The count alone did not. */
-    applyDualOfficeRuleAfterFormation(election);
-    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     return check;
   }

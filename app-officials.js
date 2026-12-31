@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 198;
+window.__tlplParts['officials'] = 199;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -71,23 +71,14 @@ window.__tlplParts['officials'] = 198;
      keeps the ending as recorded. Nothing is ever restored by
      deleting a later record. */
   var MAYOR_TITLE_KEY = 'mayor';
-
   function mayorOfficeRecord() {
-    var found = null;
-    officesFor().forEach(function (office) {
-      if (office.titleKey === MAYOR_TITLE_KEY) found = office;
-    });
-    return found;
+    return TLPLDomain.mayorOfficeRecord(state);
   }
-
   function currentMayorHolder() {
-    if (isOfficeEnded(MAYOR_TITLE_KEY)) return null;
-    return currentLeaderForTitle(MAYOR_TITLE_KEY);
+    return TLPLDomain.currentMayorHolder(state);
   }
-
   function mayorDisplayTitle() {
-    var office = mayorOfficeRecord();
-    return office ? office.displayTitle : 'Mayor';
+    return TLPLDomain.mayorDisplayTitle(state);
   }
 
   /* The government role one person currently holds, if any: the
@@ -95,22 +86,7 @@ window.__tlplParts['officials'] = 198;
      government counts; a role in an ended government, or being
      President-elect of an unformed one, is not a current role. */
   function governmentRoleOf(personId) {
-    if (!personId) return null;
-    var government = currentGovernment();
-    if (!government) return null;
-    if (government.president.holder &&
-        government.president.holder.holderId === personId) {
-      return { kind: 'president', government: government,
-        holder: government.president.holder, entry: null };
-    }
-    var found = null;
-    government.cabinet.forEach(function (entry) {
-      if (!found && entry.holder && entry.holder.holderId === personId) {
-        found = { kind: 'portfolio', government: government,
-          holder: entry.holder, entry: entry };
-      }
-    });
-    return found;
+    return TLPLDomain.governmentRoleOf(state, personId);
   }
 
   /* Plain words for what taking the Mayor office would do to the
@@ -119,115 +95,34 @@ window.__tlplParts['officials'] = 198;
      without giving away the winner), and before an appointment or
      transfer of the Mayor office. */
   function mayorWinConsequence(personId, personName) {
-    var role = governmentRoleOf(personId);
-    if (!role) return '';
-    var name = personName || role.holder.holderName;
-    if (role.kind === 'president') {
-      return name + ' is the current ' + role.government.leaderTitle +
-        '. If ' + name + ' becomes ' + mayorDisplayTitle() +
-        ', the government will be dissolved and every minister ' +
-        'will leave office.';
-    }
-    return name + ' currently holds the ' + role.entry.displayTitle +
-      ' portfolio. If ' + name + ' becomes ' + mayorDisplayTitle() +
-      ', ' + name + ' will leave that portfolio and it will be vacant.';
+    return TLPLDomain.mayorWinConsequence(state, personId, personName);
   }
 
   /* Vacate the government role of someone who has just taken the
      Mayor office. Returns what happened, or null. */
   function vacateGovernmentRoleForMayor(personId, at, cause) {
-    var role = governmentRoleOf(personId);
-    if (!role) return null;
-    var government = role.government;
-    if (role.kind === 'president') {
-      if (!Array.isArray(state.dissolvedGovernments)) {
-        state.dissolvedGovernments = [];
-      }
-      var already = state.dissolvedGovernments.some(function (entry) {
-        return entry.electionId === government.electionId;
-      });
-      if (already) return null;
-      state.dissolvedGovernments.push({
-        id: uid('gd'),
-        electionId: government.electionId,
-        formedAt: government.formedAt,
-        dissolvedAt: at,
-        presidentId: role.holder.holderId,
-        presidentName: role.holder.holderName,
-        vacatedFor: cause
-      });
-      return { type: 'dissolved', government: government };
-    }
-    if (!Array.isArray(state.governmentRetirements)) {
-      state.governmentRetirements = [];
-    }
-    state.governmentRetirements.push({
-      id: uid('gr'),
-      electionId: government.electionId,
-      formedAt: government.formedAt,
-      role: 'portfolio',
-      portfolioId: role.entry.portfolioId,
-      termId: role.holder.termId,
-      holderId: role.holder.holderId,
-      holderName: role.holder.holderName,
-      partyKey: role.holder.partyKey,
-      retiredAt: at,
-      vacatedFor: cause
-    });
-    return { type: 'portfolio-retired', government: government,
-      entry: role.entry };
+    return TLPLDomain.vacateGovernmentRoleForMayor(state, personId, at, cause);
   }
 
   /* Vacate the mayoralty of someone who has just taken a
      government role. Returns the retirement, or null when they
      are not the sitting Mayor. */
   function vacateMayorForGovernmentRole(personId, at, cause) {
-    var holder = currentMayorHolder();
-    if (!holder || holder.winnerId !== personId) return null;
-    if (retirementFor(holder.termId)) return null;
-    var office = mayorOfficeRecord();
-    if (!Array.isArray(state.retirements)) state.retirements = [];
-    var record = {
-      termId: holder.termId,
-      title: office ? office.title : 'Mayor',
-      titleKey: MAYOR_TITLE_KEY,
-      holderId: holder.winnerId || '',
-      holderName: holder.winnerName || '',
-      retiredAt: at,
-      vacatedFor: cause
-    };
-    state.retirements.push(record);
-    return record;
+    return TLPLDomain.vacateMayorForGovernmentRole(state, personId, at, cause);
   }
 
   /* After a Mayor election is counted: the winner cannot keep a
      government role as well. Other single offices, including
      East Mayor and West Mayor, never trigger this. */
   function applyDualOfficeRuleAfterMayoralWin(election) {
-    if (!isMayoralElection(election) || !election.winnerId) return null;
-    return vacateGovernmentRoleForMayor(election.winnerId,
-      election.countedAt || Date.now(),
-      { kind: 'mayor-election', electionId: election.id });
+    return TLPLDomain.applyDualOfficeRuleAfterMayoralWin(state, election);
   }
 
   /* After a government is formed: the President and every chosen
      minister cannot keep the mayoralty as well. Only the sitting
      Mayor is affected, so at most one retirement is written. */
   function applyDualOfficeRuleAfterFormation(election) {
-    if (!election.formation) return null;
-    var at = election.formation.formedAt || Date.now();
-    var cause = { kind: 'government-formation', electionId: election.id };
-    var people = [election.formation.presidentId];
-    (election.formation.cabinet || []).forEach(function (entry) {
-      people.push(entry.ministerId);
-    });
-    var vacated = null;
-    people.forEach(function (personId) {
-      if (!vacated && personId) {
-        vacated = vacateMayorForGovernmentRole(personId, at, cause);
-      }
-    });
-    return vacated;
+    return TLPLDomain.applyDualOfficeRuleAfterFormation(state, election);
   }
 
   /* Candidates in an uncounted Mayor election whose win would
@@ -235,58 +130,20 @@ window.__tlplParts['officials'] = 198;
      count asks first with these, naming every candidate it could
      apply to, so the reveal is not spoiled. */
   function mayoralCountConflicts(election) {
-    if (!isMayoralElection(election)) return [];
-    var conflicts = [];
-    getCandidateIds(election).forEach(function (personId) {
-      var person = islanderById(personId);
-      var text = mayorWinConsequence(personId,
-        person ? person.name : '');
-      if (text) conflicts.push({ personId: personId, text: text });
-    });
-    return conflicts;
+    return TLPLDomain.mayoralCountConflicts(state, election);
   }
 
   /* Whether forming this draft government would vacate the
      mayoralty, and the words to warn with. */
   function formationMayorConflict(election, draft) {
-    var holder = currentMayorHolder();
-    if (!holder) return null;
-    var role = '';
-    if (election.winnerId === holder.winnerId) {
-      role = leaderTitleOf(election);
-    } else {
-      (draft.cabinet || []).forEach(function (entry) {
-        if (entry.ministerId === holder.winnerId) {
-          role = entry.title && entry.title.trim()
-            ? entry.title.trim() : 'a minister';
-        }
-      });
-    }
-    if (!role) return null;
-    return {
-      holder: holder,
-      text: holder.winnerName + ' is the current ' +
-        mayorDisplayTitle() + '. Forming this government makes ' +
-        holder.winnerName + ' ' +
-        (role === 'a minister' ? 'a minister' : 'the ' + role) +
-        ', so the ' + mayorDisplayTitle() +
-        ' office will be vacated and stay vacant until the next ' +
-        mayorDisplayTitle() + ' election or appointment.'
-    };
+    return TLPLDomain.formationMayorConflict(state, election, draft);
   }
 
   /* What giving a government role to this person would vacate,
      when they are the sitting Mayor. roleLabel is the presidency
      title or portfolio name they would take. */
   function governmentRoleMayorConflict(personId, personName, roleLabel) {
-    var holder = currentMayorHolder();
-    if (!holder || holder.winnerId !== personId) return '';
-    var name = personName || holder.winnerName;
-    return name + ' is the current ' + mayorDisplayTitle() +
-      '. Taking ' + roleLabel + ' will vacate the ' +
-      mayorDisplayTitle() + ' office, which will stay vacant ' +
-      'until the next ' + mayorDisplayTitle() +
-      ' election or appointment.';
+    return TLPLDomain.governmentRoleMayorConflict(state, personId, personName, roleLabel);
   }
 
   function vacatedForElection(record, electionId) {
@@ -409,15 +266,7 @@ window.__tlplParts['officials'] = 198;
      itself. The office is vacant until the next election for that
      title, and the title stays free for future elections. */
   function affiliationSnapshot(person) {
-    var party = partyForIslander(person.id);
-    if (party) {
-      return { id: party.id, partyId: party.id, name: party.name,
-        colour: partyColour(party), logoId: party.logoId,
-        isIndependent: false, leaderId: person.id, memberIds: [person.id] };
-    }
-    return { id: '', partyId: '', name: independentDisplayName(person.name),
-      colour: '#757575', logoId: 0, isIndependent: true,
-      leaderId: person.id, memberIds: [person.id] };
+    return TLPLDomain.affiliationSnapshot(state, person);
   }
   var appointFormOpen = false;
   var appointFormTitle = '';
@@ -431,49 +280,11 @@ window.__tlplParts['officials'] = 198;
      government role. Any other title, including East Mayor,
      vacates nothing. */
   function appointMayorConflict(title, personId) {
-    var requestedKey = String(title || '').trim().toLocaleLowerCase();
-    if (!requestedKey || !personId) return '';
-    var existing = officesFor().filter(function (office) {
-      return office.titleKey === requestedKey ||
-        office.displayTitle.toLocaleLowerCase() === requestedKey;
-    })[0];
-    var titleKey = existing ? existing.titleKey : requestedKey;
-    if (titleKey !== MAYOR_TITLE_KEY) return '';
-    if (existing && existing.holder) return '';
-    var person = islanderById(personId);
-    return mayorWinConsequence(personId, person ? person.name : '');
+    return TLPLDomain.appointMayorConflict(state, title, personId);
   }
   function appointOfficial(title, personId) {
-    title = String(title || '').trim();
-    var person = islanderById(personId);
-    if (!title) return 'Give the position a title, for example Governor or Chief Justice.';
-    if (!person) return 'Choose who to appoint.';
-    var requestedKey = title.toLocaleLowerCase();
-    var existing = officesFor().filter(function (office) {
-      return office.titleKey === requestedKey ||
-        office.displayTitle.toLocaleLowerCase() === requestedKey;
-    })[0];
-    var titleKey = existing ? existing.titleKey : requestedKey;
-    if (existing) title = existing.title;
-    if (existing && existing.holder) {
-      return existing.displayTitle + ' already has a current holder, ' +
-        existing.holder.winnerName + '. Retire them or transfer the role first.';
-    }
-    var presidentBefore = sittingPresidentId();
-    var appointment = {
-      id: uid('a'), title: title, titleKey: titleKey,
-      personId: person.id, personName: person.name,
-      party: affiliationSnapshot(person), appointedAt: Date.now()
-    };
-    state.appointments = state.appointments || [];
-    state.appointments.push(appointment);
-    /* Appointing the President or a minister as Mayor vacates
-       their government role at the same moment. */
-    if (titleKey === MAYOR_TITLE_KEY) {
-      vacateGovernmentRoleForMayor(person.id, appointment.appointedAt,
-        { kind: 'mayor-appointment', appointmentId: appointment.id });
-      refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
-    }
+    var result = TLPLDomain.appointOfficial(state, title, personId, uid);
+    if (result.error) return result.error;
     appointFormOpen = false;
     appointFormTitle = '';
     appointFormPersonId = '';
@@ -481,24 +292,9 @@ window.__tlplParts['officials'] = 198;
     save();
     return '';
   }
-
   function retireOccupier(titleKey) {
-    var holder = currentLeaderForTitle(titleKey);
-    if (!holder) return;
-    var offices = listOffices();
-    var office = null;
-    for (var i = 0; i < offices.length; i++) {
-      if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
-    }
-    if (!office || retirementFor(holder.termId)) return;
-    state.retirements.push({
-      termId: holder.termId,
-      title: office.title,
-      titleKey: titleKey,
-      holderId: holder.winnerId || '',
-      holderName: holder.winnerName || '',
-      retiredAt: Date.now()
-    });
+    var result = TLPLDomain.retireOccupier(state, titleKey);
+    if (result.error) return;
     pendingEndRoleTitleKey = null;
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
@@ -515,21 +311,8 @@ window.__tlplParts['officials'] = 198;
      the office. There is no undo. The occupier is already retired
      (or never existed), so this does not touch retirements. */
   function endRole(titleKey) {
-    var offices = listOffices();
-    var office = null;
-    for (var i = 0; i < offices.length; i++) {
-      if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
-    }
-    if (!office || isOfficeEnded(titleKey)) return;
-    var lastHolder = currentHolderForTitle(titleKey);
-    state.endedOffices.push({
-      title: office.title,
-      titleKey: titleKey,
-      endedAt: Date.now(),
-      lastHolderId: lastHolder ? (lastHolder.winnerId || '') : '',
-      lastHolderName: lastHolder ? (lastHolder.winnerName || '') : '',
-      lastTermId: lastHolder ? (lastHolder.termId || '') : ''
-    });
+    var result = TLPLDomain.endRole(state, titleKey);
+    if (result.error) return;
     pendingEndRoleTitleKey = null;
     pendingRetireTitleKey = null;
     pendingTransferTitleKey = null;
@@ -544,35 +327,8 @@ window.__tlplParts['officials'] = 198;
      holder's party. The election record itself is not changed: the
      original winner stays the election winner. */
   function transferOffice(titleKey, toId) {
-    var holder = currentLeaderForTitle(titleKey);
-    var candidate = islanderById(toId);
-    if (!holder || !candidate) return;
-    if (holder.winnerId === toId) return;
-    var offices = listOffices();
-    var office = offices.filter(function (o) { return o.titleKey === titleKey; })[0];
-    var presidentBefore = sittingPresidentId();
-    var transfer = {
-      id: uid('t'),
-      title: holder.election ? holder.election.winnerTitle : (office ? office.title : titleKey),
-      titleKey: titleKey,
-      fromId: holder.winnerId,
-      fromName: holder.winnerName,
-      toId: candidate.id,
-      toName: candidate.name,
-      transferredAt: Date.now(),
-      electionId: holder.election ? holder.election.id : '',
-      appointmentId: holder.appointment ? holder.appointment.id : '',
-      party: holder.appointed ? affiliationSnapshot(candidate) : null
-    };
-    state.transfers.push(transfer);
-    /* Transferring the Mayor office to the President or a
-       minister vacates their government role at the same moment.
-       Transferring any other office vacates nothing. */
-    if (titleKey === MAYOR_TITLE_KEY) {
-      vacateGovernmentRoleForMayor(candidate.id, transfer.transferredAt,
-        { kind: 'mayor-transfer', transferId: transfer.id });
-      refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
-    }
+    var result = TLPLDomain.transferOffice(state, titleKey, toId, uid);
+    if (result.error) return;
     pendingEndRoleTitleKey = null;
     pendingTransferTitleKey = null;
     pendingTransferCandidateId = null;
@@ -600,38 +356,16 @@ window.__tlplParts['officials'] = 198;
      and only the office's name going forward changes. Renaming back
      to the original clears the rename. */
   function saveOfficeRename(titleKey, rawValue, errorEl) {
-    if (!state.officeRenames || typeof state.officeRenames !== 'object' || Array.isArray(state.officeRenames)) state.officeRenames = {};
-    var value = String(rawValue == null ? '' : rawValue).trim();
-    var offices = listOffices();
-    var office = null;
-    for (var i = 0; i < offices.length; i++) {
-      if (offices[i].titleKey === titleKey) { office = offices[i]; break; }
-    }
-    if (!office) {
-      pendingRenameTitleKey = null;
-      renderOfficialsList();
-      return;
-    }
-    if (!value) {
-      errorEl.textContent = 'Give the office a name.';
-      errorEl.hidden = false;
-      return;
-    }
-    var lower = value.toLocaleLowerCase();
-    if (lower === titleKey) {
-      delete state.officeRenames[titleKey];
-    } else {
-      var clash = null;
-      for (var j = 0; j < offices.length; j++) {
-        if (offices[j].titleKey === titleKey) continue;
-        if (offices[j].titleKey === lower || offices[j].displayTitle.toLocaleLowerCase() === lower) { clash = offices[j]; break; }
-      }
-      if (clash) {
-        errorEl.textContent = 'There is already an office called ' + clash.displayTitle + '. Choose a different name.';
-        errorEl.hidden = false;
+    var result = TLPLDomain.saveOfficeRename(state, titleKey, rawValue);
+    if (result.error) {
+      if (result.error === 'That office no longer exists.') {
+        pendingRenameTitleKey = null;
+        renderOfficialsList();
         return;
       }
-      state.officeRenames[titleKey] = value;
+      errorEl.textContent = result.error;
+      errorEl.hidden = false;
+      return;
     }
     pendingRenameTitleKey = null;
     pendingRenameDraft = null;
@@ -691,116 +425,30 @@ window.__tlplParts['officials'] = 198;
      they belong to for a President appointment, and their own
      party (or Independent (Name)) for a minister appointment. */
   function governmentCandidatePartyKey(government, role, portfolioId, candidateId) {
-    if (role === 'president' && government.president.holder) {
-      return government.president.holder.partyKey;
-    }
-    if (role === 'portfolio') return ministerPartyKeyFor(candidateId);
-    var found = '';
-    government.governingPartyKeys.forEach(function (partyKey) {
-      if (found) return;
-      if (governmentPartyMemberIds(government, partyKey).indexOf(candidateId) !== -1) {
-        found = partyKey;
-      }
-    });
-    return found || ministerPartyKeyFor(candidateId);
+    return TLPLDomain.governmentCandidatePartyKey(state, government, role, portfolioId, candidateId);
   }
-
   function transferGovernmentRole(role, portfolioId, toId) {
-    var presidentBefore = sittingPresidentId();
-    var government = currentGovernment();
-    var candidate = islanderById(toId);
-    if (!government || !candidate) return;
-    var allowed = governmentTransferCandidates(government, role, portfolioId)
-      .some(function (person) { return person.id === toId; });
-    if (!allowed) return;
-    var record = role === 'president' ? government.president : null;
-    if (role === 'portfolio') {
-      government.cabinet.forEach(function (entry) {
-        if (entry.portfolioId === portfolioId) record = entry;
-      });
-    }
-    if (!record) return;
-    var appointment = !record.holder;
-    var from = record.holder || record.lastHolder;
-    if (!from && !appointment) return;
-    if (!Array.isArray(state.governmentTransfers)) state.governmentTransfers = [];
-    var govTransfer = {
-      id: uid('gt'),
-      electionId: government.electionId,
-      formedAt: government.formedAt,
-      role: role,
-      portfolioId: role === 'portfolio' ? portfolioId : null,
-      fromId: from ? from.holderId : '',
-      fromName: from ? from.holderName : '',
-      toId: candidate.id,
-      toName: candidate.name,
-      partyKey: governmentCandidatePartyKey(government, role, portfolioId, candidate.id),
-      appointment: appointment,
-      transferredAt: Date.now()
-    };
-    state.governmentTransfers.push(govTransfer);
-    /* The sitting Mayor taking the presidency or a portfolio,
-       by transfer or appointment, vacates the mayoralty at the
-       same moment. */
-    vacateMayorForGovernmentRole(candidate.id, govTransfer.transferredAt,
-      { kind: appointment ? 'government-appointment' : 'government-transfer',
-        electionId: government.electionId, transferId: govTransfer.id });
+    var result = TLPLDomain.transferGovernmentRole(
+      state, role, portfolioId, toId, uid);
+    if (result.error) return;
     pendingGovAction = null;
-    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderOfficialsPage();
     renderMainPage();
   }
-
   function retireGovernmentRole(role, portfolioId) {
-    var presidentBefore = sittingPresidentId();
-    var government = currentGovernment();
-    if (!government) return;
-    var holder = null;
-    if (role === 'president') {
-      holder = government.president.holder;
-    } else {
-      government.cabinet.forEach(function (entry) {
-        if (entry.portfolioId === portfolioId) holder = entry.holder;
-      });
-    }
-    if (!holder) return;
-    if (!Array.isArray(state.governmentRetirements)) state.governmentRetirements = [];
-    state.governmentRetirements.push({
-      id: uid('gr'),
-      electionId: government.electionId,
-      formedAt: government.formedAt,
-      role: role,
-      portfolioId: role === 'portfolio' ? portfolioId : null,
-      termId: holder.termId,
-      holderId: holder.holderId,
-      holderName: holder.holderName,
-      partyKey: holder.partyKey,
-      retiredAt: Date.now()
-    });
+    var result = TLPLDomain.retireGovernmentRole(
+      state, role, portfolioId, uid);
+    if (result.error) return;
     pendingGovAction = null;
-    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderOfficialsPage();
     renderMainPage();
   }
-
   function dissolveGovernment() {
-    var presidentBefore = sittingPresidentId();
-    var government = currentGovernment();
-    if (!government) return;
-    if (!Array.isArray(state.dissolvedGovernments)) state.dissolvedGovernments = [];
-    var president = government.president.holder || government.president.lastHolder;
-    state.dissolvedGovernments.push({
-      id: uid('gd'),
-      electionId: government.electionId,
-      formedAt: government.formedAt,
-      dissolvedAt: Date.now(),
-      presidentId: president ? president.holderId : '',
-      presidentName: president ? president.holderName : ''
-    });
+    var result = TLPLDomain.dissolveGovernment(state, uid);
+    if (result.error) return;
     pendingGovAction = null;
-    refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore);
     save();
     renderOfficialsPage();
     renderMainPage();
@@ -812,39 +460,24 @@ window.__tlplParts['officials'] = 198;
      the name the ministry was announced with. Blank reverts to
      the announced name. */
   function savePortfolioRename(government, entry, rawValue, errorEl) {
-    var election = government.election;
-    var portfolio = null;
-    ((election.formation && election.formation.cabinet) || []).forEach(function (item) {
-      if (item.id === entry.portfolioId) portfolio = item;
-    });
-    if (!portfolio) {
-      pendingGovAction = null;
-      renderOfficialsList();
-      return;
-    }
-    var value = String(rawValue == null ? '' : rawValue).trim().slice(0, 60);
-    if (!value) value = portfolio.title;
-    var clash = null;
-    (election.formation.cabinet || []).forEach(function (item) {
-      if (item.id === portfolio.id) return;
-      var otherName = item.displayTitle || item.title;
-      if (otherName && otherName.toLocaleLowerCase() === value.toLocaleLowerCase()) {
-        clash = otherName;
+    var result = TLPLDomain.savePortfolioRename(
+      state, entry.portfolioId, rawValue);
+    if (result.error) {
+      if (result.error === 'That portfolio no longer exists.') {
+        pendingGovAction = null;
+        renderOfficialsList();
+        return;
       }
-    });
-    if (clash) {
-      errorEl.textContent = 'There is already a portfolio called ' + clash +
-        '. Choose a different name.';
+      errorEl.textContent = result.error;
       errorEl.hidden = false;
       return;
     }
-    portfolio.displayTitle = value;
     pendingGovAction = null;
     save();
     renderOfficialsPage();
     renderMainPage();
     var row = document.querySelector(
-      '.gov-role-row[data-portfolio-id="' + portfolio.id + '"]');
+      '.gov-role-row[data-portfolio-id="' + entry.portfolioId + '"]');
     var btn = row && row.querySelector('.gov-portfolio-rename-btn');
     if (btn) focusWithoutScroll(btn);
   }
@@ -1906,16 +1539,7 @@ window.__tlplParts['officials'] = 198;
      reflects the change. Manual votes and counted items are locked
      snapshots and stay untouched. */
   function regenerateUncountedAutoVotes() {
-    (state.elections || []).forEach(function (election) {
-      if (electionIsCounted(election) || election.voteMode === 'manual') return;
-      if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
-      setElectionVotes(election, generateVotes(election), 'generated');
-      election.tieBreaks = {};
-    });
-    (state.referendums || []).forEach(function (ref) {
-      if (ref.countedAt || ref.result || ref.voteMode === 'manual') return;
-      setReferendumVotes(ref, generateReferendumVotes(ref), 'generated');
-    });
+    return TLPLDomain.regenerateUncountedAutoVotes(state);
   }
 
   function regenerateUncountedAutoReferendumVotes() {
@@ -1934,20 +1558,10 @@ window.__tlplParts['officials'] = 198;
      reshuffle ballots. Manual and counted elections, and every
      single-office election, stay untouched. */
   function sittingPresidentId() {
-    var government = currentGovernment();
-    return government && government.president.holder
-      ? government.president.holder.holderId : '';
+    return TLPLDomain.sittingPresidentId(state);
   }
-
   function refreshCabinetAutoVotesAfterGovernmentChange(presidentBefore) {
-    if (sittingPresidentId() === (presidentBefore || '')) return;
-    (state.elections || []).forEach(function (election) {
-      if (!isCabinetElection(election) || electionIsCounted(election) ||
-          election.voteMode === 'manual') return;
-      if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
-      setElectionVotes(election, generateVotes(election), 'generated');
-      election.tieBreaks = {};
-    });
+    return TLPLDomain.refreshCabinetAutoVotesAfterGovernmentChange(state, presidentBefore);
   }
 
   function sameMemberSet(a, b) {

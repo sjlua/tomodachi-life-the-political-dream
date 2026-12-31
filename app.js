@@ -12,7 +12,7 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 198;
+    return parts[name] !== 199;
   });
   if (missing.length) {
     var status = document.getElementById('dataStatus');
@@ -27,7 +27,7 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 198;
+  window.__tlplParts.boot = 199;
 })();
 
 /* Wrap the renderers once, after every part has defined them and
@@ -886,7 +886,9 @@ if (window.__tlplCoreMismatch) {
       return;
     }
     islanderFormError.hidden = true;
-    state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], ideology: generateIdeology(type) });
+    TLPLDomain.saveIslander(state,
+      { name: name, type: type, miiShareUrl: '',
+        regenerateVotes: false }, uid);
     islanderNameInput.value = '';
     islanderPersonalitySelect.value = '';
     renderIslanders();
@@ -912,18 +914,8 @@ if (window.__tlplCoreMismatch) {
       if (notice) notice.hidden = false;
       return;
     }
-    if (state.islanders.length > 0 && state.elections.length === 0) {
-      var firstElection = createElection(onboardingCandidateCount());
-      state.elections.push(firstElection);
-      state.activeElectionId = firstElection.id;
-    } else if (state.elections.length > 0 && state.islanders.length > 0) {
-      /* Re-running setup: an un-run first election takes the
-         starting candidate count chosen this time, and
-         normaliseState pads or trims its slots to match. A
-         counted election keeps its count and its result. */
-      var first = state.elections[0];
-      if (first && !first.countResult) first.candidateCount = onboardingCandidateCount();
-    }
+    TLPLDomain.finishOnboarding(
+      state, onboardingCandidateCount(), uid);
     normaliseState();
     /* A failed save is not a finished setup: stay here and say so. */
     if (!save()) return;

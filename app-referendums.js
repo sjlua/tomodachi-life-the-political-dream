@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['referendums'] = 198;
+window.__tlplParts['referendums'] = 199;
   /* One Yes / Maybe / No stance picker per party. Leaderless
      parties can still take a stance; a party with no members
      simply has no voters. Counted referendums are locked, so the
@@ -666,213 +666,11 @@ window.__tlplParts['referendums'] = 198;
   /* What a resident is involved in, for delete confirmations:
      party leader or member, candidate, winner, office holder. */
   function describeIslanderInvolvement(id) {
-    var person = islanderById(id);
-    var name = person ? person.name : 'This resident';
-    var lines = [];
-    state.parties.forEach(function (party) {
-      if (partyLeaderId(party) === id) lines.push(name + ' is Leader of the ' + (party.name || 'Unnamed party') + '.');
-      else if (partyDeputyLeaderId(party) === id) lines.push(name + ' is Deputy Leader of the ' + (party.name || 'Unnamed party') + '. The next member will become Deputy Leader.');
-      else if ((party.memberIds || []).indexOf(id) !== -1) lines.push(name + ' is a member of the ' + (party.name || 'Unnamed party') + '.');
-    });
-    state.elections.forEach(function (election) {
-      var isCandidate = false;
-      var isWinner = election.winnerId === id;
-      election.parties.forEach(function (slot) {
-        if (slot.leaderId === id) isCandidate = true;
-      });
-      if (isCabinetElection(election)) {
-        var formation = election.formation;
-        var ministerEntry = null;
-        if (formation) {
-          (formation.cabinet || []).forEach(function (entry) {
-            if (entry.ministerId === id) ministerEntry = entry;
-          });
-        }
-        if (formation && formation.presidentId === id) {
-          lines.push(name + ' formed the government from ' + election.name +
-            ' as ' + (election.winnerTitle || 'President') +
-            '. The result and history will keep ' + name + '\'s name, but ' + name +
-            ' will no longer be an islander. The role can then be retired and a replacement appointed.');
-        } else if (ministerEntry) {
-          lines.push(name + ' is ' + ministerEntry.title + ' in the government from ' +
-            election.name + '. The result, ministry and history will keep ' + name +
-            '\'s name, but ' + name + ' will no longer be an islander. ' +
-            'The portfolio can then be retired and a replacement appointed.');
-        } else if (isWinner && election.countedAt) {
-          lines.push(name + ' was elected ' + (election.winnerTitle || 'President') +
-            ' in ' + election.name + ' and is still to form a government. ' +
-            'The result will keep ' + name + '\'s name, but ' + name +
-            ' will no longer be an islander.');
-        } else if (isCandidate && election.countedAt) {
-          lines.push(name + ' was a candidate in ' + election.name +
-            '. The result' + (formation ? ', government' : '') +
-            ' and history will keep ' + name + '\'s name, but ' + name +
-            ' will no longer be an islander.');
-        } else if (isCandidate) {
-          lines.push(name + ' is standing for ' + (election.winnerTitle || 'President') +
-            ' in ' + election.name + '.');
-        }
-        return;
-      }
-      if (isWinner) lines.push(name + ' is the winner of ' + election.name + '. The result will keep ' + name + '\'s name, but ' + name + ' will no longer be an islander.');
-      else if (isCandidate && election.countResult) lines.push(name + ' was a candidate in ' + election.name + '. The result and history will keep ' + name + '\'s name, but ' + name + ' will no longer be an islander.');
-      else if (isCandidate) lines.push(name + ' is a candidate in ' + election.name + '.');
-    });
-    officesFor().forEach(function (office) {
-      if (office.ended) return;
-      var holder = office.lastHolder;
-      if (holder && holder.winnerId === id && (!holder.election || holder.election.winnerId !== id)) {
-        lines.push(name + ' currently holds the ' + office.displayTitle + ' office' +
-          (holder.appointed ? ' as an appointed official. The appointment will keep ' + name + '\'s name and party record, but ' + name + ' will no longer be an islander.' : '.'));
-      }
-    });
-    var government = currentGovernment();
-    if (government) {
-      if (government.president.holder &&
-          government.president.holder.holderId === id) {
-        lines.push(name + ' is the current ' + government.leaderTitle +
-          '. The role will keep ' + name + '\'s name until it is transferred, retired or the government is dissolved.');
-      }
-      government.cabinet.forEach(function (entry) {
-        if (!entry.holder || entry.holder.holderId !== id) return;
-        var announced = null;
-        ((government.election.formation || {}).cabinet || []).forEach(function (item) {
-          if (item.id === entry.portfolioId) announced = item;
-        });
-        if (announced && announced.ministerId === id) return;
-        lines.push(name + ' currently holds the ' + entry.displayTitle +
-          ' portfolio. The role will keep ' + name + '\'s name until it is retired or the government is dissolved.');
-      });
-    }
-    var countedVotes = 0;
-    state.referendums.forEach(function (ref) {
-      if (ref.result && ref.countedVotes &&
-          (ref.countedVotes[id] === 'yes' || ref.countedVotes[id] === 'no')) {
-        countedVotes++;
-      }
-    });
-    state.elections.forEach(function (election) {
-      if (election.countResult && election.votes &&
-          Array.isArray(election.votes[id])) countedVotes++;
-    });
-    if (countedVotes > 0) {
-      lines.push(name + ' voted in ' + countedVotes + ' counted ' +
-        (countedVotes === 1 ? 'result' : 'results') +
-        '. Counted results remain as recorded.');
-    }
-    return lines;
+    return TLPLDomain.describeIslanderInvolvement(state, id);
   }
-
   function removeIslander(id) {
-    /* Elections that lose a candidate need their votes repaired so
-       the remaining ballots stay usable. */
-    var removedCandidateFrom = [];
-    /* Elections where this islander led a party but someone else
-       stands for it: removing the leader makes that party
-       leaderless, which changes the auto vote model for the
-       candidate who stays. */
-    var leaderlessAutoElections = [];
-    state.elections.forEach(function (election) {
-      election.parties.forEach(function (p) {
-        if (p.leaderId === id &&
-            !(election.countResult || election.countedAt)) {
-          removedCandidateFrom.push(election);
-        }
-        if (p.partyLeaderId === id && p.leaderId !== id &&
-            !(election.countResult || election.countedAt) &&
-            election.voteMode !== 'manual' &&
-            leaderlessAutoElections.indexOf(election) === -1) {
-          leaderlessAutoElections.push(election);
-        }
-      });
-    });
-    var removedIslander = islanderById(id);
-    state.islanders = state.islanders.filter(function (isl) { return isl.id !== id; });
-    /* Clean up any party that used them as Leader, Deputy
-       Leader or member. Removing the Deputy Leader promotes
-       the next ranked member. Removing the Leader leaves the
-       Deputy Leader in place and the party leaderless until a
-       new Leader is chosen. */
-    state.parties.forEach(function (party) {
-      var wasDeputyLeader = partyDeputyLeaderId(party) === id;
-      if (party.leaderId === id) party.leaderId = '';
-      if (party.deputyLeaderId === id) party.deputyLeaderId = '';
-      party.memberIds = rankedMemberIds(
-        (party.memberIds || []).filter(function (m) { return m !== id; }),
-        party.leaderId, party.deputyLeaderId);
-      if (wasDeputyLeader && party.leaderId) {
-        party.deputyLeaderId = party.memberIds.length > 1
-          ? party.memberIds[1] : '';
-      }
-    });
-    /* Let uncounted slots follow a promoted Deputy Leader
-       before the deleted candidate is cleared below. That maps
-       manual ballots from the old Deputy Leader to the new one
-       and rebuilds auto ballots. Counted slots never sync. */
-    syncAllElectionsFromManagedParties();
-    /* Clean up any election that used them as a leader or a voter.
-       A counted election is fully historical: every named
-       candidate keeps their slot and recorded name, the member
-       list and ballots stay as counted, and the result,
-       government and history stand. Regenerating the votes is
-       the route to rerun it. An uncounted election stays live:
-       the slot clears and the ballot goes. */
-    state.elections.forEach(function (election) {
-      var counted = !!(election.countResult || election.countedAt);
-      election.parties.forEach(function (p) {
-        if (p.leaderId === id) {
-          if (counted) {
-            if (removedIslander) p.candidateName = removedIslander.name;
-          } else {
-            p.leaderId = '';
-            delete p.candidateName;
-          }
-        }
-        /* An uncounted slot whose party leader was removed is
-           leaderless from now on, so the old likeability
-           stops applying straight away. Counted slots keep their
-           recorded snapshot. */
-        if (p.partyLeaderId === id && !counted) p.partyLeaderId = '';
-        if (p.partyDeputyLeaderId === id && !counted) p.partyDeputyLeaderId = '';
-        if (!counted) {
-          p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
-        }
-      });
-      if (election.votes && !counted) delete election.votes[id];
-    });
-    /* Clean up any referendum that used them as a voter. An
-       uncounted referendum loses the live vote. A counted
-       referendum is historical: its result, breakdowns, counted
-       ballots and electorate stay exactly as recorded. */
-    state.referendums.forEach(function (ref) {
-      if (ref.votes) delete ref.votes[id];
-    });
-    /* Repair the votes of uncounted elections that lost a
-       candidate, so the remaining ballots stay usable. Counted
-       elections never reach this list: their result stands
-       until the votes are regenerated. */
-    removedCandidateFrom.forEach(function (election) {
-      election.tieBreaks = {};
-      if (election.voteMode === 'auto') setElectionVotes(election, generateVotes(election), 'generated');
-      else {
-        Object.keys(election.votes).forEach(function (voterId) {
-          election.votes[voterId] = election.votes[voterId].filter(function (candidateId) { return candidateId !== id; });
-        });
-      }
-    });
-    /* Stored auto ballots in those elections were generated with
-       the old likeability, so rebuild them now that the
-       party is leaderless. Manual and counted votes stay as
-       recorded. */
-    leaderlessAutoElections.forEach(function (election) {
-      if (removedCandidateFrom.indexOf(election) !== -1) return;
-      if (getCandidateIds(election).length < MIN_CANDIDATE_COUNT) return;
-      setElectionVotes(election, generateVotes(election), 'generated');
-      election.tieBreaks = {};
-    });
-    /* Counted election totals are historical too: deleting a
-       voter does not decrement formal, informal, first-preference
-       or two-candidate-preferred figures as counted. */
+    var result = TLPLDomain.removeIslander(state, id);
+    if (result.error) return;
     save();
   }
 
@@ -1142,42 +940,32 @@ window.__tlplParts['referendums'] = 198;
     var miiShareUrl = miiShare ? miiShare.value : '';
     /* Two residents sharing one Mii is allowed (twins are a real
        case), but it is usually a mistake, so warn and save only
-       once the warning has been seen for this URL. */
-    if (miiShareUrl) {
-      var otherUser = null;
-      state.islanders.forEach(function (other) {
-        if (other.id !== editingResidentId && other.miiShareUrl === miiShareUrl) otherUser = other;
-      });
-      if (otherUser && miiWarningFor !== miiShareUrl) {
-        $('residentAddMiiWarning').textContent = otherUser.name + ' already uses this Mii. If they are twins, that is fine. Save again to confirm.';
+       once the warning has been seen for this URL. The shared
+       transition owns the duplicate check and the vote rebuild. */
+    if (editingResidentId) dupesCache = null;
+    var result = TLPLDomain.saveIslander(state, {
+      id: editingResidentId || null,
+      name: name,
+      type: type,
+      miiShareUrl: miiShareUrl,
+      ideology: editingResidentId
+        ? normaliseIdeology(parseInt($('residentAddIdeology').value, 10))
+        : undefined,
+      confirmDuplicateMii: miiWarningFor === miiShareUrl
+    }, uid);
+    if (result.error) {
+      if (result.duplicateMii) {
+        $('residentAddMiiWarning').textContent = result.error;
         $('residentAddMiiWarning').hidden = false;
         miiWarningFor = miiShareUrl;
         $('residentAddMiiShareUrl').focus();
         return;
       }
+      $('residentAddError').textContent = result.error;
+      $('residentAddError').hidden = false;
+      return;
     }
     $('residentAddError').hidden = true;
-    var voteShapingChange = false;
-    if (editingResidentId) {
-      var existing = islanderById(editingResidentId);
-      if (existing) {
-        dupesCache = null;
-        var editedIdeology = normaliseIdeology(parseInt($('residentAddIdeology').value, 10));
-        /* Name, personality and ideology shape generated votes; a
-           portrait-only edit must not reshuffle stored ballots. */
-        voteShapingChange = existing.name !== name || existing.type !== type ||
-          (editedIdeology !== null && existing.ideology !== editedIdeology);
-        existing.name = name;
-        existing.type = type;
-        existing.family = TYPE_TO_FAMILY[type];
-        existing.miiShareUrl = miiShareUrl;
-        if (editedIdeology !== null) existing.ideology = editedIdeology;
-      }
-    } else {
-      state.islanders.push({ id: uid('m'), name: name, type: type, family: TYPE_TO_FAMILY[type], miiShareUrl: miiShareUrl, ideology: generateIdeology(type) });
-      voteShapingChange = true;
-    }
-    if (voteShapingChange) regenerateUncountedAutoVotes();
     save();
     closeResidentAddForm();
     renderResidentPage();
