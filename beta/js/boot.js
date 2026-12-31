@@ -77,7 +77,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(213)) {
+        window.TLPLAssetRecovery.recoverOnce(214)) {
       return;
     }
     var banner = $('betaBanner');
@@ -97,7 +97,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(213);
+    window.TLPLAssetRecovery.clearRecovery(214);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto

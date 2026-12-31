@@ -413,8 +413,6 @@
        live in MNN, so neither is duplicated here. */
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
-    manageHead.appendChild(el('p', 'section-note',
-      'Manage the island here. MNN publishes results, polling and History.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {

@@ -30,6 +30,11 @@
   --ink-faint: #666666;
   --line: #e0e0e0;
   --line-strong: #b8b8b8;
+  /* Disabled controls: neutral grey in both themes, never
+     accent, party or focus colour (Sean, 1 Jan 2027). */
+  --disabled-bg: #ececec;
+  --disabled-border: #c9c9c9;
+  --disabled-ink: #666666;
   --accent: #129d00;
   --accent-ink: #0b6e00;
   --accent-soft: #ededed;
@@ -203,6 +208,9 @@
   --ink-faint: #a3a3a3;
   --line: #3a3a3a;
   --line-strong: #5c5c5c;
+  --disabled-bg: #1f1f1f;
+  --disabled-border: #4a4a4a;
+  --disabled-ink: #9a9a9a;
   --accent: #2fbf1a;
   --accent-ink: #7bc47f;
   --accent-soft: #333333;

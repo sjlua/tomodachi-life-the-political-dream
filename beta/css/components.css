@@ -37,9 +37,9 @@
   --bs-btn-active-bg: var(--accent-ink);
   --bs-btn-active-border-color: var(--accent-ink);
   --bs-btn-active-color: var(--on-accent);
-  --bs-btn-disabled-bg: var(--accent-ink);
-  --bs-btn-disabled-border-color: var(--accent-ink);
-  --bs-btn-disabled-color: var(--on-accent);
+  --bs-btn-disabled-bg: var(--disabled-bg);
+  --bs-btn-disabled-border-color: var(--disabled-border);
+  --bs-btn-disabled-color: var(--disabled-ink);
   box-shadow: var(--shadow-card);
 }
 
@@ -56,6 +56,9 @@
   --bs-btn-active-bg: var(--accent-soft);
   --bs-btn-active-border-color: var(--line-strong);
   --bs-btn-active-color: var(--ink);
+  --bs-btn-disabled-bg: var(--disabled-bg);
+  --bs-btn-disabled-border-color: var(--disabled-border);
+  --bs-btn-disabled-color: var(--disabled-ink);
 }
 
 .btn-danger {
@@ -68,11 +71,15 @@
   --bs-btn-active-bg: var(--danger);
   --bs-btn-active-border-color: var(--danger);
   --bs-btn-active-color: var(--surface);
+  --bs-btn-disabled-bg: var(--disabled-bg);
+  --bs-btn-disabled-border-color: var(--disabled-border);
+  --bs-btn-disabled-color: var(--disabled-ink);
 }
 
 .btn-link {
   --bs-btn-color: var(--accent-ink);
   --bs-btn-hover-color: var(--accent-ink);
+  --bs-btn-disabled-color: var(--disabled-ink);
   min-height: var(--target);
   padding-inline: var(--space-4);
 }
@@ -91,8 +98,49 @@
   min-height: calc(var(--target) + var(--space-2));
 }
 
+/* Disabled buttons read unavailable: neutral grey surface,
+   border and icon/text in both themes, never accent, party,
+   danger or focus colour, and no opacity fade that could
+   vanish the icon. Hover, active and focus never override
+   it, so a tapped ranking arrow cannot look active. This
+   covers Bootstrap variants, icon buttons, plus buttons,
+   vote and party controls and aria-disabled controls. */
 .btn:disabled,
-.btn.disabled { opacity: 0.55; }
+.btn.disabled,
+button:disabled,
+button[aria-disabled="true"],
+[role="button"][aria-disabled="true"] {
+  background-color: var(--disabled-bg);
+  border-color: var(--disabled-border);
+  color: var(--disabled-ink);
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+  transform: none;
+}
+
+.btn:disabled:hover,
+.btn:disabled:active,
+.btn:disabled:focus,
+button:disabled:hover,
+button:disabled:active,
+button:disabled:focus,
+button[aria-disabled="true"]:hover,
+button[aria-disabled="true"]:active,
+button[aria-disabled="true"]:focus {
+  background-color: var(--disabled-bg);
+  border-color: var(--disabled-border);
+  color: var(--disabled-ink);
+  box-shadow: none;
+  transform: none;
+}
+
+.btn-link:disabled,
+.btn-link.disabled,
+.btn-link:disabled:hover {
+  background-color: transparent;
+  border-color: transparent;
+}
 
 /* SEE MORE / SEE LESS: full width, chunky outline, labels as
    supplied by JS. Collapses long election and referendum lists. */
@@ -643,9 +691,15 @@ button.vote-row:hover { background: var(--surface-hover); }
   flex: none;
 }
 
-.nav-destination:hover {
-  background: var(--surface-hover);
-  color: var(--ink);
+/* Hover only where hover is real: on touch Safari the
+   hover pill sticks after a tap, so the previous
+   destination kept a grey highlight beside the active
+   one (Sean screenshot, 1 Jan 2027). */
+@media (hover: hover) and (pointer: fine) {
+  .nav-destination:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
 }
 
 .nav-destination.is-active,
@@ -3017,8 +3071,10 @@ button.vote-row:hover { background: var(--surface-hover); }
 .segmented button { display:flex; align-items:center; justify-content:center; min-width:0; min-height:var(--target); padding:var(--space-2) var(--space-3); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--ink); font:inherit; font-weight:var(--weight-bold); line-height:var(--leading-snug); text-align:center; overflow-wrap:break-word; cursor:pointer; }
 .segmented button:hover { background:var(--surface-hover); color:var(--ink); }
 .segmented button[aria-pressed="true"] { background:var(--ink); color:var(--surface); }
-.segmented button:disabled { color:var(--ink-muted); opacity:.72; cursor:default; }
-.segmented button[aria-pressed="true"]:disabled { background:var(--ink); color:var(--surface); }
+.segmented button:disabled { background:transparent; color:var(--disabled-ink); opacity:1; cursor:default; }
+.segmented button:disabled:hover { background:transparent; color:var(--disabled-ink); }
+.segmented button[aria-pressed="true"]:disabled { background:var(--disabled-border); color:var(--ink); }
+.segmented button[aria-pressed="true"]:disabled:hover { background:var(--disabled-border); color:var(--ink); }
 .manual-voter summary,.manual-rank-row { display:flex; flex-wrap:wrap; align-items:center; gap:var(--space-3); }
 .stance-row { display:grid; gap:var(--space-2); min-width:0; align-content:start; }
 .stance-label { display:flex; align-items:center; gap:var(--space-3); min-width:0; min-height:var(--portrait-sm); }

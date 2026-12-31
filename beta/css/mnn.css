@@ -33,6 +33,9 @@
   --mnn-track: #ececec;
   --mnn-chip: #f0f0f0;
   --mnn-focus: #1565c0;
+  --mnn-disabled-bg: #ececec;
+  --mnn-disabled-border: #c9c9c9;
+  --mnn-disabled-ink: #666666;
   --mnn-logo-bg: #000000;
   --mnn-logo-middle: #ffffff;
   --mnn-logo-blue: #8ab4f8;
@@ -64,6 +67,9 @@
   --mnn-track: #2c2c2c;
   --mnn-chip: #262626;
   --mnn-focus: #8ab4f8;
+  --mnn-disabled-bg: #1f1f1f;
+  --mnn-disabled-border: #4a4a4a;
+  --mnn-disabled-ink: #9a9a9a;
   --mnn-logo-bg: #ffffff;
   --mnn-logo-middle: #000000;
   --mnn-logo-blue: #1565c0;
@@ -3538,7 +3544,33 @@ a.mnn-holder-card:hover .mnn-holder-name {
   background: var(--mnn-red);
   color: #ffffff;
 }
-.mnn-edit-btn:disabled { opacity: .55; }
+/* Disabled MNN controls: same neutral grey treatment as
+   the tool, never logo blue/red. Covers edit, policy,
+   polling and download buttons. */
+.mnn-edit-btn:disabled,
+.mnn-policy-btn:disabled,
+button:disabled,
+button[aria-disabled="true"] {
+  background-color: var(--mnn-disabled-bg);
+  border-color: var(--mnn-disabled-border);
+  color: var(--mnn-disabled-ink);
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
+button:disabled:hover,
+button:disabled:active,
+button:disabled:focus,
+button[aria-disabled="true"]:hover {
+  background-color: var(--mnn-disabled-bg);
+  border-color: var(--mnn-disabled-border);
+  color: var(--mnn-disabled-ink);
+  box-shadow: none;
+}
+.mnn-policy-btn.is-selected:disabled {
+  background-color: var(--mnn-disabled-border);
+  color: var(--mnn-ink);
+}
 .mnn-edit-actions {
   display: flex;
   flex-wrap: wrap;
