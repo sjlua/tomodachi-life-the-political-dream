@@ -264,7 +264,7 @@
 
 .mini-leaders {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--space-4);
 }
 
@@ -338,8 +338,10 @@ button.mini-leader:hover { background: var(--surface-hover); }
   transform: translateY(-2px);
 }
 
-.manage-card svg,
-.manage-card img {
+/* Only the leading tile icon gets icon sizing. A blanket
+   .manage-card svg rule also shrank party-logo SVGs in the
+   stack to 24px, leaving slivers behind the overflow pill. */
+.manage-card .manage-icon svg {
   width: var(--icon-lg);
   height: var(--icon-lg);
   color: var(--accent-ink);
@@ -416,10 +418,20 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .vote-action {
-  flex: none;
+  flex: 0 1 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.vote-action .status-chip {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 /* ---------- Chips and badges ---------- */
@@ -910,6 +922,7 @@ button.vote-row:hover { background: var(--surface-hover); }
   font-weight: var(--weight-heavy);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  overflow-wrap: break-word;
 }
 .gov-title { font-size: var(--text-lg); line-height: var(--leading-snug); }
 .gov-detail, .mini-leader-party, .manage-sub, .section-note {
@@ -939,7 +952,11 @@ button.vote-row:hover { background: var(--surface-hover); }
   padding: var(--space-3) var(--pad-card);
   border-top: 1px solid var(--line);
 }
-.vote-winner { font-weight: var(--weight-bold); }
+.vote-winner {
+  min-width: 0;
+  overflow-wrap: break-word;
+  font-weight: var(--weight-bold);
+}
 @media (max-width: 559px) {
   .vote-row { flex-wrap: wrap; }
   .vote-action { flex-wrap: wrap; }
@@ -1145,14 +1162,29 @@ button.vote-row:hover { background: var(--surface-hover); }
 
 /* Section headings clear the row below: Fraunces descenders
    need the extra line-height the tight token clips. */
-.section-head { margin-bottom: var(--space-3); }
+/* Section heading sits flush with the cards below: no extra
+   top padding, one section gap above, note wraps under the
+   title on phone instead of squeezing beside it. */
+.section-head {
+  align-items: baseline;
+  margin-top: var(--gap-section);
+  margin-bottom: var(--space-3);
+  padding: 0;
+}
 .section-head h2,
 .section-head h3,
 .section-title {
   font-size: var(--text-xl);
   line-height: 1.25;
-  padding-bottom: 2px;
+  padding: 0;
 }
+.section-note {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.vote-section .section-head,
+.flow-section .section-head { margin-top: 0; }
 
 /* Manage cards: two columns maximum. Four columns squeezed the
    title column until Islanders broke mid-word and stacks ate
@@ -1170,12 +1202,25 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .manage-card {
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   padding: var(--space-4) var(--space-5);
+  overflow: hidden;
 }
 
-.manage-copy { min-width: 120px; }
+.manage-icon { order: 1; }
+.manage-copy {
+  order: 2;
+  flex: 1 1 120px;
+  min-width: 0;
+}
+.manage-chevron {
+  order: 3;
+  margin-left: auto;
+}
 .manage-title {
   overflow-wrap: normal;
   word-break: normal;
@@ -1187,25 +1232,54 @@ button.vote-row:hover { background: var(--surface-hover); }
    not slivers, and the overflow badge sits on top, unclipped. */
 .avatar-stack,
 .logo-stack {
-  flex: none;
+  order: 4;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
   padding-right: var(--space-1);
+}
+.avatar-stack .template-avatar,
+.logo-stack .party-logo {
+  flex: none;
+}
+.logo-stack .party-logo {
+  width: var(--logo-sm);
+  height: var(--logo-sm);
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 .avatar-stack .template-avatar + .template-avatar,
 .logo-stack .party-logo + .party-logo,
 .avatar-stack .stack-overflow,
 .logo-stack .stack-overflow {
-  margin-left: calc(var(--space-2) * -1);
-}
-.logo-stack .party-logo {
-  border: 2px solid var(--surface);
-  background: var(--surface);
+  margin-left: calc(var(--space-1) * -1);
 }
 .stack-overflow {
   position: relative;
   z-index: 1;
+  flex: none;
   min-width: var(--portrait-sm);
   padding-inline: var(--space-2);
   white-space: nowrap;
+}
+
+/* Phone Manage cards: stack drops to its own line under the
+   copy, chevron stays inside the card on the title line.
+   Icon 44 + copy + chevron 24 fits a 320px viewport card;
+   nothing is flex-none wider than the card. */
+@container beta-main (max-width: 560px) {
+  .manage-card {
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .avatar-stack,
+  .logo-stack {
+    flex-basis: calc(100% - 56px);
+    margin-left: 56px;
+  }
 }
 
 
@@ -1342,7 +1416,12 @@ button.vote-row:hover { background: var(--surface-hover); }
   gap: var(--space-4);
 }
 
-.parties-add { flex: none; }
+.parties-head-copy { min-width: 0; }
+
+.parties-add {
+  flex: 0 1 auto;
+  max-width: 100%;
+}
 
 .parties-toolbar {
   display: flex;
@@ -1352,42 +1431,57 @@ button.vote-row:hover { background: var(--surface-hover); }
 
 .parties-sort {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
+  max-width: 100%;
   font-weight: var(--weight-bold);
 }
 
 .parties-sort-select {
   width: auto;
+  max-width: 100%;
   min-height: var(--target);
   border-radius: var(--radius-pill);
 }
 
 .party-list {
   display: grid;
+  align-items: start;
   gap: var(--space-3);
   margin: var(--space-4) 0 0;
   padding: 0;
   list-style: none;
 }
 
+/* Bootstrap .card is a column flex box. Party rows must state
+   row direction explicitly, or the band's 100% flex basis
+   becomes 100% height and pushes identity and actions far
+   below a card-height colour strip. Height is content only. */
 .party-row {
   display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
   gap: var(--space-3) var(--space-4);
+  height: auto;
+  min-height: 0;
   padding: var(--space-4);
   overflow: hidden;
 }
 
 .party-row .party-band {
-  flex: 1 1 100%;
+  flex: 0 0 calc(100% + (2 * var(--space-4)));
+  height: var(--space-3);
   margin: calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0;
   border-radius: 0;
 }
 
 .party-row-main {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
   flex: 1 1 240px;
@@ -1397,8 +1491,8 @@ button.vote-row:hover { background: var(--surface-hover); }
 .party-row-copy {
   display: grid;
   gap: var(--space-1);
-  flex: 1;
-  min-width: 140px;
+  flex: 1 1 140px;
+  min-width: 0;
 }
 
 .party-row-name {
@@ -1414,19 +1508,34 @@ button.vote-row:hover { background: var(--surface-hover); }
   overflow-wrap: break-word;
 }
 
-.party-ideology { flex: none; }
+.party-ideology {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  text-align: center;
+}
 
 .party-row-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
 }
 
 .party-icon-btn {
+  flex: none;
+  width: var(--target);
   min-width: var(--target);
   min-height: var(--target);
-  padding-inline: var(--space-3);
+  padding-inline: var(--space-2);
+}
+
+.party-edit-btn {
+  flex: none;
+  min-height: var(--target);
 }
 
 .party-icon-btn .icon-up { transform: rotate(90deg); }
@@ -1452,6 +1561,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 
 .flow-cards {
   display: grid;
+  align-items: start;
   gap: var(--space-4);
   margin-top: var(--space-4);
 }
@@ -1464,6 +1574,9 @@ button.vote-row:hover { background: var(--surface-hover); }
   display: grid;
   align-content: start;
   gap: var(--space-3);
+  height: auto;
+  min-height: 0;
+  min-width: 0;
   padding: var(--pad-card);
   overflow: hidden;
 }
@@ -1607,7 +1720,11 @@ button.vote-row:hover { background: var(--surface-hover); }
 /* Party form */
 .party-form {
   display: grid;
+  align-content: start;
   gap: var(--space-5);
+  height: auto;
+  min-height: 0;
+  min-width: 0;
   margin-top: var(--space-4);
   padding: var(--pad-card);
 }
@@ -1875,6 +1992,16 @@ button.vote-row:hover { background: var(--surface-hover); }
 .party-delete-btn { justify-self: start; }
 
 @container beta-main (max-width: 560px) {
+  .parties-head { gap: var(--space-3); }
+  .party-row-main { flex-basis: 100%; }
+  .party-ideology {
+    margin-left: calc(var(--logo-md) + var(--space-3));
+  }
+  .party-row-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
   .flow-person {
     grid-template-columns: var(--portrait-sm) minmax(80px, 1fr) auto;
   }

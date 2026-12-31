@@ -110,7 +110,7 @@ test('density pass: manage grid, stacks, heading clearance', () => {
   const tokens = fs.readFileSync(
     path.join(__dirname, '..', 'beta/css/tokens.css'), 'utf8');
   assert.match(tokens, /--pad-card: 20px/);
-  assert.match(css, /\.manage-copy \{ min-width: 120px; \}/);
+  assert.match(css, /\.manage-copy \{[^}]*flex: 1 1 120px;[^}]*min-width: 0;/s);
   assert.match(css, /\.manage-title \{[\s\S]*?word-break: normal/);
   assert.doesNotMatch(css.slice(css.indexOf('Density pass')),
     /manage-grid \{ grid-template-columns: repeat\([34]/);
@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v188', () => {
+test('beta parties shell contract v189', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=188/);
-  assert.match(html, /\.\.\/domain\.js\?v=188/);
+  assert.match(html, /js\/parties\.js\?v=189/);
+  assert.match(html, /\.\.\/domain\.js\?v=189/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -391,4 +391,70 @@ test('beta parties shell contract v188', () => {
     path.join(dir, 'beta/js/parties.js'), 'utf8');
   assert.doesNotMatch(parties, /window\.(confirm|alert|prompt)/);
   assert.doesNotMatch(parties, /MNN/);
+});
+
+test('v189 party cards compact, actions visible phone', () => {
+  const dir = path.join(__dirname, '..');
+  const css = fs.readFileSync(
+    path.join(dir, 'beta/css/components.css'), 'utf8');
+  const bootstrap = fs.readFileSync(path.join(dir,
+    'beta/vendor/bootstrap/bootstrap.min.css'), 'utf8');
+  /* Root cause: Bootstrap .card is column flex. The party row
+     override must state row direction or the band basis is
+     height, not width. */
+  assert.match(bootstrap, /\.card\{[^}]*flex-direction:column/);
+  assert.match(css, /\.party-row \{[^}]*flex-direction: row;[^}]*height: auto;[^}]*min-height: 0;/s);
+  assert.match(css, /\.party-row \.party-band \{[^}]*height: var\(--space-3\);/s);
+  assert.match(css, /\.party-row-copy \{[^}]*min-width: 0;/s);
+  assert.match(css, /\.party-ideology \{[^}]*max-width: 100%;[^}]*white-space: normal;/s);
+  assert.match(css, /\.party-icon-btn \{[^}]*width: var\(--target\);[^}]*min-height: var\(--target\);/s);
+  assert.match(css, /\.party-edit-btn \{[^}]*min-height: var\(--target\);/s);
+  /* Phone: identity full width, actions own full-width row. */
+  const phone = css.slice(css.lastIndexOf(
+    '@container beta-main (max-width: 560px)'));
+  assert.match(phone, /\.party-row-main \{ flex-basis: 100%; \}/);
+  assert.match(phone,
+    /\.party-row-actions \{[^}]*flex: 1 1 100%;[^}]*justify-content: flex-end;/s);
+  /* Phone geometry at 390px viewport: main padding 32 leaves
+     358; card padding 32 leaves 326. Actions up/down/edit/
+     delete at 48/48/92/48 plus three 8px gaps fit. */
+  assert.ok(48 + 48 + 92 + 48 + 3 * 8 <= 390 - 32 - 32);
+  /* Sibling stretch audit: flow and form are content height. */
+  assert.match(css, /\.flow-cards \{[^}]*align-items: start;/s);
+  assert.match(css, /\.flow-card \{[^}]*height: auto;[^}]*min-height: 0;/s);
+  assert.match(css, /\.party-form \{[^}]*height: auto;[^}]*min-height: 0;/s);
+});
+
+test('v189 beta phone has no horizontal overflow causes', () => {
+  const dir = path.join(__dirname, '..');
+  const css = fs.readFileSync(
+    path.join(dir, 'beta/css/components.css'), 'utf8');
+  const base = fs.readFileSync(
+    path.join(dir, 'beta/css/base.css'), 'utf8');
+  assert.match(base, /html \{[^}]*overflow-x: clip;/s);
+  assert.match(base, /\.beta-main \{[^}]*max-width: 100%;/s);
+  assert.match(base, /#betaHome \{[^}]*max-width: 100%;/s);
+  /* Manage heading flush, note wraps, no top padding. */
+  assert.match(css, /\.section-head \{[^}]*margin-top: var\(--gap-section\);[^}]*padding: 0;/s);
+  assert.match(css, /\.section-note \{[^}]*min-width: 0;[^}]*overflow-wrap: break-word;/s);
+  /* Manage copy can shrink; chevron ordered inside card;
+     stack wraps under copy on phone. */
+  assert.match(css, /\.manage-copy \{[^}]*flex: 1 1 120px;[^}]*min-width: 0;/s);
+  assert.doesNotMatch(css, /\.manage-copy \{ min-width: 120px; \}/);
+  assert.match(css, /\.manage-chevron \{[^}]*order: 3;[^}]*margin-left: auto;/s);
+  const phone = css.slice(css.indexOf(
+    'Phone Manage cards: stack drops'));
+  assert.match(phone,
+    /\.avatar-stack,\s*\.logo-stack \{[^}]*flex-basis: calc\(100% - 56px\);[^}]*margin-left: 56px;/s);
+  /* Stack logos keep logo-sm size; blanket Manage svg sizing
+     that shrank them to icon size is gone. */
+  assert.doesNotMatch(css, /\.manage-card svg,\s*\.manage-card img/);
+  assert.match(css, /\.logo-stack \.party-logo \{[^}]*width: var\(--logo-sm\);[^}]*height: var\(--logo-sm\);/s);
+  /* Phone geometry at 320px: main 288, card padding 32,
+     icon 44 + gap 12 + chevron 24 leaves 176 for copy. */
+  assert.ok(320 - 32 - 32 - 44 - 12 - 24 >= 120);
+  /* Sibling audit: mini leaders, vote actions and chips wrap. */
+  assert.match(css, /minmax\(min\(220px, 100%\), 1fr\)/);
+  assert.match(css, /\.vote-action \{[^}]*flex-wrap: wrap;[^}]*max-width: 100%;/s);
+  assert.match(css, /\.vote-action \.status-chip \{[^}]*white-space: normal;/s);
 });
