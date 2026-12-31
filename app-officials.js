@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['officials'] = 178;
+window.__tlplParts['officials'] = 179;
   function rebuildOfficeIfEnded(election) {
     if (!election || election.kind !== 'office') return;
     var key = titleKeyOf(election.winnerTitle);
@@ -1908,13 +1908,22 @@ window.__tlplParts['officials'] = 178;
           ? (slot.partyLeaderId ||
             (!slot.partyId && !slot.partyDeleted ? slot.leaderId : ''))
           : '';
+        /* The rating stays a party-level Leader likeability.
+           Its extra candidate component follows the role
+           standing: the Leader in a Presidential or other
+           single-office election, the Deputy Leader in a
+           mayoral election, or the Leader again when there is
+           no Deputy Leader yet. An explicit candidate who is
+           not that role gets the party component only. */
+        var slotRoleCandidateId = slot && !isIndependentSlot(slot)
+          ? slotDefaultCandidateId(slot, election) : '';
         scoreByCandidate[cand.id] =
           scoreCandidateForVoter(cand, voter, {
             candidateIdeology: candidateIdeology(cand, slot),
             /* Leaderless parties have no likeability effect, even
-               when an explicit candidate still stands for one. */
+               when a Deputy Leader or explicit candidate stands. */
             leaderLikeability: slotLeaderId ? slot.leaderLikeability : null,
-            candidateIsLeader: !!slotLeaderId && slotLeaderId === cand.id
+            candidateIsLeader: !!slotLeaderId && slotRoleCandidateId === cand.id
           }) +
           swingBonus(ownSlot, cand, election) +
           (cand.id === sittingPresidentId ? PRESIDENT_INCUMBENCY_BONUS : 0);
@@ -2098,15 +2107,16 @@ window.__tlplParts['officials'] = 178;
      slot linked to a Manage parties record mirrors that record:
      name, colour, logo, slogan, policies, ideology, leader
      likeability, swing and members in ranking order. The slot
-     candidate follows the party leader unless the user explicitly
-     chose a non-leader candidate in the election, in which case
-     that person stays while the party details around them update.
-     Counted elections are locked snapshots and never sync. */
+     candidate follows the Leader, or the Deputy Leader in a
+     mayoral election, unless the user explicitly chose another
+     candidate in the election. That explicit person stays while
+     the party details around them update. Counted elections are
+     locked snapshots and never sync. */
   function electionIsCounted(election) {
     return !!(election && (election.countResult || election.countedAt));
   }
 
-  function syncSlotFromManagedParty(election, slot, party, previousLeaderId) {
+  function syncSlotFromManagedParty(election, slot, party, previousRoles) {
     var result = { changed: false, voteChanged: false, candidateFrom: '', candidateTo: '' };
     if (!slot || !party || electionIsCounted(election)) return result;
     function set(field, value, affectsVotes) {
@@ -2119,15 +2129,47 @@ window.__tlplParts['officials'] = 178;
       result.changed = true;
       if (affectsVotes) result.voteChanged = true;
     }
+    var previousLeaderId = typeof previousRoles === 'string'
+      ? previousRoles : (previousRoles && previousRoles.leaderId) || '';
+    var previousDeputyLeaderId = previousRoles &&
+      typeof previousRoles === 'object'
+      ? (previousRoles.deputyLeaderId || '') : slotPartyDeputyLeaderId(slot);
+    var mayoral = electionPolicyKind(election) === 'mayoral';
+    var previousDefaultCandidateId = mayoral
+      ? (previousDeputyLeaderId || previousLeaderId) : previousLeaderId;
+    var defaultCandidateId = partyCandidateIdForElection(party, election);
     if (typeof slot.candidateExplicit !== 'boolean') {
-      slot.candidateExplicit = !!(slot.leaderId && party.leaderId &&
-        slot.leaderId !== party.leaderId && slot.leaderId !== previousLeaderId);
+      slot.candidateExplicit = !!(slot.leaderId && defaultCandidateId &&
+        slot.leaderId !== defaultCandidateId &&
+        slot.leaderId !== previousDefaultCandidateId);
     }
-    if (previousLeaderId && slot.leaderId === previousLeaderId &&
-        party.leaderId && party.leaderId !== previousLeaderId) {
+    if (previousDefaultCandidateId &&
+        slot.leaderId === previousDefaultCandidateId &&
+        defaultCandidateId &&
+        defaultCandidateId !== previousDefaultCandidateId) {
       slot.candidateExplicit = false;
     }
-    set('partyLeaderId', party.leaderId || '', true);
+    /* Role snapshots only shape ballots when they change who
+       gets the candidate likeability extra, or whether a Leader
+       exists for the party component. A pure ranking reorder
+       behind an explicit candidate, or recording the Deputy
+       Leader snapshot for the first time, must not reshuffle
+       stored auto ballots. A default candidate change below
+       still marks the votes changed. */
+    var oldLeaderId = slotPartyLeaderId(slot);
+    var oldDefaultCandidateId = slotDefaultCandidateId(slot, election);
+    var candidateBeforeSync = slot.leaderId || '';
+    var extraBefore = !!oldLeaderId &&
+      candidateBeforeSync === oldDefaultCandidateId;
+    var extraAfter = !!partyLeaderId(party) &&
+      candidateBeforeSync === defaultCandidateId;
+    if (normaliseLikeability(slot.leaderLikeability) &&
+        (extraBefore !== extraAfter ||
+          !!oldLeaderId !== !!partyLeaderId(party))) {
+      result.voteChanged = true;
+    }
+    set('partyLeaderId', partyLeaderId(party), false);
+    set('partyDeputyLeaderId', partyDeputyLeaderId(party), false);
     set('name', party.name || '', false);
     set('colour', partyColour(party), false);
     set('logoId', party.logoId, false);
@@ -2137,7 +2179,7 @@ window.__tlplParts['officials'] = 178;
     var policyKind = electionPolicyKind(election);
     set('policyKind', policyKind, false);
     set('policy', recordPolicyText(party, policyKind), false);
-    var rankedMembers = rankedMemberIds(party.memberIds || [], party.leaderId);
+    var rankedMembers = rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party));
     /* Ranking order alone does not shape votes, so a pure reorder
        updates the slot without reshuffling stored auto ballots.
        Only a change to who is a member does that. */
@@ -2153,20 +2195,20 @@ window.__tlplParts['officials'] = 178;
       clearIndependentIdentity(slot);
       result.changed = true;
     }
-    if (!slot.candidateExplicit && party.leaderId &&
-        slot.leaderId !== party.leaderId) {
+    if (!slot.candidateExplicit && defaultCandidateId &&
+        slot.leaderId !== defaultCandidateId) {
       var duplicate = election.parties.some(function (other) {
-        return other !== slot && other.leaderId === party.leaderId;
+        return other !== slot && other.leaderId === defaultCandidateId;
       });
       if (!duplicate) {
         result.candidateFrom = slot.leaderId || '';
-        result.candidateTo = party.leaderId;
-        slot.leaderId = party.leaderId;
+        result.candidateTo = defaultCandidateId;
+        slot.leaderId = defaultCandidateId;
         result.changed = true;
         result.voteChanged = true;
       }
     }
-    if (slot.candidateExplicit && slot.leaderId === party.leaderId) {
+    if (slot.candidateExplicit && slot.leaderId === defaultCandidateId) {
       slot.candidateExplicit = false;
       result.changed = true;
     }
@@ -2191,8 +2233,8 @@ window.__tlplParts['officials'] = 178;
         }
         return;
       }
-      var previousLeaderId = previousLeaders && previousLeaders[party.id];
-      var synced = syncSlotFromManagedParty(election, slot, party, previousLeaderId);
+      var previousRoles = previousLeaders && previousLeaders[party.id];
+      var synced = syncSlotFromManagedParty(election, slot, party, previousRoles);
       if (synced.changed) changed = true;
       if (synced.voteChanged) voteChanged = true;
       if (synced.candidateFrom && synced.candidateTo) {

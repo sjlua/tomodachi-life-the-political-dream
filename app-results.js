@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 178;
+window.__tlplParts['results'] = 179;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -966,7 +966,7 @@ window.__tlplParts['results'] = 178;
   }
 
   /* Minister picker order: governing party members first, in
-     party ranking order (leader rank 1), then everyone else in
+     party ranking order (Leader rank 1, Deputy Leader rank 2), then everyone else in
      name order. Party ranking is kept for this ordering. */
   function cabinetPickerOrder(election, partyKeys) {
     var ordered = [];
@@ -985,11 +985,11 @@ window.__tlplParts['results'] = 178;
       }
       var party = partyById(partyKey);
       if (party) {
-        rankedMemberIds(party.memberIds || [], party.leaderId).forEach(add);
+        rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party)).forEach(add);
       } else {
         (election.parties || []).forEach(function (slot) {
           if (governmentPartyKey(slot) === partyKey) {
-            rankedMemberIds(slot.memberIds || [], slot.leaderId).forEach(add);
+            rankedMemberIds(slot.memberIds || [], slotPartyLeaderId(slot) || slot.leaderId, slotPartyDeputyLeaderId(slot)).forEach(add);
           }
         });
       }

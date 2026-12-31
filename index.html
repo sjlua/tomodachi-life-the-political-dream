@@ -33,7 +33,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
   <link rel="stylesheet" href="styles.css?v=50">
-  <link rel="stylesheet" href="app.css?v=189">
+  <link rel="stylesheet" href="app.css?v=190">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -199,7 +199,7 @@
           </details>
           <details class="feature-card">
             <summary><span>Create parties</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
-            <p>Choose party leaders, members, colours, slogans and policies.</p>
+            <p>Choose party Leaders, Deputy Leaders, members, colours, slogans and policies.</p>
           </details>
           <details class="feature-card">
             <summary><span>Shape every election</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
@@ -564,13 +564,21 @@
           <h4 class="party-form-section-title" id="partySectionLeadershipTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-crown"/></svg> Leadership</h4>
           <div class="party-form-section-fields">
           <div class="field party-leader-field">
-          <label for="partyLeader">Leader</label>
+          <label for="partyLeader">Leader (Presidential candidate)</label>
           <select id="partyLeader"></select>
+          </div>
+          <div class="field party-deputy-field info-tooltip-anchor">
+          <div class="party-role-label-row">
+          <label for="partyDeputyLeader">Deputy Leader (Mayoral candidate)</label>
+          <button type="button" class="info-tooltip-btn" id="deputyLeaderInfoBtn" aria-label="About the Deputy Leader" aria-expanded="false" aria-describedby="deputyLeaderTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
+          </div>
+          <span class="info-tooltip" id="deputyLeaderTooltip" role="tooltip" hidden>The Deputy Leader is this party's Mayoral candidate. They are filled in automatically when a mayoral election is made. The Leader is the Presidential candidate.</span>
+          <select id="partyDeputyLeader"></select>
           </div>
           <div class="field party-likeability-field">
           <label for="partyLeaderLikeability">Leader likeability</label>
           <select id="partyLeaderLikeability" aria-describedby="partyLikeabilityHint"></select>
-          <p class="field-hint" id="partyLikeabilityHint">How liked the leader is, from Very disliked to Very liked. A liked leader makes the whole party more electable with every islander, and helps the leader most.</p>
+          <p class="field-hint" id="partyLikeabilityHint">How liked the Leader is, from Very disliked to Very liked. A liked Leader makes the whole party more electable with every islander. The extra help goes to the Leader in a Presidential election and to the Deputy Leader in a mayoral election.</p>
           </div>
           </div>
         </section>
@@ -605,7 +613,7 @@
           <svg class="icon icon-down party-member-selection-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
           </summary>
           <div class="party-member-selection-content">
-          <p class="field-hint">The leader is always a member. Members always put their own party first when it runs in an election.</p>
+          <p class="field-hint">The Leader is rank 1 and the Deputy Leader is rank 2. Both are always members. Members always put their own party first when it runs in an election.</p>
           <div id="partyMembers" class="member-checklist"></div>
           </div>
           </details>
@@ -903,19 +911,19 @@
       <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
     </div>
   </dialog>
-<script src="core.js?v=29"></script>
-<script src="app-foundation.js?v=178"></script>
-<script src="app-state.js?v=178"></script>
-<script src="app-normalise.js?v=178"></script>
-<script src="app-officials.js?v=178"></script>
-<script src="app-history.js?v=178"></script>
-<script src="app-results.js?v=178"></script>
-<script src="app-main-polling.js?v=178"></script>
-<script src="app-polling-history.js?v=178"></script>
-<script src="app-referendums.js?v=178"></script>
-<script src="app-parties.js?v=178"></script>
-<script src="app-election.js?v=178"></script>
-<script src="app.js?v=178"></script>
+<script src="core.js?v=30"></script>
+<script src="app-foundation.js?v=179"></script>
+<script src="app-state.js?v=179"></script>
+<script src="app-normalise.js?v=179"></script>
+<script src="app-officials.js?v=179"></script>
+<script src="app-history.js?v=179"></script>
+<script src="app-results.js?v=179"></script>
+<script src="app-main-polling.js?v=179"></script>
+<script src="app-polling-history.js?v=179"></script>
+<script src="app-referendums.js?v=179"></script>
+<script src="app-parties.js?v=179"></script>
+<script src="app-election.js?v=179"></script>
+<script src="app.js?v=179"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {

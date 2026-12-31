@@ -12,7 +12,7 @@ if (window.__tlplCoreMismatch) {
     'referendums', 'parties', 'election'];
   var parts = window.__tlplParts || {};
   var missing = expected.filter(function (name) {
-    return parts[name] !== 178;
+    return parts[name] !== 179;
   });
   if (missing.length) {
     var status = document.getElementById('dataStatus');
@@ -27,7 +27,7 @@ if (window.__tlplCoreMismatch) {
     throw new Error('The Political Dream stopped: missing or stale app parts: ' +
       missing.join(', ') + '. Reload the page.');
   }
-  window.__tlplParts.boot = 178;
+  window.__tlplParts.boot = 179;
 })();
 
 /* Wrap the renderers once, after every part has defined them and
@@ -273,6 +273,7 @@ if (window.__tlplCoreMismatch) {
         if (!looksLikeIslandData(data)) throw new Error('That file does not look like Political Dream data. It needs an island name or a list of islanders.');
         state = data;
         normaliseState();
+        syncAllElectionsFromManagedParties();
         /* save() normalises again, which clears the warnings, so
            keep this load's warnings before saving. */
         var loadWarnings = normaliseWarnings.slice();
@@ -608,6 +609,7 @@ if (window.__tlplCoreMismatch) {
   setupInfoTooltip('referendumIdeologyInfoBtn', 'referendumIdeologyInfoTooltip');
   setupInfoTooltip('resultsInfoBtn', 'resultsInfoTooltip');
   setupInfoTooltip('pollingInfoBtn', 'pollingInfoTooltip');
+  setupInfoTooltip('deputyLeaderInfoBtn', 'deputyLeaderTooltip');
   if ($('pollingShare')) {
     $('pollingShare').addEventListener('input', function () {
       var value = Number($('pollingShare').value);
@@ -944,6 +946,7 @@ if (window.__tlplCoreMismatch) {
     try {
       state = saved;
       normaliseState();
+      syncAllElectionsFromManagedParties();
       prefillWizard();
       save();
     } catch (e) {

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['normalise'] = 178;
+window.__tlplParts['normalise'] = 179;
   function normaliseState() {
     normaliseWarnings = [];
     function isRecord(value) {
@@ -262,6 +262,9 @@ window.__tlplParts['normalise'] = 178;
       setUniqueId(party, 'p', partyIds);
       if (typeof party.name !== 'string') party.name = '';
       if (typeof party.leaderId !== 'string' || !islanderIds[party.leaderId]) party.leaderId = '';
+      if (typeof party.deputyLeaderId !== 'string' ||
+          !islanderIds[party.deputyLeaderId] ||
+          party.deputyLeaderId === party.leaderId) party.deputyLeaderId = '';
       if (typeof party.slogan !== 'string') party.slogan = '';
       /* The old single key policy becomes the Presidential
          Policy. The Mayoral Policy starts empty; the old text
@@ -277,9 +280,18 @@ window.__tlplParts['normalise'] = 178;
       party.memberIds = party.memberIds.filter(function (id, memberIndex, members) {
         return typeof id === 'string' && !!islanderIds[id] && members.indexOf(id) === memberIndex;
       });
-      /* memberIds is the member ranking, leader first. An older
-         save keeps its member order behind the leader. */
-      party.memberIds = rankedMemberIds(party.memberIds, party.leaderId);
+      /* memberIds is the member ranking: Leader first, Deputy
+         Leader second. An older save has no deputy field, so
+         its rank 2 member becomes Deputy Leader. A leader-only
+         party has no deputy yet. A stored deputy who is not in
+         the member list is added at rank 2, never left as a
+         role held by a non-member. */
+      party.memberIds = rankedMemberIds(
+        party.memberIds, party.leaderId, party.deputyLeaderId);
+      if (party.leaderId) {
+        party.deputyLeaderId = party.memberIds.length > 1
+          ? party.memberIds[1] : '';
+      }
       /* A party from an older save takes the average outlook of
          its members. A party made in the app always has the
          ideology chosen in the form. */
@@ -471,7 +483,7 @@ window.__tlplParts['normalise'] = 178;
       }
       ensureArray(election, 'parties', 'Election parties');
       while (election.parties.length < election.candidateCount) {
-        election.parties.push({ partyId: '', name: '', leaderId: '', slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false });
+        election.parties.push({ partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: election.parties.length % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false });
       }
       if (election.parties.length > election.candidateCount) election.parties.length = election.candidateCount;
 
@@ -481,7 +493,7 @@ window.__tlplParts['normalise'] = 178;
       election.parties.forEach(function (slot, index) {
         if (!isRecord(slot)) {
           normaliseWarnings.push('A party slot in ' + election.name + ' could not be read, so it was reset.');
-          election.parties[index] = { partyId: '', name: '', leaderId: '', slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
+          election.parties[index] = { partyId: '', name: '', leaderId: '', partyLeaderId: '', partyDeputyLeaderId: '', candidateExplicit: false, slogan: '', policy: '', presidentialPolicy: '', mayoralPolicy: '', policyKind: 'mayoral', memberIds: [], colour: '', logoId: index % PARTY_LOGO_COUNT, swing: {}, ideology: null, leaderLikeability: 0, isIndependent: false, isDraft: false };
           slot = election.parties[index];
         }
         var slotCounted = !!(election.countResult || election.countedAt);
@@ -578,7 +590,7 @@ window.__tlplParts['normalise'] = 178;
         if (typeof slot.candidateExplicit !== 'boolean') {
           var explicitParty = slot.partyId ? partyById(slot.partyId) : null;
           slot.candidateExplicit = !!(explicitParty && slot.leaderId &&
-            slot.leaderId !== explicitParty.leaderId);
+            slot.leaderId !== partyCandidateIdForElection(explicitParty, election));
         }
         if (typeof slot.partyDeleted !== 'boolean') slot.partyDeleted = false;
         if (typeof slot.deletedPartyId !== 'string') slot.deletedPartyId = '';
@@ -606,6 +618,7 @@ window.__tlplParts['normalise'] = 178;
           slot.deletedPartyId = '';
           slot.candidateExplicit = false;
           slot.partyLeaderId = '';
+          slot.partyDeputyLeaderId = '';
           if (!slotCounted) {
             slot.slogan = '';
             slot.policy = '';
@@ -620,10 +633,27 @@ window.__tlplParts['normalise'] = 178;
         }
         if (typeof slot.partyLeaderId !== 'string') {
           var leaderParty = slot.partyId ? partyById(slot.partyId) : null;
-          slot.partyLeaderId = leaderParty ? leaderParty.leaderId : slot.leaderId;
+          slot.partyLeaderId = leaderParty ? partyLeaderId(leaderParty) : slot.leaderId;
+        }
+        if (typeof slot.partyDeputyLeaderId !== 'string' ||
+            slot.partyDeputyLeaderId === slot.partyLeaderId ||
+            (!slotCounted && slot.partyDeputyLeaderId &&
+              !islanderIds[slot.partyDeputyLeaderId])) {
+          var deputyParty = !slotCounted && slot.partyId
+            ? partyById(slot.partyId) : null;
+          slot.partyDeputyLeaderId = deputyParty
+            ? partyDeputyLeaderId(deputyParty) : '';
         }
         slot.memberIds = rankedMemberIds(slot.memberIds,
-          slot.partyId ? slot.partyLeaderId : slot.leaderId);
+          slot.partyId ? slot.partyLeaderId : slot.leaderId,
+          slot.partyId ? slot.partyDeputyLeaderId : '');
+        if (!slot.partyDeputyLeaderId && slot.partyId &&
+            slot.partyLeaderId && slot.memberIds.length > 1) {
+          /* A counted legacy slot keeps the deputy implied by
+             its recorded ranking. An uncounted slot is corrected
+             from Manage parties by the live sync. */
+          slot.partyDeputyLeaderId = slot.memberIds[1];
+        }
         /* The slot keeps its own copy of the party ideology, like
            the name and colour. An older slot linked to a party
            takes that party's ideology. A draft party with no
@@ -710,7 +740,8 @@ window.__tlplParts['normalise'] = 178;
           restoredSlot.memberIds = rankedMemberIds(
             restoredSlot.memberIds,
             restoredSlot.partyId ? restoredSlot.partyLeaderId
-              : restoredSlot.leaderId);
+              : restoredSlot.leaderId,
+            restoredSlot.partyId ? restoredSlot.partyDeputyLeaderId : '');
           restoredSlot.isIndependent = isIndependentSlot(restoredSlot);
           if (restoredSlot.isIndependent) {
             restoredSlot.name = 'Independent';

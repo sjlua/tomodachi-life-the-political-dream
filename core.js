@@ -235,16 +235,17 @@
      members, dropping duplicates and blanks, and putting the
      leader first even when an older save listed them later or not
      at all. The cabinet picker lists governing party members in this order. */
-  function rankedMemberIds(memberIds, leaderId) {
+  function rankedMemberIds(memberIds, leaderId, deputyLeaderId) {
     var ranked = [];
     (memberIds || []).forEach(function (id) {
       if (typeof id === 'string' && id && ranked.indexOf(id) === -1) ranked.push(id);
     });
-    if (typeof leaderId === 'string' && leaderId) {
-      ranked = ranked.filter(function (id) { return id !== leaderId; });
-      ranked.unshift(leaderId);
+    var front = [];
+    if (typeof leaderId === 'string' && leaderId) front.push(leaderId);
+    if (typeof deputyLeaderId === 'string' && deputyLeaderId && deputyLeaderId !== leaderId) {
+      front.push(deputyLeaderId);
     }
-    return ranked;
+    return front.concat(ranked.filter(function (id) { return front.indexOf(id) === -1; }));
   }
 
   function seededRandom(key) {
@@ -1621,7 +1622,7 @@
     }
     var record = findById(state.parties || [], partyKey);
     if (record && Array.isArray(record.memberIds) && record.memberIds.length) {
-      return rankedMemberIds(record.memberIds, record.leaderId);
+      return rankedMemberIds(record.memberIds, record.leaderId, record.deputyLeaderId);
     }
     var snapshot = null;
     government.governingParties.forEach(function (party) {

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['parties'] = 178;
+window.__tlplParts['parties'] = 179;
   /* Leader likeability and preference flow cards in Manage
      parties. Flow is inbound and recorded: the share of each
      other party's first-preference voters in recent MNN polls
@@ -42,7 +42,8 @@ window.__tlplParts['parties'] = 178;
     return state.parties.map(function (party) {
       return {
         party: party,
-        leader: islanderById(party.leaderId),
+        leader: islanderById(partyLeaderId(party)),
+        deputyLeader: islanderById(partyDeputyLeaderId(party)),
         likeability: normaliseLikeability(party.leaderLikeability) || 0,
         poll: latestPollShareForParty(party.id)
       };
@@ -101,14 +102,34 @@ window.__tlplParts['parties'] = 178;
       var leaderLine = document.createElement('span');
       leaderLine.className = 'party-visualiser-leader';
       leaderLine.textContent = entry.leader
-        ? displayName(entry.leader) : 'No leader';
-      if (entry.leader) leaderLine.title = 'Party leader';
+        ? displayName(entry.leader) + ' · Leader' : 'No Leader';
+      if (entry.leader) leaderLine.title = 'Leader and Presidential candidate';
       headCopy.appendChild(leaderLine);
-      head.appendChild(headCopy);
-      if (entry.leader) {
-        head.appendChild(createTemplateAvatar(
-          entry.leader, 'small', partyColour(party)));
+      var deputyLine = document.createElement('span');
+      deputyLine.className = 'party-visualiser-deputy';
+      deputyLine.textContent = entry.deputyLeader
+        ? displayName(entry.deputyLeader) + ' · Deputy Leader'
+        : 'No Deputy Leader yet';
+      if (entry.deputyLeader) {
+        deputyLine.title = 'Deputy Leader and Mayoral candidate';
       }
+      headCopy.appendChild(deputyLine);
+      head.appendChild(headCopy);
+      var roleAvatars = document.createElement('span');
+      roleAvatars.className = 'party-visualiser-role-avatars';
+      if (entry.leader) {
+        var leaderAvatar = createTemplateAvatar(
+          entry.leader, 'small', partyColour(party));
+        leaderAvatar.title = displayName(entry.leader) + ', Leader';
+        roleAvatars.appendChild(leaderAvatar);
+      }
+      if (entry.deputyLeader) {
+        var deputyAvatar = createTemplateAvatar(
+          entry.deputyLeader, 'small', partyColour(party));
+        deputyAvatar.title = displayName(entry.deputyLeader) + ', Deputy Leader';
+        roleAvatars.appendChild(deputyAvatar);
+      }
+      if (roleAvatars.childNodes.length) head.appendChild(roleAvatars);
       card.appendChild(head);
 
       var likeRow = document.createElement('div');
@@ -119,7 +140,7 @@ window.__tlplParts['parties'] = 178;
       scale.setAttribute('aria-label', entry.leader
         ? displayName(entry.leader) + ' is ' +
           likeabilityLabel(entry.likeability)
-        : 'No leader to rate');
+        : 'No Leader to rate');
       scale.title = LIKEABILITY_LABELS.join(' · ');
       LIKEABILITY_LABELS.forEach(function (label, index) {
         var dot = document.createElement('span');
@@ -303,13 +324,21 @@ window.__tlplParts['parties'] = 178;
       name.textContent = party.name || 'Unnamed party';
       var sub = document.createElement('div');
       sub.className = 'party-item-sub';
-      var leader = islanderById(party.leaderId);
-      /* Members in ranking order, leader first. */
-      var partyMembers = (party.memberIds || []).map(islanderById).filter(function (islander) {
-        return !!islander;
-      });
+      var leader = islanderById(partyLeaderId(party));
+      var deputyLeader = islanderById(partyDeputyLeaderId(party));
+      /* Members in ranking order, Leader first and Deputy
+         Leader second. */
+      var partyMembers = rankedMemberIds(
+        party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party))
+        .map(islanderById).filter(function (islander) {
+          return !!islander;
+        });
       var memberCount = partyMembers.length;
-      sub.textContent = (leader ? displayName(leader) : 'No leader') + ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
+      sub.textContent = (leader ? displayName(leader) + ' (Leader)' : 'No Leader') +
+        ' · ' + (deputyLeader
+          ? displayName(deputyLeader) + ' (Deputy Leader)'
+          : 'No Deputy Leader yet') +
+        ' · ' + memberCount + ' member' + (memberCount === 1 ? '' : 's');
       text.appendChild(name);
       text.appendChild(sub);
       appendPartySloganPolicy(text, party);
@@ -318,7 +347,7 @@ window.__tlplParts['parties'] = 178;
       if (!leader) {
         var noLeaderBadge = document.createElement('span');
         noLeaderBadge.className = 'party-flag-badge';
-        noLeaderBadge.textContent = 'No leader';
+        noLeaderBadge.textContent = 'No Leader';
         text.appendChild(noLeaderBadge);
       }
       var memberAvatars = document.createElement('span');
@@ -454,6 +483,7 @@ window.__tlplParts['parties'] = 178;
   }
 
   function removeParty(id) {
+    var removedParty = partyById(id);
     state.parties = state.parties.filter(function (p) { return p.id !== id; });
     /* Elections keep their own copy of the party details, so they are
        unaffected; only the link back to the party is cleared. */
@@ -465,6 +495,10 @@ window.__tlplParts['parties'] = 178;
       if (electionIsCounted(election)) return;
       election.parties.forEach(function (slot) {
         if (slot.partyId === id) {
+          if (removedParty) {
+            slot.partyLeaderId = partyLeaderId(removedParty);
+            slot.partyDeputyLeaderId = partyDeputyLeaderId(removedParty);
+          }
           slot.deletedPartyId = id;
           slot.partyId = '';
           slot.partyDeleted = true;
@@ -481,12 +515,36 @@ window.__tlplParts['parties'] = 178;
     save();
   }
 
-  /* The leader is always a member, so their box is checked and locked
-     while they lead. When the leader changes, the ex-leader's box is
-     unchecked (see the leader change handler), so they leave the
-     party unless they are ticked again. */
+  /* The Leader and Deputy Leader are always members. The
+     Leader box is checked and locked at rank 1. The Deputy
+     Leader box is checked at rank 2 but can be unticked, which
+     removes them and promotes the next member. When the Leader
+     changes, the ex-Leader box is unchecked (see the Leader
+     change handler), so they leave unless ticked again. */
+  function fillDeputyLeaderOptions(selectedId) {
+    var select = $('partyDeputyLeader');
+    if (!select) return;
+    var leaderId = $('partyLeader').value;
+    select.innerHTML = '';
+    var none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'No Deputy Leader yet';
+    none.disabled = partyFormRanking.length > 1;
+    if (!selectedId) none.selected = true;
+    select.appendChild(none);
+    state.islanders.forEach(function (isl) {
+      if (isl.id === leaderId) return;
+      var opt = document.createElement('option');
+      opt.value = isl.id;
+      opt.textContent = islanderPickerLabel(isl, true);
+      if (isl.id === selectedId) opt.selected = true;
+      select.appendChild(opt);
+    });
+    select.value = selectedId && selectedId !== leaderId ? selectedId : '';
+  }
   function syncLeaderMember() {
     var leaderId = $('partyLeader').value;
+    var deputyLeaderId = $('partyDeputyLeader') ? $('partyDeputyLeader').value : '';
     Array.prototype.forEach.call(
       document.querySelectorAll('#partyMembers input[type="checkbox"]'),
       function (box) {
@@ -494,6 +552,7 @@ window.__tlplParts['parties'] = 178;
           box.checked = true;
           box.disabled = true;
         } else {
+          if (deputyLeaderId && box.value === deputyLeaderId) box.checked = true;
           box.disabled = false;
         }
       }
@@ -508,31 +567,48 @@ window.__tlplParts['parties'] = 178;
       : 'No residents to select';
   }
 
-  /* Keep the ranking in step with the member checkboxes and the
-     leader: members who stay keep their ranked place, a newly
-     ticked member joins at the end, an unticked member leaves the
-     ranking, and the leader is always rank 1. */
+  /* Keep the ranking in step with the member checkboxes and
+     the two roles: members who stay keep their ranked place, a
+     newly ticked member joins at the end, an unticked member
+     leaves, the Leader is rank 1 and the Deputy Leader rank 2.
+     Choosing a Deputy Leader moves them to rank 2. Unticking
+     the Deputy Leader or moving rank 2 down promotes the next
+     member. A leader-only party has no Deputy Leader yet. */
   function reconcilePartyFormRanking() {
     var leaderId = $('partyLeader').value;
+    var deputySelect = $('partyDeputyLeader');
+    var desiredDeputyId = deputySelect ? deputySelect.value : '';
     var checkedIds = Array.prototype.map.call(
       document.querySelectorAll('#partyMembers input[type="checkbox"]:checked'),
       function (box) { return box.value; }
     );
+    if (leaderId && checkedIds.indexOf(leaderId) === -1) checkedIds.push(leaderId);
+    if (desiredDeputyId && desiredDeputyId !== leaderId &&
+        checkedIds.indexOf(desiredDeputyId) === -1) {
+      desiredDeputyId = '';
+    }
     var next = partyFormRanking.filter(function (id) {
       return checkedIds.indexOf(id) !== -1;
     });
     checkedIds.forEach(function (id) {
       if (next.indexOf(id) === -1) next.push(id);
     });
-    partyFormRanking = rankedMemberIds(next, leaderId);
+    partyFormRanking = rankedMemberIds(next, leaderId, desiredDeputyId);
+    var deputyLeaderId = partyFormRanking.length > 1 ? partyFormRanking[1] : '';
+    partyFormPreviousDeputyLeaderId = deputyLeaderId;
+    if (deputySelect) {
+      fillDeputyLeaderOptions(deputyLeaderId);
+    }
+    syncLeaderMember();
     renderPartyRanking();
   }
 
   /* The ranking list in the party form: rank number, portrait,
-     name, ideology, and up/down buttons. Rank 1 is the leader:
-     moving a member into rank 1 makes them leader, and moving
-     the leader down hands leadership to the new rank 1. The
-     previous leader stays in the party at their new rank. */
+     name, ideology, and up/down buttons. Rank 1 is the Leader
+     and rank 2 is the Deputy Leader. Moving a member into
+     rank 1 makes them Leader and the old Leader becomes Deputy
+     Leader at rank 2. Moving rank 2 down promotes the next
+     member to Deputy Leader. */
   function updateLeaderLikeabilityLabel() {
     var leader = islanderById($('partyLeader').value);
     var label = document.querySelector('label[for="partyLeaderLikeability"]');
@@ -545,7 +621,7 @@ window.__tlplParts['parties'] = 178;
     if (partyFormRanking.length === 0) {
       var empty = document.createElement('p');
       empty.className = 'field-hint party-ranking-empty';
-      empty.textContent = 'Choose a leader and members to set the ranking.';
+      empty.textContent = 'Choose a Leader and members to set the ranking.';
       wrap.appendChild(empty);
       return;
     }
@@ -562,7 +638,7 @@ window.__tlplParts['parties'] = 178;
       row.appendChild(createTemplateAvatar(person, 'small'));
       var name = document.createElement('span');
       name.className = 'party-ranking-name';
-      name.textContent = displayName(person) + (id === $('partyLeader').value ? ' (leader)' : '');
+      name.textContent = displayName(person) + (index === 0 && id === $('partyLeader').value ? ' (Leader)' : index === 1 ? ' (Deputy Leader)' : '');
       row.appendChild(name);
       row.appendChild(ideologyBadge(person.ideology));
       var actions = document.createElement('span');
@@ -585,10 +661,14 @@ window.__tlplParts['parties'] = 178;
           if (newLeaderId && $('partyLeader').value !== newLeaderId) {
             $('partyLeader').value = newLeaderId;
             partyFormPreviousLeaderId = newLeaderId;
-            syncLeaderMember();
-            updatePartyMemberSummary();
             updateLeaderLikeabilityLabel();
           }
+          var newDeputyLeaderId = partyFormRanking.length > 1
+            ? partyFormRanking[1] : '';
+          partyFormPreviousDeputyLeaderId = newDeputyLeaderId;
+          fillDeputyLeaderOptions(newDeputyLeaderId);
+          syncLeaderMember();
+          updatePartyMemberSummary();
           renderPartyRanking();
           var movedRow = wrap.querySelector('.party-ranking-row[data-islander-id="' + id + '"]');
           if (movedRow) {
@@ -608,7 +688,8 @@ window.__tlplParts['parties'] = 178;
   function openPartyForm(partyId) {
     editingPartyId = partyId || null;
     var party = partyId ? partyById(partyId) : null;
-    partyFormPreviousLeaderId = party ? party.leaderId : '';
+    partyFormPreviousLeaderId = party ? partyLeaderId(party) : '';
+    partyFormPreviousDeputyLeaderId = party ? partyDeputyLeaderId(party) : '';
     $('partyMemberSelection').open = false;
     $('partyFormTitle').textContent = party ? 'Edit party' : 'New party';
     $('partyName').value = party ? party.name : '';
@@ -621,7 +702,7 @@ window.__tlplParts['parties'] = 178;
     leaderSelect.innerHTML = '';
     var none = document.createElement('option');
     none.value = '';
-    none.textContent = 'Choose a leader';
+    none.textContent = 'Choose a Leader';
     leaderSelect.appendChild(none);
     state.islanders.forEach(function (isl) {
       var opt = document.createElement('option');
@@ -633,6 +714,10 @@ window.__tlplParts['parties'] = 178;
       if (party && isl.id === party.leaderId) opt.selected = true;
       leaderSelect.appendChild(opt);
     });
+    partyFormRanking = party
+      ? rankedMemberIds(party.memberIds || [], partyLeaderId(party), partyDeputyLeaderId(party))
+      : [];
+    fillDeputyLeaderOptions(party ? partyDeputyLeaderId(party) : '');
     $('partySlogan').value = party ? party.slogan : '';
     $('partyPresidentialPolicy').value = party ? (party.presidentialPolicy || '') : '';
     $('partyMayoralPolicy').value = party ? (party.mayoralPolicy || '') : '';
@@ -642,7 +727,6 @@ window.__tlplParts['parties'] = 178;
     /* Leader likeability defaults to Neutral for a new party. */
     fillLikeabilityOptions($('partyLeaderLikeability'), party ? party.leaderLikeability : 0);
     updateLeaderLikeabilityLabel();
-    partyFormRanking = party ? (party.memberIds || []).slice() : [];
     var members = $('partyMembers');
     members.innerHTML = '';
     var hasResidents = false;
@@ -897,7 +981,8 @@ window.__tlplParts['parties'] = 178;
     /* The ranking is the member list, leader first. Reconcile
        first so it matches the checkboxes exactly. */
     reconcilePartyFormRanking();
-    var memberIds = rankedMemberIds(partyFormRanking, leaderId);
+    var deputyLeaderId = partyFormRanking.length > 1 ? partyFormRanking[1] : '';
+    var memberIds = rankedMemberIds(partyFormRanking, leaderId, deputyLeaderId);
     var swing = {};
     Array.prototype.forEach.call(
       document.querySelectorAll('#partySwing input[type="range"]'),
@@ -907,7 +992,7 @@ window.__tlplParts['parties'] = 178;
       }
     );
     if (!name || !leaderId) {
-      $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a leader.';
+      $('partyFormError').textContent = !name ? 'Give the party a name.' : 'Choose a Leader.';
       $('partyFormError').hidden = false;
       if (!name) $('partyName').focus(); else $('partyLeader').focus();
       return;
@@ -950,11 +1035,13 @@ window.__tlplParts['parties'] = 178;
         if (stillStanding) swing[targetId] = savedParty.swing[targetId];
       });
     }
-    var previousLeaderId = savedParty ? savedParty.leaderId : '';
+    var previousLeaderId = savedParty ? partyLeaderId(savedParty) : '';
+    var previousDeputyLeaderId = savedParty ? partyDeputyLeaderId(savedParty) : '';
     var previousMemberIds = savedParty ? (savedParty.memberIds || []).slice() : [];
     if (savedParty) {
       savedParty.name = name;
       savedParty.leaderId = leaderId;
+      savedParty.deputyLeaderId = deputyLeaderId;
       savedParty.slogan = slogan;
       savedParty.presidentialPolicy = presidentialPolicy;
       savedParty.mayoralPolicy = mayoralPolicy;
@@ -966,10 +1053,10 @@ window.__tlplParts['parties'] = 178;
       savedParty.ideology = ideology;
       savedParty.leaderLikeability = leaderLikeability;
     } else {
-      savedParty = { id: uid('p'), name: name, leaderId: leaderId, slogan: slogan, presidentialPolicy: presidentialPolicy, mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability };
+      savedParty = { id: uid('p'), name: name, leaderId: leaderId, deputyLeaderId: deputyLeaderId, slogan: slogan, presidentialPolicy: presidentialPolicy, mayoralPolicy: mayoralPolicy, colour: colour, logoId: logoId, memberIds: memberIds, swing: swing, ideology: ideology, leaderLikeability: leaderLikeability };
       state.parties.push(savedParty);
     }
-    var previousLeaders = {}; previousLeaders[savedParty.id] = previousLeaderId;
+    var previousLeaders = {}; previousLeaders[savedParty.id] = { leaderId: previousLeaderId, deputyLeaderId: previousDeputyLeaderId };
     syncAllElectionsFromManagedParties(previousLeaders);
     if (!sameMemberSet(previousMemberIds, memberIds)) {
       regenerateUncountedAutoReferendumVotes();
@@ -990,9 +1077,23 @@ window.__tlplParts['parties'] = 178;
       if (exBox) exBox.checked = false;
     }
     partyFormPreviousLeaderId = nextLeaderId;
+    if ($('partyDeputyLeader').value === nextLeaderId) {
+      $('partyDeputyLeader').value = '';
+    }
     syncLeaderMember();
     updatePartyMemberSummary();
     updateLeaderLikeabilityLabel();
+    reconcilePartyFormRanking();
+  });
+  $('partyDeputyLeader').addEventListener('change', function () {
+    $('partyFormError').hidden = true;
+    var deputyLeaderId = $('partyDeputyLeader').value;
+    if (deputyLeaderId) {
+      var box = document.querySelector('#partyMembers input[type="checkbox"][value="' + deputyLeaderId + '"]');
+      if (box) box.checked = true;
+    }
+    syncLeaderMember();
+    updatePartyMemberSummary();
     reconcilePartyFormRanking();
   });
   $('partyMembers').addEventListener('change', function () {

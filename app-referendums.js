@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['referendums'] = 178;
+window.__tlplParts['referendums'] = 179;
   /* One Yes / Maybe / No stance picker per party. Leaderless
      parties can still take a stance; a party with no members
      simply has no voters. Counted referendums are locked, so the
@@ -670,7 +670,8 @@ window.__tlplParts['referendums'] = 178;
     var name = person ? person.name : 'This resident';
     var lines = [];
     state.parties.forEach(function (party) {
-      if (party.leaderId === id) lines.push(name + ' leads the ' + (party.name || 'Unnamed party') + '.');
+      if (partyLeaderId(party) === id) lines.push(name + ' is Leader of the ' + (party.name || 'Unnamed party') + '.');
+      else if (partyDeputyLeaderId(party) === id) lines.push(name + ' is Deputy Leader of the ' + (party.name || 'Unnamed party') + '. The next member will become Deputy Leader.');
       else if ((party.memberIds || []).indexOf(id) !== -1) lines.push(name + ' is a member of the ' + (party.name || 'Unnamed party') + '.');
     });
     state.elections.forEach(function (election) {
@@ -787,11 +788,28 @@ window.__tlplParts['referendums'] = 178;
     });
     var removedIslander = islanderById(id);
     state.islanders = state.islanders.filter(function (isl) { return isl.id !== id; });
-    /* Clean up any party that used them as a leader or a member. */
+    /* Clean up any party that used them as Leader, Deputy
+       Leader or member. Removing the Deputy Leader promotes
+       the next ranked member. Removing the Leader leaves the
+       Deputy Leader in place and the party leaderless until a
+       new Leader is chosen. */
     state.parties.forEach(function (party) {
+      var wasDeputyLeader = partyDeputyLeaderId(party) === id;
       if (party.leaderId === id) party.leaderId = '';
-      party.memberIds = (party.memberIds || []).filter(function (m) { return m !== id; });
+      if (party.deputyLeaderId === id) party.deputyLeaderId = '';
+      party.memberIds = rankedMemberIds(
+        (party.memberIds || []).filter(function (m) { return m !== id; }),
+        party.leaderId, party.deputyLeaderId);
+      if (wasDeputyLeader && party.leaderId) {
+        party.deputyLeaderId = party.memberIds.length > 1
+          ? party.memberIds[1] : '';
+      }
     });
+    /* Let uncounted slots follow a promoted Deputy Leader
+       before the deleted candidate is cleared below. That maps
+       manual ballots from the old Deputy Leader to the new one
+       and rebuilds auto ballots. Counted slots never sync. */
+    syncAllElectionsFromManagedParties();
     /* Clean up any election that used them as a leader or a voter.
        A counted election is fully historical: every named
        candidate keeps their slot and recorded name, the member
@@ -815,6 +833,7 @@ window.__tlplParts['referendums'] = 178;
            stops applying straight away. Counted slots keep their
            recorded snapshot. */
         if (p.partyLeaderId === id && !counted) p.partyLeaderId = '';
+        if (p.partyDeputyLeaderId === id && !counted) p.partyDeputyLeaderId = '';
         if (!counted) {
           p.memberIds = (p.memberIds || []).filter(function (m) { return m !== id; });
         }

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 178;
+window.__tlplParts['election'] = 179;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */
@@ -255,10 +255,13 @@ window.__tlplParts['election'] = 178;
           return j !== i && other.partyId === savedParty.id;
         });
         if (usedElsewhere && savedParty.id !== party.partyId) return;
-        /* A party with no leader has no candidate, so it is not
-           offered here (except this slot's own, so an older save
-           can be fixed). */
-        if (!islanderById(savedParty.leaderId) && savedParty.id !== party.partyId) return;
+        /* A party is offered when it has the candidate for this
+           election: the Deputy Leader for Mayor, falling back
+           to the Leader, and the Leader otherwise. This slot's
+           own party is always listed so an older save can be
+           fixed. */
+        if (!islanderById(partyCandidateIdForElection(savedParty, election)) &&
+            savedParty.id !== party.partyId) return;
         var opt = document.createElement('option');
         opt.value = savedParty.id;
         opt.textContent = savedParty.name;
@@ -306,6 +309,7 @@ window.__tlplParts['election'] = 178;
           party.deletedPartyId = '';
           party.candidateExplicit = false;
           party.partyLeaderId = '';
+          party.partyDeputyLeaderId = '';
           expandedPartySlots[i] = true;
           refreshVotesAfterLeaderChange();
           save();
@@ -341,6 +345,7 @@ window.__tlplParts['election'] = 178;
           party.deletedPartyId = '';
           party.candidateExplicit = false;
           party.partyLeaderId = '';
+          party.partyDeputyLeaderId = '';
           expandedPartySlots[i] = true;
           refreshVotesAfterLeaderChange();
           save();
@@ -363,16 +368,17 @@ window.__tlplParts['election'] = 178;
         party.partyDeleted = false;
         party.deletedPartyId = '';
         party.candidateExplicit = false;
-        party.partyLeaderId = savedParty.leaderId;
+        party.partyLeaderId = partyLeaderId(savedParty);
+        party.partyDeputyLeaderId = partyDeputyLeaderId(savedParty);
         party.name = savedParty.name;
-        party.leaderId = savedParty.leaderId;
+        party.leaderId = partyCandidateIdForElection(savedParty, election);
         party.slogan = savedParty.slogan;
         party.presidentialPolicy = savedParty.presidentialPolicy || '';
         party.mayoralPolicy = savedParty.mayoralPolicy || '';
         refreshSlotPolicy(party, election);
         party.colour = partyColour(savedParty);
         party.logoId = savedParty.logoId;
-        party.memberIds = (savedParty.memberIds || []).slice();
+        party.memberIds = rankedMemberIds(savedParty.memberIds || [], partyLeaderId(savedParty), partyDeputyLeaderId(savedParty));
         party.swing = Object.assign({}, savedParty.swing || {});
         party.ideology = normaliseIdeology(savedParty.ideology);
         party.leaderLikeability = normaliseLikeability(savedParty.leaderLikeability) === null
@@ -455,12 +461,13 @@ window.__tlplParts['election'] = 178;
       var leaderField = document.createElement('div');
       leaderField.className = 'field party-leader-field';
       var leaderLabel = document.createElement('label');
-      leaderLabel.textContent = party.partyId || independentSlot ? 'Candidate' : 'Leader';
+      leaderLabel.textContent = party.partyId || independentSlot
+        ? 'Candidate' : 'Leader (Presidential candidate)';
       var leaderSelect = document.createElement('select');
       leaderSelect.className = 'party-leader';
       var none = document.createElement('option');
       none.value = '';
-      none.textContent = independentSlot ? 'Choose a candidate' : 'Choose a leader';
+      none.textContent = party.partyId || independentSlot ? 'Choose a candidate' : 'Choose a Leader';
       leaderSelect.appendChild(none);
       state.islanders.forEach(function (isl) {
         var opt = document.createElement('option');
@@ -487,7 +494,7 @@ window.__tlplParts['election'] = 178;
           setDataStatus((dupPerson ? dupPerson.name : 'That islander') +
             (duplicateIndependent
               ? ' already stands in Candidate ' + (duplicateSlot + 1) + '. Choose a different candidate.'
-              : ' already leads Party ' + (duplicateSlot + 1) + '. Choose a different leader.'), true);
+              : ' already stands for Party ' + (duplicateSlot + 1) + '. Choose a different candidate.'), true);
           leaderSelect.value = party.leaderId || '';
           return;
         }
@@ -496,6 +503,7 @@ window.__tlplParts['election'] = 178;
           party.memberIds = chosenId ? [chosenId] : [];
           party.candidateExplicit = false;
           party.partyLeaderId = '';
+          party.partyDeputyLeaderId = '';
           /* An untouched seeded identity follows the candidate.
              A hand-picked colour, and an older independent slot
              with no flag, keep their recorded colour and logo. */
@@ -505,8 +513,11 @@ window.__tlplParts['election'] = 178;
         }
         var linkedParty = party.partyId ? partyById(party.partyId) : null;
         party.candidateExplicit = !!(linkedParty && chosenId &&
-          chosenId !== linkedParty.leaderId);
-        if (linkedParty) party.partyLeaderId = linkedParty.leaderId;
+          chosenId !== partyCandidateIdForElection(linkedParty, election));
+        if (linkedParty) {
+          party.partyLeaderId = partyLeaderId(linkedParty);
+          party.partyDeputyLeaderId = partyDeputyLeaderId(linkedParty);
+        }
         refreshVotesAfterLeaderChange();
         save();
         /* Re-render so the card header picks up the new leader name. */
@@ -514,6 +525,31 @@ window.__tlplParts['election'] = 178;
       });
       leaderField.appendChild(leaderLabel);
       leaderField.appendChild(leaderSelect);
+      if (party.partyId && !independentSlot) {
+        var candidateHint = document.createElement('p');
+        candidateHint.className = 'field-hint party-candidate-role-hint';
+        var linkedForHint = partyById(party.partyId);
+        var defaultCandidateId = linkedForHint
+          ? partyCandidateIdForElection(linkedForHint, election)
+          : slotDefaultCandidateId(party, election);
+        var defaultCandidate = islanderById(defaultCandidateId);
+        var mayoralSlot = electionPolicyKind(election) === 'mayoral';
+        var deputyForHint = linkedForHint
+          ? partyDeputyLeaderId(linkedForHint)
+          : slotPartyDeputyLeaderId(party);
+        if (party.candidateExplicit && party.leaderId &&
+            party.leaderId !== defaultCandidateId) {
+          candidateHint.textContent = 'Chosen for this election. The party default is ' +
+            (defaultCandidate ? defaultCandidate.name : 'not set') + '.';
+        } else if (mayoralSlot && deputyForHint) {
+          candidateHint.textContent = 'Deputy Leader and Mayoral candidate, filled in automatically.';
+        } else if (mayoralSlot) {
+          candidateHint.textContent = 'No Deputy Leader yet, so the Leader stands for Mayor.';
+        } else {
+          candidateHint.textContent = 'Leader and Presidential candidate, filled in automatically.';
+        }
+        leaderField.appendChild(candidateHint);
+      }
       details.appendChild(leaderField);
       if (independentSlot) {
         var independentHint = document.createElement('p');
@@ -615,7 +651,7 @@ window.__tlplParts['election'] = 178;
       var likeabilityHint = document.createElement('p');
       likeabilityHint.className = 'field-hint';
       likeabilityHint.id = 'partySlotLikeabilityHint' + i;
-      likeabilityHint.textContent = 'A liked leader makes the whole party more electable with every islander, and helps the leader most.';
+      likeabilityHint.textContent = 'A liked Leader makes the whole party more electable with every islander. The extra help goes to the Leader in a Presidential election and to the Deputy Leader in a mayoral election.';
       likeabilityField.appendChild(likeabilityLabelEl);
       likeabilityField.appendChild(likeabilitySelect);
       likeabilityField.appendChild(likeabilityHint);
@@ -637,9 +673,10 @@ window.__tlplParts['election'] = 178;
       saveButton.addEventListener('click', function () {
         if (electionIsCounted(election)) return;
         var name = (party.name || '').trim();
-        if (!name || !party.leaderId) {
+        var savedParty = party.partyId ? partyById(party.partyId) : null;
+        if (!name || (!savedParty && !party.leaderId)) {
           saveStatus.className = 'party-save-status field-error';
-          saveStatus.textContent = !name ? 'Give the party a name before saving.' : 'Choose a leader before saving.';
+          saveStatus.textContent = !name ? 'Give the party a name before saving.' : 'Choose a Leader before saving.';
           return;
         }
         if (normaliseIdeology(party.ideology) === null) {
@@ -647,10 +684,22 @@ window.__tlplParts['election'] = 178;
           saveStatus.textContent = 'Choose the party ideology before saving.';
           return;
         }
-        var memberIds = rankedMemberIds(party.memberIds || [], party.leaderId);
-        var savedParty = party.partyId ? partyById(party.partyId) : null;
+        /* Saving a linked slot must not turn its candidate into
+           the party Leader. In a mayoral election that candidate
+           is normally the Deputy Leader, and an explicit
+           candidate may be neither role. The saved party keeps
+           its Leader and Deputy Leader; only a new draft party
+           takes its candidate as Leader, with no Deputy Leader
+           yet unless its member ranking already has a rank 2. */
+        var savedLeaderId = savedParty ? partyLeaderId(savedParty) : party.leaderId;
+        var savedDeputyLeaderId = savedParty ? partyDeputyLeaderId(savedParty) : '';
+        var memberIds = rankedMemberIds(
+          party.memberIds || [], savedLeaderId, savedDeputyLeaderId);
+        if (!savedParty && memberIds.length > 1) {
+          savedDeputyLeaderId = memberIds[1];
+        }
         var previousSlotMemberIds = savedParty ? (savedParty.memberIds || []).slice() : [];
-        var conflict = findPartyConflict(party.leaderId, memberIds, savedParty ? savedParty.id : null);
+        var conflict = findPartyConflict(savedLeaderId, memberIds, savedParty ? savedParty.id : null);
         if (conflict) {
           var conflictPerson = islanderById(conflict.personId);
           saveStatus.className = 'party-save-status field-error';
@@ -662,7 +711,8 @@ window.__tlplParts['election'] = 178;
           savedParty = {
             id: uid('p'),
             name: name,
-            leaderId: party.leaderId,
+            leaderId: savedLeaderId,
+            deputyLeaderId: savedDeputyLeaderId,
             slogan: party.slogan || '',
             presidentialPolicy: party.presidentialPolicy || '',
             mayoralPolicy: party.mayoralPolicy || '',
@@ -676,7 +726,8 @@ window.__tlplParts['election'] = 178;
           state.parties.push(savedParty);
         } else {
           savedParty.name = name;
-          savedParty.leaderId = party.leaderId;
+          savedParty.leaderId = savedLeaderId;
+          savedParty.deputyLeaderId = savedDeputyLeaderId;
           savedParty.slogan = party.slogan || '';
           savedParty.presidentialPolicy = party.presidentialPolicy || '';
           savedParty.mayoralPolicy = party.mayoralPolicy || '';
@@ -693,13 +744,11 @@ window.__tlplParts['election'] = 178;
         clearIndependentIdentity(party);
         party.partyDeleted = false;
         party.deletedPartyId = '';
-        party.candidateExplicit = false;
-        party.partyLeaderId = savedParty.leaderId;
+        party.partyLeaderId = partyLeaderId(savedParty);
+        party.partyDeputyLeaderId = partyDeputyLeaderId(savedParty);
+        party.candidateExplicit = !!(party.leaderId &&
+          party.leaderId !== partyCandidateIdForElection(savedParty, election));
         party.swing = Object.assign({}, savedParty.swing || {});
-        party.partyLeaderId = savedParty.leaderId;
-        party.candidateExplicit = false;
-        party.partyDeleted = false;
-        party.deletedPartyId = '';
         syncAllElectionsFromManagedParties();
         if (!sameMemberSet(previousSlotMemberIds, memberIds)) {
           regenerateUncountedAutoReferendumVotes();
@@ -1175,7 +1224,7 @@ window.__tlplParts['election'] = 178;
         (informal > 0 ? ' · ' + informal + ' incomplete' : '') +
         ' · ' + candidateIds.length + ' candidate' + (candidateIds.length === 1 ? '' : 's');
     } else if (candidateIds.length < election.candidateCount) {
-      summary.textContent = 'Choose a leader for every party first.';
+      summary.textContent = 'Choose a candidate for every party first.';
     } else if (formal === 0 && ballots.length > 0) {
       summary.textContent = 'No formal votes yet. ' + informal + ' ballot' + (informal === 1 ? ' is' : 's are') + ' incomplete and will not count.';
     } else {
@@ -1713,12 +1762,17 @@ window.__tlplParts['election'] = 178;
     election.winnerTitle = title ||
       (isCabinetElection(election) ? 'President' : 'Mayor');
     $('raceTypeInput').value = election.winnerTitle;
-    /* The winner title decides which party policy this election
-       uses, so retitling Mayor to another office, or back,
-       switches every slot to that policy. */
+    /* The winner title decides which party policy and which
+       party candidate this election uses. Retitling to Mayor
+       switches default candidates to Deputy Leaders and slots
+       to Mayoral Policy; retitling away switches both back to
+       Leaders and Presidential Policy. An explicit candidate
+       stays chosen. The live sync also rebuilds or remaps
+       ballots for any default candidate who changed. */
     (election.parties || []).forEach(function (slot) {
       refreshSlotPolicy(slot, election);
     });
+    syncElectionFromManagedParties(election);
     save();
     renderParties();
   });

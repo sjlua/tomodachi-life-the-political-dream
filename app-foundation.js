@@ -4,7 +4,7 @@
    would break. app.js is the boot file and loads last.
    This file: Core bindings, shared state, DOM and scroll helpers. */
 'use strict';
-window.__tlplParts = { foundation: 178 };
+window.__tlplParts = { foundation: 179 };
 /* The Political Dream: paginated onboarding wizard, then a main page, plus
    resident management and election management pages.
    First launch walks the user through island
@@ -369,6 +369,50 @@ window.__tlplParts = { foundation: 178 };
   function policyFieldForKind(kind) {
     return kind === 'mayoral' ? 'mayoralPolicy' : 'presidentialPolicy';
   }
+  /* A party has two named candidates. The Leader is its
+     Presidential candidate. The Deputy Leader is its Mayoral
+     candidate and always sits at rank 2. A party with only a
+     Leader has no Deputy Leader yet, so a mayoral slot falls
+     back to the Leader and says so. Other single offices use
+     the Leader, matching their Presidential Policy. */
+  function partyLeaderId(party) {
+    return party && party.leaderId ? party.leaderId : '';
+  }
+  function partyDeputyLeaderId(party) {
+    if (!party) return '';
+    if (party.deputyLeaderId && party.deputyLeaderId !== partyLeaderId(party)) {
+      return party.deputyLeaderId;
+    }
+    if (!partyLeaderId(party)) return '';
+    var ranked = rankedMemberIds(party.memberIds, partyLeaderId(party), party.deputyLeaderId);
+    return ranked.length > 1 ? ranked[1] : '';
+  }
+  function partyCandidateIdForElection(party, election) {
+    if (!party) return '';
+    if (electionPolicyKind(election) === 'mayoral') {
+      return partyDeputyLeaderId(party) || partyLeaderId(party);
+    }
+    return partyLeaderId(party);
+  }
+  function slotPartyLeaderId(slot) {
+    return slot && slot.partyLeaderId ? slot.partyLeaderId : '';
+  }
+  function slotPartyDeputyLeaderId(slot) {
+    if (!slot) return '';
+    if (slot.partyDeputyLeaderId && slot.partyDeputyLeaderId !== slotPartyLeaderId(slot)) {
+      return slot.partyDeputyLeaderId;
+    }
+    if (!slotPartyLeaderId(slot)) return '';
+    var ranked = rankedMemberIds(slot.memberIds, slotPartyLeaderId(slot), slot.partyDeputyLeaderId);
+    return ranked.length > 1 ? ranked[1] : '';
+  }
+  function slotDefaultCandidateId(slot, election) {
+    if (!slot || slot.independent) return '';
+    if (electionPolicyKind(election) === 'mayoral') {
+      return slotPartyDeputyLeaderId(slot) || slotPartyLeaderId(slot);
+    }
+    return slotPartyLeaderId(slot) || slot.leaderId || '';
+  }
   function recordPolicyText(record, kind) {
     if (!record) return '';
     var field = policyFieldForKind(kind);
@@ -485,6 +529,7 @@ window.__tlplParts = { foundation: 178 };
   var addingFamily = null;
   var editingResidentId = null;
   var partyFormPreviousLeaderId = '';
+  var partyFormPreviousDeputyLeaderId = '';
   /* The member ranking being edited in the party form, leader
      first. Reconciled with the member checkboxes as they change,
      and saved back as the party's ordered memberIds. */

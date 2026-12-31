@@ -39,8 +39,8 @@ No account. No install. Your island is saved on your device only.
 ### Islanders and parties
 
 - Add islanders with a name and personality. Personalities group into Confident, Energetic, Easy-going and Reserved, and each islander has an ideology from Progressive to Traditional. Twin names are fine.
-- Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, Presidential Policy and Mayoral Policy, ideology, leader, ranked members, and relationship swing toward other parties and independents. Moving a member to rank 1 makes them leader.
-- Leaders have a likeability rating from Very disliked to Very liked. Manage parties shows how each leader sits beside their party's latest polling share and the preferences flowing to that party in recent polling.
+- Create a party once and reuse it in every election. Parties have a colour, logo, short slogan, Presidential Policy and Mayoral Policy, ideology, a Leader, a Deputy Leader, ranked members, and relationship swing toward other parties and independents. The Leader is the party's Presidential candidate and sits at rank 1. The Deputy Leader is its Mayoral candidate and sits at rank 2. A party with only a Leader has no Deputy Leader yet, so its Leader stands for Mayor until another member joins. Moving a member to rank 1 makes them Leader, and moving a member to rank 2 makes them Deputy Leader.
+- Leaders have a likeability rating from Very disliked to Very liked. It lifts or lowers the whole party, with the extra help going to the Leader in a Presidential election and to the Deputy Leader in a mayoral election. Manage parties shows the Leader and Deputy Leader beside each party's latest polling share and the preferences flowing to that party in recent polling.
 - Party details in an uncounted election stay live from Manage parties. Counting locks the election as counted; regenerate its votes from the results page to run it again. Auto votes refresh when islanders or party membership change in ways that shape voting, while manual and counted votes stay put.
 
 ### Elections and government
