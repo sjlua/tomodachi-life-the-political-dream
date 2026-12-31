@@ -765,6 +765,77 @@
         screen.appendChild(manualVotes(election, locked));
       }
 
+      /* Pre-count candidate lineup download, as on main: an
+         uncounted race can be shared before it is counted. */
+      if (!locked && !election.convertedFromSeats &&
+          (election.parties || []).filter(function (slot) {
+            return !!slot.leaderId;
+          }).length >= 2) {
+        var lineupCard = el('section', 'card editor-card');
+        lineupCard.appendChild(el('h2', 'section-title',
+          'Candidate lineup'));
+        lineupCard.appendChild(el('p', 'editor-note',
+          'Share who is standing before the count.'));
+        lineupCard.appendChild(button('Download candidate lineup',
+          'btn btn-outline-primary', 'download-lineup', function () {
+            function esc(value) {
+              return String(value || '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+            var rows = (election.parties || []).filter(
+              function (slot) { return !!slot.leaderId; });
+            var height = 180 + rows.length * 92;
+            var parts = ['<svg xmlns="http://www.w3.org/2000/svg" ' +
+              'width="1200" height="' + height + '" ' +
+              'viewBox="0 0 1200 ' + height + '">',
+              '<rect width="1200" height="' + height +
+              '" fill="#ffffff"/>',
+              '<text x="64" y="84" font-family="Georgia,serif" ' +
+              'font-size="52" font-weight="700" fill="#171717">' +
+              esc(election.name) + '</text>',
+              '<text x="64" y="128" font-family="Arial,sans-serif" ' +
+              'font-size="26" fill="#525252">Candidate lineup' +
+              (state.islandName ? ' · ' + esc(state.islandName)
+                : '') + '</text>'];
+            rows.forEach(function (slot, index) {
+              var person = person(slot.leaderId);
+              var name = person ? domain.historyDisplayName(state, person)
+                : (slot.candidateName || 'Candidate');
+              var party = core.isIndependentSlot(slot)
+                ? 'Independent (' + name + ')'
+                : (slot.name || 'Party');
+              var y = 180 + index * 92;
+              var colour = /^#[0-9a-f]{6}$/i.test(slot.colour || '')
+                ? slot.colour : '#0f766e';
+              parts.push('<rect x="64" y="' + y + '" width="14" ' +
+                'height="64" rx="7" fill="' + colour + '"/>');
+              parts.push('<text x="104" y="' + (y + 30) +
+                '" font-family="Georgia,serif" font-size="34" ' +
+                'font-weight="700" fill="#171717">' +
+                esc(name) + '</text>');
+              parts.push('<text x="104" y="' + (y + 62) +
+                '" font-family="Arial,sans-serif" font-size="24" ' +
+                'fill="#525252">' + esc(party) + '</text>');
+            });
+            parts.push('</svg>');
+            var blob = new Blob([parts.join('')],
+              { type: 'image/svg+xml;charset=utf-8' });
+            var url = URL.createObjectURL(blob);
+            var linkNode = doc.createElement('a');
+            linkNode.href = url;
+            linkNode.download = String(election.name || 'election')
+              .toLowerCase().replace(/[^a-z0-9]+/g, '-') +
+              '-candidate-lineup.svg';
+            doc.body.appendChild(linkNode);
+            linkNode.click();
+            linkNode.remove();
+            setTimeout(function () { URL.revokeObjectURL(url); },
+              30000);
+          }, 'list'));
+        screen.appendChild(lineupCard);
+      }
+
       var count = el('section', 'card editor-card');
       count.appendChild(el('h2', 'section-title', 'Count'));
       if (locked) {

@@ -18,7 +18,8 @@
       'transferGovernmentRole', 'retireGovernmentRole',
       'dissolveGovernment', 'savePortfolioRename',
       'formGovernment', 'newFormationDraft',
-      'finishOnboarding', 'islandHasContent', 'newIslandState'],
+      'finishOnboarding', 'islandHasContent', 'newIslandState',
+      'pollableItems', 'conductPoll', 'deletePolls'],
     TLPLStore: ['createStore', 'createResizePreserver'],
     TLPLIdentity: ['createTemplateAvatar', 'createPartyLogo',
       'createIslandFlag'],
@@ -30,7 +31,8 @@
     TLPLBetaDialogs: ['createHelpers'],
     TLPLBetaIslanders: ['renderIslanders'],
     TLPLBetaOfficials: ['renderOfficials', 'parseRoute'],
-    TLPLBetaOnboarding: ['renderOnboarding']
+    TLPLBetaOnboarding: ['renderOnboarding'],
+    TLPLBetaPolling: ['renderPolling']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -114,6 +116,7 @@
   var partyConfirmDeleteId = null;
   var editorUi = {};
   var peopleUi = {};
+  var homeUi = {};
   var partySortMode = 'custom';
   try {
     partySortMode =
@@ -123,6 +126,7 @@
     if (window.location.hash === '#parties') return 'parties';
     if (window.location.hash === '#history') return 'history';
     if (window.location.hash === '#islanders') return 'islanders';
+    if (window.location.hash === '#polling') return 'polling';
     if (window.TLPLBetaOfficials.parseRoute(window.location.hash)) {
       return 'officials';
     }
@@ -151,7 +155,9 @@
             ? 'Islanders - The Political Dream (beta)'
             : screen === 'officials'
               ? 'Officials - The Political Dream (beta)'
-              : 'The Political Dream - Beta redesign';
+              : screen === 'polling'
+                ? 'Polling - The Political Dream (beta)'
+                : 'The Political Dream - Beta redesign';
   }
 
   function showBanner(text, readonly) {
@@ -432,6 +438,12 @@
       if (anchor) restoreAnchor(anchor);
       return;
     }
+    if (currentScreen() === 'polling') {
+      mount.appendChild(window.TLPLBetaPolling.renderPolling(
+        document, state, peopleOptions()));
+      if (anchor) restoreAnchor(anchor);
+      return;
+    }
     if (currentScreen() === 'history') {
       mount.appendChild(window.TLPLBetaHistory.renderHistory(
         document, state, {
@@ -526,6 +538,20 @@
             scrollY: info && typeof info.scrollY === 'number'
               ? info.scrollY : window.scrollY
           });
+        },
+        writesEnabled: guard.writesEnabled(),
+        ui: homeUi,
+        onUi: function (ui) { homeUi = ui; },
+        onIslandChange: function (focusKey, uiOnly) {
+          if (!uiOnly) {
+            try {
+              guard.write(state);
+              showBanner('', false);
+            } catch (e) {
+              showBanner(e.message, true);
+            }
+          }
+          render({ focusKey: focusKey, scrollY: window.scrollY });
         },
         onOpenElection: function (electionId) {
           if (!guard.writesEnabled() || !store) return;
@@ -688,6 +714,25 @@
 
   $('exportBtn').addEventListener('click', function () {
     if (state) download(backupFilename(), guard.exportText(state));
+  });
+
+  $('clearBtn').addEventListener('click', function () {
+    $('clearConfirm').hidden = false;
+    $('clearConfirmBtn').focus();
+  });
+  $('clearCancelBtn').addEventListener('click', function () {
+    $('clearConfirm').hidden = true;
+    $('clearBtn').focus();
+  });
+  $('clearConfirmBtn').addEventListener('click', function () {
+    if (!guard.writesEnabled()) return;
+    if (state) download(backupFilename(), guard.exportText(state));
+    ['tlpl-v1', 'tlpl-v1-backup-beta', 'tlpl-wizard-draft']
+      .forEach(function (key) {
+        try { localStorage.removeItem(key); } catch (e) {}
+      });
+    window.location.hash = '#home';
+    window.location.reload();
   });
 
   var importInput = $('importInput');

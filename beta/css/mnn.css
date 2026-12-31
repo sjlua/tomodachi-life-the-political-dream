@@ -9,8 +9,8 @@
    from identity.js, so bars stay readable in both themes.
    Geometry is not MNN's own: spacing, radius, target and
    icon sizes come from tokens.css, shared with the tool.
-   sm controls, md cards and panels, lg dialogs, pill only
-   for chips, nav and segmented controls. */
+   sm controls, chips and badges, md cards and panels,
+   lg dialogs, pill only for bars, tracks and discs. */
 
 :root,
 :root[data-bs-theme="light"] {
@@ -94,7 +94,7 @@ img, svg { max-width: 100%; }
   z-index: 1080;
   min-height: var(--mnn-target);
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-paper);
   color: var(--mnn-red-ink);
   font-weight: 700;
@@ -152,7 +152,7 @@ img, svg { max-width: 100%; }
   min-height: var(--mnn-target);
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--mnn-ink);
   font: inherit;
@@ -227,7 +227,7 @@ img, svg { max-width: 100%; }
 .mnn-beta-marker {
   flex: none;
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-muted);
   font-size: 0.7rem;
@@ -768,7 +768,7 @@ img, svg { max-width: 100%; }
 
 .mnn-elected-tag {
   padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-ink);
   color: var(--mnn-paper);
   font-size: 0.72rem;
@@ -993,7 +993,7 @@ img, svg { max-width: 100%; }
   align-items: center;
   min-height: calc(var(--target-min) - var(--space-4));
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   font-size: 0.85rem;
@@ -1282,7 +1282,7 @@ img, svg { max-width: 100%; }
   min-height: var(--mnn-target);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-ink);
   cursor: pointer;
@@ -1480,7 +1480,7 @@ img, svg { max-width: 100%; }
   align-items: center;
   min-height: calc(var(--target-min) - var(--space-4));
   padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-ink-soft);
   font-size: 0.82rem;
@@ -1601,7 +1601,7 @@ img, svg { max-width: 100%; }
   min-height: var(--mnn-target);
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   background: var(--mnn-chip);
   color: var(--mnn-ink-soft);
   font: inherit;
@@ -2189,7 +2189,7 @@ img, svg { max-width: 100%; }
 .mnn-round-candidate-copy span { color: var(--mnn-muted); font-size: 0.9rem; }
 .mnn-round-outcome {
   background: var(--mnn-chip);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   flex: none;
   font-size: 0.8rem;
   font-weight: 800;
@@ -2212,7 +2212,7 @@ img, svg { max-width: 100%; }
 .mnn-round-step {
   align-items: baseline;
   background: var(--mnn-paper-soft);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   display: inline-flex;
   gap: var(--space-2);
   min-height: calc(var(--target-min) - var(--space-2));
@@ -2237,3 +2237,33 @@ img, svg { max-width: 100%; }
   .mnn-round-outcome { white-space: normal; text-align: center; }
   .mnn-downloads { gap: var(--space-3); }
 }
+
+/* Mobile scale, one step down, matching tokens.css:
+   masthead, headlines and article spacing sit slightly
+   smaller on a phone; targets stay 48px. */
+@media (max-width: 699px) {
+  body { font-size: 0.96875rem; }
+  .mnn-wordmark-mark { font-size: clamp(2rem, 9vw, 3.2rem); }
+  .mnn-wordmark-name { font-size: clamp(1.125rem, 4.5vw, 1.6rem); }
+  .mnn-front-title,
+  .mnn-president-name { font-size: clamp(1.5rem, 5vw, 2.1rem); }
+  .mnn-lead-card .mnn-card-headline { font-size: clamp(1.75rem, 6.5vw, 3rem); }
+  .mnn-card .mnn-card-headline { font-size: 1.25rem; }
+  .mnn-headline { font-size: clamp(1.875rem, 7vw, 3.2rem); }
+  .mnn-lede { font-size: 1.0625rem; }
+  .mnn-section-title { font-size: 1.3125rem; }
+  .mnn-minister { font-size: 1.1875rem; }
+  .mnn-poll-lean-share { font-size: 1.875rem; }
+}
+
+/* Phase 7 parity: swing rows, TCP flow, stale note. */
+.mnn-stale-note { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--mnn-line); border-radius: var(--radius-sm); background: var(--mnn-paper-soft); font-weight: 700; }
+.mnn-subhead { margin-top: var(--space-4); font-size: 1rem; font-weight: 800; }
+.mnn-swing-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--mnn-line); }
+.mnn-swing-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
+.mnn-swing-value { flex: none; font-variant-numeric: tabular-nums; }
+.mnn-tcp-flow-row { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
+.mnn-tcp-flow-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.mnn-tcp-flow-head span { color: var(--mnn-muted); }
+.mnn-tcp-flow-bar { height: 12px; }
+.mnn-tcp-flow-counts { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--mnn-muted); font-size: 0.875rem; }

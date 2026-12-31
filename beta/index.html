@@ -28,9 +28,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
 <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="css/tokens.css?v=200">
-<link rel="stylesheet" href="css/base.css?v=200">
-<link rel="stylesheet" href="css/components.css?v=200">
+<link rel="stylesheet" href="css/tokens.css?v=201">
+<link rel="stylesheet" href="css/base.css?v=201">
+<link rel="stylesheet" href="css/components.css?v=201">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -100,7 +100,7 @@
         <span>More</span>
       </button>
     </nav>
-    <p class="beta-rail-note">Same island as the current site. Screens not redesigned yet open there.</p>
+    <p class="beta-rail-note">Same island as the current site.</p>
     <a class="beta-current-link" href="../index.html"><svg class="nav-icon" aria-hidden="true"><use href="#icon-external"/></svg><span>Open current site</span></a>
   </aside>
 
@@ -167,6 +167,17 @@
       Load data
     </button>
     <input type="file" id="importInput" accept="application/json,.json" hidden>
+    <button type="button" id="clearBtn" class="btn btn-danger more-action" data-beta-write>
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-trash"/></svg>
+      Clear data
+    </button>
+    <div id="clearConfirm" class="confirm-box beta-dialog" hidden>
+      <p class="confirm-copy">Clear all island data? This deletes your island, residents, parties and every election. A backup of your current island will be downloaded first. This cannot be undone.</p>
+      <div class="editor-actions confirm-actions">
+        <button type="button" class="btn btn-danger" id="clearConfirmBtn">Clear everything</button>
+        <button type="button" class="btn btn-outline-primary" id="clearCancelBtn">Cancel</button>
+      </div>
+    </div>
     <p class="more-note">Beta and the current site share one island. A rolling backup copy is kept on this device.</p>
 
     <div id="betaWarningsWrap" hidden>
@@ -197,19 +208,20 @@
 
 <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="../core.js?v=31"></script>
-<script src="../storage.js?v=200"></script>
-<script src="../domain.js?v=200"></script>
-<script src="../store.js?v=200"></script>
-<script src="../identity.js?v=200"></script>
-<script src="js/save.js?v=200"></script>
-<script src="js/home.js?v=200"></script>
-<script src="js/parties.js?v=200"></script>
-<script src="js/history.js?v=200"></script>
-<script src="js/editors.js?v=200"></script>
-<script src="js/dialogs.js?v=200"></script>
-<script src="js/islanders.js?v=200"></script>
-<script src="js/officials.js?v=200"></script>
-<script src="js/onboarding.js?v=200"></script>
-<script src="js/boot.js?v=200"></script>
+<script src="../storage.js?v=201"></script>
+<script src="../domain.js?v=201"></script>
+<script src="../store.js?v=201"></script>
+<script src="../identity.js?v=201"></script>
+<script src="js/save.js?v=201"></script>
+<script src="js/home.js?v=201"></script>
+<script src="js/parties.js?v=201"></script>
+<script src="js/history.js?v=201"></script>
+<script src="js/editors.js?v=201"></script>
+<script src="js/dialogs.js?v=201"></script>
+<script src="js/islanders.js?v=201"></script>
+<script src="js/officials.js?v=201"></script>
+<script src="js/onboarding.js?v=201"></script>
+<script src="js/polling.js?v=201"></script>
+<script src="js/boot.js?v=201"></script>
 </body>
 </html>

@@ -78,12 +78,14 @@
   /* Radius: three values plus pill, rounder than live.
      One assignment everywhere, beta and MNN alike:
      sm for controls (buttons, fields, menu rows, tiles),
+     chips, badges and segmented controls, so a chip that
+     wraps to two lines keeps the same corners as a
+     one-line chip instead of turning into a capsule;
      md for cards, panels and option cards, lg for dialogs
-     and sheets, pill only for chips, segmented
-     controls, bars and icon discs. Nav destinations use
-     the small radius: a rounded rectangle highlight, not
-     an oval. Literal radii
-     outside this file are 50% (portraits) and 0 only. */
+     and sheets, pill only for bars, tracks and icon
+     discs. Nav destinations use the small radius: a
+     rounded rectangle highlight, not an oval. Literal
+     radii outside this file are 50% (portraits) and 0. */
   --radius-sm: 12px;
   --radius-md: 20px;
   --radius-lg: 28px;
@@ -243,4 +245,33 @@
   --bs-form-control-border-color: var(--line-strong);
   --bs-form-invalid-color: var(--danger);
   --bs-form-invalid-border-color: var(--danger);
+}
+
+/* Mobile scale, one step down (Sean, 31 Dec 2026): every
+   beta and MNN page sits slightly smaller on a phone.
+   Type, spacing, card padding and portrait/logo sizes
+   step down together; body text stays 1rem so fields do
+   not trigger iOS focus zoom, nothing drops under
+   0.8rem, and the 48px target token is untouched. */
+@media (max-width: 699px) {
+  :root {
+    --space-5: 20px;
+    --space-6: 24px;
+    --space-7: 32px;
+    --space-8: 40px;
+    --pad-card: 16px;
+    --gap-section: 16px;
+    --bottomnav-height: 64px;
+    --text-md: 1.0625rem;
+    --text-lg: 1.25rem;
+    --text-xl: 1.5rem;
+    --text-2xl: 2rem;
+    --text-display: clamp(1.75rem, 7vw, 2.5rem);
+    --portrait-md: 48px;
+    --portrait-lg: 64px;
+    --logo-md: 40px;
+    --logo-lg: 56px;
+    --flag-width: 64px;
+    --flag-height: 44px;
+  }
 }

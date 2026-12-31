@@ -1,8 +1,8 @@
 /* Beta home screen renderer. Reads shared state through core.js
-   derivations, draws with shared identity.js visuals, and links
-   to the current site for screens beta has not redesigned yet.
-   No news branding in the tool UI: counted results are plain
-   See results links into the separate news section. */
+   derivations and draws with shared identity.js visuals. Every
+   screen opens in beta. No news branding in the tool UI:
+   counted results are plain See results links into the
+   separate news section. */
 (function (root, factory) {
   var home = factory(root || {});
   if (typeof module !== 'undefined' && module.exports) {
@@ -122,6 +122,10 @@
     var mainHref = options.mainHref || '../index.html';
     var expanded = options.expanded || {};
     var onToggleList = options.onToggleList || function () {};
+    var ui = options.ui || {};
+    var onUi = options.onUi || function () {};
+    var onIslandChange = options.onIslandChange || function () {};
+    var writes = options.writesEnabled !== false;
 
     function el(tag, className, text) {
       var node = doc.createElement(tag);
@@ -188,17 +192,106 @@
     var hero = el('section', 'island-hero card');
     hero.setAttribute('aria-label', 'Island');
     var heroTop = el('div', 'island-hero-top');
-    var flag = el('span', 'island-flag');
+    var flag = el('button', 'island-flag island-flag-btn');
+    flag.type = 'button';
+    flag.disabled = !writes;
+    flag.setAttribute('aria-label', 'Choose island flag');
+    flag.setAttribute('aria-expanded', String(!!ui.flagOpen));
+    flag.setAttribute('data-focus-key', 'island-flag');
     flag.appendChild(identity.createIslandFlag(
       doc, identity.islandFlagIndex(state)));
+    flag.addEventListener('click', function () {
+      ui.flagOpen = !ui.flagOpen;
+      onUi(ui);
+      onIslandChange('island-flag', true);
+    });
     heroTop.appendChild(flag);
     var heroCopy = el('div', 'island-hero-copy');
-    heroCopy.appendChild(el('h1', 'island-name',
-      state.islandName || 'Your island'));
+    if (ui.renaming) {
+      var renameRow = el('div', 'island-rename-row');
+      var renameInput = el('input', 'form-control');
+      renameInput.type = 'text';
+      renameInput.value = ui.renameDraft !== undefined
+        ? ui.renameDraft : (state.islandName || '');
+      renameInput.maxLength = 60;
+      renameInput.setAttribute('aria-label', 'Island name');
+      renameInput.setAttribute('data-focus-key', 'island-rename');
+      renameInput.addEventListener('input', function () {
+        ui.renameDraft = renameInput.value;
+        onUi(ui);
+      });
+      renameRow.appendChild(renameInput);
+      var saveName = el('button', 'btn btn-primary', 'Save');
+      saveName.type = 'button';
+      saveName.setAttribute('data-focus-key', 'island-rename-save');
+      saveName.addEventListener('click', function () {
+        state.islandName = renameInput.value.trim();
+        ui.renaming = false;
+        ui.renameDraft = undefined;
+        onUi(ui);
+        onIslandChange('island-rename-btn', false);
+      });
+      renameRow.appendChild(saveName);
+      var cancelName = el('button', 'btn btn-outline-primary',
+        'Cancel');
+      cancelName.type = 'button';
+      cancelName.addEventListener('click', function () {
+        ui.renaming = false;
+        ui.renameDraft = undefined;
+        onUi(ui);
+        onIslandChange('island-rename-btn', true);
+      });
+      renameRow.appendChild(cancelName);
+      heroCopy.appendChild(renameRow);
+    } else {
+      var nameRow = el('div', 'island-name-row');
+      nameRow.appendChild(el('h1', 'island-name',
+        state.islandName || 'Your island'));
+      var renameBtn = el('button', 'icon-btn');
+      renameBtn.type = 'button';
+      renameBtn.disabled = !writes;
+      renameBtn.setAttribute('aria-label', 'Rename island');
+      renameBtn.setAttribute('data-focus-key', 'island-rename-btn');
+      renameBtn.appendChild(icon('edit'));
+      renameBtn.addEventListener('click', function () {
+        ui.renaming = true;
+        ui.renameDraft = state.islandName || '';
+        onUi(ui);
+        onIslandChange('island-rename', true);
+      });
+      nameRow.appendChild(renameBtn);
+      heroCopy.appendChild(nameRow);
+    }
     heroCopy.appendChild(el('p', 'island-hero-sub',
       'Beta redesign · same island, new look'));
     heroTop.appendChild(heroCopy);
     hero.appendChild(heroTop);
+    if (ui.flagOpen) {
+      var flagGrid = el('div', 'island-flag-grid');
+      flagGrid.setAttribute('role', 'group');
+      flagGrid.setAttribute('aria-label', 'Available island flags');
+      var selectedFlag = identity.islandFlagIndex(state);
+      for (var flagIndex = 0; flagIndex < 30; flagIndex++) {
+        (function (index) {
+          var option = el('button', 'island-flag-option');
+          option.type = 'button';
+          option.setAttribute('aria-label', 'Flag ' + (index + 1));
+          option.setAttribute('aria-pressed',
+            String(index === selectedFlag));
+          option.setAttribute('data-focus-key',
+            'island-flag-' + index);
+          option.appendChild(identity.createIslandFlag(doc, index));
+          option.addEventListener('click', function () {
+            state.islandFlagId = index;
+            ui.flagOpen = false;
+            onUi(ui);
+            onIslandChange('island-flag', false);
+          });
+          flagGrid.appendChild(option);
+        })(flagIndex);
+      }
+      hero.appendChild(flagGrid);
+    }
 
     var stats = el('div', 'stat-row');
     [
@@ -312,13 +405,13 @@
     }
     fragment.appendChild(hero);
 
-    /* Manage destinations. Islanders, Parties, Officials,
-       History and election editors open in beta. Polling opens
-       the current site while beta grows, said once above. */
+    /* Manage destinations all open in beta now, Polling
+       included: conducting polls lives in the tool and the
+       news polling desk reads the saved snapshots. */
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
     manageHead.appendChild(el('p', 'section-note',
-      'Islanders, Parties, Officials, History and election editors open in beta. Polling opens in the current site while beta grows.'));
+      'Every screen opens in beta. Conduct polls here; read them on the news polling desk.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {
@@ -379,7 +472,8 @@
       'book', '#history');
     manageCard('Polling',
       state.polls.length + ' saved poll' +
-        (state.polls.length === 1 ? '' : 's'), null, 'chart');
+        (state.polls.length === 1 ? '' : 's'), null, 'chart',
+      '#polling');
     fragment.appendChild(grid);
 
     function voteSection(kind, title, items, emptyText, rowFor) {

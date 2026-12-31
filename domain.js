@@ -785,6 +785,487 @@
     };
   }
 
+
+  /* ---------- Conducting polls (shared by main and beta) ----------
+     A poll samples 10 to 70 percent of the electorate and
+     appends one snapshot record. That append is the only
+     state change: real votes, results, offices and history
+     are untouched. The snapshot carries the role each party
+     used in this election, party shares, the final two,
+     hypothetical pairings and the compact preference-flow
+     matrix, exactly as main has always recorded them, so a
+     poll conducted in beta reads identically everywhere. */
+
+  function pollShareValue(part, total) {
+    return total ? part / total * 100 : 0;
+  }
+
+  function pollDisplayName(state, person) {
+    if (!person) return '';
+    var count = 0;
+    (state.islanders || []).forEach(function (other) {
+      if (other.name === person.name) count += 1;
+    });
+    return count > 1 && person.type
+      ? person.name + ' \u00b7 ' + person.type : person.name;
+  }
+
+  function pollableItems(state) {
+    var items = [];
+    if (!state) return items;
+    (state.elections || []).slice().sort(function (a, b) {
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    }).forEach(function (election) {
+      if (election.countedAt || election.winnerName ||
+          election.formation) return;
+      var ids = candidateIds(election);
+      var ready = ids.length >= 2 && state.islanders.length > 0;
+      items.push({
+        kind: core.isCabinetElection(election) ? 'cabinet' : 'office',
+        id: election.id, name: election.name,
+        sub: (core.isCabinetElection(election)
+          ? 'President and government' : 'Single office') +
+          ' \u00b7 ' + ids.length +
+          (ids.length === 1 ? ' candidate' : ' candidates'),
+        ready: ready,
+        reason: ready ? '' : (state.islanders.length === 0
+          ? 'Add at least one islander before polling.'
+          : 'Add at least two candidates before polling.')
+      });
+    });
+    (state.referendums || []).slice().sort(function (a, b) {
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    }).forEach(function (ref) {
+      if (ref.countedAt || ref.result) return;
+      items.push({
+        kind: 'referendum', id: ref.id, name: ref.question,
+        sub: 'Referendum',
+        ready: state.islanders.length > 0,
+        reason: state.islanders.length > 0 ? ''
+          : 'Add at least one islander before polling.'
+      });
+    });
+    return items;
+  }
+
+  function pollIndependentColourValue(record, candidateId, colour) {
+    if (record && typeof record.independentIdentityAuto === 'boolean' &&
+        colour) return colour;
+    return independentColourValue(candidateId, colour);
+  }
+
+  function aggregatePollPartyShares(candidateRows, total) {
+    var byKey = {};
+    var order = [];
+    candidateRows.forEach(function (row) {
+      var key = row.partyKey || row.partyId ||
+        ('independent:' + row.candidateId);
+      if (!byKey[key]) {
+        var independent = !row.partyId &&
+          (row.isIndependent || !row.partyName ||
+            row.partyName === 'Independent');
+        byKey[key] = {
+          partyKey: key,
+          partyId: row.partyId || '',
+          partyName: row.partyName || 'Independent',
+          candidateId: row.candidateId || '',
+          candidateName: row.candidateName || '',
+          roleKind: row.roleKind || '',
+          roleCandidateId: row.roleCandidateId || '',
+          roleCandidateName: row.roleCandidateName || '',
+          roleFallback: row.roleFallback === true,
+          isIndependent: independent,
+          colour: independent
+            ? pollIndependentColourValue(row, row.candidateId || key,
+                row.colour)
+            : (row.colour || DEFAULT_PARTY_COLOURS[0]),
+          logoId: Number.isInteger(row.logoId) ? row.logoId : null,
+          firstPrefs: 0,
+          share: 0
+        };
+        if (independent &&
+            typeof row.independentIdentityAuto === 'boolean') {
+          byKey[key].independentIdentityAuto =
+            row.independentIdentityAuto;
+        }
+        order.push(key);
+      }
+      byKey[key].firstPrefs += row.firstPrefs || 0;
+    });
+    return order.map(function (key) {
+      byKey[key].share = pollShareValue(byKey[key].firstPrefs, total);
+      return byKey[key];
+    }).sort(function (a, b) {
+      return b.share - a.share ||
+        pollingPartyDisplayName(null, a, null).localeCompare(
+          pollingPartyDisplayName(null, b, null));
+    });
+  }
+
+  function pollSnapshotRow(row, firstPrefs, share) {
+    var clean = {
+      partyKey: row.partyKey,
+      partyId: row.partyId,
+      partyName: row.partyName,
+      candidateId: row.candidateId,
+      candidateName: row.candidateName,
+      roleKind: row.roleKind || '',
+      roleCandidateId: row.roleCandidateId || '',
+      roleCandidateName: row.roleCandidateName || '',
+      roleFallback: row.roleFallback === true,
+      isIndependent: row.isIndependent,
+      colour: row.colour,
+      logoId: row.logoId,
+      firstPrefs: firstPrefs,
+      share: share
+    };
+    if (typeof row.independentIdentityAuto === 'boolean') {
+      clean.independentIdentityAuto = row.independentIdentityAuto;
+    }
+    return clean;
+  }
+
+  function pollTcpShares(count, candidateRows) {
+    var finalists = null;
+    var counts = null;
+    if (count && count.tcp && Array.isArray(count.tcp.candidates) &&
+        count.tcp.candidates.length === 2) {
+      finalists = count.tcp.candidates;
+      counts = count.tcp.counts || {};
+    } else if (count && count.tie && count.tie.final &&
+        Array.isArray(count.tie.candidates) &&
+        count.tie.candidates.length === 2) {
+      finalists = count.tie.candidates;
+      counts = count.tie.counts || {};
+    }
+    if (!finalists) return [];
+    var total = finalists.reduce(function (sum, id) {
+      return sum + (Number(counts[id]) || 0);
+    }, 0);
+    if (!total) return [];
+    return finalists.map(function (id) {
+      var row = null;
+      candidateRows.forEach(function (candidate) {
+        if (candidate.candidateId === id) row = candidate;
+      });
+      if (!row) return null;
+      return pollSnapshotRow(row, Number(counts[id]) || 0,
+        pollShareValue(Number(counts[id]) || 0, total));
+    }).filter(function (row) { return !!row; });
+  }
+
+  function pollHypotheticalTcp(ballots, ids, candidateRows, count) {
+    if (!candidateRows || candidateRows.length < 3) return [];
+    var ranked = candidateRows.slice().sort(function (a, b) {
+      return b.firstPrefs - a.firstPrefs ||
+        pollingPartyDisplayName(null, a, null).localeCompare(
+          pollingPartyDisplayName(null, b, null));
+    });
+    var pool = ranked.slice(0, 5);
+    var actualIds = [];
+    if (count && count.tcp && Array.isArray(count.tcp.candidates)) {
+      actualIds = count.tcp.candidates.slice();
+    } else if (count && count.tie && count.tie.final &&
+        Array.isArray(count.tie.candidates)) {
+      actualIds = count.tie.candidates.slice();
+    }
+    actualIds.forEach(function (id) {
+      var row = null;
+      candidateRows.forEach(function (candidate) {
+        if (candidate.candidateId === id) row = candidate;
+      });
+      if (row && pool.indexOf(row) === -1) pool.push(row);
+    });
+    function pairKey(a, b) { return [a, b].sort().join('|'); }
+    var actualKey = actualIds.length === 2
+      ? pairKey(actualIds[0], actualIds[1]) : '';
+    var pairs = [];
+    for (var i = 0; i < pool.length; i++) {
+      for (var j = i + 1; j < pool.length; j++) {
+        var left = pool[i], right = pool[j];
+        if (pairKey(left.candidateId, right.candidateId) ===
+            actualKey) continue;
+        var result = core.hypotheticalTcp(ballots, ids,
+          [left.candidateId, right.candidateId]);
+        if (!result.total) continue;
+        function pairRow(row) {
+          var clean = pollSnapshotRow(row, row.firstPrefs,
+            result.shares[row.candidateId] || 0);
+          clean.votes = result.counts[row.candidateId] || 0;
+          return clean;
+        }
+        pairs.push({
+          rows: [pairRow(left), pairRow(right)],
+          exhausted: result.exhausted,
+          informal: result.informal,
+          total: result.total,
+          combinedFirstPrefs: left.firstPrefs + right.firstPrefs,
+          margin: Math.abs(result.shares[left.candidateId] -
+            result.shares[right.candidateId])
+        });
+      }
+    }
+    return pairs.sort(function (a, b) {
+      return b.combinedFirstPrefs - a.combinedFirstPrefs ||
+        a.margin - b.margin;
+    }).slice(0, 10).map(function (pair) {
+      return {
+        rows: pair.rows,
+        exhausted: pair.exhausted,
+        informal: pair.informal,
+        total: pair.total
+      };
+    });
+  }
+
+  function pollPreferenceFlow(ballots, candidateRows, partyShares) {
+    var grouped = pollFlowGroups(partyShares);
+    var indexByCandidate = {};
+    (candidateRows || []).forEach(function (row) {
+      var key = pollRowIsIndependent(row)
+        ? 'independents:all' : (row.partyKey || row.partyId);
+      indexByCandidate[row.candidateId] = grouped.indexByKey[key];
+    });
+    var matrix = {};
+    (ballots || []).forEach(function (ballot) {
+      if (!Array.isArray(ballot) || !ballot.length) return;
+      var sequence = [];
+      ballot.forEach(function (candidateId) {
+        var index = indexByCandidate[candidateId];
+        if (index !== undefined &&
+            sequence[sequence.length - 1] !== index) {
+          sequence.push(index);
+        }
+      });
+      if (sequence.length < 2) return;
+      var source = String(sequence[0]);
+      var target = String(sequence[1]);
+      if (!matrix[source]) matrix[source] = {};
+      matrix[source][target] = (matrix[source][target] || 0) + 1;
+    });
+    return matrix;
+  }
+
+  function conductPoll(state, options, makeId) {
+    options = options || {};
+    if (!state || !Array.isArray(state.islanders)) {
+      return { error: 'No island state to poll.' };
+    }
+    syncAllElectionsFromManagedParties(state);
+    var item = null;
+    pollableItems(state).forEach(function (candidate) {
+      if (candidate.kind === options.kind &&
+          candidate.id === options.itemId && candidate.ready) {
+        item = candidate;
+      }
+    });
+    if (!item) return { error: 'That vote cannot be polled.' };
+    var percent = Math.max(10, Math.min(70,
+      Math.round((Number(options.percent) || 30) / 10) * 10));
+    var random = typeof options.random === 'function'
+      ? options.random : Math.random;
+    var conductedAt = typeof options.now === 'number' &&
+      isFinite(options.now) && options.now > 0
+      ? options.now : Date.now();
+    var id = typeof makeId === 'function' ? makeId('poll')
+      : 'poll-' + conductedAt;
+    var record;
+    if (item.kind === 'office' || item.kind === 'cabinet') {
+      var election = electionInState(state, item.id);
+      var sample = core.sampleWithoutReplacement(state.islanders,
+        core.pollSampleSize(state.islanders.length, percent), random);
+      var sittingPresidentId = null;
+      if (core.isCabinetElection(election)) {
+        var sitting = core.currentGovernment(state);
+        if (sitting && sitting.electionId !== election.id &&
+            sitting.president.holder) {
+          sittingPresidentId = sitting.president.holder.holderId;
+        }
+      }
+      var votes = generateElectionBallots({
+        election: election,
+        voters: sample,
+        islanders: state.islanders,
+        sittingPresidentId: sittingPresidentId,
+        likeabilityForSlot: slotLikeabilityInfo
+      });
+      var ids = candidateIds(election);
+      var ballots = sample.map(function (voter) {
+        return votes[voter.id];
+      }).filter(function (ballot) { return !!ballot; });
+      var firstPrefs = {};
+      ids.forEach(function (candidateId) {
+        firstPrefs[candidateId] = 0;
+      });
+      ballots.forEach(function (ballot) {
+        if (ballot.length && firstPrefs[ballot[0]] !== undefined) {
+          firstPrefs[ballot[0]] += 1;
+        }
+      });
+      var count = core.countPreferential(ballots, ids, {}, null, {
+        eliminationTieByLot: true, randomFn: random
+      });
+      var candidateRows = ids.map(function (candidateId) {
+        var person = islanderInState(state, candidateId);
+        var slot = null;
+        (election.parties || []).forEach(function (party) {
+          if (party.leaderId === candidateId) slot = party;
+        });
+        var slotPartyId = slot
+          ? (slot.partyId || slot.deletedPartyId || '') : '';
+        var independent = core.isIndependentSlot(slot);
+        var mayoralPoll = electionPolicyKind(election) === 'mayoral';
+        var pollLeaderId = slot ? slotPartyLeaderId(slot) : '';
+        var pollDeputyId = slot ? slotPartyDeputyLeaderId(slot) : '';
+        var roleKind = independent ? 'independent'
+          : (mayoralPoll && pollDeputyId ? 'deputy'
+            : (pollLeaderId ? 'leader' : ''));
+        var roleCandidateId = independent ? candidateId
+          : (roleKind === 'deputy' ? pollDeputyId
+            : (roleKind === 'leader' ? pollLeaderId : ''));
+        var rolePerson = roleCandidateId
+          ? islanderInState(state, roleCandidateId) : null;
+        var namedParty = !!(slot && !independent && slot.name &&
+          slot.name !== 'Independent');
+        var row = {
+          candidateId: candidateId,
+          candidateName: person ? pollDisplayName(state, person)
+            : (recordedCandidateName(election, candidateId) ||
+              candidateId),
+          roleKind: roleKind,
+          roleCandidateId: roleCandidateId,
+          roleCandidateName: rolePerson
+            ? pollDisplayName(state, rolePerson)
+            : (roleCandidateId === candidateId && person
+              ? pollDisplayName(state, person) : ''),
+          roleFallback: !independent && mayoralPoll &&
+            !pollDeputyId && !!pollLeaderId,
+          partyId: slotPartyId,
+          partyKey: slotPartyId ||
+            (namedParty ? 'named-party:' + candidateId
+              : 'independent:' + candidateId),
+          partyName: namedParty ? slot.name : 'Independent',
+          isIndependent: independent,
+          colour: independent
+            ? pollIndependentColourValue(slot, candidateId,
+                partyColourValue(slot))
+            : partyColourValue(slot),
+          logoId: slot && Number.isInteger(slot.logoId)
+            ? slot.logoId : null,
+          firstPrefs: firstPrefs[candidateId] || 0,
+          share: pollShareValue(firstPrefs[candidateId] || 0,
+            sample.length)
+        };
+        if (independent && slot &&
+            typeof slot.independentIdentityAuto === 'boolean') {
+          row.independentIdentityAuto = slot.independentIdentityAuto;
+        }
+        return row;
+      });
+      var winnerRow = null;
+      candidateRows.forEach(function (row) {
+        if (row.candidateId === count.winner) winnerRow = row;
+      });
+      var partyShareRows = aggregatePollPartyShares(
+        candidateRows, sample.length);
+      record = {
+        id: id, conductedAt: conductedAt, kind: item.kind,
+        itemId: item.id, itemName: item.name,
+        winnerTitle: election.winnerTitle || '',
+        percent: percent,
+        sampleSize: sample.length,
+        electorateSize: state.islanders.length,
+        manual: election.voteMode === 'manual',
+        outcomeText: winnerRow
+          ? (item.kind === 'cabinet'
+            ? 'Projected ' + leaderTitleOf(election) + ': '
+            : 'Projected winner: ') +
+            (pollingPartyDisplayName(state, winnerRow, null)
+                .indexOf('Independent (') === 0
+              ? pollingPartyDisplayName(state, winnerRow, null)
+              : winnerRow.candidateName + ' (' +
+                pollingPartyDisplayName(state, winnerRow, null) +
+                ')') + '.'
+          : 'Too close to call.',
+        projectedWinnerId: winnerRow ? winnerRow.candidateId : null,
+        projectedWinnerName: winnerRow ? winnerRow.candidateName : '',
+        projectedWinnerPartyName: winnerRow
+          ? pollingPartyDisplayName(state, winnerRow, null) : '',
+        candidates: candidateRows,
+        partyShares: partyShareRows,
+        tcpShares: pollTcpShares(count, candidateRows),
+        hypotheticalTcp: pollHypotheticalTcp(ballots, ids,
+          candidateRows, count),
+        preferenceFlow: pollPreferenceFlow(ballots, candidateRows,
+          partyShareRows),
+        yes: 0, no: 0, yesShare: 0, noShare: 0
+      };
+    } else {
+      var ref = referendumInState(state, item.id);
+      var refSample = core.sampleWithoutReplacement(state.islanders,
+        core.pollSampleSize(state.islanders.length, percent), random);
+      var refVotes = generateReferendumBallots({
+        referendum: ref,
+        voters: refSample,
+        partyForIslander: function (personId) {
+          return partyForIslander(state, personId);
+        },
+        random: random
+      });
+      var yes = 0, no = 0;
+      refSample.forEach(function (voter) {
+        if (refVotes[voter.id] === 'yes') yes += 1;
+        else if (refVotes[voter.id] === 'no') no += 1;
+      });
+      record = {
+        id: id, conductedAt: conductedAt, kind: 'referendum',
+        itemId: item.id, itemName: item.name, percent: percent,
+        sampleSize: refSample.length,
+        electorateSize: state.islanders.length,
+        manual: ref.voteMode === 'manual',
+        outcomeText: yes > no ? 'Projected outcome: Yes.'
+          : (no > yes ? 'Projected outcome: No.'
+            : 'Sample tied. No projected outcome.'),
+        projectedWinnerId: null, projectedWinnerName: '',
+        projectedWinnerPartyName: '',
+        candidates: [], partyShares: [], tcpShares: [],
+        hypotheticalTcp: [], preferenceFlow: {},
+        yes: yes, no: no,
+        yesShare: pollShareValue(yes, yes + no),
+        noShare: pollShareValue(no, yes + no)
+      };
+    }
+    if (!Array.isArray(state.polls)) state.polls = [];
+    state.polls.push(record);
+    return { poll: record };
+  }
+
+  /* Delete saved polls at the three granularities main
+     offers: one poll, every poll of one vote, or all of
+     them. Only the poll records go; nothing else changes. */
+  function deletePolls(state, options) {
+    options = options || {};
+    if (!state || !Array.isArray(state.polls)) {
+      return { error: 'No saved polls to delete.' };
+    }
+    var before = state.polls.length;
+    if (options.all) {
+      state.polls = [];
+    } else if (options.pollId) {
+      state.polls = state.polls.filter(function (poll) {
+        return poll.id !== options.pollId;
+      });
+    } else if (options.itemId) {
+      state.polls = state.polls.filter(function (poll) {
+        return !(poll.itemId === options.itemId &&
+          (!options.kind || poll.kind === options.kind));
+      });
+    } else {
+      return { error: 'Choose which polls to delete.' };
+    }
+    return { removed: before - state.polls.length };
+  }
+
   /* ---------- Polling desk (shared by main and beta) ----------
      Pure derivations over saved poll snapshots only. Nothing
      here conducts a poll, derives a share the snapshot did
@@ -3230,14 +3711,64 @@
   }
 
   function clearReporterSnapshot(item) {
-    /* Main picks the MNN reporter lazily when a counted result
-       is first shown and stores reporterId, reporterName and
-       reporterCountedAt then. A cleared or recounted result
-       must not keep the old byline, so the fields go with the
-       result and the next showing picks afresh. */
+    /* A cleared or recounted result must not keep the old
+       byline, so the reporter fields go with the result and
+       the next count settles a reporter afresh. */
     delete item.reporterId;
     delete item.reporterName;
     delete item.reporterCountedAt;
+  }
+
+  /* The MNN reporter for a counted result, settled at count
+     commit so a result counted in beta carries a named
+     byline exactly as one counted on main. The choice is
+     main's deterministic pick: eligible islanders (not a
+     candidate, and not in a party where possible) sorted by
+     id, picked by a hash of the item id. Stored reporterId,
+     reporterName and reporterCountedAt survive renames and
+     removal of the reporter. */
+  function settleReporter(state, item, candidateIds) {
+    if (!state || !item || !item.countedAt) return null;
+    if (item.reporterName &&
+        item.reporterCountedAt === item.countedAt) {
+      return { id: item.reporterId || '', name: item.reporterName };
+    }
+    var candidates = candidateIds || [];
+    var partyAffiliates = Object.create(null);
+    (item.parties || []).concat(state.parties || [])
+      .forEach(function (party) {
+        if (party.leaderId) partyAffiliates[party.leaderId] = true;
+        (party.memberIds || []).forEach(function (id) {
+          partyAffiliates[id] = true;
+        });
+      });
+    var byIdOrder = function (a, b) {
+      return String(a.id).localeCompare(String(b.id));
+    };
+    var pool = (state.islanders || []).filter(function (islander) {
+      return candidates.indexOf(islander.id) === -1 &&
+        !partyAffiliates[islander.id];
+    }).sort(byIdOrder);
+    if (!pool.length) {
+      pool = (state.islanders || []).filter(function (islander) {
+        return candidates.indexOf(islander.id) === -1;
+      }).sort(byIdOrder);
+    }
+    if (!pool.length) {
+      pool = (state.islanders || []).slice().sort(byIdOrder);
+    }
+    if (!pool.length) return null;
+    var seed = String(item.id || item.name || item.question ||
+      'result');
+    var hash = 0;
+    for (var i = 0; i < seed.length; i++) {
+      hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    }
+    var chosen = pool[hash % pool.length];
+    item.reporterId = chosen.id;
+    item.reporterName = pollDisplayName(state, chosen);
+    item.reporterCountedAt = item.countedAt;
+    return { id: chosen.id, name: item.reporterName };
   }
 
   function clearElectionResult(state, election, now) {
@@ -4183,6 +4714,7 @@
     election.winnerName = winner ? winner.name : '';
     election.resultStale = false;
     clearReporterSnapshot(election);
+    settleReporter(state, election, candidateIds(election));
     election.parties.forEach(function (slot) {
       var person = slot && slot.leaderId
         ? islanderInState(state, slot.leaderId) : null;
@@ -4588,6 +5120,7 @@
     ref.result = { yes: tally.yes, no: tally.no };
     ref.countedAt = countedAt;
     clearReporterSnapshot(ref);
+    settleReporter(state, ref, []);
     lockElectorateSnapshotForCount(
       ref, tally.yes + tally.no, countedAt);
     ref.ideologyBreakdown = referendumIdeologyBreakdown(state, ref);
@@ -5901,6 +6434,10 @@
     moveParty: moveParty,
     latestPollShareForParty: latestPollShareForParty,
     recentPreferenceFlow: recentPreferenceFlow,
+    pollableItems: pollableItems,
+    conductPoll: conductPoll,
+    deletePolls: deletePolls,
+    settleReporter: settleReporter,
     pollingShareLabel: pollingShareLabel,
     pollingShareExactLabel: pollingShareExactLabel,
     pollingPointsLabel: pollingPointsLabel,

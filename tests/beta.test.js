@@ -375,12 +375,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v200', () => {
+test('beta parties shell contract v201', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=200/);
-  assert.match(html, /\.\.\/domain\.js\?v=200/);
+  assert.match(html, /js\/parties\.js\?v=201/);
+  assert.match(html, /\.\.\/domain\.js\?v=201/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -631,7 +631,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v200', () => {
+test('mnn shell contract v201', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -646,11 +646,11 @@ test('mnn shell contract v200', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=200'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=201'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=200/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=200/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=200/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=201/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=201/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=201/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -688,10 +688,10 @@ test('mnn shell contract v200', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v200 across main, beta and app parts. */
+  /* Pins and markers are v201 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=200/, f);
+    assert.match(read(f), /\?v=201/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -1187,11 +1187,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v200', () => {
+test('beta history shell contract v201', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=200/);
+  assert.match(shell, /js\/history\.js\?v=201/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -1857,7 +1857,12 @@ test('phase5 manual rankings, count snapshots, lock and regenerate', () => {
   assert.deepEqual(election.parties.map((slot) => slot.candidateName),
     ['Ana', 'Cid']);
   assert.equal(election.electorateSnapshot.size, 6);
-  assert.equal(election.reporterName, undefined);
+  /* Phase 7: reporter settles at count commit, deterministic
+     non-candidate pick, so beta-counted results carry a
+     named byline like main-counted ones. */
+  assert.ok(election.reporterName);
+  assert.equal(election.reporterCountedAt, 5000);
+  assert.ok(!['a', 'c'].includes(election.reporterId));
 
   assert.match(domain.updateElection(state, election.id,
     { name: 'Renamed' }).error, /counted and is locked/);
@@ -2093,7 +2098,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=200/);
+  assert.match(shell, /js\/editors\.js\?v=201/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2621,7 +2626,7 @@ test('phase6 beta shell, routes, dialogs and nav highlight', () => {
   assert.match(css, /\.people-name \{ overflow-wrap:anywhere;/);
 });
 
-test('v200 islander add form anchored under family heading', () => {
+test('v201 islander add form anchored under family heading', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const islanders = read('beta/js/islanders.js');
@@ -2654,5 +2659,129 @@ test('v200 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=200/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=201/);
+});
+
+
+/* Phase 7 parity, pills and mobile scale. */
+test('phase7 pills less rounded, mobile scale one step', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const tokens = read('beta/css/tokens.css');
+  const components = read('beta/css/components.css');
+  const mnn = read('beta/css/mnn.css');
+  const base = read('beta/css/base.css');
+  /* Chips, badges, status and outlook use the small radius,
+     so one-line and two-line chips share corners. Pill is
+     bars, tracks and icon discs only. */
+  for (const css of [components, mnn, base]) {
+    for (const m of css.matchAll(/([^{}]+)\{[^}]*border-radius:\s*var\(--radius-pill\)/g)) {
+      assert.match(m[1],
+        /band|track|fill|bar|segment|icon-btn|tooltip-btn|close|point|dot|progress/,
+        'pill only graphic: ' + m[1].trim());
+    }
+  }
+  assert.match(components, /\.status-chip,\s*\.badge \{[^}]*border-radius:\s*var\(--radius-sm\)/s);
+  assert.match(mnn, /\.mnn-status-chip \{[^}]*border-radius:\s*var\(--radius-sm\)/s);
+  /* Mobile scale: tokens step down under 700px, target and
+     body text untouched, nothing under 0.8rem. */
+  const mobile = tokens.slice(tokens.indexOf('@media (max-width: 699px)'));
+  assert.match(mobile, /--pad-card: 16px/);
+  assert.match(mobile, /--gap-section: 16px/);
+  assert.match(mobile, /--text-lg: 1\.25rem/);
+  assert.match(mobile, /--text-xl: 1\.5rem/);
+  assert.doesNotMatch(mobile, /--target:/);
+  assert.doesNotMatch(mobile, /--text-base:/);
+  assert.doesNotMatch(mobile, /--text-xs: 0\.[0-7]/);
+  assert.match(mnn, /@media \(max-width: 699px\) \{[\s\S]*?\.mnn-headline/);
+});
+
+test('phase7 conduct and delete polls in beta tool', () => {
+  const state = phase5State();
+  const election = domain.createElection(state,
+    { kind: 'cabinet', candidateCount: 2, now: 1000 },
+    phase5Ids()).election;
+  domain.setCandidateSlot(state, election.id, 0, 'p1', 1100);
+  domain.setCandidateSlot(state, election.id, 1, 'p2', 1100);
+  const items = domain.pollableItems(state);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].kind, 'cabinet');
+  assert.equal(items[0].ready, true);
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  const votesBefore = JSON.stringify(election.votes);
+  const result = domain.conductPoll(state,
+    { kind: 'cabinet', itemId: election.id, percent: 70,
+      now: 2000, random }, phase5Ids());
+  assert.equal(result.error, undefined);
+  const poll = result.poll;
+  assert.equal(state.polls.length, 1);
+  assert.equal(poll.percent, 70);
+  assert.ok(poll.sampleSize >= 1 && poll.sampleSize <= 4);
+  assert.equal(poll.candidates.length, 2);
+  assert.equal(poll.candidates[0].roleKind, 'leader');
+  assert.ok(poll.partyShares.length >= 1);
+  assert.ok(poll.preferenceFlow && typeof poll.preferenceFlow === 'object');
+  assert.match(poll.outcomeText, /Projected|Too close/);
+  /* Polling never touches real votes or results. */
+  assert.equal(JSON.stringify(election.votes), votesBefore);
+  assert.ok(!election.countResult);
+  /* Referendum poll plus delete granularities. */
+  const ref = domain.createReferendum(state,
+    { question: 'Smaller CBD?', now: 2100 }, phase5Ids()).referendum;
+  const refPoll = domain.conductPoll(state,
+    { kind: 'referendum', itemId: ref.id, percent: 50,
+      now: 2200, random }, phase5Ids());
+  assert.equal(refPoll.error, undefined);
+  assert.equal(state.polls.length, 2);
+  assert.equal(domain.deletePolls(state,
+    { pollId: refPoll.poll.id }).removed, 1);
+  assert.equal(domain.deletePolls(state,
+    { itemId: election.id, kind: 'cabinet' }).removed, 1);
+  assert.equal(state.polls.length, 0);
+  domain.conductPoll(state,
+    { kind: 'cabinet', itemId: election.id, percent: 30,
+      now: 2300, random }, phase5Ids());
+  assert.equal(domain.deletePolls(state, { all: true }).removed, 1);
+  /* Counted votes cannot be polled. */
+  const counted = manualElection(state, 'Governor', 'a', 'c');
+  domain.commitElectionCount(state, counted.id, null, 3000);
+  assert.ok(!domain.pollableItems(state)
+    .some((item) => item.id === counted.id));
+  assert.ok(counted.reporterName);
+  assert.equal(counted.reporterCountedAt, 3000);
+  /* Beta polling screen wired, home card opens it. */
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  assert.match(read('beta/js/boot.js'), /TLPLBetaPolling/);
+  assert.match(read('beta/js/boot.js'), /#polling/);
+  assert.match(read('beta/js/home.js'), /'#polling'/);
+  assert.match(read('beta/js/polling.js'), /Conduct MNN poll/);
+  assert.match(read('beta/js/polling.js'), /Clear polling history/);
+  assert.doesNotMatch(read('beta/js/home.js'),
+    /Polling opens in the current site/);
+});
+
+test('phase7 mnn story swing status stale tcp flow', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const mnn = read('beta/js/mnn.js');
+  assert.match(mnn, /Electoral swing/);
+  assert.match(mnn, /mnnGovernmentStatusLine/);
+  assert.match(mnn, /Votes changed since this result was counted/);
+  assert.match(mnn, /Eliminated candidates' first preferences/);
+  assert.match(mnn, /#officials\/formation\//);
+  assert.doesNotMatch(mnn, /Form the government on the current site/);
+  assert.doesNotMatch(mnn, /Open the current site to run the count/);
+  assert.match(mnn, /navigator\.share/);
+  assert.match(read('beta/js/editors.js'),
+    /Download candidate lineup/);
+  /* Island flag, rename and clear data parity. */
+  assert.match(read('beta/js/home.js'), /Choose island flag/);
+  assert.match(read('beta/js/home.js'), /Rename island/);
+  assert.match(read('beta/index.html'), /Clear everything/);
+  assert.match(read('beta/js/boot.js'), /clearConfirmBtn/);
 });
