@@ -23,16 +23,16 @@
   --mnn-line: #d9d9d9;
   --mnn-line-strong: #171717;
   --mnn-red: #c62828;
-  --mnn-red-ink: #8f1d17;
+  --mnn-red-ink: #c62828;
   --mnn-on-red: #ffffff;
   --mnn-blue: #1565c0;
-  --mnn-blue-ink: #0d47a1;
+  --mnn-blue-ink: #1565c0;
   --mnn-on-blue: #ffffff;
   --mnn-yes: #0b6e00;
-  --mnn-no: #b3261e;
+  --mnn-no: #c62828;
   --mnn-track: #ececec;
   --mnn-chip: #f0f0f0;
-  --mnn-focus: #0d47a1;
+  --mnn-focus: #1565c0;
   --mnn-logo-bg: #000000;
   --mnn-logo-middle: #ffffff;
   --mnn-logo-blue: #8ab4f8;
@@ -54,16 +54,16 @@
   --mnn-line: #3a3a3a;
   --mnn-line-strong: #f5f5f5;
   --mnn-red: #ff8a80;
-  --mnn-red-ink: #ffb4ab;
+  --mnn-red-ink: #ff8a80;
   --mnn-on-red: #2b0f0d;
   --mnn-blue: #8ab4f8;
-  --mnn-blue-ink: #a8c7fa;
+  --mnn-blue-ink: #8ab4f8;
   --mnn-on-blue: #102a4c;
   --mnn-yes: #7bc47f;
-  --mnn-no: #ff9d94;
+  --mnn-no: #ff8a80;
   --mnn-track: #2c2c2c;
   --mnn-chip: #262626;
-  --mnn-focus: #a8c7fa;
+  --mnn-focus: #8ab4f8;
   --mnn-logo-bg: #ffffff;
   --mnn-logo-middle: #000000;
   --mnn-logo-blue: #1565c0;
@@ -558,8 +558,20 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-footer-links {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+  align-items: stretch;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+.mnn-footer-links a {
+  min-height: var(--mnn-target);
+  padding: 0 var(--space-2);
+}
+.mnn-footer-links a.back-btn {
+  margin-left: auto;
+  padding: 0 var(--space-4);
+}
+@media (max-width: 560px) {
+  .mnn-footer-links a.back-btn { margin-left: 0; }
 }
 
 .mnn-empty {
@@ -1202,7 +1214,7 @@ button { -webkit-user-select: none; user-select: none; }
 
 .mnn-tcp-names {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
   gap: var(--space-3) var(--space-5);
   margin-top: var(--space-3);
 }
@@ -2128,23 +2140,29 @@ button { -webkit-user-select: none; user-select: none; }
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--mnn-line);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
 }
 
 .mnn-poll-legend-name {
-  flex: 1 1 auto;
+  flex: 1 1 max-content;
   min-width: 0;
   font-weight: 700;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 
 .mnn-poll-legend-share {
   flex: none;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
+.mnn-poll-legend-item .mnn-chip,
+.mnn-poll-legend-item .mnn-delta { flex: none; white-space: nowrap; }
 
 .mnn-poll-hypo { margin-top: var(--space-5); min-width: 0; }
 
