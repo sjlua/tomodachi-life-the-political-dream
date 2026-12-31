@@ -1,8 +1,8 @@
 /* MNN news design. Editorial layout conventions only: masthead,
    section nav, headline hierarchy, lead story, story cards,
    bylines, datelines and results graphics. The identity is
-   MNN's own: Fraunces headlines, a plain sans for data, black
-   rules and a sparing red accent. Dense on purpose, because
+   MNN's own: Fraunces headlines, a plain sans for data, spacing, type hierarchy
+   and a sparing red accent, with rules kept to a minimum. Dense on purpose, because
    news pages are for scanning. Party colour arrives per element
    as --party-colour plus chart-safe --chart-colour variables
    from identity.js, so bars stay readable in both themes. */
@@ -104,10 +104,11 @@ img, svg { max-width: 100%; }
 }
 
 /* ---------- Masthead and section nav ---------- */
+/* Section nav is one wrapping chip row. When Polling and
+   History ship they join this same row; never add a second
+   scrollbar row or later-phase placeholders. */
 
 .mnn-masthead {
-  border-bottom: 4px solid var(--mnn-line-strong);
-  box-shadow: inset 0 -7px 0 -4px var(--mnn-red);
   background: var(--mnn-paper);
 }
 
@@ -144,8 +145,8 @@ img, svg { max-width: 100%; }
 .mnn-beta-marker {
   flex: none;
   padding: 3px 9px;
-  border: 1px solid var(--mnn-line);
   border-radius: 999px;
+  background: var(--mnn-chip);
   color: var(--mnn-muted);
   font-size: 0.75rem;
   font-weight: 700;
@@ -209,41 +210,36 @@ img, svg { max-width: 100%; }
 .mnn-flag svg { display: block; width: 64px; height: auto; }
 
 .mnn-section-nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 4px;
-  border-top: 1px solid var(--mnn-line);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 2px 0 14px;
 }
 
-.mnn-section-nav a,
-.mnn-nav-later {
+.mnn-section-nav a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  min-width: 0;
   min-height: var(--mnn-target);
-  padding: 8px 10px;
+  padding: 8px 6px;
+  border-radius: 999px;
+  background: var(--mnn-chip);
+  color: var(--mnn-ink-soft);
   font-size: 0.85rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
+  text-align: center;
   text-transform: uppercase;
   text-decoration: none;
-  border-bottom: 3px solid transparent;
+  overflow-wrap: break-word;
 }
 
 .mnn-section-nav a:hover { color: var(--mnn-red-ink); }
 
 .mnn-section-nav a.is-active {
-  color: var(--mnn-red-ink);
-  border-bottom-color: var(--mnn-red);
-}
-
-.mnn-nav-later { color: var(--mnn-faint); }
-
-.mnn-nav-later span {
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: none;
+  background: var(--mnn-red);
+  color: var(--mnn-on-red);
 }
 
 /* ---------- Page frame ---------- */
@@ -262,16 +258,14 @@ img, svg { max-width: 100%; }
 .mnn-banner {
   margin-bottom: 16px;
   padding: 12px 14px;
-  border-left: 4px solid var(--mnn-red);
+  border-radius: 12px;
   background: var(--mnn-paper-soft);
   color: var(--mnn-ink-soft);
   font-size: 0.925rem;
 }
 
 .mnn-footer {
-  margin-top: 44px;
-  padding-top: 16px;
-  border-top: 2px solid var(--mnn-line-strong);
+  margin-top: 56px;
   color: var(--mnn-muted);
   font-size: 0.875rem;
   display: grid;
@@ -313,8 +307,7 @@ img, svg { max-width: 100%; }
   font-size: clamp(1.7rem, 5vw, 2.4rem);
   font-weight: 900;
   line-height: 1.1;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--mnn-line);
+  padding-bottom: 4px;
 }
 
 .mnn-lead-card,
@@ -323,28 +316,20 @@ img, svg { max-width: 100%; }
   min-width: 0;
   color: inherit;
   text-decoration: none;
-  border-top: 4px solid var(--chart-colour, var(--party-colour, var(--mnn-red)));
-}
-
-:root[data-bs-theme="dark"] .mnn-lead-card,
-:root[data-bs-theme="dark"] .mnn-card {
-  border-top-color: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
 }
 
 .mnn-lead-card {
-  padding: 18px 0 22px;
-  border-bottom: 1px solid var(--mnn-line);
+  padding: 14px 0 10px;
 }
 
 .mnn-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 4px 28px;
+  gap: 18px 28px;
 }
 
 .mnn-card {
-  padding: 16px 0 18px;
-  border-bottom: 1px solid var(--mnn-line);
+  padding: 10px 0;
 }
 
 .mnn-card-top {
@@ -423,12 +408,7 @@ img, svg { max-width: 100%; }
 .mnn-story {
   min-width: 0;
   max-width: 52rem;
-  border-top: 6px solid var(--chart-colour, var(--party-colour, var(--mnn-red)));
-  padding-top: 18px;
-}
-
-:root[data-bs-theme="dark"] .mnn-story {
-  border-top-color: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+  padding-top: 6px;
 }
 
 .mnn-headline {
@@ -472,10 +452,8 @@ img, svg { max-width: 100%; }
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 18px;
-  padding: 12px 0;
-  border-top: 1px solid var(--mnn-line);
-  border-bottom: 1px solid var(--mnn-line);
+  margin-top: 20px;
+  padding: 4px 0;
 }
 
 .mnn-byline-copy {
@@ -515,10 +493,10 @@ img, svg { max-width: 100%; }
   justify-content: center;
   gap: 8px;
   min-height: var(--mnn-target);
-  padding: 10px 16px;
-  border: 2px solid var(--mnn-line-strong);
-  border-radius: 4px;
-  background: var(--mnn-paper);
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mnn-chip);
   color: var(--mnn-ink);
   font: inherit;
   font-weight: 800;
@@ -542,9 +520,7 @@ img, svg { max-width: 100%; }
   display: flex;
   align-items: center;
   gap: 9px;
-  margin: 30px 0 14px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--mnn-line-strong);
+  margin: 36px 0 14px;
 }
 
 .mnn-section-title {
@@ -557,10 +533,8 @@ img, svg { max-width: 100%; }
 .mnn-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: 1px;
+  gap: 10px;
   margin-top: 22px;
-  border: 1px solid var(--mnn-line);
-  background: var(--mnn-line);
 }
 
 .mnn-stat {
@@ -568,6 +542,7 @@ img, svg { max-width: 100%; }
   flex-direction: column;
   gap: 2px;
   padding: 12px 14px;
+  border-radius: 14px;
   background: var(--mnn-paper-soft);
   min-width: 0;
 }
@@ -592,8 +567,7 @@ img, svg { max-width: 100%; }
 .mnn-results-block .mnn-note { margin-top: 10px; }
 
 .mnn-bar-row {
-  padding: 12px 0;
-  border-bottom: 1px solid var(--mnn-line);
+  padding: 10px 0 14px;
   min-width: 0;
 }
 
@@ -735,14 +709,10 @@ img, svg { max-width: 100%; }
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 16px;
-  border-left: 6px solid var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  padding: 18px;
+  border-radius: 18px;
   background: var(--mnn-paper-soft);
   min-width: 0;
-}
-
-:root[data-bs-theme="dark"] .mnn-president {
-  border-left-color: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
 }
 
 .mnn-president-copy { min-width: 0; }
@@ -785,22 +755,17 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-cabinet-card {
-  padding: 14px;
-  border-top: 4px solid var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  padding: 16px;
+  border-radius: 18px;
   background: var(--mnn-paper-soft);
   min-width: 0;
   height: auto;
 }
 
-:root[data-bs-theme="dark"] .mnn-cabinet-card {
-  border-top-color: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
-}
-
 .mnn-cabinet-card.is-vacant {
-  padding: 10px 14px;
-  background: var(--mnn-paper);
-  border: 1px dashed var(--mnn-line);
-  border-top: 4px solid var(--chart-colour, var(--party-colour, var(--mnn-line)));
+  padding: 12px 16px;
+  background: var(--mnn-paper-soft);
+  opacity: 0.75;
 }
 
 .mnn-portfolio {
@@ -837,13 +802,10 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-tracker {
-  border-left: 6px solid var(--chart-colour, var(--party-colour, var(--mnn-red)));
-  padding-left: 16px;
+  padding: 18px;
+  border-radius: 18px;
+  background: var(--mnn-paper-soft);
   min-width: 0;
-}
-
-:root[data-bs-theme="dark"] .mnn-tracker {
-  border-left-color: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
 }
 
 .mnn-tracker-status {
@@ -881,7 +843,9 @@ img, svg { max-width: 100%; }
 .mnn-table-wrap {
   max-width: 100%;
   overflow-x: auto;
-  border: 1px solid var(--mnn-line);
+  border-radius: 14px;
+  background: var(--mnn-paper-soft);
+  padding: 6px 8px;
 }
 
 .mnn-table {
@@ -893,14 +857,13 @@ img, svg { max-width: 100%; }
 .mnn-table th,
 .mnn-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--mnn-line);
   text-align: left;
   vertical-align: top;
   overflow-wrap: break-word;
 }
 
 .mnn-table th {
-  background: var(--mnn-paper-soft);
+  background: transparent;
   font-size: 0.82rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -913,8 +876,7 @@ img, svg { max-width: 100%; }
   grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) auto;
   align-items: center;
   gap: 10px 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--mnn-line);
+  padding: 10px 0 14px;
   min-width: 0;
 }
 
@@ -1041,8 +1003,12 @@ img, svg { max-width: 100%; }
   .mnn-flag { width: 48px; }
   .mnn-flag svg { width: 48px; }
   .mnn-wordmark { gap: 10px; }
-  .mnn-section-nav a,
-  .mnn-nav-later { padding-inline: 7px; font-size: 0.78rem; }
+  .mnn-section-nav { gap: 6px; }
+  .mnn-section-nav a {
+    padding-inline: 4px;
+    font-size: 0.74rem;
+    letter-spacing: 0.02em;
+  }
   .mnn-bar-head { align-items: flex-start; }
   .mnn-bar-figure { font-size: 0.92rem; }
   .mnn-breakdown-row {
@@ -1068,6 +1034,8 @@ img, svg { max-width: 100%; }
 
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
-  .mnn-masthead,
-  .mnn-section-head { border-color: CanvasText; }
+  .mnn-section-nav a.is-active {
+    background: Highlight;
+    color: HighlightText;
+  }
 }
