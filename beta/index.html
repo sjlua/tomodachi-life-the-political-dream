@@ -28,9 +28,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
 <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="css/tokens.css?v=201">
-<link rel="stylesheet" href="css/base.css?v=201">
-<link rel="stylesheet" href="css/components.css?v=201">
+<link rel="stylesheet" href="css/tokens.css?v=202">
+<link rel="stylesheet" href="css/base.css?v=202">
+<link rel="stylesheet" href="css/components.css?v=202">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -109,6 +109,7 @@
     <div id="betaHome"></div>
     <footer class="beta-footer">
       <p>Made by Sean for Tomodachi Life fans. A fan-made project, not affiliated with Nintendo or TomodachiShare.</p>
+      <p><a href="https://github.com/sjlua" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener">Threads</a></p>
     </footer>
   </main>
 
@@ -166,6 +167,13 @@
       <svg class="nav-icon" aria-hidden="true"><use href="#icon-upload"/></svg>
       Load data
     </button>
+    <div id="importConfirm" class="confirm-box beta-dialog" hidden>
+      <p class="confirm-copy">Load a saved island? This will replace your current island. Use Save data first if you want to keep a copy.</p>
+      <div class="editor-actions confirm-actions">
+        <button type="button" class="btn btn-primary" id="importConfirmBtn">Replace island</button>
+        <button type="button" class="btn btn-outline-primary" id="importCancelBtn">Cancel</button>
+      </div>
+    </div>
     <input type="file" id="importInput" accept="application/json,.json" hidden>
     <button type="button" id="clearBtn" class="btn btn-danger more-action" data-beta-write>
       <svg class="nav-icon" aria-hidden="true"><use href="#icon-trash"/></svg>
@@ -208,20 +216,20 @@
 
 <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="../core.js?v=31"></script>
-<script src="../storage.js?v=201"></script>
-<script src="../domain.js?v=201"></script>
-<script src="../store.js?v=201"></script>
-<script src="../identity.js?v=201"></script>
-<script src="js/save.js?v=201"></script>
-<script src="js/home.js?v=201"></script>
-<script src="js/parties.js?v=201"></script>
-<script src="js/history.js?v=201"></script>
-<script src="js/editors.js?v=201"></script>
-<script src="js/dialogs.js?v=201"></script>
-<script src="js/islanders.js?v=201"></script>
-<script src="js/officials.js?v=201"></script>
-<script src="js/onboarding.js?v=201"></script>
-<script src="js/polling.js?v=201"></script>
-<script src="js/boot.js?v=201"></script>
+<script src="../storage.js?v=202"></script>
+<script src="../domain.js?v=202"></script>
+<script src="../store.js?v=202"></script>
+<script src="../identity.js?v=202"></script>
+<script src="js/save.js?v=202"></script>
+<script src="js/home.js?v=202"></script>
+<script src="js/parties.js?v=202"></script>
+<script src="js/history.js?v=202"></script>
+<script src="js/editors.js?v=202"></script>
+<script src="js/dialogs.js?v=202"></script>
+<script src="js/islanders.js?v=202"></script>
+<script src="js/officials.js?v=202"></script>
+<script src="js/onboarding.js?v=202"></script>
+<script src="js/polling.js?v=202"></script>
+<script src="js/boot.js?v=202"></script>
 </body>
 </html>

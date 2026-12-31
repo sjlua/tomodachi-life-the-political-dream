@@ -375,12 +375,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v201', () => {
+test('beta parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=201/);
-  assert.match(html, /\.\.\/domain\.js\?v=201/);
+  assert.match(html, /js\/parties\.js\?v=202/);
+  assert.match(html, /\.\.\/domain\.js\?v=202/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -631,7 +631,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v201', () => {
+test('mnn shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -646,11 +646,11 @@ test('mnn shell contract v201', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=201'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=202'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=201/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=201/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=201/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=202/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=202/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=202/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -688,10 +688,10 @@ test('mnn shell contract v201', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v201 across main, beta and app parts. */
+  /* Pins and markers are v202 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=201/, f);
+    assert.match(read(f), /\?v=202/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -1187,11 +1187,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v201', () => {
+test('beta history shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=201/);
+  assert.match(shell, /js\/history\.js\?v=202/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -2098,7 +2098,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=201/);
+  assert.match(shell, /js\/editors\.js\?v=202/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2626,7 +2626,7 @@ test('phase6 beta shell, routes, dialogs and nav highlight', () => {
   assert.match(css, /\.people-name \{ overflow-wrap:anywhere;/);
 });
 
-test('v201 islander add form anchored under family heading', () => {
+test('v202 islander add form anchored under family heading', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const islanders = read('beta/js/islanders.js');
@@ -2659,7 +2659,7 @@ test('v201 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=201/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=202/);
 });
 
 

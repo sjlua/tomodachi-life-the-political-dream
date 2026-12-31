@@ -318,8 +318,9 @@
         }
         var list = el('ul', 'editor-list');
         items.slice().sort(function (a, b) {
-          return (b.countedAt || b.createdAt || 0) -
-            (a.countedAt || a.createdAt || 0);
+          return ((b.countedAt || b.createdAt || 0) -
+            (a.countedAt || a.createdAt || 0)) ||
+            ((b.createdAt || 0) - (a.createdAt || 0));
         }).forEach(function (item) {
           var row = el('li', 'editor-list-row');
           var main = el('span', 'editor-list-main');
@@ -532,6 +533,9 @@
         election.electorateSnapshot.voterIds;
       var voters = (state.islanders || []).filter(function (p) {
         return !eligible || eligible.indexOf(p.id) !== -1;
+      }).slice().sort(function (a, b) {
+        return a.name.localeCompare(b.name, 'en-AU',
+          { sensitivity: 'base' });
       });
       var grid = el('div', 'manual-grid');
       voters.forEach(function (voter) {
@@ -681,6 +685,8 @@
         ? 'Leader title' : 'Winner title', title,
         'Mayor uses Deputy Leaders and Mayoral Policy.'));
       basics.appendChild(grid);
+      basics.appendChild(link('Manage parties', '#parties',
+        'btn btn-outline-primary', 'manage-parties', 'flag'));
       screen.appendChild(basics);
 
       var candidates = el('section', 'editor-screen');

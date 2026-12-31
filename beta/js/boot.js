@@ -737,6 +737,15 @@
 
   var importInput = $('importInput');
   $('importBtn').addEventListener('click', function () {
+    $('importConfirm').hidden = false;
+    $('importConfirmBtn').focus();
+  });
+  $('importCancelBtn').addEventListener('click', function () {
+    $('importConfirm').hidden = true;
+    $('importBtn').focus();
+  });
+  $('importConfirmBtn').addEventListener('click', function () {
+    $('importConfirm').hidden = true;
     importInput.click();
   });
   importInput.addEventListener('change', function () {
