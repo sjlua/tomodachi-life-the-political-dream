@@ -68,8 +68,14 @@
     return messages;
   }
 
-  function createSaveGuard(store) {
-    var readOnly = false;
+  /* Options: readOnly true makes a guard that never writes at
+     all, not even the rolling last-good copy. The MNN section
+     reads counted results through this mode, so opening a story
+     cannot change the save, settle a reporter, or touch any
+     other key. The tool shell uses the default writing guard. */
+  function createSaveGuard(store, options) {
+    var neverWrite = !!(options && options.readOnly);
+    var readOnly = neverWrite;
     var readOnlyReason = '';
     var writesEnabled = false;
     var warnings = [];
@@ -79,19 +85,21 @@
     }
 
     function backupOfferNeeded() {
-      if (!rawSave()) return false;
+      if (neverWrite || !rawSave()) return false;
       try {
         return store.getItem(KEYS.backupOffered) !== String(BETA_VERSION);
       } catch (e) { return false; }
     }
 
     function markBackupOffered() {
+      if (neverWrite) { writesEnabled = false; return; }
       try { store.setItem(KEYS.backupOffered, String(BETA_VERSION)); }
       catch (e) { /* private mode: offer again next visit */ }
       writesEnabled = !readOnly;
     }
 
     function keepLastGood() {
+      if (neverWrite) return;
       var raw = rawSave();
       if (!raw) return;
       try {
@@ -105,8 +113,8 @@
     function load() {
       var raw = rawSave();
       if (!raw) {
-        writesEnabled = true;
-        return { state: null, warnings: [], readOnly: false,
+        writesEnabled = !neverWrite;
+        return { state: null, warnings: [], readOnly: neverWrite,
           reason: '', hasSave: false };
       }
       var parsed;
@@ -135,6 +143,8 @@
         readOnly = true;
         readOnlyReason = 'Beta is read-only so nothing is ' +
           'overwritten. ' + displayWarnings(warnings)[0];
+      } else if (neverWrite) {
+        readOnlyReason = '';
       }
       keepLastGood();
       writesEnabled = !readOnly && !backupOfferNeeded();

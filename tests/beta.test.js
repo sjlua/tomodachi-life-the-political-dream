@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v190', () => {
+test('beta parties shell contract v191', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=190/);
-  assert.match(html, /\.\.\/domain\.js\?v=190/);
+  assert.match(html, /js\/parties\.js\?v=191/);
+  assert.match(html, /\.\.\/domain\.js\?v=191/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -393,7 +393,7 @@ test('beta parties shell contract v190', () => {
   assert.doesNotMatch(parties, /MNN/);
 });
 
-test('v190 party cards compact, actions visible phone', () => {
+test('v191 party cards compact, actions visible phone', () => {
   const dir = path.join(__dirname, '..');
   const css = fs.readFileSync(
     path.join(dir, 'beta/css/components.css'), 'utf8');
@@ -425,7 +425,7 @@ test('v190 party cards compact, actions visible phone', () => {
   assert.match(css, /\.party-form \{[^}]*height: auto;[^}]*min-height: 0;/s);
 });
 
-test('v190 beta phone has no horizontal overflow causes', () => {
+test('v191 beta phone has no horizontal overflow causes', () => {
   const dir = path.join(__dirname, '..');
   const css = fs.readFileSync(
     path.join(dir, 'beta/css/components.css'), 'utf8');
@@ -460,7 +460,7 @@ test('v190 beta phone has no horizontal overflow causes', () => {
 });
 
 
-test('v190 top padding, rating alignment, wrapping text fields', () => {
+test('v191 top padding, rating alignment, wrapping text fields', () => {
   const dir = path.join(__dirname, '..');
   const base = fs.readFileSync(path.join(dir, 'beta/css/base.css'), 'utf8');
   const css = fs.readFileSync(
@@ -472,7 +472,7 @@ test('v190 top padding, rating alignment, wrapping text fields', () => {
     /\.beta-main \{[^}]*padding-top: max\(var\(--space-3\), env\(safe-area-inset-top, 0px\)\);/s);
   assert.doesNotMatch(base,
     /padding-top: calc\(var\(--space-[45]\) \+ env\(safe-area-inset-top/);
-  const phone = css.slice(css.indexOf('v190 Sean phone fixes'));
+  const phone = css.slice(css.indexOf('v191 Sean phone fixes'));
   assert.match(phone, /\.island-hero \{ padding: var\(--space-4\); \}/);
   /* Liked word inline with dots in one rating group. */
   assert.match(parties, /el\('span', 'flow-rating'\)/);
@@ -500,4 +500,354 @@ test('v190 top padding, rating alignment, wrapping text fields', () => {
   /* 140 chars at about 34 chars per phone line needs 5 lines;
      auto-grow has no max-height cap hiding text. */
   assert.match(css, /max-height: none;/);
+});
+
+/* Phase 2 MNN: separate news shell, read-only counted stories. */
+const betaMnn = require('../beta/js/mnn.js');
+
+function mnnState() {
+  return {
+    islandName: 'Synthetic Island',
+    islanders: [
+      { id: 'a', name: 'Ana' }, { id: 'b', name: 'Ben' },
+      { id: 'c', name: 'Cid' }, { id: 'd', name: 'Dee' },
+      { id: 'r', name: 'Rae' }
+    ],
+    parties: [],
+    elections: [
+      {
+        id: 'e-mayor', kind: 'office', name: 'Mayoral Election I',
+        winnerTitle: 'Mayor', createdAt: 1000, countedAt: 2000,
+        winnerId: 'a', winnerName: 'Ana', candidateCount: 2,
+        reporterId: 'r', reporterName: 'Rae', reporterCountedAt: 2000,
+        electorateSnapshot: { size: 4, voterIds: ['a', 'b', 'c', 'd'] },
+        votes: { a: ['a', 'b'], b: ['a', 'b'], c: ['b', 'a'],
+          d: ['a', 'b'] },
+        countResult: {
+          formal: 4, informal: 0, winner: 'a',
+          rounds: [{ round: 1, counts: { a: 3, b: 1 },
+            remaining: ['a', 'b'], eliminated: 'b', winner: 'a',
+            majority: 'a' }],
+          tcp: { candidates: ['a', 'b'], counts: { a: 3, b: 1 } },
+          notes: []
+        },
+        parties: [
+          { partyId: 'p1', name: 'Red', leaderId: 'a',
+            candidateName: 'Ana', colour: '#b91c1c', logoId: 1,
+            slogan: 'Rest well together.',
+            mayoralPolicy: 'Longer naps for every resident.',
+            policyKind: 'mayoral' },
+          { partyId: 'p2', name: 'Blue', leaderId: 'b',
+            candidateName: 'Ben', colour: '#1d4ed8', logoId: 2 }
+        ],
+        policyTracker: { status: 'in-progress',
+          policy: 'Longer naps for every resident.',
+          winnerId: 'a', updatedAt: 3000 }
+      },
+      {
+        id: 'e-gov', kind: 'cabinet', name: 'Presidential Election I',
+        winnerTitle: 'President', createdAt: 4000, countedAt: 5000,
+        winnerId: 'c', winnerName: 'Cid', candidateCount: 2,
+        electorateSnapshot: { size: 4, voterIds: ['a', 'b', 'c', 'd'] },
+        votes: { a: ['c', 'a'], b: ['a', 'c'], c: ['c', 'a'],
+          d: ['c', 'a'] },
+        countResult: {
+          formal: 4, informal: 0, winner: 'c',
+          rounds: [{ round: 1, counts: { c: 3, a: 1 },
+            remaining: ['c', 'a'], eliminated: 'a', winner: 'c',
+            majority: 'c' }],
+          tcp: { candidates: ['c', 'a'], counts: { c: 3, a: 1 } },
+          notes: []
+        },
+        parties: [
+          { partyId: 'p3', name: 'Green', leaderId: 'c',
+            candidateName: 'Cid', colour: '#0b6e00', logoId: 3,
+            presidentialPolicy: 'A park on every street.',
+            policyKind: 'presidential' },
+          { partyId: 'p1', name: 'Red', leaderId: 'a',
+            candidateName: 'Ana', colour: '#b91c1c', logoId: 1 }
+        ],
+        formation: {
+          formedAt: 6000, presidentId: 'c', presidentName: 'Cid',
+          presidentPartyKey: 'p3', partyKeys: ['p3', 'p1'],
+          governingParties: [
+            { key: 'p3', partyId: 'p3', name: 'Green',
+              candidateName: 'Cid', colour: '#0b6e00', logoId: 3,
+              presidentialPolicy: 'A park on every street.',
+              policyKind: 'presidential' },
+            { key: 'p1', partyId: 'p1', name: 'Red',
+              candidateName: 'Ana', colour: '#b91c1c', logoId: 1 }
+          ],
+          cabinet: [
+            { id: 'port-1', title: 'Treasurer', ministerId: 'a',
+              ministerName: 'Ana', ministerPartyKey: 'p1',
+              ministerPartyName: 'Red', colour: '#b91c1c', logoId: 1 },
+            { id: 'port-2', title: 'Minister for Naps',
+              ministerId: '', ministerName: '',
+              ministerPartyKey: '', ministerPartyName: '',
+              colour: '#0b6e00', logoId: 3 }
+          ]
+        }
+      },
+      {
+        id: 'e-open', kind: 'office', name: 'Mayoral Election II',
+        winnerTitle: 'Mayor', createdAt: 7000, countedAt: null,
+        winnerId: null, winnerName: null, candidateCount: 2,
+        parties: [
+          { partyId: 'p1', name: 'Red', leaderId: 'b',
+            colour: '#b91c1c', logoId: 1 },
+          { partyId: 'p2', name: 'Blue', leaderId: 'd',
+            colour: '#1d4ed8', logoId: 2 }
+        ],
+        votes: {}
+      }
+    ],
+    referendums: [
+      {
+        id: 'ref-1', question: 'Should naps be longer?',
+        createdAt: 2500, countedAt: 3500,
+        result: { yes: 3, no: 1 },
+        reporterId: 'r', reporterName: 'Rae', reporterCountedAt: 3500,
+        electorateSnapshot: { size: 4, voterIds: ['a', 'b', 'c', 'd'] },
+        partyBreakdown: [
+          { partyId: 'p1', name: 'Red', colour: '#b91c1c', logoId: 1,
+            stance: 'yes', yes: 2, no: 0, voterIds: ['a', 'b'] },
+          { partyId: '', name: 'Independent', colour: null,
+            logoId: null, stance: 'maybe', yes: 1, no: 1,
+            voterIds: ['c', 'd'] }
+        ],
+        ideologyBreakdown: [
+          { ideology: -1, stance: 'yes', yes: 2, no: 0 },
+          { ideology: 1, stance: 'no', yes: 1, no: 1 }
+        ]
+      },
+      {
+        id: 'ref-open', question: 'Should beaches open earlier?',
+        createdAt: 8000, countedAt: null, result: null
+      }
+    ],
+    polls: []
+  };
+}
+
+test('mnn shell contract v191', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
+    'beta/js/mnn.js']) {
+    assert.ok(fs.existsSync(path.join(dir, f)), f);
+  }
+  const shell = read('beta/mnn/index.html');
+  assert.match(shell, /name="robots" content="noindex, nofollow"/);
+  assert.match(shell, /tlpl-theme/);
+  assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.min\.css/);
+  assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.bundle\.min\.js/);
+  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
+  for (const shared of ['storage', 'domain', 'store', 'identity']) {
+    assert.match(shell,
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=191'), shared);
+  }
+  assert.match(shell, /\.\.\/js\/save\.js\?v=191/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=191/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=191/);
+  assert.match(shell, /Back to Atrium/);
+  assert.match(shell, /href="\.\.\/index\.html"/);
+  assert.match(shell, /href="#\/elections"/);
+  assert.match(shell, /href="#\/referendums"/);
+  assert.match(shell, /Polling <span>later phase<\/span>/);
+  assert.match(shell, /History <span>later phase<\/span>/);
+  assert.match(shell, /mnn-beta-marker">Beta</);
+  assert.match(shell, />MNN</);
+  /* Every icon use resolves in the shell sprite. */
+  const symbols = new Set([...shell.matchAll(/<symbol id="icon-([a-z-]+)"/g)]
+    .map((m) => m[1]));
+  const mnnJs = read('beta/js/mnn.js');
+  const dynamic = [...mnnJs.matchAll(/'(vote|scale|news|crown|chart|list|book|flag|users|share)'/g)]
+    .map((m) => m[1]);
+  for (const name of dynamic) assert.ok(symbols.has(name), name);
+  /* No writes, no native dialogs, no em dashes or emoji. */
+  assert.doesNotMatch(mnnJs, /localStorage\.setItem|guard\.write|markBackupOffered\(\)/);
+  assert.match(mnnJs, /createSaveGuard\(\s*localStorage, \{ readOnly: true \}\)/);
+  for (const source of [shell, mnnJs, read('beta/css/mnn.css')]) {
+    assert.doesNotMatch(source, /window\.(confirm|alert|prompt)|\balert\(|\bconfirm\(|\bprompt\(/);
+    assert.doesNotMatch(source, /\u2014/);
+    assert.doesNotMatch(source, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  }
+  /* Tool home links counted results into MNN, with no news
+     branding in the tool renderers. */
+  const home = read('beta/js/home.js');
+  assert.match(home, /mnn\/index\.html#\/election\//);
+  assert.match(home, /mnn\/index\.html#\/referendum\//);
+  assert.match(home, /'See results'/);
+  assert.match(home, /'See result'/);
+  assert.doesNotMatch(home, /MNN/);
+  assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
+  /* Pins and markers are v191 across main, beta and app parts. */
+  for (const f of ['index.html', 'beta/index.html']) {
+    assert.doesNotMatch(read(f), /\?v=190/, f);
+    assert.match(read(f), /\?v=191/, f);
+  }
+  const parts = ['app-foundation.js', 'app-state.js',
+    'app-normalise.js', 'app-officials.js', 'app-history.js',
+    'app-results.js', 'app-main-polling.js',
+    'app-polling-history.js', 'app-referendums.js',
+    'app-parties.js', 'app-election.js', 'app.js'];
+  assert.equal(parts.length, 12);
+  for (const part of parts) {
+    assert.match(read(part), /191/, part);
+    assert.doesNotMatch(read(part), /= 190|!== 190/, part);
+  }
+});
+
+test('mnn read-only guard writes nothing at all', () => {
+  const state = mnnState();
+  const store = fakeStorage({ 'tlpl-v1': JSON.stringify(state) });
+  const guard = betaSave.createSaveGuard(store, { readOnly: true });
+  const loaded = guard.load();
+  assert.equal(loaded.readOnly, true);
+  assert.equal(guard.writesEnabled(), false);
+  assert.equal(guard.backupOfferNeeded(), false);
+  assert.throws(() => guard.write(loaded.state), /read-only/);
+  guard.markBackupOffered();
+  assert.deepEqual([...store.map.keys()], ['tlpl-v1']);
+  assert.equal(store.map.get('tlpl-v1'), JSON.stringify(state));
+});
+
+test('mnn routes, counted checks and stored reporter only', () => {
+  const state = mnnState();
+  assert.deepEqual(betaMnn.parseRoute(''), { name: 'front' });
+  assert.deepEqual(betaMnn.parseRoute('#/'), { name: 'front' });
+  assert.deepEqual(betaMnn.parseRoute('#/elections'),
+    { name: 'elections' });
+  assert.deepEqual(betaMnn.parseRoute('#/election/e-mayor'),
+    { name: 'election', id: 'e-mayor' });
+  assert.deepEqual(betaMnn.parseRoute('#/referendum/ref-1'),
+    { name: 'referendum', id: 'ref-1' });
+  assert.equal(betaMnn.isCountedElection(state.elections[0]), true);
+  assert.equal(betaMnn.isCountedElection(state.elections[2]), false);
+  assert.equal(betaMnn.isCountedReferendum(state.referendums[0]), true);
+  assert.equal(betaMnn.isCountedReferendum(state.referendums[1]), false);
+  /* Stored reporter for that count, never a settled pick. */
+  assert.equal(betaMnn.reporterName(state.elections[0]), 'Rae');
+  assert.equal(betaMnn.reporterName(state.elections[1]),
+    'MNN Newsroom');
+  const recounted = Object.assign({}, state.elections[0],
+    { countedAt: 9999 });
+  assert.equal(betaMnn.reporterName(recounted), 'MNN Newsroom');
+  assert.equal(recounted.reporterName, 'Rae');
+});
+
+test('mnn election model, headline, lede and tracker', () => {
+  const state = mnnState();
+  const before = JSON.stringify(state);
+  const mayor = betaMnn.electionModel(state, state.elections[0]);
+  assert.equal(mayor.headline, 'Ana elected Mayor');
+  assert.match(mayor.lede, /Ana has been elected Mayor/);
+  assert.match(mayor.lede, /3 first preferences \(75\.0% of 4 formal votes\)/);
+  assert.match(mayor.lede, /two-candidate-preferred result of 3 votes to 1/);
+  assert.equal(mayor.byline, 'By Rae');
+  assert.match(mayor.dateline, /Synthetic Island/);
+  assert.equal(mayor.formal, 4);
+  assert.equal(mayor.turnoutLabel, '100.0%');
+  assert.deepEqual(mayor.firstPreferences.map((row) =>
+    [row.name, row.votes, row.shareLabel]),
+    [['Ana', 3, '75.0%'], ['Ben', 1, '25.0%']]);
+  assert.equal(mayor.tcp.rows[0].name, 'Ana');
+  assert.equal(mayor.rounds.length, 1);
+  assert.equal(mayor.tracker.statusLabel, 'In progress');
+  assert.equal(mayor.tracker.policyLabel, 'Mayoral policy');
+  const gov = betaMnn.electionModel(state, state.elections[1]);
+  assert.equal(gov.headline, 'Green and Red form government');
+  assert.equal(gov.byline, 'By the MNN Newsroom');
+  assert.equal(gov.ministry.presidentName, 'Cid');
+  assert.deepEqual(gov.ministry.governingNames, ['Green', 'Red']);
+  assert.equal(gov.ministry.cabinet.length, 2);
+  assert.equal(gov.ministry.cabinet[0].ministerName, 'Ana');
+  assert.equal(gov.ministry.cabinet[1].vacant, true);
+  assert.equal(gov.ministry.vacantCount, 1);
+  assert.equal(gov.tracker.statusLabel, 'Not started');
+  assert.equal(JSON.stringify(state), before);
+});
+
+test('mnn front page lead and story order', () => {
+  const state = mnnState();
+  const front = betaMnn.frontModel(state);
+  assert.equal(front.lead.id, 'e-gov');
+  assert.deepEqual(front.cards.map((card) => card.id),
+    ['ref-1', 'e-mayor']);
+  assert.deepEqual(
+    betaMnn.sectionModel(state, 'elections').cards.map((c) => c.id),
+    ['e-gov', 'e-mayor']);
+  assert.deepEqual(
+    betaMnn.sectionModel(state, 'referendums').cards.map((c) => c.id),
+    ['ref-1']);
+  const empty = betaMnn.frontModel({ islandName: 'Empty Island',
+    islanders: [], parties: [], elections: [], referendums: [] });
+  assert.equal(empty.lead, null);
+  assert.deepEqual(empty.cards, []);
+});
+
+test('mnn referendum model and counted breakdown snapshots', () => {
+  const state = mnnState();
+  const model = betaMnn.referendumModel(state, state.referendums[0]);
+  assert.equal(model.outcome, 'yes');
+  assert.equal(model.outcomeLabel, 'Yes wins');
+  assert.match(model.lede, /The motion passes/);
+  assert.equal(model.yesShareLabel, '75.0%');
+  assert.deepEqual(model.partyBreakdown.map((row) =>
+    [row.name, row.yes, row.no]),
+    [['Red', 2, 0], ['Independent', 1, 1]]);
+  assert.deepEqual(model.ideologyBreakdown.map((row) => row.label),
+    ['Leaning Progressive', 'Leaning Traditional']);
+  /* No snapshot means no derived breakdown. */
+  const bare = betaMnn.referendumModel(state, {
+    id: 'ref-bare', question: 'Bare?', result: { yes: 1, no: 1 },
+    countedAt: 1000
+  });
+  assert.equal(bare.outcome, 'tied');
+  assert.match(bare.lede, /Yes needs more than 50%/);
+  assert.equal(bare.partyBreakdown, null);
+  assert.equal(bare.ideologyBreakdown, null);
+});
+
+test('mnn download lines wrap in full, no raw ids', () => {
+  const state = mnnState();
+  const share = betaMnn.shareLines(state, state.elections[1]);
+  const joined = share.join('\n');
+  assert.match(joined, /Green and Red form government/);
+  assert.match(joined, /President: Cid \(Green\)/);
+  assert.match(joined, /Treasurer: Ana · Red/);
+  assert.match(joined, /Minister for Naps: Vacant/);
+  assert.match(joined, /Policy status: Not started/);
+  assert.doesNotMatch(joined, /e-gov|port-1|port-2|\bp3\b/);
+  const lineup = betaMnn.lineupLines(state, state.elections[0]);
+  assert.deepEqual(lineup.slice(3), [
+    'Candidate 1: Ana · Red',
+    'Candidate 2: Ben · Blue'
+  ]);
+  assert.doesNotMatch(lineup.join('\n'), /e-mayor|\bp1\b|\bp2\b/);
+  const longWord = 'Supercalifragilisticexpialidocious'.repeat(3);
+  const wrapped = betaMnn.wrapText('Policy: ' + longWord, 20);
+  assert.equal(wrapped.join('').replace(/\s/g, ''),
+    ('Policy:' + longWord));
+  assert.ok(wrapped.every((line) => line.length <= 20));
+  const svg = betaMnn.shareSvg(state, state.elections[0]);
+  assert.match(svg.svg, /<svg /);
+  assert.match(svg.svg, /Ana elected Mayor/);
+  assert.doesNotMatch(svg.svg, /\u2026|\.\.\./);
+  const lineupSvg = betaMnn.lineupSvg(state, state.elections[0]);
+  assert.match(lineupSvg.svg, /Candidate 1: Ana/);
+  assert.ok(lineupSvg.height > 400);
+});
+
+test('mnn deleted candidate keeps counted name, never raw id', () => {
+  const state = mnnState();
+  state.islanders = state.islanders.filter((person) =>
+    person.id !== 'b');
+  const model = betaMnn.electionModel(state, state.elections[0]);
+  assert.deepEqual(model.firstPreferences.map((row) => row.name),
+    ['Ana', 'Ben']);
+  const lines = betaMnn.shareLines(state, state.elections[0]).join('\n');
+  assert.match(lines, /Ben · Blue/);
+  assert.doesNotMatch(lines, /\bb\b · Blue/);
 });

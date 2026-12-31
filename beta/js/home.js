@@ -1,8 +1,8 @@
 /* Beta home screen renderer. Reads shared state through core.js
    derivations, draws with shared identity.js visuals, and links
    to the current site for screens beta has not redesigned yet.
-   No MNN branding in the tool UI: results are plain links out
-   until the MNN section lands in Phase 2. */
+   No news branding in the tool UI: counted results are plain
+   See results links into the separate news section. */
 (function (root, factory) {
   var home = factory(root || {});
   if (typeof module !== 'undefined' && module.exports) {
@@ -462,10 +462,8 @@
             winner ? winner.name : (election.winnerName || '')));
           var results = el('a', 'btn btn-outline-primary vote-btn',
             'See results');
-          results.href = mainHref;
-          results.addEventListener('click', function () {
-            onOpenElection(election.id);
-          });
+          results.href = 'mnn/index.html#/election/' +
+            encodeURIComponent(election.id);
           action.appendChild(results);
         } else if (isGov && election.countedAt && !election.formation) {
           action.appendChild(el('span', 'status-chip',
@@ -511,7 +509,8 @@
           action.appendChild(chip);
           var see = el('a', 'btn btn-outline-primary vote-btn',
             'See result');
-          see.href = mainHref;
+          see.href = 'mnn/index.html#/referendum/' +
+            encodeURIComponent(ref.id);
           action.appendChild(see);
         } else {
           action.appendChild(el('span', 'status-chip', 'Not run yet'));

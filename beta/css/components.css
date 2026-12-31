@@ -2020,7 +2020,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 
-/* ---------- v190 Sean phone fixes ---------- */
+/* ---------- v191 Sean phone fixes ---------- */
 /* Hero top padding steps down on phone; page top padding in
    base.css no longer adds safe area on top of page padding. */
 @container beta-main (max-width: 560px) {
