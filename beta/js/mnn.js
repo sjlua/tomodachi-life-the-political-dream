@@ -1881,8 +1881,8 @@ function (root, core, domain, identity) {
     var dialogTitle = helpers.el('h3', '', 'Choose a vote');
     dialogTitle.id = 'mnnPollDialogTitle';
     dialogHead.appendChild(dialogTitle);
-    var dialogClose = helpers.el('button', 'mnn-poll-dialog-close',
-      '×');
+    var dialogClose = helpers.el('button', 'mnn-poll-dialog-close');
+    dialogClose.appendChild(helpers.icon('close', 'mnn-icon'));
     dialogClose.type = 'button';
     dialogClose.setAttribute('aria-label', 'Close vote picker');
     dialogHead.appendChild(dialogClose);
@@ -1918,8 +1918,10 @@ function (root, core, domain, identity) {
           (group.itemDeleted ? ' · Deleted' : '')));
         option.appendChild(copy);
         if (isSelected) {
-          option.appendChild(helpers.el('span',
-            'mnn-poll-picker-mark', 'Selected'));
+          var mark = helpers.el('span', 'mnn-poll-picker-mark');
+          mark.appendChild(helpers.icon('vote', 'mnn-icon'));
+          mark.appendChild(helpers.el('span', '', 'Selected'));
+          option.appendChild(mark);
         }
         option.addEventListener('click', function () {
           mnnPollingSelectedKey = group.key;
@@ -3178,6 +3180,67 @@ function (root, core, domain, identity) {
         document, identity.islandFlagIndex(state)));
     }
     if (loaded.reason) mnnShowBanner(loaded.reason);
+    var menuButton = document.getElementById('mnnMenuButton');
+    var menu = document.getElementById('mnnSectionMenu');
+    var menuClose = document.getElementById('mnnMenuClose');
+    var currentSection = document.getElementById('mnnCurrentSection');
+    function mnnCloseMenu() {
+      if (!menu) return;
+      if (typeof menu.close === 'function' && menu.open) menu.close();
+      else menu.removeAttribute('open');
+      if (menuButton) {
+        menuButton.setAttribute('aria-expanded', 'false');
+        menuButton.setAttribute('aria-label', 'Open MNN sections');
+      }
+    }
+    function mnnOpenMenu() {
+      if (!menu) return;
+      if (typeof menu.showModal === 'function') {
+        if (!menu.open) menu.showModal();
+      } else {
+        menu.setAttribute('open', '');
+      }
+      if (menuButton) {
+        menuButton.setAttribute('aria-expanded', 'true');
+        menuButton.setAttribute('aria-label', 'Close MNN sections');
+      }
+      var target = menu.querySelector('[data-mnn-nav].is-active') ||
+        menuClose || menu.querySelector('[data-mnn-nav]');
+      if (target) target.focus({ preventScroll: true });
+    }
+    if (menuButton && menu) {
+      menuButton.addEventListener('click', function () {
+        if (menu.open) mnnCloseMenu();
+        else mnnOpenMenu();
+      });
+      if (menuClose) {
+        menuClose.addEventListener('click', function () {
+          mnnCloseMenu();
+          menuButton.focus({ preventScroll: true });
+        });
+      }
+      Array.prototype.forEach.call(
+        menu.querySelectorAll('[data-mnn-nav]'),
+        function (link) {
+          link.addEventListener('click', mnnCloseMenu);
+        });
+      menu.addEventListener('click', function (event) {
+        if (event.target === menu) mnnCloseMenu();
+      });
+      menu.addEventListener('close', function () {
+        if (menuButton) {
+          menuButton.setAttribute('aria-expanded', 'false');
+          menuButton.setAttribute('aria-label', 'Open MNN sections');
+        }
+      });
+      menu.addEventListener('keydown', function (event) {
+        if (event.key === 'Escape' && !menu.showModal) {
+          event.preventDefault();
+          mnnCloseMenu();
+          menuButton.focus({ preventScroll: true });
+        }
+      });
+    }
     function mnnRenderRoute(focusTitle) {
       var route = mnnParseRoute(window.location.hash);
       mount.innerHTML = '';
@@ -3204,6 +3267,9 @@ function (root, core, domain, identity) {
           link.classList.toggle('is-active', active);
           if (active) link.setAttribute('aria-current', 'page');
           else link.removeAttribute('aria-current');
+          if (active && currentSection) {
+            currentSection.textContent = link.textContent.trim();
+          }
         });
       document.title = route.name === 'polling'
         ? 'Polling desk - MNN'
@@ -3217,6 +3283,7 @@ function (root, core, domain, identity) {
       }
     }
     window.addEventListener('hashchange', function () {
+      mnnCloseMenu();
       /* The skip link targets the mount, not a story route. */
       if (window.location.hash === '#mnnMain' ||
           window.location.hash === '#main') {

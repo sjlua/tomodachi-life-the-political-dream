@@ -28,8 +28,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&display=swap">
 <link rel="stylesheet" href="../vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="../css/tokens.css?v=194">
-<link rel="stylesheet" href="../css/mnn.css?v=194">
+<link rel="stylesheet" href="../css/tokens.css?v=195">
+<link rel="stylesheet" href="../css/mnn.css?v=195">
 </head>
 <body>
 <a class="mnn-skip-link" href="#mnnMain">Skip to main content</a>
@@ -49,19 +49,30 @@
     <symbol id="icon-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></symbol>
     <symbol id="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l-7-6 7-6"/></symbol>
     <symbol id="icon-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 21h8"/><path d="M4 7h16"/><path d="M6 7l-2.5 6a3.6 3.6 0 0 0 5 0L6 7z"/><path d="M18 7l-2.5 6a3.6 3.6 0 0 0 5 0L18 7z"/></symbol>
+    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></symbol>
     <symbol id="icon-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M20 14v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V6A1.5 1.5 0 0 1 5.5 4.5H10"/></symbol>
   </defs>
 </svg>
 
 <header class="mnn-masthead">
-  <div class="mnn-masthead-inner">
-    <div class="mnn-masthead-top">
+  <div class="mnn-topbar">
+    <div class="mnn-topbar-inner">
+      <button class="mnn-menu-button" id="mnnMenuButton" type="button"
+        aria-haspopup="dialog" aria-controls="mnnSectionMenu"
+        aria-expanded="false" aria-label="Open MNN sections">
+        <svg class="mnn-icon" aria-hidden="true"><use href="#icon-menu"/></svg>
+        <span>Sections</span>
+      </button>
       <a class="mnn-back-link" href="../index.html">
         <svg class="mnn-icon" aria-hidden="true"><use href="#icon-back"/></svg>
         <span>Back to Atrium</span>
       </a>
+      <span class="mnn-current-section" id="mnnCurrentSection">Front page</span>
       <span class="mnn-beta-marker">Beta</span>
     </div>
+  </div>
+  <div class="mnn-masthead-inner">
     <a class="mnn-wordmark" href="#/" aria-label="MNN front page">
       <span class="mnn-wordmark-mark">MNN</span>
       <span class="mnn-wordmark-copy">
@@ -70,14 +81,39 @@
       </span>
       <span class="mnn-flag" id="mnnFlag" aria-hidden="true"></span>
     </a>
-    <nav class="mnn-section-nav" aria-label="MNN sections">
-      <a href="#/" data-mnn-nav="front">Front page</a>
-      <a href="#/elections" data-mnn-nav="elections">Elections</a>
-      <a href="#/referendums" data-mnn-nav="referendums">Referendums</a>
-      <a href="#/polling" data-mnn-nav="polling">Polling</a>
-    </nav>
   </div>
 </header>
+
+<!-- Categories live in the top-bar hamburger menu. When the
+     MNN History section ships, History joins this same list. -->
+<dialog class="mnn-section-menu" id="mnnSectionMenu"
+  aria-labelledby="mnnSectionMenuTitle">
+  <div class="mnn-section-menu-head">
+    <h2 id="mnnSectionMenuTitle">MNN sections</h2>
+    <button class="mnn-section-menu-close" id="mnnMenuClose"
+      type="button" aria-label="Close MNN sections">
+      <svg class="mnn-icon" aria-hidden="true"><use href="#icon-close"/></svg>
+    </button>
+  </div>
+  <nav class="mnn-section-nav" aria-label="MNN sections">
+    <a href="#/" data-mnn-nav="front">
+      <svg class="mnn-icon" aria-hidden="true"><use href="#icon-news"/></svg>
+      <span>Front page</span>
+    </a>
+    <a href="#/elections" data-mnn-nav="elections">
+      <svg class="mnn-icon" aria-hidden="true"><use href="#icon-vote"/></svg>
+      <span>Elections</span>
+    </a>
+    <a href="#/referendums" data-mnn-nav="referendums">
+      <svg class="mnn-icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+      <span>Referendums</span>
+    </a>
+    <a href="#/polling" data-mnn-nav="polling">
+      <svg class="mnn-icon" aria-hidden="true"><use href="#icon-chart"/></svg>
+      <span>Polling</span>
+    </a>
+  </nav>
+</dialog>
 
 <main class="mnn-main" id="main">
   <div id="mnnBanner" class="mnn-banner" role="status" aria-live="polite" hidden></div>
@@ -91,11 +127,11 @@
 
 <script src="../vendor/bootstrap/bootstrap.bundle.min.js"></script>
 <script src="../../core.js?v=31"></script>
-<script src="../../storage.js?v=194"></script>
-<script src="../../domain.js?v=194"></script>
-<script src="../../store.js?v=194"></script>
-<script src="../../identity.js?v=194"></script>
-<script src="../js/save.js?v=194"></script>
-<script src="../js/mnn.js?v=194"></script>
+<script src="../../storage.js?v=195"></script>
+<script src="../../domain.js?v=195"></script>
+<script src="../../store.js?v=195"></script>
+<script src="../../identity.js?v=195"></script>
+<script src="../js/save.js?v=195"></script>
+<script src="../js/mnn.js?v=195"></script>
 </body>
 </html>

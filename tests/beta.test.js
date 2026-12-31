@@ -374,12 +374,12 @@ test('beta parties order and draft ranking rules', () => {
   assert.equal(draft.deputyLeaderId, '');
 });
 
-test('beta parties shell contract v194', () => {
+test('beta parties shell contract v195', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=194/);
-  assert.match(html, /\.\.\/domain\.js\?v=194/);
+  assert.match(html, /js\/parties\.js\?v=195/);
+  assert.match(html, /\.\.\/domain\.js\?v=195/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -630,7 +630,7 @@ function mnnState() {
   };
 }
 
-test('mnn shell contract v194', () => {
+test('mnn shell contract v195', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['beta/mnn/index.html', 'beta/css/mnn.css',
@@ -645,11 +645,11 @@ test('mnn shell contract v194', () => {
   assert.match(shell, /\.\.\/\.\.\/core\.js\?v=31/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=194'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=195'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=194/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=194/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=194/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=195/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=195/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=195/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -662,7 +662,7 @@ test('mnn shell contract v194', () => {
   const symbols = new Set([...shell.matchAll(/<symbol id="icon-([a-z-]+)"/g)]
     .map((m) => m[1]));
   const mnnJs = read('beta/js/mnn.js');
-  const dynamic = [...mnnJs.matchAll(/'(vote|scale|news|crown|chart|list|book|flag|users|share)'/g)]
+  const dynamic = [...mnnJs.matchAll(/'(vote|scale|news|crown|chart|list|book|flag|users|share|close)'/g)]
     .map((m) => m[1]);
   for (const name of dynamic) assert.ok(symbols.has(name), name);
   /* No writes, no native dialogs, no em dashes or emoji. */
@@ -682,10 +682,10 @@ test('mnn shell contract v194', () => {
   assert.match(home, /'See result'/);
   assert.doesNotMatch(home, /MNN/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v194 across main, beta and app parts. */
+  /* Pins and markers are v195 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=194/, f);
+    assert.match(read(f), /\?v=195/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -694,51 +694,65 @@ test('mnn shell contract v194', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /194/, part);
+    assert.match(read(part), /195/, part);
     assert.doesNotMatch(read(part), /= 192|!== 192/, part);
   }
 });
 
-test('v194 MNN nav destination, chip topics, fewer lines', () => {
+test('v195 MNN hamburger categories, article dividers, dialog fix', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const beta = read('beta/index.html');
-  /* Rail and bottom nav: MNN destination, no History slot,
-     no duplicate MNN links left in rail or More. */
   assert.equal(
     [...beta.matchAll(/href="mnn\/index\.html"/g)].length, 2);
   assert.equal([...beta.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(beta, /<span>History<\/span>/);
-  assert.doesNotMatch(beta, /MNN news/);
-  /* History access remains through the Manage card. */
   assert.match(read('beta/js/home.js'), /manageCard\('History'/);
   const shell = read('beta/mnn/index.html');
+  /* Categories are in the top-bar hamburger dialog, not a
+     chip row. History joins this same list when it ships. */
+  assert.match(shell, /class="mnn-topbar"/);
+  assert.match(shell, /id="mnnMenuButton"[\s\S]*?aria-haspopup="dialog"[\s\S]*?aria-controls="mnnSectionMenu"[\s\S]*?aria-expanded="false"/);
+  assert.match(shell, /<dialog class="mnn-section-menu" id="mnnSectionMenu"/);
+  assert.match(shell, /id="mnnCurrentSection">Front page</);
+  assert.match(shell, /History joins this same list/);
   const nav = shell.slice(shell.indexOf('mnn-section-nav'),
     shell.indexOf('</nav>', shell.indexOf('mnn-section-nav')));
   assert.equal([...nav.matchAll(/<a /g)].length, 4);
-  assert.match(nav, /Front page/);
-  assert.match(nav, /Elections/);
-  assert.match(nav, /Referendums/);
-  assert.match(nav, /Polling/);
+  for (const label of ['Front page', 'Elections',
+    'Referendums', 'Polling']) assert.match(nav, new RegExp(label));
+  const mnnJs = read('beta/js/mnn.js');
+  assert.match(mnnJs, /mnnOpenMenu/);
+  assert.match(mnnJs, /showModal/);
+  assert.match(mnnJs, /aria-expanded', 'true'/);
+  assert.match(mnnJs, /currentSection\.textContent/);
   const css = read('beta/css/mnn.css');
-  /* One wrapping chip row: four topics, no scroll. */
-  assert.match(css,
-    /\.mnn-section-nav \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/s);
-  assert.doesNotMatch(css, /\.mnn-section-nav \{[^}]*overflow/s);
-  assert.match(css,
-    /\.mnn-section-nav a \{[^}]*border-radius: 999px;[^}]*background: var\(--mnn-chip\);/s);
-  assert.match(css,
-    /\.mnn-section-nav a\.is-active \{[^}]*background: var\(--mnn-red\);[^}]*color: var\(--mnn-on-red\);/s);
-  /* Phone geometry: four topics wrap two per row, so
-     320 - masthead padding 32 - gap 6 leaves about 141px
-     per chip and Referendums fits inside it. */
-  assert.ok((320 - 32 - 6) / 2 >= 140);
-  /* Less lines: no horizontal rules anywhere. The only
-     remaining border is the portrait identity ring. */
-  assert.doesNotMatch(css, /border-(top|bottom|left|right):/);
-  assert.doesNotMatch(css, /box-shadow:/);
-  assert.equal([...css.matchAll(/border: [1-9]/g)].length, 1);
-  assert.match(css, /\.template-avatar-external \{[^}]*border: 3px solid/s);
+  assert.doesNotMatch(css, /\.mnn-section-nav \{[^}]*grid-template-columns: repeat\(4/s);
+  assert.match(css, /\.mnn-topbar \{[^}]*position: sticky;[^}]*border-bottom: 1px solid var\(--mnn-line\);/s);
+  assert.match(css, /\.mnn-section-menu \{[^}]*max-height: calc\(100dvh/s);
+  assert.match(css, /\.mnn-section-nav a \{[^}]*min-height: 56px;[^}]*border-bottom: 1px solid var\(--mnn-line\);/s);
+  assert.match(css, /\.mnn-section-nav a\.is-active \{[^}]*box-shadow: inset 4px 0 0 var\(--mnn-red\);/s);
+  /* Divider lines return between articles and sections. */
+  for (const selector of ['mnn-lead-card', 'mnn-card',
+    'mnn-section-head', 'mnn-byline', 'mnn-footer']) {
+    assert.match(css, new RegExp('\\.' + selector +
+      ' \\{[^}]*border-(top|bottom): 1px solid var\\(--mnn-line\\);', 's'), selector);
+  }
+  assert.match(css, /\.mnn-bar-row \+ \.mnn-bar-row \{[^}]*border-top: 1px solid/s);
+  /* Polling picker: subtle selected state, full-width copy,
+     safe dialog sizing and a true 48px close button. */
+  assert.match(css, /\.mnn-poll-dialog \{[^}]*inset: 0;[^}]*max-height: calc\(100dvh[^}]*safe-area-inset-top[^}]*margin: auto;/s);
+  assert.match(css, /\.mnn-poll-dialog::backdrop \{ background: rgba\(0, 0, 0, 0\.68\); \}/);
+  assert.match(css, /\.mnn-poll-dialog-close \{[^}]*width: var\(--mnn-target\);[^}]*height: var\(--mnn-target\);[^}]*padding: 0;/s);
+  assert.match(css, /\.mnn-poll-picker-option \{[^}]*grid-template-columns: minmax\(0, 1fr\) auto;/s);
+  assert.match(css, /\.mnn-poll-picker-option\.is-selected \{[^}]*background: var\(--mnn-chip\);[^}]*color: var\(--mnn-ink\);[^}]*box-shadow: inset 4px 0 0 var\(--mnn-red\);/s);
+  assert.doesNotMatch(css, /\.mnn-poll-picker-option\.is-selected \{[^}]*background: var\(--mnn-ink\);/s);
+  assert.match(mnnJs, /helpers\.icon\('close', 'mnn-icon'\)/);
+  assert.match(mnnJs, /helpers\.icon\('vote', 'mnn-icon'\)/);
+  /* Tool dialogs share the 48px close and safe-area rules. */
+  const toolCss = read('beta/css/components.css');
+  assert.match(toolCss, /\.modal \.btn-close,[\s\S]*?width: var\(--target\);[\s\S]*?height: var\(--target\);/);
+  assert.match(toolCss, /\.modal-dialog \{[\s\S]*?safe-area-inset-top/);
 });
 
 test('mnn read-only guard writes nothing at all', () => {
@@ -1164,11 +1178,11 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v194', () => {
+test('beta history shell contract v195', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=194/);
+  assert.match(shell, /js\/history\.js\?v=195/);
   /* Nav unchanged: MNN destination, no History slot. */
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(shell, /<span>History<\/span>/);
@@ -1547,7 +1561,7 @@ test('mnn polling desk shell, route and read-only contract', () => {
   assert.deepEqual(betaMnn.parseRoute('#/polling'),
     { name: 'polling' });
   const shell = read('beta/mnn/index.html');
-  assert.match(shell, /href="#\/polling" data-mnn-nav="polling">Polling</);
+  assert.match(shell, /href="#\/polling" data-mnn-nav="polling">[\s\S]*?<span>Polling<\/span>/);
   const mnnJs = read('beta/js/mnn.js');
   assert.match(mnnJs, /buildPollingDeskModel/);
   assert.match(mnnJs, /mnnPollingNode/);
@@ -1562,10 +1576,8 @@ test('mnn polling desk shell, route and read-only contract', () => {
   const pollingCss = css.slice(css.indexOf('Polling desk'));
   /* Phone and wide: wrapping picker, grids that collapse,
      fixed table with no horizontal scroll, 44px points. */
-  assert.match(css,
-    /\.mnn-section-nav \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\);/s);
-  assert.match(css,
-    /@media \(max-width: 560px\) \{[\s\S]*?\.mnn-section-nav \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
+  assert.match(shell, /id="mnnMenuButton"/);
+  assert.match(css, /\.mnn-section-menu \{/);
   assert.match(pollingCss, /minmax\(min\(220px, 100%\), 1fr\)/);
   assert.match(pollingCss, /minmax\(min\(260px, 100%\), 1fr\)/);
   assert.match(pollingCss,
@@ -1578,10 +1590,10 @@ test('mnn polling desk shell, route and read-only contract', () => {
   /* Dark chart colours come from the chart variables. */
   assert.match(pollingCss,
     /:root\[data-bs-theme="dark"\] \.mnn-poll-line \{[^}]*--chart-colour-dark/s);
-  assert.doesNotMatch(pollingCss, /box-shadow:|border-(top|bottom|left|right):/);
-  /* Phone geometry at 320px: two chips per row leave about
-     141px each; lean and pair grids collapse to one column
-     inside 288px of content, so nothing overflows. */
-  assert.ok((320 - 32 - 6) / 2 >= 140);
+  assert.match(pollingCss, /\.mnn-poll-saved-row \{[^}]*border-bottom: 1px solid/s);
+  /* Phone geometry at 320px: the dialog leaves 288px of
+     content and lean and pair grids collapse to one column,
+     so nothing overflows. */
+  assert.ok(320 - 32 >= 280);
   assert.ok(320 - 32 >= 220);
 });

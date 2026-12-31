@@ -764,7 +764,15 @@ button.vote-row:hover { background: var(--surface-hover); }
   --bs-backdrop-opacity: 1;
 }
 
+.modal-dialog {
+  margin: calc(16px + env(safe-area-inset-top, 0px)) auto
+    calc(16px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
+    - env(safe-area-inset-bottom, 0px));
+}
+
 .modal-content {
+  max-height: inherit;
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background: var(--surface);
@@ -782,6 +790,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .modal-title { font-size: var(--text-lg); }
 
 .offcanvas {
+  max-height: calc(100dvh - env(safe-area-inset-top, 0px));
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-dialog);
@@ -2841,4 +2850,17 @@ button.vote-row:hover { background: var(--surface-hover); }
   .history-timeline-label-text { flex: 1 1 auto; }
   .history-bar-value { flex-basis: 100%; text-align: left; }
   .history-bar-head { flex-wrap: wrap; }
+}
+
+/* Dialog audit: every close control is a full 48px target. */
+.modal .btn-close,
+.offcanvas .btn-close {
+  flex: none;
+  width: var(--target);
+  height: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  margin: 0;
+  background-size: 18px;
+  border-radius: 999px;
 }

@@ -1,8 +1,9 @@
 /* MNN news design. Editorial layout conventions only: masthead,
    section nav, headline hierarchy, lead story, story cards,
    bylines, datelines and results graphics. The identity is
-   MNN's own: Fraunces headlines, a plain sans for data, spacing, type hierarchy
-   and a sparing red accent, with rules kept to a minimum. Dense on purpose, because
+   MNN's own: Fraunces headlines, a plain sans for data, spacing, type hierarchy,
+   a sparing red accent, and single divider rules between
+   articles and sections. Dense on purpose, because
    news pages are for scanning. Party colour arrives per element
    as --party-colour plus chart-safe --chart-colour variables
    from identity.js, so bars stay readable in both themes. */
@@ -103,33 +104,68 @@ img, svg { max-width: 100%; }
   color: currentColor;
 }
 
-/* ---------- Masthead and section nav ---------- */
-/* Section nav is one wrapping chip row. When Polling and
-   History ship they join this same row; never add a second
-   scrollbar row or later-phase placeholders. */
+/* ---------- Masthead, top bar and section menu ---------- */
+/* Categories live in the top-bar hamburger menu. When the
+   MNN History section ships, History joins that same list;
+   never restore a category chip row or scrollbar row. */
 
 .mnn-masthead {
   background: var(--mnn-paper);
 }
 
-.mnn-masthead-inner {
+.mnn-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background: var(--mnn-paper);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   max-width: var(--mnn-max);
+  min-height: calc(var(--mnn-target) + env(safe-area-inset-top, 0px));
   margin-inline: auto;
-  padding: max(10px, env(safe-area-inset-top, 0px)) 16px 0;
+  padding: env(safe-area-inset-top, 0px) 16px 0;
   padding-left: calc(16px + env(safe-area-inset-left, 0px));
   padding-right: calc(16px + env(safe-area-inset-right, 0px));
 }
 
-.mnn-masthead-top {
-  display: flex;
+.mnn-menu-button {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   min-height: var(--mnn-target);
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mnn-menu-button:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
+.mnn-masthead-inner {
+  max-width: var(--mnn-max);
+  margin-inline: auto;
+  padding: 10px 16px 0;
+  padding-left: calc(16px + env(safe-area-inset-left, 0px));
+  padding-right: calc(16px + env(safe-area-inset-right, 0px));
 }
 
 .mnn-back-link {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   min-height: var(--mnn-target);
@@ -141,6 +177,18 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-back-link:hover { color: var(--mnn-red-ink); text-decoration: underline; }
+
+.mnn-current-section {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--mnn-muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  text-align: right;
+}
 
 .mnn-beta-marker {
   flex: none;
@@ -159,7 +207,8 @@ img, svg { max-width: 100%; }
   align-items: center;
   gap: 14px;
   min-width: 0;
-  padding: 4px 0 14px;
+  padding: 4px 0 16px;
+  border-bottom: 3px solid var(--mnn-line-strong);
   text-decoration: none;
 }
 
@@ -209,37 +258,85 @@ img, svg { max-width: 100%; }
 
 .mnn-flag svg { display: block; width: 64px; height: auto; }
 
+.mnn-section-menu {
+  width: min(380px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
+    - env(safe-area-inset-bottom, 0px));
+  margin: calc(16px + env(safe-area-inset-top, 0px)) auto auto
+    calc(16px + env(safe-area-inset-left, 0px));
+  padding: 18px;
+  border: 1px solid var(--mnn-line);
+  border-radius: 18px;
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+}
+
+.mnn-section-menu::backdrop { background: rgba(0, 0, 0, 0.68); }
+
+.mnn-section-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-section-menu-head h2 {
+  font-family: var(--mnn-serif);
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.mnn-section-menu-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--mnn-target);
+  height: var(--mnn-target);
+  min-height: var(--mnn-target);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  cursor: pointer;
+}
+
+.mnn-section-menu-close:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
 .mnn-section-nav {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  padding: 2px 0 14px;
 }
 
 .mnn-section-nav a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 12px;
   min-width: 0;
-  min-height: var(--mnn-target);
-  padding: 8px 6px;
-  border-radius: 999px;
-  background: var(--mnn-chip);
+  min-height: 56px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--mnn-line);
   color: var(--mnn-ink-soft);
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  text-align: center;
-  text-transform: uppercase;
   text-decoration: none;
   overflow-wrap: break-word;
 }
 
+.mnn-section-nav a:last-child { border-bottom: 0; }
 .mnn-section-nav a:hover { color: var(--mnn-red-ink); }
 
 .mnn-section-nav a.is-active {
-  background: var(--mnn-red);
-  color: var(--mnn-on-red);
+  color: var(--mnn-red-ink);
+  box-shadow: inset 4px 0 0 var(--mnn-red);
+  padding-left: 16px;
 }
 
 /* ---------- Page frame ---------- */
@@ -266,6 +363,8 @@ img, svg { max-width: 100%; }
 
 .mnn-footer {
   margin-top: 56px;
+  padding-top: 18px;
+  border-top: 1px solid var(--mnn-line);
   color: var(--mnn-muted);
   font-size: 0.875rem;
   display: grid;
@@ -307,7 +406,8 @@ img, svg { max-width: 100%; }
   font-size: clamp(1.7rem, 5vw, 2.4rem);
   font-weight: 900;
   line-height: 1.1;
-  padding-bottom: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--mnn-line);
 }
 
 .mnn-lead-card,
@@ -319,17 +419,19 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-lead-card {
-  padding: 14px 0 10px;
+  padding: 20px 0 24px;
+  border-bottom: 1px solid var(--mnn-line);
 }
 
 .mnn-card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-  gap: 18px 28px;
+  gap: 0 28px;
 }
 
 .mnn-card {
-  padding: 10px 0;
+  padding: 18px 0 20px;
+  border-bottom: 1px solid var(--mnn-line);
 }
 
 .mnn-card-top {
@@ -453,7 +555,9 @@ img, svg { max-width: 100%; }
   align-items: center;
   gap: 10px;
   margin-top: 20px;
-  padding: 4px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--mnn-line);
+  border-bottom: 1px solid var(--mnn-line);
 }
 
 .mnn-byline-copy {
@@ -521,6 +625,8 @@ img, svg { max-width: 100%; }
   align-items: center;
   gap: 9px;
   margin: 36px 0 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--mnn-line);
 }
 
 .mnn-section-title {
@@ -567,8 +673,12 @@ img, svg { max-width: 100%; }
 .mnn-results-block .mnn-note { margin-top: 10px; }
 
 .mnn-bar-row {
-  padding: 10px 0 14px;
+  padding: 14px 0 16px;
   min-width: 0;
+}
+
+.mnn-bar-row + .mnn-bar-row {
+  border-top: 1px solid var(--mnn-line);
 }
 
 .mnn-bar-head {
@@ -857,6 +967,7 @@ img, svg { max-width: 100%; }
 .mnn-table th,
 .mnn-table td {
   padding: 10px 12px;
+  border-bottom: 1px solid var(--mnn-line);
   text-align: left;
   vertical-align: top;
   overflow-wrap: break-word;
@@ -872,6 +983,7 @@ img, svg { max-width: 100%; }
 .mnn-table .mnn-num { text-align: right; }
 
 .mnn-breakdown-row {
+  border-bottom: 1px solid var(--mnn-line);
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) auto;
   align-items: center;
@@ -991,8 +1103,9 @@ img, svg { max-width: 100%; }
 .party-logo-size-lg { width: 64px; height: 64px; }
 
 /* ---------- Polling desk ---------- */
-/* News charts from saved snapshots. Soft panels and spacing
-   carry the hierarchy; no rules, no shadows. Party colour
+/* News charts from saved snapshots. Soft panels, spacing
+   and divider rules between articles and rows carry the
+   hierarchy. Party colour
    arrives as --party-colour plus chart-safe variables. */
 
 .mnn-polling { min-width: 0; max-width: 100%; }
@@ -1057,22 +1170,37 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-dialog {
-  width: min(560px, calc(100vw - 32px));
-  max-height: calc(100dvh - 48px);
+  inset: 0;
+  width: min(560px, calc(100vw - 32px
+    - env(safe-area-inset-left, 0px)
+    - env(safe-area-inset-right, 0px)));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
+    - env(safe-area-inset-bottom, 0px));
+  margin: auto;
   padding: 18px;
-  border: 0;
+  border: 1px solid var(--mnn-line);
   border-radius: 18px;
   background: var(--mnn-paper);
   color: var(--mnn-ink);
+  overflow: hidden;
 }
 
-.mnn-poll-dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.mnn-poll-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.mnn-poll-dialog::backdrop { background: rgba(0, 0, 0, 0.68); }
 
 .mnn-poll-dialog-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--mnn-line);
 }
 
 .mnn-poll-dialog-head h3 {
@@ -1082,22 +1210,33 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-dialog-close {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
   width: var(--mnn-target);
+  height: var(--mnn-target);
   min-height: var(--mnn-target);
+  padding: 0;
   border: 0;
   border-radius: 999px;
   background: var(--mnn-chip);
   color: var(--mnn-ink);
-  font: inherit;
-  font-size: 1.3rem;
   cursor: pointer;
 }
 
+.mnn-poll-dialog-close:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
 .mnn-poll-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
-  max-height: calc(100dvh - 150px);
-  margin-top: 8px;
+  overscroll-behavior: contain;
+  margin-top: 4px;
+  padding-right: 2px;
 }
 
 .mnn-poll-picker-section-title {
@@ -1118,13 +1257,14 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-picker-option {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: var(--mnn-target);
-  padding: 10px 14px;
-  border: 0;
+  min-height: 64px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
   border-radius: 12px;
   background: var(--mnn-paper-soft);
   color: var(--mnn-ink);
@@ -1136,20 +1276,37 @@ img, svg { max-width: 100%; }
 .mnn-poll-picker-option:hover { background: var(--mnn-chip); }
 
 .mnn-poll-picker-option.is-selected {
-  background: var(--mnn-ink);
-  color: var(--mnn-paper);
+  border-color: var(--mnn-red);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  box-shadow: inset 4px 0 0 var(--mnn-red);
 }
 
 .mnn-poll-picker-option.is-selected .mnn-poll-picker-meta {
-  color: var(--mnn-paper);
+  color: var(--mnn-muted);
+}
+
+.mnn-poll-picker-option:focus-visible {
+  outline: 2px solid var(--mnn-red-ink);
+  outline-offset: 2px;
 }
 
 .mnn-poll-picker-mark {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--mnn-red-ink);
   font-size: 0.8rem;
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mnn-poll-picker-mark .mnn-icon {
+  width: 18px;
+  height: 18px;
 }
 
 .mnn-poll-final {
@@ -1359,6 +1516,8 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-history-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mnn-line);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1524,6 +1683,8 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-legend-item {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mnn-line);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1674,6 +1835,7 @@ img, svg { max-width: 100%; }
 .mnn-poll-table th,
 .mnn-poll-table td {
   padding: 9px 10px;
+  border-bottom: 1px solid var(--mnn-line);
   text-align: left;
   vertical-align: top;
   overflow-wrap: anywhere;
@@ -1699,6 +1861,7 @@ img, svg { max-width: 100%; }
 }
 
 .mnn-poll-saved-row {
+  border-bottom: 1px solid var(--mnn-line);
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) auto;
   align-items: center;
@@ -1784,15 +1947,11 @@ img, svg { max-width: 100%; }
   .mnn-flag { width: 48px; }
   .mnn-flag svg { width: 48px; }
   .mnn-wordmark { gap: 10px; }
-  .mnn-section-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .mnn-section-nav a {
-    padding-inline: 4px;
-    font-size: 0.74rem;
-    letter-spacing: 0.02em;
-  }
+  .mnn-topbar-inner { gap: 4px; }
+  .mnn-menu-button { padding-inline: 10px; }
+  .mnn-back-link span { display: none; }
+  .mnn-current-section { font-size: 0.78rem; }
+  .mnn-section-menu { margin-left: 16px; }
   .mnn-bar-head { align-items: flex-start; }
   .mnn-bar-figure { font-size: 0.92rem; }
   .mnn-breakdown-row {
@@ -1819,7 +1978,7 @@ img, svg { max-width: 100%; }
 @media (forced-colors: active) {
   :focus-visible { outline-color: Highlight; }
   .mnn-section-nav a.is-active {
-    background: Highlight;
-    color: HighlightText;
+    color: Highlight;
+    box-shadow: inset 4px 0 0 Highlight;
   }
 }
