@@ -20,6 +20,19 @@ body {
   padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom));
 }
 
+/* Wide desktop: app.css docks the sidebar flush to the shell edge
+   with padding 0 on the shell. This sheet loads after app.css, so
+   the shell padding above must not re-inset the sidebar and content
+   inside the shell. Safe-area insets still apply through the body
+   padding, so notched devices keep their clearance. */
+@media (min-width: 1200px) {
+  .app-shell {
+    padding-left: 0;
+    padding-right: 0;
+    padding-bottom: 0;
+  }
+}
+
 /* Unfolded foldable and small tablet widths: a real master-detail
    split instead of a centred phone column. The sidebar becomes the
    master column and the page content is the detail column. */
