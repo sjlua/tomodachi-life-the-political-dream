@@ -45,6 +45,10 @@
   --warning-ink: #7a5200;
   --warning-soft: #fff3c4;
   --nav-surface: #ffffff;
+  --mnn-blue: #1565c0;
+  --mnn-red: #c62828;
+  --mnn-mark-bg: #ffffff;
+  --mnn-mark-ink: #111111;
   --scrim: rgba(0, 0, 0, 0.48);
   --shadow-colour: rgba(0, 0, 0, 0.10);
   --shadow-colour-strong: rgba(0, 0, 0, 0.16);
@@ -212,6 +216,10 @@
   --warning-ink: #ffd94d;
   --warning-soft: #4a3d10;
   --nav-surface: #1a1a1a;
+  --mnn-blue: #7db8f0;
+  --mnn-red: #f28b82;
+  --mnn-mark-bg: #000000;
+  --mnn-mark-ink: #ffffff;
   --scrim: rgba(0, 0, 0, 0.62);
   --shadow-colour: rgba(0, 0, 0, 0.32);
   --shadow-colour-strong: rgba(0, 0, 0, 0.48);

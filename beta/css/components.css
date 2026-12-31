@@ -1094,11 +1094,85 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .beta-footer {
-  padding-top: var(--space-5);
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
   color: var(--ink-muted);
   font-size: var(--text-sm);
   line-height: var(--leading-snug);
-  text-wrap: balance;
+}
+.beta-footer p { margin: 0; max-width: 42rem; text-wrap: balance; }
+.beta-footer-credit { color: var(--ink); font-weight: var(--weight-bold); }
+.beta-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.beta-footer-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  color: var(--accent-ink);
+  font-weight: var(--weight-bold);
+  text-underline-offset: 3px;
+}
+/* MNN History entry: the museum mark, not a generic manage
+   tile. Blue M, ink first N, red second N on the card
+   surface, with a split rule echoing the MNN masthead. */
+.mnn-history-card {
+  position: relative;
+  overflow: hidden;
+}
+.mnn-history-card::before,
+.mnn-history-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: var(--space-1);
+}
+.mnn-history-card::before {
+  left: 0;
+  width: 50%;
+  background: var(--mnn-blue);
+}
+.mnn-history-card::after {
+  right: 0;
+  width: 50%;
+  background: var(--mnn-red);
+}
+.mnn-history-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: calc(var(--target) + var(--space-3));
+  min-height: var(--target);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-mark-bg);
+  font-family: var(--font-heading);
+  font-size: var(--text-lg);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+.mnn-history-mark-m { color: var(--mnn-blue); }
+.mnn-history-mark-n1 { color: var(--mnn-mark-ink); }
+.mnn-history-mark-n2 { color: var(--mnn-red); }
+.mnn-history-kicker {
+  color: var(--mnn-blue);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-heavy);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.mnn-history-action { justify-content: flex-start; gap: var(--space-3); }
+.mnn-history-action .mnn-history-mark {
+  min-width: calc(var(--target) + var(--space-2));
+  min-height: calc(var(--target) - var(--space-2));
+  font-size: var(--text-base);
 }
 
 /* More sheet: one column rhythm, headings clear of controls. */
@@ -2982,6 +3056,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 @container beta-main (max-width:479px) {
   .editor-card { padding:var(--space-4); }
   .editor-card > .party-band { margin:calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; }
+  .people-government > .people-government-band { margin:calc(-1 * var(--space-4)) calc(-1 * var(--space-4)) 0; }
   /* Action pairs stack full width on phones: equal height,
      no wrapped-label oval beside a one-line button. */
   .editor-actions { display:grid; grid-template-columns:1fr; }
@@ -2996,6 +3071,19 @@ button.vote-row:hover { background: var(--surface-hover); }
 .screen-sub { margin:var(--space-1) 0 0; color:var(--ink-muted); overflow-wrap:anywhere; }
 .people-screen .editor-card { overflow:visible; }
 .people-screen .editor-card > .party-band { border-radius:var(--radius-md) var(--radius-md) 0 0; }
+/* Government band is the card's first row, flush with its
+   top edge and clear of the heading below it. Nested role
+   bands stay inset pills so the two lines do not stack into
+   one heavy rule across the card. */
+.people-government { overflow:hidden; }
+.people-government > .people-government-band {
+  margin:calc(-1 * var(--pad-card)) calc(-1 * var(--pad-card)) 0;
+  border-radius:0;
+}
+.people-government .people-role > .party-band {
+  margin:0;
+  height:var(--space-2);
+}
 .people-tip { display:flex; align-items:center; gap:var(--space-2); margin:0; color:var(--ink-muted); }
 .people-tip > span { min-width:0; overflow-wrap:anywhere; }
 /* Compact family cards: one heading row (title, count, plus),

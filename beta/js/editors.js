@@ -22,15 +22,22 @@
   function parseRoute(hash) {
     var clean = String(hash || '').replace(/^#/, '');
     var parts = clean.split('/').filter(Boolean);
-    if (parts[0] !== 'elections') return null;
-    if (parts.length === 1) return { name: 'list' };
+    if (parts[0] !== 'elections' && parts[0] !== 'referendums') {
+      return null;
+    }
+    var section = parts[0];
+    if (parts.length === 1) {
+      return { name: 'list', section: section };
+    }
     if (parts.length === 3 && (parts[1] === 'election' ||
         parts[1] === 'referendum')) {
       var id = parts[2];
       try { id = decodeURIComponent(id); } catch (e) {}
-      return { name: parts[1], id: id };
+      return { name: parts[1], id: id,
+        section: parts[1] === 'referendum'
+          ? 'referendums' : 'elections' };
     }
-    return { name: 'list' };
+    return { name: 'list', section: section };
   }
 
   function renderEditors(doc, state, options) {
@@ -218,7 +225,9 @@
       h.setAttribute('data-screen-title', '');
       copy.appendChild(h);
       wrap.appendChild(copy);
-      if (backHref) wrap.appendChild(link('Back to elections',
+      if (backHref) wrap.appendChild(link(
+        backHref === '#referendums'
+          ? 'Back to referendums' : 'Back to elections',
         backHref, 'back-btn', 'editor-back', 'back'));
       return wrap;
     }
@@ -241,108 +250,117 @@
     }
 
     function renderList() {
+      var sectionName = route.section === 'referendums'
+        ? 'referendums' : 'elections';
+      var isReferendums = sectionName === 'referendums';
       var screen = el('section', 'editor-screen');
-      screen.appendChild(head('Elections', 'Elections and referendums'));
+      screen.appendChild(head(
+        isReferendums ? 'Referendums' : 'Elections',
+        isReferendums ? 'Referendums' : 'Elections'));
       var err = errorNode(); if (err) screen.appendChild(err);
 
-      var creator = el('section', 'card editor-card');
-      creator.appendChild(titleRow('h2', 'New election',
-        'About the Mayor and dual office',
-        'The Mayor is the elected local office beside the ' +
-        'island-wide President and government, and Deputy ' +
-        'Leaders stand for it. One person cannot hold the ' +
-        'mayoralty and a government role at once: winning or ' +
-        'taking the new role vacates the old one.'));
-      var kind = ui.createKind || 'office';
-      var choices = el('div', 'editor-choice-grid');
-      [
-        ['office', 'Single office', 'One winner for an office you name.'],
-        ['mayoral', 'Mayoral', 'Deputy Leaders stand for Mayor.'],
-        ['cabinet', 'President and government',
-          'Elect a President, then form a government.']
-      ].forEach(function (choice) {
-        var btn = el('button', 'editor-choice');
-        btn.type = 'button';
-        btn.disabled = !writes;
-        btn.setAttribute('aria-pressed', String(kind === choice[0]));
-        btn.setAttribute('data-focus-key', 'create-kind-' + choice[0]);
-        btn.appendChild(el('strong', '', choice[1]));
-        btn.appendChild(el('small', '', choice[2]));
-        btn.addEventListener('click', function () {
-          ui.createKind = choice[0];
-          if (!ui.createNameTouched) delete ui.drafts;
-          setUi(ui);
-          rerender('create-kind-' + choice[0]);
+      if (!isReferendums) {
+        var creator = el('section', 'card editor-card');
+        creator.appendChild(titleRow('h2', 'New election',
+          'About the Mayor and dual office',
+          'The Mayor is the elected local office beside the ' +
+          'island-wide President and government, and Deputy ' +
+          'Leaders stand for it. One person cannot hold the ' +
+          'mayoralty and a government role at once: winning or ' +
+          'taking the new role vacates the old one.'));
+        var kind = ui.createKind || 'office';
+        var choices = el('div', 'editor-choice-grid');
+        [
+          ['office', 'Single office', 'One winner for an office you name.'],
+          ['mayoral', 'Mayoral', 'Deputy Leaders stand for Mayor.'],
+          ['cabinet', 'President and government',
+            'Elect a President, then form a government.']
+        ].forEach(function (choice) {
+          var btn = el('button', 'editor-choice');
+          btn.type = 'button';
+          btn.disabled = !writes;
+          btn.setAttribute('aria-pressed', String(kind === choice[0]));
+          btn.setAttribute('data-focus-key', 'create-kind-' + choice[0]);
+          btn.appendChild(el('strong', '', choice[1]));
+          btn.appendChild(el('small', '', choice[2]));
+          btn.addEventListener('click', function () {
+            ui.createKind = choice[0];
+            if (!ui.createNameTouched) delete ui.drafts;
+            setUi(ui);
+            rerender('create-kind-' + choice[0]);
+          });
+          choices.appendChild(btn);
         });
-        choices.appendChild(btn);
-      });
-      creator.appendChild(choices);
-      var defaultName = domain.defaultElectionName ?
-        domain.defaultElectionName(state, kind) : '';
-      var nameInput = textInput('newElectionName',
-        draftValue('new-election-name', defaultName),
-        'new-election-name', function (value) {
-          ui.createNameTouched = true;
-          ui.drafts = ui.drafts || {};
-          ui.drafts['new-election-name'] = value;
-          setUi(ui);
-        }, 120, 2);
-      creator.appendChild(field('Election name', nameInput,
-        'The full name stays visible as you type.'));
-      var createActions = el('div', 'editor-actions');
-      createActions.appendChild(button('Create election',
-        'btn btn-primary', 'create-election', function () {
-          var result = domain.createElection(state, {
-            kind: kind,
-            name: nameInput.value.trim() || defaultName,
-            candidateCount: 4
-          }, options.makeId);
-          if (act(result, 'create-election') && result.election) {
-            ui.drafts = {};
-            ui.createNameTouched = false;
+        creator.appendChild(choices);
+        var defaultName = domain.defaultElectionName ?
+          domain.defaultElectionName(state, kind) : '';
+        var nameInput = textInput('newElectionName',
+          draftValue('new-election-name', defaultName),
+          'new-election-name', function (value) {
+            ui.createNameTouched = true;
+            ui.drafts = ui.drafts || {};
+            ui.drafts['new-election-name'] = value;
             setUi(ui);
-            window.location.hash = '#elections/election/' +
-              encodeURIComponent(result.election.id);
-          }
-        }, 'plus'));
-      creator.appendChild(createActions);
-      screen.appendChild(creator);
-
-      var refCreator = el('section', 'card editor-card');
-      refCreator.appendChild(el('h2', 'section-title',
-        'New referendum'));
-      var question = textInput('newReferendumQuestion',
-        draftValue('new-referendum-question', ''),
-        'new-referendum-question', function (value) {
-          ui.drafts = ui.drafts || {};
-          ui.drafts['new-referendum-question'] = value;
-          setUi(ui);
-        }, 120, 2);
-      question.placeholder = 'Should the island...?';
-      refCreator.appendChild(field('Question', question,
-        'Yes needs more than 50% to pass.'));
-      var refActions = el('div', 'editor-actions');
-      refActions.appendChild(button('Create referendum',
-        'btn btn-primary', 'create-referendum', function () {
-          var result = domain.createReferendum(state, {
-            question: question.value.trim()
-          }, options.makeId);
-          if (act(result, 'create-referendum') && result.referendum) {
-            ui.drafts = {};
+          }, 120, 2);
+        creator.appendChild(field('Election name', nameInput,
+          'The full name stays visible as you type.'));
+        var createActions = el('div', 'editor-actions');
+        createActions.appendChild(button('Create election',
+          'btn btn-primary', 'create-election', function () {
+            var result = domain.createElection(state, {
+              kind: kind,
+              name: nameInput.value.trim() || defaultName,
+              candidateCount: 4
+            }, options.makeId);
+            if (act(result, 'create-election') && result.election) {
+              ui.drafts = {};
+              ui.createNameTouched = false;
+              setUi(ui);
+              window.location.hash = '#elections/election/' +
+                encodeURIComponent(result.election.id);
+            }
+          }, 'plus'));
+        creator.appendChild(createActions);
+        screen.appendChild(creator);
+      } else {
+        var refCreator = el('section', 'card editor-card');
+        refCreator.appendChild(el('h2', 'section-title',
+          'New referendum'));
+        var question = textInput('newReferendumQuestion',
+          draftValue('new-referendum-question', ''),
+          'new-referendum-question', function (value) {
+            ui.drafts = ui.drafts || {};
+            ui.drafts['new-referendum-question'] = value;
             setUi(ui);
-            window.location.hash = '#elections/referendum/' +
-              encodeURIComponent(result.referendum.id);
-          }
-        }, 'plus'));
-      refCreator.appendChild(refActions);
-      screen.appendChild(refCreator);
+          }, 120, 2);
+        question.placeholder = 'Should the island...?';
+        refCreator.appendChild(field('Question', question,
+          'Yes needs more than 50% to pass.'));
+        var refActions = el('div', 'editor-actions');
+        refActions.appendChild(button('Create referendum',
+          'btn btn-primary', 'create-referendum', function () {
+            var result = domain.createReferendum(state, {
+              question: question.value.trim()
+            }, options.makeId);
+            if (act(result, 'create-referendum') && result.referendum) {
+              ui.drafts = {};
+              setUi(ui);
+              window.location.hash = '#referendums/referendum/' +
+                encodeURIComponent(result.referendum.id);
+            }
+          }, 'plus'));
+        refCreator.appendChild(refActions);
+        screen.appendChild(refCreator);
+      }
 
       function listSection(title, items, hrefFor, subFor, countedFor) {
         var section = el('section', 'card editor-card');
         section.appendChild(el('h2', 'section-title', title));
         if (!items.length) {
           section.appendChild(el('p', 'empty-note',
-            'Nothing here yet.'));
+            isReferendums
+              ? 'No referendums yet. Ask your island a question above.'
+              : 'No elections yet. Create your first vote above.'));
           return section;
         }
         var list = el('ul', 'editor-list');
@@ -367,23 +385,28 @@
         section.appendChild(list);
         return section;
       }
-      screen.appendChild(listSection('Elections', state.elections || [],
-        function (e) {
-          return '#elections/election/' + encodeURIComponent(e.id);
-        },
-        function (e) {
-          return (core.isCabinetElection(e)
-            ? 'President and government'
-            : (e.winnerTitle || 'Single office')) + ' · ' +
-            (e.parties || []).length + ' candidates';
-        }, countedElection));
-      screen.appendChild(listSection('Referendums',
-        state.referendums || [],
-        function (r) {
-          return '#elections/referendum/' + encodeURIComponent(r.id);
-        },
-        function () { return 'Yes needs more than 50% to pass.'; },
-        function (r) { return !!r.result; }));
+      if (isReferendums) {
+        screen.appendChild(listSection('Referendums',
+          state.referendums || [],
+          function (r) {
+            return '#referendums/referendum/' +
+              encodeURIComponent(r.id);
+          },
+          function () { return 'Yes needs more than 50% to pass.'; },
+          function (r) { return !!r.result; }));
+      } else {
+        screen.appendChild(listSection('Elections',
+          state.elections || [],
+          function (e) {
+            return '#elections/election/' + encodeURIComponent(e.id);
+          },
+          function (e) {
+            return (core.isCabinetElection(e)
+              ? 'President and government'
+              : (e.winnerTitle || 'Single office')) + ' · ' +
+              (e.parties || []).length + ' candidates';
+          }, countedElection));
+      }
       return screen;
     }
 
@@ -1173,7 +1196,7 @@
     function renderReferendum(ref) {
       var screen = el('section', 'editor-screen');
       var locked = !!ref.result;
-      screen.appendChild(head('Referendum', ref.question, '#elections'));
+      screen.appendChild(head('Referendum', ref.question, '#referendums'));
       var err = errorNode(); if (err) screen.appendChild(err);
       var basics = el('section', 'card editor-card');
       basics.appendChild(el('h2', 'section-title', 'Question'));
@@ -1365,7 +1388,7 @@
         'Delete referendum', function () {
           if (act(domain.deleteReferendum(state, ref.id),
               'delete-referendum')) {
-            window.location.hash = '#elections';
+            window.location.hash = '#referendums';
           }
         });
       if (deleteConfirm) danger.appendChild(deleteConfirm);

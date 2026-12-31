@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['election'] = 205;
+window.__tlplParts['election'] = 206;
   /* The Candidates card on a single-office election page: how many
      slots there are, the large-field note above 8, and the add
      button. Removing a slot happens on its party card. */

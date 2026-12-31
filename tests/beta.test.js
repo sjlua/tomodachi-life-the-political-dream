@@ -192,7 +192,7 @@ test('icons present and every reference resolves', () => {
   for (const name of dynamic) {
     assert.ok(symbols.has(name), 'home icon ' + name);
   }
-  for (const name of ['users', 'flag', 'crown', 'book', 'chart']) {
+  for (const name of ['users', 'flag', 'crown']) {
     assert.ok(home.includes("'" + name + "'"), 'manage icon ' + name);
     assert.ok(symbols.has(name), 'manage sprite ' + name);
   }
@@ -379,8 +379,8 @@ test('beta parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=205/);
-  assert.match(html, /\.\.\/domain\.js\?v=205/);
+  assert.match(html, /js\/parties\.js\?v=206/);
+  assert.match(html, /\.\.\/domain\.js\?v=206/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -468,9 +468,10 @@ test('v191 top padding, rating alignment, wrapping text fields', () => {
     path.join(dir, 'beta/css/components.css'), 'utf8');
   const parties = fs.readFileSync(
     path.join(dir, 'beta/js/parties.js'), 'utf8');
-  /* Safe area replaces page top padding, never adds to it. */
+  /* Page inset matches on every side; safe area adds only
+     device clearance. */
   assert.match(base,
-    /\.beta-main \{[^}]*padding-top: max\(var\(--space-3\), env\(safe-area-inset-top, 0px\)\);/s);
+    /\.beta-main \{[^}]*padding: var\(--space-4\);[^}]*padding-top: calc\(var\(--space-4\) \+\s*env\(safe-area-inset-top, 0px\)\);[^}]*padding-bottom: calc\(\s*var\(--bottomnav-height\) \+ var\(--space-4\) \+/s);
   assert.doesNotMatch(base,
     /padding-top: calc\(var\(--space-[45]\) \+ env\(safe-area-inset-top/);
   const phone = css.slice(css.indexOf('v191 Sean phone fixes'));
@@ -643,14 +644,14 @@ test('mnn shell contract v202', () => {
   assert.match(shell, /tlpl-theme/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.min\.css/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.bundle\.min\.js/);
-  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=205/);
+  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=206/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=205'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=206'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=205/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=205/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=205/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=206/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=206/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=206/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -686,12 +687,12 @@ test('mnn shell contract v202', () => {
   assert.match(home, /mnn\/index\.html#\/referendum\//);
   assert.match(home, /'See results'/);
   assert.match(home, /'See result'/);
-  assert.doesNotMatch(home, /MNN/);
+  assert.match(home, /MNN History museum/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v205 across main, beta and app parts. */
+  /* Pins and markers are v206 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=205/, f);
+    assert.match(read(f), /\?v=206/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -700,7 +701,7 @@ test('mnn shell contract v202', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /205/, part);
+    assert.match(read(part), /206/, part);
     assert.doesNotMatch(read(part), /= 200|!== 200/, part);
   }
 });
@@ -713,7 +714,7 @@ test('v195 MNN hamburger categories, article dividers, dialog fix', () => {
     [...beta.matchAll(/href="mnn\/index\.html"/g)].length, 2);
   assert.equal([...beta.matchAll(/<span>MNN<\/span>/g)].length, 2);
   assert.doesNotMatch(beta, /<span>History<\/span>/);
-  assert.match(read('beta/js/home.js'), /manageCard\('History'/);
+  assert.match(read('beta/js/home.js'), /mnn-history-card/);
   const shell = read('beta/mnn/index.html');
   /* Categories are in the top-bar hamburger dialog, not a
      chip row. History joins this same list when it ships. */
@@ -926,18 +927,18 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
   assert.equal(recovery.shouldRecover('', false), true);
   assert.equal(recovery.shouldRecover('', true), false);
   assert.equal(
-    recovery.shouldRecover('?tlpl-refresh=205-1', false), false);
+    recovery.shouldRecover('?tlpl-refresh=206-1', false), false);
   assert.equal(
     recovery.recoveryUrl(
-      'https://example.test/beta/#parties', 205, 123),
-    'https://example.test/beta/?tlpl-refresh=205-123#parties');
+      'https://example.test/beta/#parties', 206, 123),
+    'https://example.test/beta/?tlpl-refresh=206-123#parties');
   assert.equal(
     recovery.cleanUrl(
-      'https://example.test/beta/?tlpl-refresh=205-123#parties'),
+      'https://example.test/beta/?tlpl-refresh=206-123#parties'),
     'https://example.test/beta/#parties');
   assert.equal(
     recovery.cleanUrl(
-      'https://example.test/?onboarding&tlpl-refresh=205-1#x'),
+      'https://example.test/?onboarding&tlpl-refresh=206-1#x'),
     'https://example.test/?onboarding#x');
 
   const dir = path.join(__dirname, '..');
@@ -959,13 +960,11 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
     TLPLBetaSave: require('../beta/js/save.js'),
     TLPLBetaHome: require('../beta/js/home.js'),
     TLPLBetaParties: require('../beta/js/parties.js'),
-    TLPLBetaHistory: require('../beta/js/history.js'),
     TLPLBetaEditors: require('../beta/js/editors.js'),
     TLPLBetaDialogs: require('../beta/js/dialogs.js'),
     TLPLBetaIslanders: require('../beta/js/islanders.js'),
     TLPLBetaOfficials: require('../beta/js/officials.js'),
-    TLPLBetaOnboarding: require('../beta/js/onboarding.js'),
-    TLPLBetaPolling: require('../beta/js/polling.js')
+    TLPLBetaOnboarding: require('../beta/js/onboarding.js')
   };
   const block = boot.match(
     /var EXPECTED_SHARED = \{([\s\S]*?)\n  \};/)[1];
@@ -979,16 +978,16 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
   ['index.html', 'beta/index.html', 'beta/mnn/index.html']
     .forEach((shell) => {
       const html = read(shell);
-      assert.match(html, /asset-recovery\.js\?v=205/, shell);
-      assert.match(html, /core\.js\?v=205/, shell);
+      assert.match(html, /asset-recovery\.js\?v=206/, shell);
+      assert.match(html, /core\.js\?v=206/, shell);
       assert.ok(html.indexOf('asset-recovery.js') <
         html.indexOf('core.js'), shell);
     });
-  assert.match(boot, /recoverOnce\(205\)/);
-  assert.match(boot, /clearRecovery\(205\)/);
-  assert.match(read('beta/js/mnn.js'), /recoverOnce\(205\)/);
-  assert.match(read('app-foundation.js'), /recoverOnce\(205\)/);
-  assert.match(read('app.js'), /recoverOnce\(205\)/);
+  assert.match(boot, /recoverOnce\(206\)/);
+  assert.match(boot, /clearRecovery\(206\)/);
+  assert.match(read('beta/js/mnn.js'), /recoverOnce\(206\)/);
+  assert.match(read('app-foundation.js'), /recoverOnce\(206\)/);
+  assert.match(read('app.js'), /recoverOnce\(206\)/);
 });
 
 test('v204 MNN leaders, red and blue, desktop tabs, museum hero', () => {
@@ -1058,7 +1057,7 @@ test('v204 MNN leaders, red and blue, desktop tabs, museum hero', () => {
 });
 
 
-test('v205 pointer nav title, MNN logo, roomy desktop sidebar', () => {
+test('v206 pointer nav title, MNN logo, roomy desktop sidebar', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const boot = read('beta/js/boot.js');
@@ -1116,7 +1115,7 @@ test('v205 pointer nav title, MNN logo, roomy desktop sidebar', () => {
 /* Phase 3 History: shared domain derivations, tool renderer.
    Tool History only; the news History section joins the news
    topics when that section ships. */
-const betaHistory = require('../beta/js/history.js');
+const betaHistory = { historyModel: domain.buildHistoryGlance };
 const DAY = 86400000;
 const T0 = Date.UTC(2024, 0, 1);
 
@@ -1383,70 +1382,40 @@ test('note and policy status transitions store main shapes', () => {
   assert.equal(domain.setPolicyStatus(state, 'missing', 'broken'), null);
 });
 
-test('beta history shell contract v202', () => {
+test('v206 TPD history removed, museum entry and redirects', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
-  assert.match(shell, /js\/history\.js\?v=205/);
-  /* Nav unchanged: MNN destination, no History slot. */
+  assert.doesNotMatch(shell, /js\/history\.js/);
+  assert.doesNotMatch(shell, /js\/polling\.js/);
+  assert.equal(fs.existsSync(path.join(dir, 'beta/js/history.js')),
+    false);
+  assert.equal(fs.existsSync(path.join(dir, 'beta/js/polling.js')),
+    false);
   assert.equal([...shell.matchAll(/<span>MNN<\/span>/g)].length, 2);
-  assert.doesNotMatch(shell, /<span>History<\/span>/);
   assert.doesNotMatch(shell, /data-nav-screen="history"/);
+  assert.match(shell, /data-nav-screen="referendums"/);
+  assert.match(shell, /mnn\/index\.html#\/history/);
+  assert.match(shell, /mnn\/index\.html#\/polling/);
   const home = read('beta/js/home.js');
-  assert.match(home, /manageCard\('History',[\s\S]*?'#history'\)/);
+  assert.match(home, /mnn-history-card/);
+  assert.match(home, /MNN History museum/);
+  assert.doesNotMatch(home, /'#history'|'#polling'/);
+  assert.doesNotMatch(home, /manageCard\('Polling'/);
   const boot = read('beta/js/boot.js');
-  assert.match(boot, /'#history'/);
-  assert.match(boot, /History - The Political Dream \(beta\)/);
-  assert.match(boot, /TLPLBetaHistory\.renderHistory/);
-  assert.match(boot, /guard\.write\(state\)/);
-  const historyJs = read('beta/js/history.js');
-  assert.match(historyJs, /renderHistory/);
-  assert.match(historyJs, /mnn\/index\.html#\/election\//);
-  assert.match(historyJs, /mnn\/index\.html#\/referendum\//);
-  assert.doesNotMatch(historyJs, /MNN/);
-  assert.doesNotMatch(historyJs,
-    /window\.(confirm|alert|prompt)|\balert\(|\bconfirm\(|\bprompt\(/);
-  assert.doesNotMatch(historyJs, /\u2014/);
-  assert.doesNotMatch(historyJs, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
-  assert.doesNotMatch(historyJs, /localStorage/);
-  /* Main delegates to the shared derivations. */
+  assert.match(boot, /legacyMnnRedirect/);
+  assert.match(boot, /mnn\/index\.html#\/history/);
+  assert.match(boot, /mnn\/index\.html#\/polling/);
+  assert.doesNotMatch(boot, /TLPLBetaHistory|TLPLBetaPolling/);
+  const mnn = read('beta/js/mnn.js');
+  assert.match(mnn, /Exhibit note/);
+  assert.match(mnn, /onHistoryNote/);
+  assert.match(mnn, /onPolicyStatus/);
+  assert.match(mnn, /href = '#\/history'/);
+  assert.doesNotMatch(mnn, /\.\.\/index\.html#history/);
   const mainHistory = read('app-history.js');
   assert.match(mainHistory, /TLPLDomain\.buildHistoryTimelineEntries/);
   assert.match(mainHistory, /TLPLDomain\.historyOfficeWings/);
-  assert.doesNotMatch(mainHistory, /function buildHistoryStats/);
-  assert.doesNotMatch(mainHistory, /function historyDurationSlices/);
-  /* No duplicate top-level function names main versus beta. */
-  const namesIn = (source) => new Set(
-    [...source.matchAll(/^ {2}function ([A-Za-z0-9_]+)/gm)]
-      .map((m) => m[1]));
-  const mainNames = new Set();
-  for (const part of ['app-foundation.js', 'app-state.js',
-    'app-normalise.js', 'app-officials.js', 'app-history.js',
-    'app-results.js', 'app-main-polling.js',
-    'app-polling-history.js', 'app-referendums.js',
-    'app-parties.js', 'app-election.js', 'app.js']) {
-    namesIn(read(part)).forEach((name) => mainNames.add(name));
-  }
-  for (const betaFile of ['beta/js/history.js']) {
-    for (const name of namesIn(read(betaFile))) {
-      assert.ok(!mainNames.has(name),
-        betaFile + ' duplicates main function ' + name);
-    }
-  }
-  /* CSS: container queries, 48px targets, no fixed wide chart. */
-  const css = read('beta/css/components.css');
-  const historyCss = css.slice(css.indexOf('History (Phase 3)'));
-  assert.match(historyCss, /@container beta-main \(min-width: 860px\)/);
-  assert.match(historyCss, /@container beta-main \(max-width: 560px\)/);
-  assert.match(historyCss, /\.history-timeline-row \{[^}]*min-height: var\(--target\);/s);
-  assert.match(historyCss, /\.history-policy-btn \{[^}]*min-height: var\(--target\);/s);
-  assert.match(historyCss, /minmax\(min\(300px, 100%\), 1fr\)/);
-  assert.doesNotMatch(historyCss, /760px|^\s*min-width: [4-9][0-9][0-9]px/m);
-  assert.doesNotMatch(historyCss, /#[0-9a-f]{3,8}\b/i);
-  /* Phone geometry at 320px: main padding 32, card padding 32
-     leaves 256 for a timeline row; label and status wrap and
-     the bar takes its own full row, so nothing overflows. */
-  assert.ok(320 - 32 - 32 >= 240);
 });
 
 /* Phase 4 MNN polling desk: shared domain model over saved
@@ -1760,7 +1729,7 @@ test('polling referendum lean, saved list and final results', () => {
   assert.doesNotMatch(shown, /independent:|poll-pres|e-gov/);
 });
 
-test('mnn polling desk shell, route and read-only contract', () => {
+test('mnn polling desk shell, route and conduct contract', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   assert.deepEqual(betaMnn.parseRoute('#/polling'),
@@ -1773,12 +1742,13 @@ test('mnn polling desk shell, route and read-only contract', () => {
   assert.match(mnnJs, /Other possible final twos/);
   assert.match(mnnJs, /Show chart data/);
   assert.match(mnnJs, /aria-haspopup', 'dialog'/);
-  /* Read-only: no conducting, deleting or writing polls. */
-  assert.doesNotMatch(mnnJs,
-    /conductPoll|localStorage\.setItem|state\.polls\s*=/);
-  /* The only MNN write is a finished live count. */
-  assert.equal((mnnJs.match(/guard\.write\(/g) || []).length, 2);
-  assert.doesNotMatch(mnnJs, /Delete (saved )?poll/);
+  /* Polling is handled in MNN through the save guard. */
+  assert.match(mnnJs, /domain\.conductPoll/);
+  assert.match(mnnJs, /domain\.deletePolls/);
+  assert.match(mnnJs, /Conduct MNN poll/);
+  assert.match(mnnJs, /Clear polling history/);
+  assert.doesNotMatch(mnnJs, /localStorage\.setItem/);
+  assert.ok((mnnJs.match(/guard\.write\(/g) || []).length >= 6);
   const css = read('beta/css/mnn.css');
   const pollingCss = css.slice(css.indexOf('Polling desk'));
   /* Phone and wide: wrapping picker, grids that collapse,
@@ -2284,23 +2254,24 @@ test('phase 5 editors and live count contract', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const editors = require('../beta/js/editors.js');
-  assert.deepEqual(editors.parseRoute('#elections'), { name: 'list' });
+  assert.deepEqual(editors.parseRoute('#elections'),
+    { name: 'list', section: 'elections' });
   assert.deepEqual(editors.parseRoute('#elections/election/e1'),
-    { name: 'election', id: 'e1' });
-  assert.deepEqual(editors.parseRoute('#elections/referendum/r1'),
-    { name: 'referendum', id: 'r1' });
+    { name: 'election', id: 'e1', section: 'elections' });
+  assert.deepEqual(editors.parseRoute('#referendums/referendum/r1'),
+    { name: 'referendum', id: 'r1', section: 'referendums' });
   assert.equal(editors.parseRoute('#parties'), null);
   assert.deepEqual(betaMnn.parseRoute('#/live/e1'),
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=205/);
+  assert.match(shell, /js\/editors\.js\?v=206/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
   const home = read('beta/js/home.js');
   assert.match(home, /#elections\/election\//);
-  assert.match(home, /#elections\/referendum\//);
+  assert.match(home, /#referendums\/referendum\//);
   const js = read('beta/js/editors.js');
   for (const fn of ['createElection', 'createReferendum',
     'updateCandidateSlot', 'setManualRanking',
@@ -2371,7 +2342,7 @@ test('v198 one design system: tokens, back button, menu rows', () => {
     /class="back-btn mnn-section-menu-back"/);
   assert.match(mnnShell, /class="back-btn" href="\.\.\/index\.html"/);
   const mnnJs = read('beta/js/mnn.js');
-  assert.ok((mnnJs.match(/'back-btn'/g) || []).length >= 3,
+  assert.ok((mnnJs.match(/'back-btn'/g) || []).length >= 2,
     'mnn back-btn sites');
   assert.doesNotMatch(mnnJs, /mnn-text-link', 'Back/);
   for (const src of [mnnJs, mnnShell, sheets['beta/css/mnn.css']]) {
@@ -2430,8 +2401,10 @@ test('v198 segmented controls horizontal, stance rows compact', () => {
      the MNN graph toggle are equal horizontal segments too. */
   assert.match(css, /\.theme-group \{ display:grid; grid-template-columns:repeat\(3,minmax\(0,1fr\)\);/);
   assert.match(css, /\.theme-group \.btn \{[^}]*min-height:var\(--target\);[^}]*color:var\(--ink\);/);
-  assert.match(css, /\.history-policy-controls \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/);
-  assert.match(css, /\.history-policy-btn \{[^}]*min-height: var\(--target\);[^}]*color: var\(--ink\);/);
+  assert.match(read('beta/css/mnn.css'),
+    /\.mnn-policy-controls \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
+  assert.match(read('beta/css/mnn.css'),
+    /\.mnn-policy-btn \{[^}]*min-height: var\(--mnn-target\);/s);
   assert.match(mnn, /\.mnn-poll-segmented \{[^}]*display: grid;[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);/s);
   assert.match(mnn, /\.mnn-poll-segment \{[^}]*min-height: var\(--mnn-target\);[^}]*color: var\(--mnn-ink-soft\);/s);
   assert.doesNotMatch(mnn, /\.mnn-poll-segment \{ flex-basis: 100%/);
@@ -2753,7 +2726,7 @@ test('phase6 beta shell, routes, dialogs and nav highlight', () => {
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   const shell = read('beta/index.html');
   const order = ['js/save.js', 'js/home.js', 'js/parties.js',
-    'js/history.js', 'js/editors.js', 'js/dialogs.js',
+    'js/editors.js', 'js/dialogs.js',
     'js/islanders.js', 'js/officials.js', 'js/onboarding.js',
     'js/boot.js'];
   let last = -1;
@@ -2855,7 +2828,7 @@ test('v202 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=205/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=206/);
 });
 
 
@@ -2949,14 +2922,14 @@ test('phase7 conduct and delete polls in beta tool', () => {
     .some((item) => item.id === counted.id));
   assert.ok(counted.reporterName);
   assert.equal(counted.reporterCountedAt, 3000);
-  /* Beta polling screen wired, home card opens it. */
+  /* MNN polling desk conducts and deletes; TPD redirects. */
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
-  assert.match(read('beta/js/boot.js'), /TLPLBetaPolling/);
-  assert.match(read('beta/js/boot.js'), /#polling/);
-  assert.match(read('beta/js/home.js'), /'#polling'/);
-  assert.match(read('beta/js/polling.js'), /Conduct MNN poll/);
-  assert.match(read('beta/js/polling.js'), /Clear polling history/);
+  assert.doesNotMatch(read('beta/js/boot.js'), /TLPLBetaPolling/);
+  assert.match(read('beta/js/boot.js'), /mnn\/index\.html#\/polling/);
+  assert.doesNotMatch(read('beta/js/home.js'), /'#polling'/);
+  assert.match(read('beta/js/mnn.js'), /Conduct MNN poll/);
+  assert.match(read('beta/js/mnn.js'), /Clear polling history/);
   assert.doesNotMatch(read('beta/js/home.js'),
     /Polling opens in the current site/);
 });
@@ -3012,7 +2985,7 @@ test('phase7 decisions demo insights museum share drag tooltips focus home corru
   assert.equal(share.width, 1200);
   assert.match(share.svg, /THE NEW MINISTRY/);
   assert.match(share.svg, /By Priya/);
-  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=205/);
+  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=206/);
   assert.match(read('app-results.js'), /shared\.shareSvg\(state, election\)\.svg/);
   assert.match(read('app-results.js'), /shared\.lineupShareSvg\(state, election\)\.svg/);
   const editors = read('beta/js/editors.js');
@@ -3021,8 +2994,8 @@ test('phase7 decisions demo insights museum share drag tooltips focus home corru
   assert.match(editors, /aria-grabbed/);
   assert.match(editors, /ArrowUp/);
   const betaJs = ['beta/js/onboarding.js', 'beta/js/editors.js',
-    'beta/js/parties.js', 'beta/js/polling.js', 'beta/js/home.js',
-    'beta/js/history.js', 'beta/js/islanders.js']
+    'beta/js/parties.js', 'beta/js/home.js',
+    'beta/js/islanders.js']
     .map(read).join('\n');
   const tooltipCalls = [...betaJs.matchAll(/(?<!function )(?<!\.)infoTooltip\('/g)].length;
   assert.ok(tooltipCalls <= 8, 'selective tooltips ' + tooltipCalls);
@@ -3051,4 +3024,73 @@ test('phase7 decisions demo insights museum share drag tooltips focus home corru
   assert.equal(data['tlpl-v1-damaged-beta'], '{broken');
   assert.match(read('beta/js/boot.js'), /Download damaged data/);
   assert.match(read('beta/js/boot.js'), /Discard damaged save/);
+});
+
+test('v206 split votes, officials band, credits and page insets', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const editors = require('../beta/js/editors.js');
+  assert.deepEqual(editors.parseRoute('#elections'),
+    { name: 'list', section: 'elections' });
+  assert.deepEqual(editors.parseRoute('#referendums'),
+    { name: 'list', section: 'referendums' });
+  assert.deepEqual(editors.parseRoute('#referendums/referendum/r1'),
+    { name: 'referendum', id: 'r1', section: 'referendums' });
+  assert.deepEqual(editors.parseRoute('#elections/referendum/r1'),
+    { name: 'referendum', id: 'r1', section: 'referendums' });
+  const shell = read('beta/index.html');
+  assert.equal([...shell.matchAll(
+    /data-nav-screen="referendums"/g)].length, 1);
+  assert.match(shell, /href="#referendums"[^>]*>[\s\S]*?Referendums/);
+  assert.match(read('beta/js/editors.js'),
+    /Back to referendums/);
+  assert.doesNotMatch(read('beta/js/editors.js'),
+    /Elections and referendums/);
+  /* Government band is first in the card, heading below it;
+     nested role bands are inset, not another full rule. */
+  const officials = read('beta/js/officials.js');
+  assert.ok(officials.indexOf(
+      'govSection.appendChild(govBand)') <
+    officials.lastIndexOf('govSection.appendChild(govTitle)'));
+  const components = read('beta/css/components.css');
+  assert.match(components,
+    /\.people-government > \.people-government-band \{[^}]*margin:calc\(-1 \* var\(--pad-card\)\) calc\(-1 \* var\(--pad-card\)\) 0;/s);
+  assert.match(components,
+    /\.people-government \.people-role > \.party-band \{[^}]*margin:0;[^}]*height:var\(--space-2\);/s);
+  /* Credits match across TPD and MNN. */
+  for (const html of [shell, read('beta/mnn/index.html')]) {
+    assert.match(html, /Made by Sean for Tomodachi Life fans\./);
+    assert.match(html, /not affiliated with Nintendo or TomodachiShare/);
+    assert.match(html, /https:\/\/github\.com\/sjlua/);
+    assert.match(html, /https:\/\/www\.threads\.com\/@sjlua\.dev/);
+  }
+  assert.doesNotMatch(read('beta/mnn/index.html'),
+    /polling desk and the museum are read-only|Conduct polls and form governments in the tool/);
+  /* Top and bottom page insets match the sides at phone and
+     wide widths in both shells. */
+  const base = read('beta/css/base.css');
+  assert.match(base, /\.beta-main \{[^}]*padding: var\(--space-4\);[^}]*padding-top: calc\(var\(--space-4\) \+/s);
+  assert.match(base, /padding-bottom: calc\(\s*var\(--bottomnav-height\) \+ var\(--space-4\) \+/s);
+  assert.match(base, /@media \(min-width: 700px\)[\s\S]*?\.beta-main \{[^}]*padding: var\(--space-5\);[^}]*padding-top: calc\(var\(--space-5\) \+[^}]*padding-bottom: calc\(var\(--space-5\) \+/s);
+  const mnnCss = read('beta/css/mnn.css');
+  assert.match(mnnCss, /\.mnn-main \{[^}]*padding: var\(--space-4\);[^}]*padding-top: calc\(var\(--space-4\) \+[^}]*padding-bottom: calc\(var\(--space-4\) \+/s);
+  assert.match(mnnCss, /@media \(min-width: 900px\) \{[\s\S]*?\.mnn-main \{[^}]*padding: var\(--space-5\);[^}]*padding-top: calc\(var\(--space-5\) \+[^}]*padding-bottom: calc\(var\(--space-5\) \+/s);
+  /* Museum model carries editable term and policy keys. */
+  const state = historyState();
+  const before = betaMnn.historyModel(state, T0 + 81 * DAY);
+  const target = before.timeline.find(
+    (entry) => entry.policy &&
+      entry.policy.electionId === 'e-mayor' && entry.termId);
+  assert.ok(target);
+  domain.setOfficialNote(state, target.termId, 'Museum note.');
+  const museum = betaMnn.historyModel(state, T0 + 81 * DAY);
+  const exhibit = museum.timeline.find(
+    (entry) => entry.termId === target.termId);
+  assert.ok(exhibit);
+  assert.equal(exhibit.note, 'Museum note.');
+  assert.equal(exhibit.policy.electionId, 'e-mayor');
+  assert.equal(exhibit.policy.status, 'in-progress');
+  const roundTrip = JSON.parse(JSON.stringify(state));
+  assert.equal(domain.officialNoteFor(roundTrip, target.termId),
+    'Museum note.');
 });

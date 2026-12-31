@@ -28,9 +28,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
 <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="css/tokens.css?v=205">
-<link rel="stylesheet" href="css/base.css?v=205">
-<link rel="stylesheet" href="css/components.css?v=205">
+<link rel="stylesheet" href="css/tokens.css?v=206">
+<link rel="stylesheet" href="css/base.css?v=206">
+<link rel="stylesheet" href="css/components.css?v=206">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -87,6 +87,10 @@
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-vote"/></svg>
         <span>Elections</span>
       </a>
+      <a class="nav-destination" href="#referendums" data-nav-screen="referendums">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+        <span>Referendums</span>
+      </a>
       <a class="nav-destination" href="#parties" data-nav-screen="parties">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-flag"/></svg>
         <span>Parties</span>
@@ -108,8 +112,9 @@
     <div id="betaBanner" class="beta-banner" role="status" aria-live="polite" hidden></div>
     <div id="betaHome"></div>
     <footer class="beta-footer">
-      <p>Made by Sean for Tomodachi Life fans. A fan-made project, not affiliated with Nintendo or TomodachiShare.</p>
-      <p><a href="https://github.com/sjlua" target="_blank" rel="noopener">GitHub</a> · <a href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener">Threads</a></p>
+      <p class="beta-footer-credit">Made by Sean for Tomodachi Life fans.</p>
+      <p class="beta-footer-note">A fan-made project, not affiliated with Nintendo or TomodachiShare.</p>
+      <p class="beta-footer-links"><a href="https://github.com/sjlua" target="_blank" rel="noopener">GitHub</a><a href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener">Threads</a></p>
     </footer>
   </main>
 
@@ -145,6 +150,11 @@
   <div class="offcanvas-body">
     <span class="beta-marker">Beta redesign</span>
     <p id="betaWriteNote" class="more-note"></p>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg><span>Destinations</span></h3>
+    <a class="btn btn-outline-primary more-action" href="#referendums"><svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg><span>Referendums</span></a>
+    <a class="btn btn-outline-primary more-action mnn-history-action" href="mnn/index.html#/history"><span class="mnn-history-mark" aria-hidden="true"><span class="mnn-history-mark-m">M</span><span class="mnn-history-mark-n1">N</span><span class="mnn-history-mark-n2">N</span></span><span>MNN History museum</span></a>
+    <a class="btn btn-outline-primary more-action" href="mnn/index.html#/polling"><svg class="nav-icon" aria-hidden="true"><use href="#icon-chart"/></svg><span>MNN Polling desk</span></a>
 
     <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-sun"/></svg><span>Appearance</span></h3>
     <div class="btn-group theme-group" role="group" aria-label="Appearance">
@@ -215,22 +225,20 @@
 </div>
 
 <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script src="../asset-recovery.js?v=205"></script>
-<script src="../core.js?v=205"></script>
-<script src="../storage.js?v=205"></script>
-<script src="../domain.js?v=205"></script>
-<script src="../store.js?v=205"></script>
-<script src="../identity.js?v=205"></script>
-<script src="js/save.js?v=205"></script>
-<script src="js/home.js?v=205"></script>
-<script src="js/parties.js?v=205"></script>
-<script src="js/history.js?v=205"></script>
-<script src="js/editors.js?v=205"></script>
-<script src="js/dialogs.js?v=205"></script>
-<script src="js/islanders.js?v=205"></script>
-<script src="js/officials.js?v=205"></script>
-<script src="js/onboarding.js?v=205"></script>
-<script src="js/polling.js?v=205"></script>
-<script src="js/boot.js?v=205"></script>
+<script src="../asset-recovery.js?v=206"></script>
+<script src="../core.js?v=206"></script>
+<script src="../storage.js?v=206"></script>
+<script src="../domain.js?v=206"></script>
+<script src="../store.js?v=206"></script>
+<script src="../identity.js?v=206"></script>
+<script src="js/save.js?v=206"></script>
+<script src="js/home.js?v=206"></script>
+<script src="js/parties.js?v=206"></script>
+<script src="js/editors.js?v=206"></script>
+<script src="js/dialogs.js?v=206"></script>
+<script src="js/islanders.js?v=206"></script>
+<script src="js/officials.js?v=206"></script>
+<script src="js/onboarding.js?v=206"></script>
+<script src="js/boot.js?v=206"></script>
 </body>
 </html>

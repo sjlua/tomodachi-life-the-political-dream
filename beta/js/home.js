@@ -505,13 +505,12 @@
     }
     fragment.appendChild(hero);
 
-    /* Manage destinations all open in beta now, Polling
-       included: conducting polls lives in the tool and the
-       news polling desk reads the saved snapshots. */
+    /* Manage destinations open in beta. History and polling
+       live in MNN, so neither is duplicated here. */
     var manageHead = el('div', 'section-head');
     manageHead.appendChild(el('h2', 'section-title', 'Manage'));
     manageHead.appendChild(el('p', 'section-note',
-      'Every screen opens in beta. Conduct polls here; read them on the news polling desk.'));
+      'Manage the island here. MNN publishes results, polling and History.'));
     fragment.appendChild(manageHead);
 
     var offices = core.officesFor(state).filter(function (office) {
@@ -567,13 +566,24 @@
       (government ? 'Government in office · ' : '') +
         offices.length + ' single office' +
         (offices.length === 1 ? '' : 's'), null, 'crown', '#officials');
-    manageCard('History',
-      'Every official and government, elected and retired', null,
-      'book', '#history');
-    manageCard('Polling',
-      state.polls.length + ' saved poll' +
-        (state.polls.length === 1 ? '' : 's'), null, 'chart',
-      '#polling');
+    var historyCard = el('a', 'manage-card card mnn-history-card');
+    historyCard.href = 'mnn/index.html#/history';
+    var historyMark = el('span', 'mnn-history-mark');
+    historyMark.setAttribute('aria-hidden', 'true');
+    historyMark.appendChild(el('span', 'mnn-history-mark-m', 'M'));
+    historyMark.appendChild(el('span', 'mnn-history-mark-n1', 'N'));
+    historyMark.appendChild(el('span', 'mnn-history-mark-n2', 'N'));
+    historyCard.appendChild(historyMark);
+    var historyCopy = el('span', 'manage-copy');
+    historyCopy.appendChild(el('span', 'mnn-history-kicker',
+      'MNN History museum'));
+    historyCopy.appendChild(el('strong', 'manage-title', 'History'));
+    historyCopy.appendChild(el('span', 'manage-sub',
+      'Every official and government, elected and retired'));
+    historyCard.appendChild(historyCopy);
+    historyCard.appendChild(icon('chevron-right',
+      'icon manage-chevron'));
+    grid.appendChild(historyCard);
     fragment.appendChild(grid);
 
     function voteSection(kind, title, items, emptyText, rowFor) {
@@ -681,7 +691,7 @@
 
     fragment.appendChild(voteSection(
       'referendums', 'Referendums', state.referendums,
-      'No referendums yet. Open Elections to ask your island a question.',
+      'No referendums yet. Open Referendums to ask your island a question.',
       function (ref) {
         var row = el('li', 'vote-row');
         row.appendChild(iconTile('scale', 'vote-row-icon'));
@@ -705,7 +715,7 @@
         } else {
           action.appendChild(el('span', 'status-chip', 'Not run yet'));
           var edit = el('a', 'btn btn-outline-primary vote-btn', 'Edit');
-          edit.href = '#elections/referendum/' + encodeURIComponent(ref.id);
+          edit.href = '#referendums/referendum/' + encodeURIComponent(ref.id);
           action.appendChild(edit);
         }
         row.appendChild(action);

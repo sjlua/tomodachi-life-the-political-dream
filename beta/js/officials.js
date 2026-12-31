@@ -772,9 +772,11 @@
     govSection.setAttribute('aria-label', 'Current government');
     govSection.setAttribute('data-focus-key',
       'officials-government');
-    govSection.appendChild(el('h2', 'section-title',
-      'Current government'));
+    govSection.classList.add('people-government');
+    var govTitle = el('h2', 'section-title',
+      'Current government');
     if (!government) {
+      govSection.appendChild(govTitle);
       var past = core.buildGovernmentHistory(state);
       govSection.appendChild(h.emptyNote(past.length
         ? 'No government is in office. The last government ' +
@@ -788,9 +790,11 @@
         ? government.president.holder.party
         : government.governingParties[0];
       if (leadParty) {
-        govSection.appendChild(
-          h.band(identity.partyColour(leadParty)));
+        var govBand = h.band(identity.partyColour(leadParty));
+        govBand.classList.add('people-government-band');
+        govSection.appendChild(govBand);
       }
+      govSection.appendChild(govTitle);
       var govHead = el('div', 'people-role-head');
       govHead.appendChild(el('strong', 'people-role-title',
         domain.governingPartyNames(state, government)

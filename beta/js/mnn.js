@@ -3,7 +3,9 @@
    publishes counted election and referendum results as stories,
    saved poll snapshots on the polling desk, and the History
    museum of governments and office holders.
-   Stories and polling are read-only. The live count route is
+   Stories are read-only. Polling actions and museum exhibit
+   notes and policy corrections write through the save guard.
+   The live count route is
    the one exception: it previews a count, reveals it round by
    round, and commits through the shared domain transition and
    save guard only when the reveal finishes. It never settles
@@ -2082,6 +2084,9 @@ function (root, core, domain, identity) {
           state, entry.personId, entry.personName),
         personName: entry.personName || '',
         electionId: entry.electionId || '',
+        termId: entry.termId || '',
+        note: entry.termId && domain.officialNoteFor
+          ? domain.officialNoteFor(state, entry.termId) : '',
         href: mnnHistoryStoryHref(state, entry.electionId),
         dateLabel: mnnFormatShortDate(entry.start) + ' to ' +
           (entry.current
@@ -2097,6 +2102,9 @@ function (root, core, domain, identity) {
         barLeft: barLeft,
         barWidth: barWidth,
         policy: policyInfo ? {
+          electionId: policyInfo.electionId,
+          status: policyInfo.status,
+          updatedAt: policyInfo.updatedAt,
           partyName: policyInfo.partyName,
           policyLabel: policyInfo.policyLabel,
           policy: policyInfo.policy,
@@ -3938,6 +3946,233 @@ function (root, core, domain, identity) {
     return section;
   }
 
+  var mnnPollingUi = { selection: null, percent: 30,
+    lastPollId: null, confirm: '', error: '' };
+
+  function mnnPollingControlsNode(doc, state, helpers, options) {
+    var el = helpers.el;
+    var writes = !options || options.writesEnabled !== false;
+    var section = el('section', 'mnn-poll-conduct');
+    section.appendChild(helpers.sectionHead(
+      'Conduct a poll', 'chart'));
+    section.appendChild(el('p', 'mnn-note',
+      'Poll an uncounted vote before it is counted. A poll ' +
+      'is a simulation only: it does not change votes, ' +
+      'results or offices.'));
+    if (mnnPollingUi.error) {
+      section.appendChild(el('p', 'mnn-poll-error',
+        mnnPollingUi.error));
+    }
+    var items = domain.pollableItems
+      ? domain.pollableItems(state) : [];
+    var selected = null;
+    items.forEach(function (item) {
+      if (mnnPollingUi.selection && item.ready &&
+          item.kind === mnnPollingUi.selection.kind &&
+          item.id === mnnPollingUi.selection.id) {
+        selected = item;
+      }
+    });
+    if (mnnPollingUi.selection && !selected) {
+      mnnPollingUi.selection = null;
+    }
+    if (!items.length) {
+      section.appendChild(el('p', 'mnn-empty',
+        'Nothing to poll yet. Add an election or referendum ' +
+        'that has not been counted, and MNN can poll it.'));
+    } else {
+      var list = el('ul', 'mnn-poll-conduct-list');
+      items.forEach(function (item) {
+        var row = el('li', 'mnn-poll-conduct-row');
+        var copy = el('span', 'mnn-poll-conduct-copy');
+        copy.appendChild(el('strong', '', item.name));
+        copy.appendChild(el('span', 'mnn-poll-conduct-sub',
+          item.ready ? item.sub : item.sub + ' · ' + item.reason));
+        row.appendChild(copy);
+        var isSelected = !!selected && selected.id === item.id &&
+          selected.kind === item.kind;
+        var button = el('button',
+          'mnn-edit-btn' + (isSelected
+            ? ' mnn-edit-btn--primary' : ''),
+          isSelected ? 'Selected' : 'Poll this');
+        button.type = 'button';
+        button.disabled = !item.ready || !writes;
+        button.setAttribute('aria-pressed', String(isSelected));
+        var focusKey = 'poll-select-' + item.kind + '-' + item.id;
+        button.setAttribute('data-mnn-focus', focusKey);
+        button.addEventListener('click', function () {
+          mnnPollingUi.selection = isSelected ? null
+            : { kind: item.kind, id: item.id };
+          if (isSelected) mnnPollingUi.percent = 30;
+          mnnPollingUi.lastPollId = null;
+          mnnPollingUi.error = '';
+          if (options && options.rerender) {
+            options.rerender(focusKey);
+          }
+        });
+        row.appendChild(button);
+        list.appendChild(row);
+      });
+      section.appendChild(list);
+    }
+    if (selected) {
+      var controls = el('div', 'mnn-poll-controls');
+      var label = el('label', 'mnn-poll-share-label',
+        'Share of islanders polled');
+      label.setAttribute('for', 'mnnPollingShare');
+      controls.appendChild(label);
+      var slider = doc.createElement('input');
+      slider.type = 'range';
+      slider.id = 'mnnPollingShare';
+      slider.className = 'mnn-poll-slider';
+      slider.min = '10';
+      slider.max = '70';
+      slider.step = '10';
+      slider.value = String(mnnPollingUi.percent);
+      slider.disabled = !writes;
+      slider.setAttribute('data-mnn-focus', 'polling-share');
+      controls.appendChild(slider);
+      function shareText() {
+        var count = core.pollSampleSize
+          ? core.pollSampleSize(
+              state.islanders.length, mnnPollingUi.percent)
+          : 0;
+        return mnnPollingUi.percent + '%, about ' + count +
+          ' of ' + state.islanders.length +
+          (state.islanders.length === 1
+            ? ' islander.' : ' islanders.');
+      }
+      var value = el('p', 'mnn-poll-share-value', shareText());
+      slider.addEventListener('input', function () {
+        mnnPollingUi.percent = Number(slider.value) || 30;
+        value.textContent = shareText();
+      });
+      controls.appendChild(value);
+      controls.appendChild(el('p', 'mnn-note',
+        'MNN polls between 10% and 70% of islanders, never ' +
+        'everyone, so a poll previews the result without ' +
+        'revealing it. Smaller samples are less reliable.'));
+      var conduct = el('button',
+        'mnn-edit-btn mnn-edit-btn--primary',
+        'Conduct MNN poll');
+      conduct.type = 'button';
+      conduct.disabled = !writes;
+      conduct.setAttribute('data-mnn-focus', 'poll-conduct');
+      conduct.addEventListener('click', function () {
+        if (!options || !options.onConductPoll) return;
+        var result = options.onConductPoll({
+          kind: selected.kind, itemId: selected.id,
+          percent: mnnPollingUi.percent
+        });
+        if (result && result.error) {
+          mnnPollingUi.error = result.error;
+        } else {
+          mnnPollingUi.error = '';
+          mnnPollingUi.lastPollId = result && result.poll
+            ? result.poll.id : null;
+          if (result && result.poll) {
+            mnnPollingSelectedKey = result.poll.kind + ':' +
+              result.poll.itemId;
+          }
+        }
+        if (options.rerender) options.rerender('poll-again');
+      });
+      controls.appendChild(conduct);
+      section.appendChild(controls);
+    }
+    var lastPoll = null;
+    (state.polls || []).forEach(function (poll) {
+      if (poll.id === mnnPollingUi.lastPollId) lastPoll = poll;
+    });
+    if (lastPoll) {
+      var resultCard = el('div', 'mnn-poll-result');
+      resultCard.setAttribute('aria-live', 'polite');
+      resultCard.appendChild(el('h3', 'mnn-poll-result-title',
+        lastPoll.itemName));
+      resultCard.appendChild(el('p', 'mnn-poll-result-outcome',
+        lastPoll.outcomeText));
+      resultCard.appendChild(el('p', 'mnn-note',
+        'MNN polled ' + lastPoll.sampleSize + ' of ' +
+        lastPoll.electorateSize + ' islanders (' +
+        lastPoll.percent + '%). Saved to polling history.'));
+      if (lastPoll.kind === 'referendum') {
+        resultCard.appendChild(el('p', '',
+          'Yes ' + domain.pollingShareLabel(lastPoll.yesShare) +
+          ' · No ' + domain.pollingShareLabel(lastPoll.noShare)));
+      } else {
+        var shares = el('ul', 'mnn-poll-result-shares');
+        (lastPoll.partyShares || []).forEach(function (row) {
+          var item = el('li', 'mnn-poll-result-share');
+          helpers.accent(item, row.colour);
+          item.appendChild(el('span', 'mnn-poll-result-name',
+            domain.pollingPartyDisplayName(state, row, lastPoll)));
+          var track = el('span', 'mnn-poll-result-track');
+          track.setAttribute('aria-hidden', 'true');
+          var fill = el('span', 'mnn-poll-result-fill');
+          fill.style.width =
+            Math.max(0, Math.min(100, row.share)) + '%';
+          track.appendChild(fill);
+          item.appendChild(track);
+          item.appendChild(el('span', 'mnn-poll-result-figure',
+            domain.pollingShareLabel(row.share)));
+          shares.appendChild(item);
+        });
+        resultCard.appendChild(shares);
+      }
+      var again = el('button', 'mnn-edit-btn',
+        'Poll again with a new sample');
+      again.type = 'button';
+      again.disabled = !writes;
+      again.setAttribute('data-mnn-focus', 'poll-again');
+      again.addEventListener('click', function () {
+        if (!options || !options.onConductPoll) return;
+        var result = options.onConductPoll({
+          kind: lastPoll.kind, itemId: lastPoll.itemId,
+          percent: mnnPollingUi.percent
+        });
+        if (result && result.error) {
+          mnnPollingUi.error = result.error;
+        } else {
+          mnnPollingUi.error = '';
+          mnnPollingUi.lastPollId = result && result.poll
+            ? result.poll.id : null;
+        }
+        if (options.rerender) options.rerender('poll-again');
+      });
+      resultCard.appendChild(again);
+      section.appendChild(resultCard);
+    }
+    return section;
+  }
+
+  function mnnPollConfirmNode(helpers, options, key, text,
+      confirmLabel, focusKey, onConfirm) {
+    if (mnnPollingUi.confirm !== key) return null;
+    var box = helpers.el('div', 'mnn-poll-confirm');
+    box.setAttribute('role', 'alertdialog');
+    box.appendChild(helpers.el('p', '', text));
+    var actions = helpers.el('div', 'mnn-edit-actions');
+    var confirm = helpers.el('button',
+      'mnn-edit-btn mnn-edit-btn--danger', confirmLabel);
+    confirm.type = 'button';
+    confirm.setAttribute('data-mnn-focus', 'confirm-' + key);
+    confirm.addEventListener('click', function () {
+      mnnPollingUi.confirm = '';
+      onConfirm();
+    });
+    actions.appendChild(confirm);
+    var cancel = helpers.el('button', 'mnn-edit-btn', 'Cancel');
+    cancel.type = 'button';
+    cancel.setAttribute('data-mnn-focus', 'cancel-' + key);
+    cancel.addEventListener('click', function () {
+      mnnPollingUi.confirm = '';
+      if (options && options.rerender) options.rerender(focusKey);
+    });
+    actions.appendChild(cancel);
+    box.appendChild(actions);
+    return box;
+  }
+
   function mnnPollingNode(doc, state, helpers, options) {
     var model = mnnPollingModel(state, mnnPollingSelectedKey);
     var section = helpers.el('section', 'mnn-polling');
@@ -3948,15 +4183,8 @@ function (root, core, domain, identity) {
     if (!model.selected) {
       section.appendChild(helpers.el('p', 'mnn-lede',
         'No saved polls yet.'));
-      section.appendChild(helpers.el('p', 'mnn-empty',
-        'Polls conducted in the tool are saved as snapshots ' +
-        'and published here, so sentiment can be followed ' +
-        'over time.'));
-      var back = helpers.el('a', 'back-btn');
-      back.href = '../index.html';
-      back.appendChild(helpers.icon('back', 'mnn-icon'));
-      back.appendChild(helpers.el('span', '', 'Back to Atrium'));
-      section.appendChild(back);
+      section.appendChild(mnnPollingControlsNode(
+        doc, state, helpers, options));
       return section;
     }
     var selected = model.selected;
@@ -3965,6 +4193,8 @@ function (root, core, domain, identity) {
       model.totalPolls + (model.totalPolls === 1
         ? ' saved poll' : ' saved polls') + ' · Latest ' +
       mnnFormatDateTime(model.latestAt)));
+    section.appendChild(mnnPollingControlsNode(
+      doc, state, helpers, options));
 
     /* Picker: one vote at a time, elections above
        referendums, latest first in each section. The
@@ -4382,7 +4612,8 @@ function (root, core, domain, identity) {
 
     /* Saved polls, compact, grouped by day, newest first.
        Snapshots stay even if the vote is later deleted.
-       Read-only here: deleting polls stays in the tool. */
+       Deleting polls is handled here with the conduct
+       controls above. */
     var savedSection = helpers.el('section', 'mnn-poll-saved');
     savedSection.appendChild(helpers.sectionHead(
       'Saved polls', 'list'));
@@ -4392,6 +4623,8 @@ function (root, core, domain, identity) {
     savedToggle.type = 'button';
     savedToggle.setAttribute('aria-expanded',
       String(mnnPollingSavedOpen));
+    savedToggle.setAttribute('data-mnn-focus',
+      'poll-saved-toggle');
     savedSection.appendChild(savedToggle);
     var savedList = helpers.el('div', 'mnn-poll-saved-list');
     savedList.hidden = !mnnPollingSavedOpen;
@@ -4434,9 +4667,104 @@ function (root, core, domain, identity) {
       sample.title = poll.percent + '% polled, ' + poll.sampleSize +
         ' of ' + poll.electorateSize + ' islanders';
       row.appendChild(sample);
+      if (!options || options.writesEnabled !== false) {
+        var deleteButton = helpers.el('button',
+          'mnn-edit-btn mnn-poll-delete-btn', 'Delete');
+        deleteButton.type = 'button';
+        deleteButton.setAttribute('aria-label',
+          'Delete poll from ' +
+          mnnFormatDateTime(poll.conductedAt));
+        var deleteFocus = 'poll-delete-' + poll.id;
+        deleteButton.setAttribute('data-mnn-focus', deleteFocus);
+        (function (pollId, focusKey) {
+          deleteButton.addEventListener('click', function () {
+            mnnPollingUi.confirm = 'delete-' + pollId;
+            if (options && options.rerender) {
+              options.rerender('confirm-delete-' + pollId);
+            }
+          });
+        })(poll.id, deleteFocus);
+        row.appendChild(deleteButton);
+      }
       savedList.appendChild(row);
+      var deleteConfirm = mnnPollConfirmNode(helpers, options,
+        'delete-' + poll.id,
+        'Delete this saved poll? This cannot be undone.',
+        'Delete poll', 'poll-delete-' + poll.id,
+        (function (pollId) {
+          return function () {
+            if (options && options.onDeletePolls) {
+              options.onDeletePolls({ pollId: pollId });
+            }
+            if (mnnPollingUi.lastPollId === pollId) {
+              mnnPollingUi.lastPollId = null;
+            }
+            if (options && options.rerender) {
+              options.rerender('poll-saved-toggle');
+            }
+          };
+        })(poll.id));
+      if (deleteConfirm) savedList.appendChild(deleteConfirm);
     });
     savedSection.appendChild(savedList);
+    if (!options || options.writesEnabled !== false) {
+      var savedActions = helpers.el('div', 'mnn-poll-saved-actions');
+      var groupDelete = helpers.el('button', 'mnn-edit-btn',
+        'Delete polling for this vote');
+      groupDelete.type = 'button';
+      groupDelete.setAttribute('data-mnn-focus',
+        'poll-delete-group');
+      groupDelete.addEventListener('click', function () {
+        mnnPollingUi.confirm = 'delete-group';
+        if (options && options.rerender) {
+          options.rerender('confirm-delete-group');
+        }
+      });
+      savedActions.appendChild(groupDelete);
+      var clearAll = helpers.el('button',
+        'mnn-edit-btn mnn-edit-btn--danger',
+        'Clear polling history');
+      clearAll.type = 'button';
+      clearAll.setAttribute('data-mnn-focus', 'poll-clear-all');
+      clearAll.addEventListener('click', function () {
+        mnnPollingUi.confirm = 'clear-all';
+        if (options && options.rerender) {
+          options.rerender('confirm-clear-all');
+        }
+      });
+      savedActions.appendChild(clearAll);
+      savedSection.appendChild(savedActions);
+      var groupConfirm = mnnPollConfirmNode(helpers, options,
+        'delete-group',
+        'Delete every saved poll for ' + selected.name +
+          '? This cannot be undone.',
+        'Delete polling', 'poll-delete-group', function () {
+          if (options && options.onDeletePolls) {
+            options.onDeletePolls({
+              kind: selected.kind, itemId: selected.id
+            });
+          }
+          mnnPollingUi.lastPollId = null;
+          if (options && options.rerender) {
+            options.rerender('poll-conduct');
+          }
+        });
+      if (groupConfirm) savedSection.appendChild(groupConfirm);
+      var clearConfirm = mnnPollConfirmNode(helpers, options,
+        'clear-all',
+        'Clear every saved poll for the island? ' +
+          'This cannot be undone.',
+        'Clear history', 'poll-clear-all', function () {
+          if (options && options.onDeletePolls) {
+            options.onDeletePolls({ all: true });
+          }
+          mnnPollingUi.lastPollId = null;
+          if (options && options.rerender) {
+            options.rerender('poll-conduct');
+          }
+        });
+      if (clearConfirm) savedSection.appendChild(clearConfirm);
+    }
     savedToggle.addEventListener('click', function () {
       mnnPollingSavedOpen = !mnnPollingSavedOpen;
       savedToggle.setAttribute('aria-expanded',
@@ -5040,7 +5368,7 @@ function (root, core, domain, identity) {
      never reads as a wall of closed doors. */
   var mnnVoteBreakdownUi = { electionId: '', open: false,
     openVoters: {} };
-  var mnnHistoryUi = { openExhibits: null };
+  var mnnHistoryUi = { openExhibits: null, noteDraft: null };
 
   function mnnSetDetailsOpen(node, open) {
     node.open = !!open;
@@ -5430,7 +5758,7 @@ function (root, core, domain, identity) {
       var exhibits = mnnEl('div', 'mnn-exhibits');
       model.timeline.forEach(function (exhibit) {
         exhibits.appendChild(mnnHistoryExhibitNode(
-          doc, exhibit, helpers));
+          doc, exhibit, helpers, options));
       });
       timelineSection.appendChild(exhibits);
     } else if (model.countedReferendums.length) {
@@ -5472,7 +5800,7 @@ function (root, core, domain, identity) {
     return block;
   }
 
-  function mnnHistoryExhibitNode(doc, exhibit, helpers) {
+  function mnnHistoryExhibitNode(doc, exhibit, helpers, options) {
     var mnnEl = helpers.el;
     var details = mnnEl('details',
       'mnn-exhibit' + (exhibit.current ? ' is-current' : '') +
@@ -5614,8 +5942,136 @@ function (root, core, domain, identity) {
         exhibit.policy.policy));
       policy.appendChild(mnnEl('p', 'mnn-note',
         'From ' + exhibit.policy.electionName +
-        ', as counted.'));
+        ', as counted.' +
+        (exhibit.policy.updatedAt
+          ? ' Updated ' +
+            mnnFormatShortDate(exhibit.policy.updatedAt) + '.'
+          : '')));
+      if ((!options || options.writesEnabled !== false) &&
+          domain.POLICY_STATUSES) {
+        var policyControls = mnnEl('div',
+          'mnn-policy-controls');
+        policyControls.setAttribute('role', 'group');
+        policyControls.setAttribute('aria-label',
+          'Policy status for ' + exhibit.policy.electionName);
+        domain.POLICY_STATUSES.forEach(function (entry) {
+          var statusButton = mnnEl('button',
+            'mnn-policy-btn' +
+            (exhibit.policy.status === entry[0]
+              ? ' is-selected' : ''), entry[1]);
+          statusButton.type = 'button';
+          statusButton.setAttribute('aria-pressed',
+            String(exhibit.policy.status === entry[0]));
+          var focusKey = 'history-policy-' +
+            exhibit.policy.electionId + '-' + entry[0];
+          statusButton.setAttribute('data-mnn-focus', focusKey);
+          statusButton.addEventListener('click', function () {
+            if (!options || !options.onPolicyStatus) return;
+            var result = options.onPolicyStatus(
+              exhibit.policy.electionId, entry[0]);
+            if ((!result || !result.error) && options.rerender) {
+              options.rerender(focusKey);
+            }
+          });
+          policyControls.appendChild(statusButton);
+        });
+        policy.appendChild(policyControls);
+      }
       body.appendChild(policy);
+    }
+    /* Editable exhibit plaque: the term note and tracked
+       policy status that used to live in tool History. The
+       museum stays a museum; these are the only controls,
+       clearly labelled, and they write through the same
+       domain transitions and save guard as the tool. */
+    if (exhibit.termId && exhibit.personName) {
+      var plaque = mnnEl('div', 'mnn-exhibit-plaque');
+      var plaqueHead = mnnEl('p', 'mnn-exhibit-plaque-head');
+      plaqueHead.appendChild(mnnEl('strong', '', 'Exhibit note'));
+      plaque.appendChild(plaqueHead);
+      if (exhibit.note) {
+        plaque.appendChild(mnnEl('p', 'mnn-exhibit-note',
+          exhibit.note));
+      }
+      var writes = !options || options.writesEnabled !== false;
+      var draft = mnnHistoryUi.noteDraft &&
+        mnnHistoryUi.noteDraft.termId === exhibit.termId
+        ? mnnHistoryUi.noteDraft : null;
+      if (writes && !draft) {
+        var noteToggle = mnnEl('button', 'mnn-edit-btn',
+          exhibit.note ? 'Edit note' : 'Add a note');
+        noteToggle.type = 'button';
+        noteToggle.setAttribute('aria-label',
+          (exhibit.note ? 'Edit note for ' : 'Add a note for ') +
+          exhibit.personName);
+        noteToggle.setAttribute('data-mnn-focus',
+          'history-note-add-' + exhibit.termId);
+        noteToggle.addEventListener('click', function () {
+          mnnHistoryUi.noteDraft = {
+            termId: exhibit.termId, value: exhibit.note || ''
+          };
+          if (options && options.rerender) {
+            options.rerender(
+              'history-note-input-' + exhibit.termId);
+          }
+        });
+        plaque.appendChild(noteToggle);
+      }
+      if (writes && draft) {
+        var editor = mnnEl('div', 'mnn-exhibit-note-editor');
+        var input = mnnEl('textarea', 'mnn-exhibit-note-input');
+        input.rows = 3;
+        input.maxLength = 500;
+        input.placeholder =
+          'Why did this official leave office? Any other context.';
+        input.setAttribute('aria-label',
+          'Note for ' + exhibit.personName);
+        input.setAttribute('data-mnn-focus',
+          'history-note-input-' + exhibit.termId);
+        input.value = draft.value;
+        input.addEventListener('input', function () {
+          mnnHistoryUi.noteDraft = {
+            termId: exhibit.termId, value: input.value
+          };
+        });
+        editor.appendChild(input);
+        var noteActions = mnnEl('div', 'mnn-edit-actions');
+        var cancel = mnnEl('button', 'mnn-edit-btn', 'Cancel');
+        cancel.type = 'button';
+        cancel.setAttribute('data-mnn-focus',
+          'history-note-cancel-' + exhibit.termId);
+        cancel.addEventListener('click', function () {
+          mnnHistoryUi.noteDraft = null;
+          if (options && options.rerender) {
+            options.rerender(
+              'history-note-add-' + exhibit.termId);
+          }
+        });
+        noteActions.appendChild(cancel);
+        var save = mnnEl('button',
+          'mnn-edit-btn mnn-edit-btn--primary', 'Save note');
+        save.type = 'button';
+        save.setAttribute('data-mnn-focus',
+          'history-note-save-' + exhibit.termId);
+        save.addEventListener('click', function () {
+          if (!options || !options.onHistoryNote) return;
+          var result = options.onHistoryNote(
+            exhibit.termId, input.value);
+          if (result && result.error) {
+            input.setAttribute('aria-invalid', 'true');
+            return;
+          }
+          mnnHistoryUi.noteDraft = null;
+          if (options.rerender) {
+            options.rerender(
+              'history-note-add-' + exhibit.termId);
+          }
+        });
+        noteActions.appendChild(save);
+        editor.appendChild(noteActions);
+        plaque.appendChild(editor);
+      }
+      body.appendChild(plaque);
     }
     body.appendChild(exhibit.referendums.length
       ? mnnHistoryReferendumsNode(doc, exhibit.referendums,
@@ -6014,8 +6470,8 @@ function (root, core, domain, identity) {
         model.tracker.policyLabel.toLowerCase() + ': ' +
         model.tracker.policy));
       var trackerLink = mnnEl('a', 'mnn-text-link',
-        'Update status in Atrium');
-      trackerLink.href = '../index.html#history';
+        'Update status in the History museum');
+      trackerLink.href = '#/history';
       trackerSection.appendChild(trackerLink);
       article.appendChild(trackerSection);
     }
@@ -6271,7 +6727,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(205)) {
+          root.TLPLAssetRecovery.recoverOnce(206)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6290,7 +6746,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(205);
+      root.TLPLAssetRecovery.clearRecovery(206);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
@@ -6418,6 +6874,91 @@ function (root, core, domain, identity) {
           try { guard.write(state); }
           catch (e) { return { error: e.message }; }
           return committed;
+        },
+        onHistoryNote: function (termId, value) {
+          if (!guard.writesEnabled()) {
+            return { error: 'MNN is read-only for this save.' };
+          }
+          var before = JSON.stringify(state);
+          domain.setOfficialNote(state, termId, value);
+          try { guard.write(state); }
+          catch (e) {
+            var restored = JSON.parse(before);
+            Object.keys(state).forEach(function (key) {
+              delete state[key];
+            });
+            Object.assign(state, restored);
+            return { error: e.message };
+          }
+          return { ok: true };
+        },
+        onPolicyStatus: function (electionId, status) {
+          if (!guard.writesEnabled()) {
+            return { error: 'MNN is read-only for this save.' };
+          }
+          var before = JSON.stringify(state);
+          var updated = domain.setPolicyStatus(
+            state, electionId, status);
+          if (!updated) {
+            return { error: 'That policy cannot be updated.' };
+          }
+          try { guard.write(state); }
+          catch (e) {
+            var restored = JSON.parse(before);
+            Object.keys(state).forEach(function (key) {
+              delete state[key];
+            });
+            Object.assign(state, restored);
+            return { error: e.message };
+          }
+          return { ok: true };
+        },
+        onConductPoll: function (request) {
+          if (!guard.writesEnabled()) {
+            return { error: 'MNN is read-only for this save.' };
+          }
+          var before = JSON.stringify(state);
+          var result = domain.conductPoll(state, request,
+            function (prefix) {
+              return prefix + Date.now().toString(36) +
+                Math.random().toString(36).slice(2, 8);
+            });
+          if (result && result.error) {
+            var restoredOnError = JSON.parse(before);
+            Object.keys(state).forEach(function (key) {
+              delete state[key];
+            });
+            Object.assign(state, restoredOnError);
+            return result;
+          }
+          try { guard.write(state); }
+          catch (e) {
+            var restored = JSON.parse(before);
+            Object.keys(state).forEach(function (key) {
+              delete state[key];
+            });
+            Object.assign(state, restored);
+            return { error: e.message };
+          }
+          return result;
+        },
+        onDeletePolls: function (request) {
+          if (!guard.writesEnabled()) {
+            return { error: 'MNN is read-only for this save.' };
+          }
+          var before = JSON.stringify(state);
+          var result = domain.deletePolls(state, request);
+          if (result && result.error) return result;
+          try { guard.write(state); }
+          catch (e) {
+            var restored = JSON.parse(before);
+            Object.keys(state).forEach(function (key) {
+              delete state[key];
+            });
+            Object.assign(state, restored);
+            return { error: e.message };
+          }
+          return result;
         },
         onTieBreak: function (electionId, round, winnerId) {
           var settled = domain.setElectionTieBreak(

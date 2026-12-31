@@ -26,14 +26,12 @@
     TLPLBetaSave: ['createSaveGuard'],
     TLPLBetaHome: ['renderHome'],
     TLPLBetaParties: ['renderParties', 'newDraft', 'reconcileDraft'],
-    TLPLBetaHistory: ['renderHistory', 'historyModel'],
     TLPLBetaEditors: ['renderEditors', 'parseRoute'],
     TLPLBetaDialogs: ['createHelpers'],
     TLPLBetaIslanders: ['renderIslanders'],
     TLPLBetaOfficials: ['renderOfficials', 'parseRoute'],
     TLPLBetaOnboarding: ['renderOnboarding',
-      'hasReplaceableIsland'],
-    TLPLBetaPolling: ['renderPolling']
+      'hasReplaceableIsland']
   };
 
   function $(id) { return document.getElementById(id); }
@@ -79,7 +77,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(205)) {
+        window.TLPLAssetRecovery.recoverOnce(206)) {
       return;
     }
     var banner = $('betaBanner');
@@ -99,7 +97,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(205);
+    window.TLPLAssetRecovery.clearRecovery(206);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
@@ -151,14 +149,6 @@
   } catch (e) { /* keep single leader */ }
 
   var partyDraft = null;
-  /* History screen state lives here so in-place rerenders keep
-     the selected timeline entry, archived toggle, referendum
-     expansion and unsaved note text. */
-  var historySelectedEntryId = null;
-  var historyArchivedOpen = false;
-  var historyReferendumEntryId = null;
-  var historyReferendumsExpanded = false;
-  var historyNoteDraft = null;
   var partyConfirmDeleteId = null;
   var editorUi = {};
   var peopleUi = {};
@@ -170,17 +160,24 @@
     partySortMode =
       sessionStorage.getItem('tlpl-beta-party-sort') || 'custom';
   } catch (e) { /* custom order */ }
+  function legacyMnnRedirect() {
+    if (window.location.hash === '#history') {
+      return 'mnn/index.html#/history';
+    }
+    if (window.location.hash === '#polling') {
+      return 'mnn/index.html#/polling';
+    }
+    return '';
+  }
   function currentScreen() {
     if (window.location.hash === '#parties') return 'parties';
-    if (window.location.hash === '#history') return 'history';
     if (window.location.hash === '#islanders') return 'islanders';
-    if (window.location.hash === '#polling') return 'polling';
     if (window.TLPLBetaOfficials.parseRoute(window.location.hash)) {
       return 'officials';
     }
-    if (window.TLPLBetaEditors.parseRoute(window.location.hash)) {
-      return 'elections';
-    }
+    var editorRoute = window.TLPLBetaEditors.parseRoute(
+      window.location.hash);
+    if (editorRoute) return editorRoute.section || 'elections';
     return 'home';
   }
   function syncNav() {
@@ -195,17 +192,15 @@
       });
     document.title = screen === 'parties'
       ? 'Parties - The Political Dream (beta)'
-      : screen === 'history'
-        ? 'History - The Political Dream (beta)'
-        : screen === 'elections'
-          ? 'Elections - The Political Dream (beta)'
+      : screen === 'elections'
+        ? 'Elections - The Political Dream (beta)'
+        : screen === 'referendums'
+          ? 'Referendums - The Political Dream (beta)'
           : screen === 'islanders'
             ? 'Islanders - The Political Dream (beta)'
             : screen === 'officials'
               ? 'Officials - The Political Dream (beta)'
-              : screen === 'polling'
-                ? 'Polling - The Political Dream (beta)'
-                : 'The Political Dream - Beta redesign';
+              : 'The Political Dream - Beta redesign';
   }
 
   function showBanner(text, readonly) {
@@ -402,6 +397,11 @@
   }
 
   function render(anchor) {
+    var redirect = legacyMnnRedirect();
+    if (redirect) {
+      window.location.replace(redirect);
+      return;
+    }
     var mount = $('betaHome');
     mount.innerHTML = '';
     if (guard.emergencyInfo()) {
@@ -573,7 +573,8 @@
       if (anchor) restoreAnchor(anchor);
       return;
     }
-    if (currentScreen() === 'elections') {
+    if (currentScreen() === 'elections' ||
+        currentScreen() === 'referendums') {
       var editorRoute = window.TLPLBetaEditors.parseRoute(
         window.location.hash);
       if (editorRoute && editorRoute.name === 'election' &&
@@ -627,92 +628,6 @@
       if (anchor) restoreAnchor(anchor);
       return;
     }
-    if (currentScreen() === 'polling') {
-      mount.appendChild(window.TLPLBetaPolling.renderPolling(
-        document, state, peopleOptions()));
-      if (anchor) restoreAnchor(anchor);
-      return;
-    }
-    if (currentScreen() === 'history') {
-      mount.appendChild(window.TLPLBetaHistory.renderHistory(
-        document, state, {
-          writesEnabled: guard.writesEnabled(),
-          selectedEntryId: historySelectedEntryId,
-          archivedOpen: historyArchivedOpen,
-          referendumEntryId: historyReferendumEntryId,
-          referendumsExpanded: historyReferendumsExpanded,
-          noteDraft: historyNoteDraft,
-          onSelectEntry: function (entryId, focusKey) {
-            historySelectedEntryId = entryId;
-            render({ focusKey: focusKey, scrollY: window.scrollY });
-          },
-          onToggleArchived: function (info) {
-            historyArchivedOpen = !historyArchivedOpen;
-            render({
-              focusKey: info ? info.focusKey : 'archived-toggle',
-              toggleTop: info ? info.toggleTop : null,
-              scrollY: window.scrollY
-            });
-          },
-          onToggleReferendums: function (entryId, info) {
-            if (historyReferendumEntryId === entryId) {
-              historyReferendumsExpanded = !historyReferendumsExpanded;
-            } else {
-              historyReferendumEntryId = entryId;
-              historyReferendumsExpanded = true;
-            }
-            render({
-              focusKey: info ? info.focusKey : null,
-              toggleTop: info ? info.toggleTop : null,
-              scrollY: window.scrollY
-            });
-          },
-          onNoteOpen: function (termId, value) {
-            historyNoteDraft = { termId: termId, value: value || '' };
-            render({
-              focusKey: 'note-input-' + termId,
-              scrollY: window.scrollY
-            });
-          },
-          onNoteDraft: function (termId, value) {
-            historyNoteDraft = { termId: termId, value: value };
-          },
-          onNoteCancel: function (termId) {
-            historyNoteDraft = null;
-            render({
-              focusKey: 'note-add-' + termId,
-              scrollY: window.scrollY
-            });
-          },
-          onNoteSave: function (termId, value) {
-            if (!guard.writesEnabled()) return;
-            window.TLPLDomain.setOfficialNote(state, termId, value);
-            try { guard.write(state); } catch (e) {
-              showBanner(e.message, true);
-              return;
-            }
-            historyNoteDraft = null;
-            showBanner('', false);
-            render({
-              focusKey: 'note-add-' + termId,
-              scrollY: window.scrollY
-            });
-          },
-          onPolicyStatus: function (electionId, status, focusKey) {
-            if (!guard.writesEnabled()) return;
-            if (!window.TLPLDomain.setPolicyStatus(
-                state, electionId, status)) return;
-            try { guard.write(state); } catch (e) {
-              showBanner(e.message, true);
-              return;
-            }
-            showBanner('', false);
-            render({ focusKey: focusKey, scrollY: window.scrollY });
-          }
-        }));
-      if (anchor) restoreAnchor(anchor);
-      return;
-    }
     mount.appendChild(window.TLPLBetaHome.renderHome(
       document, state, {
         multiLeadership: multiLeadership,
@@ -745,11 +660,13 @@
         onCreate: function (kind) {
           pendingCreateKind = kind === 'referendum'
             ? 'referendum' : 'election';
-          if (window.location.hash === '#elections') {
+          var targetHash = pendingCreateKind === 'referendum'
+            ? '#referendums' : '#elections';
+          if (window.location.hash === targetHash) {
             render();
             applyPendingCreate();
           } else {
-            window.location.hash = '#elections';
+            window.location.hash = targetHash;
           }
         },
         onOpenElection: function (electionId) {
@@ -848,7 +765,6 @@
 
   window.addEventListener('hashchange', function () {
     partyConfirmDeleteId = null;
-    historyNoteDraft = null;
     editorUi = {};
     peopleUi = {};
     render();
@@ -1019,12 +935,7 @@
       }
       state = migrated.state;
       partyDraft = null;
-      historySelectedEntryId = null;
-      historyArchivedOpen = false;
-      historyReferendumEntryId = null;
-      historyReferendumsExpanded = false;
-      historyNoteDraft = null;
-      partyConfirmDeleteId = null;
+        partyConfirmDeleteId = null;
       editorUi = {};
       peopleUi = {};
       store = window.TLPLStore.createStore(state);

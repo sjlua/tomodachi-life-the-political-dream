@@ -138,15 +138,16 @@ button,
   container-name: beta-main;
   min-width: 0;
   max-width: 100%;
+  /* One page inset on every side. Safe areas add only where
+     the device needs clearance; the fixed bottom nav is
+     cleared by exactly the same visible inset below it. */
   padding: var(--space-4);
-  /* Safe area replaces, not adds to, page top padding: adding
-     both left a cavern above the hero on notched phones. */
-  padding-top: max(var(--space-3), env(safe-area-inset-top, 0px));
+  padding-top: calc(var(--space-4) +
+    env(safe-area-inset-top, 0px));
   padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
   padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
-  /* Clear the fixed bottom nav plus the home indicator. */
   padding-bottom: calc(
-    var(--bottomnav-height) + var(--space-6) +
+    var(--bottomnav-height) + var(--space-4) +
     env(safe-area-inset-bottom, 0px)
   );
 }
@@ -194,8 +195,10 @@ button,
 
   .beta-main {
     padding: var(--space-5);
-    padding-top: max(var(--space-5), env(safe-area-inset-top, 0px));
+    padding-top: calc(var(--space-5) +
+      env(safe-area-inset-top, 0px));
     padding-bottom: calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+    padding-left: calc(var(--space-5) + env(safe-area-inset-left, 0px));
     padding-right: calc(var(--space-5) + env(safe-area-inset-right, 0px));
   }
 
