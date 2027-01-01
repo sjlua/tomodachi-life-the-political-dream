@@ -86,14 +86,14 @@ test('resize preserver debounces and restores scroll', async () => {
     document: { documentElement: {} },
     addEventListener(name, fn) { listeners[name] = fn; },
     removeEventListener(name) { delete listeners[name]; },
-    scrollTo(x, y) { calls.push([x, y]); }
+    scrollTo(options) { calls.push([options.left, options.top, options.behavior]); }
   };
   const preserver = storeModule.createResizePreserver(win, store, 1);
   win.scrollY = 0;
   listeners.resize();
   listeners.resize();
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.deepEqual(calls, [[0, 222]]);
+  assert.deepEqual(calls, [[0, 222, 'instant']]);
   preserver.disconnect();
 });
 

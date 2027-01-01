@@ -119,7 +119,11 @@
     function restore() {
       var ui = store.getUiState();
       if (typeof win.scrollTo === 'function') {
-        win.scrollTo(ui.scrollX, ui.scrollY);
+        /* Instant, never smooth: the page sets smooth scrolling
+           for anchors, and a smooth restore after a resize or
+           sidebar toggle reads as lag and a drifting page. */
+        win.scrollTo({ left: ui.scrollX, top: ui.scrollY,
+          behavior: 'instant' });
       }
     }
     function schedule() {

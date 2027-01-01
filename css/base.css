@@ -196,6 +196,12 @@ button,
     padding-left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
     background: var(--nav-surface);
     border-right: 1px solid var(--line);
+    /* Rail internals never affect content layout, so label
+       and brand changes on collapse stay inside the rail.
+       The grid column swap is deliberately not transitioned:
+       animating it would relayout the container-queried
+       content on every frame. Instant swap, one relayout. */
+    contain: layout style;
     overflow-y: auto;
     overscroll-behavior: contain;
   }

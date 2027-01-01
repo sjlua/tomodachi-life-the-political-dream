@@ -54,39 +54,55 @@
   }
   document.addEventListener('pointerdown', function () {
     setModality('pointer');
+  }, true);
 
   /* Collapsible sidebar: preference only, never island data.
      Intermediate widths use the designed icon rail in CSS
-     regardless; the toggle governs desktop widths. */
+     regardless; the toggle governs desktop widths. Registered
+     once at boot: v230 nested this inside the pointerdown
+     handler, so every press anywhere added another click
+     handler and one toggle click flipped the sidebar (with a
+     full relayout and storage write) once per past press.
+     The layout swap itself stays instant, with no width
+     transition, so content relayouts once instead of on
+     every animation frame. */
   function applySidebar() {
     var collapsed = document.documentElement.getAttribute(
       'data-sidebar') === 'collapsed';
     var toggle = $('sidebarToggle');
     if (!toggle) return;
-    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    toggle.setAttribute('aria-label',
-      collapsed ? 'Expand sidebar' : 'Collapse sidebar');
-    toggle.setAttribute('title',
-      collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    var expanded = collapsed ? 'false' : 'true';
+    var action = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+    if (toggle.getAttribute('aria-expanded') !== expanded) {
+      toggle.setAttribute('aria-expanded', expanded);
+    }
+    if (toggle.getAttribute('aria-label') !== action) {
+      toggle.setAttribute('aria-label', action);
+    }
+    if (toggle.getAttribute('title') !== action) {
+      toggle.setAttribute('title', action);
+    }
     var label = toggle.querySelector('.nav-label');
-    if (label) label.textContent = collapsed ? 'Expand' : 'Collapse';
+    var labelText = collapsed ? 'Expand' : 'Collapse';
+    if (label && label.textContent !== labelText) {
+      label.textContent = labelText;
+    }
   }
   applySidebar();
-  document.addEventListener('click', function (event) {
-    var toggle = event.target.closest &&
-      event.target.closest('#sidebarToggle');
-    if (!toggle) return;
-    var collapsed = document.documentElement.getAttribute(
-      'data-sidebar') !== 'collapsed';
-    document.documentElement.setAttribute('data-sidebar',
-      collapsed ? 'collapsed' : 'expanded');
-    try {
-      localStorage.setItem('tlpl-sidebar',
+  var sidebarToggle = $('sidebarToggle');
+  if (sidebarToggle) {
+    sidebarToggle.addEventListener('click', function () {
+      var collapsed = document.documentElement.getAttribute(
+        'data-sidebar') !== 'collapsed';
+      document.documentElement.setAttribute('data-sidebar',
         collapsed ? 'collapsed' : 'expanded');
-    } catch (e) { /* preference applies this visit */ }
-    applySidebar();
-  });
-  }, true);
+      try {
+        localStorage.setItem('tlpl-sidebar',
+          collapsed ? 'collapsed' : 'expanded');
+      } catch (e) { /* preference applies this visit */ }
+      applySidebar();
+    });
+  }
   document.addEventListener('touchstart', function () {
     setModality('pointer');
   }, { capture: true, passive: true });
@@ -109,7 +125,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(230)) {
+        window.TLPLAssetRecovery.recoverOnce(231)) {
       return;
     }
     var banner = $('appBanner');
@@ -129,7 +145,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(230);
+    window.TLPLAssetRecovery.clearRecovery(231);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
