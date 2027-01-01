@@ -2319,7 +2319,7 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-poll-saved-row {
   border-bottom: 1px solid var(--mnn-line);
   display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto;
+  grid-template-columns: 64px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-2) 0;
@@ -2382,6 +2382,13 @@ button { -webkit-user-select: none; user-select: none; }
   .mnn-poll-saved-row {
     grid-template-columns: 64px minmax(0, 1fr) auto;
     gap: var(--space-2) var(--space-2);
+  }
+  .mnn-poll-saved-row .mnn-poll-delete-btn {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  .mnn-poll-saved .mnn-poll-saved-list .mnn-poll-confirm {
+    margin-left: 0;
   }
   .mnn-poll-saved-sample { font-size: 0.85rem; }
   .mnn-poll-table { font-size: 0.82rem; }
@@ -3525,8 +3532,17 @@ a.mnn-holder-card:hover .mnn-holder-name {
    one soft panel, 48px targets, red only for destructive
    confirmation. */
 .mnn-edit-btn {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
   min-height: var(--mnn-target);
   padding: var(--space-2) var(--space-4);
+  line-height: var(--leading-snug);
+  text-align: center;
+  overflow-wrap: break-word;
   border: 1px solid var(--mnn-line-strong, var(--mnn-line));
   border-radius: var(--radius-sm);
   background: var(--mnn-paper);
@@ -3694,6 +3710,13 @@ button[aria-disabled="true"]:hover {
   border-left: var(--space-1) solid var(--mnn-red);
   background: var(--mnn-paper-soft);
 }
+/* A saved poll confirmation aligns under the row copy,
+   clear of the time column. */
+.mnn-poll-saved-list .mnn-poll-confirm {
+  margin-left: calc(var(--space-8) + var(--space-4) +
+    var(--space-3));
+  margin-bottom: var(--space-3);
+}
 .mnn-poll-confirm p { margin: 0; }
 .mnn-poll-saved-actions {
   display: flex;
@@ -3701,7 +3724,17 @@ button[aria-disabled="true"]:hover {
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
-.mnn-poll-delete-btn { flex: none; }
+.mnn-poll-delete-btn {
+  justify-self: end;
+  width: max-content;
+  min-width: max-content;
+  white-space: nowrap;
+}
+/* Conduct and confirm actions keep their label width and
+   wrap as whole buttons rather than shrinking. */
+.mnn-poll-conduct-row .mnn-edit-btn { flex: none; }
+.mnn-edit-actions .mnn-edit-btn,
+.mnn-poll-saved-actions .mnn-edit-btn { min-width: 0; }
 @media (max-width: 560px) {
   .mnn-poll-conduct-row { align-items: flex-start; }
   .mnn-poll-result-share { grid-template-columns: minmax(0, 1fr) auto; }
