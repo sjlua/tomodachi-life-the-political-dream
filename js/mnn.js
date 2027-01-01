@@ -2803,7 +2803,7 @@ function (root, core, domain, identity) {
     return {
       kind: 'mnn-candidate-lineup',
       design: Object.assign({}, MNN_SHARE_DESIGN),
-      width: 1600,
+      width: MNN_SHARE_DESIGN.width,
       islandName: mnnIslandName(state),
       electionName: model.name,
       winnerTitle: model.winnerTitle,
@@ -3495,23 +3495,20 @@ function (root, core, domain, identity) {
     };
   }
 
-  /* Candidate lineup share image: the bold election-preview
-     poster Sean asked to bring back, rebuilt with the current
-     MNN masthead and exact blue/red tokens. The editor and
-     counted MNN article call this same builder, so a four
-     candidate field fills two balanced columns instead of a
-     plain list with an empty right side. */
+  /* Candidate lineup share image: a sibling of the MNN
+     news report, not the old election poster. It reuses the
+     report masthead, blue kicker, Fraunces headline, sans
+     lede, red section head, soft grey panels and footer,
+     while keeping the filled multi-column field Sean asked
+     for. The editor and counted MNN article call this same
+     builder. */
   function mnnLineupShareSvg(state, election) {
     var lineup = mnnLineupShareModel(state, election);
     var design = MNN_SHARE_DESIGN;
-    var width = lineup.width;
-    var margin = 64;
-    var contentWidth = width - margin * 2;
+    var width = design.width;
+    var margin = design.margin;
+    var contentWidth = design.contentWidth;
     var parts = [];
-    var navy = '#10244d';
-    var paleBlue = '#dbeafe';
-    var page = '#edf1f7';
-    var cardLine = '#d5deea';
 
     function text(value, x, top, textWidth, size, options) {
       options = options || {};
@@ -3525,144 +3522,101 @@ function (root, core, domain, identity) {
         .reduce(function (max, word) {
           return Math.max(max, word.length);
         }, 0);
-      while (size > 19 && longest * size * factor > textWidth) {
+      while (size > 18 && longest * size * factor > textWidth) {
         size -= 1;
       }
       return size;
     }
 
-    /* Masthead: exact MNN blue ground, black logo block with
-       pale blue M, white first N and pale red second N, then
-       island name and flag at the right edge. */
-    var mastheadHeight = 118;
-    parts.push('<rect width="' + width + '" height="' +
-      mastheadHeight + '" fill="' + design.blue + '"/>');
-    text('Mii News', margin, 34, 330, 52, {
-      family: design.sans, weight: 900, fill: '#ffffff',
-      lineHeight: 56
-    });
-    var logoX = margin + 330;
-    parts.push('<rect x="' + logoX + '" y="27" width="176" ' +
-      'height="64" rx="10" fill="#000000"/>');
-    [['M', logoX + 38, '#8ab4f8'],
-      ['N', logoX + 88, '#ffffff'],
-      ['N', logoX + 138, '#ff8a80']].forEach(function (letter) {
-      parts.push(mnnSvgTextLines([letter[0]], letter[1], 74,
-        46, letter[2], 900, 'middle', { family: design.serif }));
-    });
-    var flagWidth = 118;
-    var flagX = width - margin - flagWidth;
-    var islandWidth = 430;
-    var island = text(lineup.islandName,
-      flagX - 24, 42, islandWidth, 30, {
-        family: design.sans, weight: 800, fill: '#ffffff',
-        anchor: 'end', lineHeight: 34
+    /* Report masthead: black MNN logo block, Mii News
+       Network, island name and flag, then the split
+       blue/red rule on white paper. */
+    var y = mnnShareMasthead(parts, state, lineup.islandName);
+    var kicker = text(
+      'ELECTION PREVIEW · CANDIDATE LINEUP',
+      margin, y, contentWidth, 20, {
+        family: design.sans, weight: 800,
+        fill: design.blueInk, letterSpacing: 2,
+        uppercase: true
       });
-    if (island.height > 68) {
-      /* Long island names wrap upward from the flag centre
-         rather than pushing the masthead taller. */
-      parts.pop();
-      text(lineup.islandName, flagX - 24,
-        Math.max(18, 76 - island.height), islandWidth, 26, {
-          family: design.sans, weight: 800, fill: '#ffffff',
-          anchor: 'end', lineHeight: 30
-        });
-    }
-    parts.push(mnnShareFlagAsset(state, flagX, 23,
-      flagWidth, 72));
-
-    /* Red strap and navy headline block. */
-    var strapY = mastheadHeight;
-    var strapHeight = 56;
-    parts.push('<rect y="' + strapY + '" width="' + width +
-      '" height="' + strapHeight + '" fill="' + design.red +
-      '"/>');
-    text('ELECTION PREVIEW · CANDIDATE LINEUP', margin,
-      strapY + 15, 820, 23, {
-        family: design.sans, weight: 900, fill: '#ffffff',
-        letterSpacing: 0.4, uppercase: true
-      });
-    var strapRight = lineup.dateLabel
-      ? (lineup.dateKind + ' · ' + lineup.dateLabel)
-          .toUpperCase()
-      : (lineup.counted ? 'COUNTED LINEUP'
-          : 'BEFORE THE COUNT');
-    text(strapRight, width - margin, strapY + 15, 560, 23, {
-      family: design.sans, weight: 900, fill: '#ffffff',
-      anchor: 'end', letterSpacing: 0.4, uppercase: true
-    });
-
-    var headlineY = strapY + strapHeight;
-    var electionSize = fittedSize(lineup.electionName,
-      920, 42, design.sans);
-    var electionLines = mnnShareWrapForWidth(
-      lineup.electionName, 1040, electionSize, {
-        family: design.sans, preserveWords: true
-      });
-    var headlineHeight = 184 +
-      Math.max(0, electionLines.length - 1) * 48;
-    parts.push('<rect y="' + headlineY + '" width="' + width +
-      '" height="' + headlineHeight + '" fill="' + navy +
-      '"/>');
-    text('THE RACE IS ON', margin, headlineY + 28, 920, 72, {
-      weight: 900, fill: '#ffffff', lineHeight: 76
-    });
-    text(lineup.electionName, margin, headlineY + 112, 920,
-      electionSize, {
-        family: design.sans, weight: 800, fill: paleBlue,
-        lineHeight: 48
-      });
+    y += kicker.height + 14;
+    var headline = text(lineup.electionName, margin, y,
+      contentWidth, 58, { weight: 900, lineHeight: 64 });
+    y += headline.height + 16;
     var officeLabel = lineup.isCabinet
       ? lineup.winnerTitle + ' and government'
       : lineup.winnerTitle;
-    text(officeLabel + ' · ' + lineup.candidates.length +
-      (lineup.candidates.length === 1
-        ? ' candidate' : ' candidates'),
-      width - margin, headlineY + headlineHeight - 48, 560,
-      23, {
-        family: design.sans, weight: 800, fill: '#a9c8ff',
-        anchor: 'end', lineHeight: 30
-      });
-
-    var y = headlineY + headlineHeight + 44;
     var count = lineup.candidates.length;
+    var lede = text(count + (count === 1
+      ? ' candidate is standing for '
+      : ' candidates are standing for ') + officeLabel + '.',
+      margin, y, contentWidth, 27, {
+        family: design.sans, weight: 400,
+        fill: design.inkSoft
+      });
+    y += lede.height + 24;
+
+    /* Report-style meta row between single rules, in place
+       of the old red strap. */
+    parts.push('<rect x="' + margin + '" y="' + y +
+      '" width="' + contentWidth + '" height="1" fill="' +
+      design.line + '"/>');
+    var metaTop = y + 16;
+    var dateText = lineup.dateLabel
+      ? lineup.dateKind + ' · ' + lineup.dateLabel
+      : (lineup.counted ? 'Counted lineup'
+          : 'Before the count');
+    var dateMeta = text(dateText, margin, metaTop, 520, 20, {
+      family: design.sans, weight: 800, fill: design.ink
+    });
+    var officeMeta = text(
+      lineup.counted ? 'Counted lineup' : 'Before the count',
+      width - margin, metaTop, 520, 20, {
+        family: design.sans, weight: 600,
+        fill: design.muted, anchor: 'end'
+      });
+    y = metaTop + Math.max(dateMeta.height,
+      officeMeta.height) + 28;
+    y = mnnShareSectionHead(parts, 'The candidates', y);
+
     var columns = count === 3 ? 3
       : count >= 16 ? 4 : count >= 9 ? 3 : 2;
-    var gap = columns === 2 ? 28 : 22;
+    var gap = 24;
     var cardWidth = (contentWidth - gap * (columns - 1)) /
       columns;
-    var emblemSize = columns === 2 ? 112
-      : columns === 3 ? 84 : 64;
-    var nameSize = columns === 2 ? 40
-      : columns === 3 ? 32 : 26;
-    var partySize = columns === 2 ? 26
-      : columns === 3 ? 22 : 19;
-    var eyebrowSize = columns === 2 ? 18
-      : columns === 3 ? 16 : 14;
+    var emblemSize = columns === 2 ? 84
+      : columns === 3 ? 64 : 52;
+    var nameSize = columns === 2 ? 34
+      : columns === 3 ? 28 : 23;
+    var partySize = columns === 2 ? 21
+      : columns === 3 ? 19 : 17;
+    var eyebrowSize = columns === 2 ? 17
+      : columns === 3 ? 15 : 13;
+    var sloganSize = columns === 2 ? 19 : 17;
     var rows = 0;
 
     function measure(candidate, span) {
       var thisWidth = cardWidth * span + gap * (span - 1);
-      var textXOffset = 18 + 34 + emblemSize + 28;
-      var textWidth = thisWidth - textXOffset - 34;
+      var textXOffset = 24 + emblemSize + 20;
+      var textWidth = thisWidth - textXOffset - 24;
       var thisNameSize = fittedSize(candidate.name, textWidth,
-        nameSize, design.sans);
+        nameSize, design.serif);
       var nameLines = mnnShareWrapForWidth(candidate.name,
-        textWidth, thisNameSize, {
-          family: design.sans, preserveWords: true
-        });
+        textWidth, thisNameSize, { preserveWords: true });
       var partyLines = mnnShareWrapForWidth(
         candidate.partyName, textWidth, partySize, {
           family: design.sans, preserveWords: true
         });
       var sloganLines = candidate.slogan
         ? mnnShareWrapForWidth('"' + candidate.slogan + '"',
-            textWidth, 20, { preserveWords: true }) : [];
-      var textHeight = 28 + nameLines.length *
-          Math.round(thisNameSize * 1.18) + 8 +
+            textWidth, sloganSize,
+            { preserveWords: true }) : [];
+      var textHeight = 24 +
+        nameLines.length * Math.round(thisNameSize * 1.18) + 6 +
         partyLines.length * Math.round(partySize * 1.3) +
         (sloganLines.length
-          ? 8 + sloganLines.length * 25 : 0);
+          ? 8 + sloganLines.length *
+            Math.round(sloganSize * 1.3) : 0);
       return {
         candidate: candidate,
         span: span,
@@ -3670,7 +3624,7 @@ function (root, core, domain, identity) {
         textXOffset: textXOffset,
         textWidth: textWidth,
         nameSize: thisNameSize,
-        height: Math.max(emblemSize + 56, textHeight + 48)
+        height: Math.max(emblemSize + 48, textHeight + 48)
       };
     }
 
@@ -3697,23 +3651,21 @@ function (root, core, domain, identity) {
         parts.push('<title>Candidate ' + candidate.number +
           ': ' + mnnEscapeSvg(candidate.name) + ' · ' +
           mnnEscapeSvg(candidate.partyName) + '</title>');
-        parts.push('<rect x="' + x + '" y="' + (y + 7) +
-          '" width="' + card.width + '" height="' + rowHeight +
-          '" rx="24" fill="#cbd6e6" fill-opacity="0.55"/>');
+        /* Report panel: soft grey ground, 20px radius and
+           a 6px party-colour accent, as in the ministry
+           and leader panels. */
         parts.push('<rect x="' + x + '" y="' + y +
           '" width="' + card.width + '" height="' + rowHeight +
-          '" rx="24" fill="#ffffff" stroke="' + cardLine +
-          '" stroke-width="2"/>');
-        parts.push('<path d="M' + (x + 24) + ' ' + y +
-          ' h-6 a18 18 0 0 0 -18 18 v' + (rowHeight - 36) +
-          ' a18 18 0 0 0 18 18 h6 z" fill="' +
-          candidate.safeColour + '"/>');
+          '" rx="20" fill="' + design.paperSoft + '"/>');
+        parts.push('<rect x="' + x + '" y="' + y +
+          '" width="6" height="' + rowHeight + '" rx="3" ' +
+          'fill="' + candidate.safeColour + '"/>');
         parts.push(mnnSvgTextLines([number],
-          x + card.width - 28, y + rowHeight - 24,
-          columns === 2 ? 92 : 72, candidate.safeColour,
+          x + card.width - 20, y + rowHeight - 18,
+          columns === 2 ? 58 : 46, candidate.safeColour,
           900, 'end', { family: design.sans })
-          .replace('<text ', '<text fill-opacity="0.13" '));
-        var emblemX = x + 52;
+          .replace('<text ', '<text fill-opacity="0.08" '));
+        var emblemX = x + 24;
         var emblemY = y + Math.round(
           (rowHeight - emblemSize) / 2);
         var logo = typeof candidate.logoId === 'number'
@@ -3725,7 +3677,7 @@ function (root, core, domain, identity) {
         } else {
           parts.push('<rect x="' + emblemX + '" y="' + emblemY +
             '" width="' + emblemSize + '" height="' +
-            emblemSize + '" rx="20" fill="' + candidate.colour +
+            emblemSize + '" rx="16" fill="' + candidate.colour +
             '" stroke="' + candidate.safeColour +
             '" stroke-width="3"/>');
           parts.push(mnnSvgTextLines([candidate.initial],
@@ -3735,33 +3687,33 @@ function (root, core, domain, identity) {
             'middle', { family: design.sans }));
         }
         var textX = x + card.textXOffset;
-        var cursor = y + 28;
+        var cursor = y + 24;
         text('CANDIDATE ' + number, textX, cursor,
           card.textWidth, eyebrowSize, {
-            family: design.sans, weight: 900,
-            fill: candidate.safeColour, letterSpacing: 0.6,
+            family: design.sans, weight: 800,
+            fill: candidate.safeColour, letterSpacing: 1,
             uppercase: true
           });
-        cursor += 34;
+        cursor += 28;
         var nameBlock = text(candidate.name, textX, cursor,
           card.textWidth, card.nameSize, {
-            family: design.sans, weight: 900,
-            fill: '#162033',
+            weight: 900, fill: design.ink,
             lineHeight: Math.round(card.nameSize * 1.18)
           });
-        cursor += nameBlock.height + 8;
+        cursor += nameBlock.height + 6;
         var partyBlock = text(candidate.partyName, textX,
           cursor, card.textWidth, partySize, {
             family: design.sans, weight: 700,
-            fill: '#5b6b82',
+            fill: design.muted,
             lineHeight: Math.round(partySize * 1.3)
           });
         cursor += partyBlock.height;
         if (candidate.slogan) {
           text('"' + candidate.slogan + '"', textX,
-            cursor + 8, card.textWidth, 20, {
+            cursor + 8, card.textWidth, sloganSize, {
               weight: 400, style: 'italic',
-              fill: design.inkSoft, lineHeight: 25
+              fill: design.inkSoft,
+              lineHeight: Math.round(sloganSize * 1.3)
             });
         }
         x += card.width + gap;
@@ -3771,23 +3723,8 @@ function (root, core, domain, identity) {
       i += rowCount;
     }
 
-    var footerY = y + 18;
-    parts.push('<rect x="' + margin + '" y="' + footerY +
-      '" width="' + contentWidth + '" height="2" fill="' +
-      cardLine + '"/>');
-    text('MII NEWS NETWORK · THE POLITICAL DREAM', width / 2,
-      footerY + 24, contentWidth, 20, {
-        family: design.sans, weight: 900, fill: '#5b6b82',
-        anchor: 'middle', letterSpacing: 1.2,
-        uppercase: true
-      });
-    var height = footerY + 82;
-    /* Page ground behind the cards, inserted under every
-       poster element except the full-bleed header bands. */
-    parts.splice(0, 0, '<rect y="' +
-      (headlineY + headlineHeight) + '" width="' + width +
-      '" height="' + (height - headlineY - headlineHeight) +
-      '" fill="' + page + '"/>');
+    var height = mnnShareFooter(parts, lineup.islandName,
+      lineup.dateLabel, y + 12);
     return {
       width: width,
       height: height,
@@ -7573,7 +7510,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(234)) {
+          root.TLPLAssetRecovery.recoverOnce(235)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7592,7 +7529,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(234);
+      root.TLPLAssetRecovery.clearRecovery(235);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
