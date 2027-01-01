@@ -705,12 +705,17 @@ button { -webkit-user-select: none; user-select: none; }
 }
 
 
-/* Government cover plate: poster composition with the
+/* Counted-result cover plate: poster composition with the
    stamp bar and flag clear at the top, leader faces and
-   party icons over split halftone party-colour bands, and
-   the cabinet footer. No name or party text on the cover;
-   the headline and caption outside it carry the names. */
+   party icons over split halftone party-colour bands, the
+   referendum Yes and No shares, and the cabinet footer on
+   government covers. Card covers share one aspect ratio
+   across government, Mayor and referendum cards, so a
+   mixed grid row carries no dead space beside a tall
+   cover. No name or party text on the cover; the headline
+   and caption outside it carry the names. */
 .mnn-cover { display: block; margin-top: var(--space-3); }
+.mnn-cover--card .mnn-cover-art { aspect-ratio: 5 / 4; }
 .mnn-cover-art {
   position: relative;
   display: grid;
@@ -749,6 +754,16 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-cover-band + .mnn-cover-band {
   border-left: 3px solid var(--mnn-paper);
 }
+.mnn-cover-band--yes,
+.mnn-cover-band--no {
+  background:
+    radial-gradient(circle,
+      color-mix(in srgb, var(--mnn-paper) 34%, transparent)
+        1.6px, transparent 1.7px),
+    color-mix(in srgb,
+      var(--party-colour, var(--mnn-blue)) 52%, var(--mnn-paper));
+  background-size: 18px 18px, auto;
+}
 .mnn-cover-top {
   display: flex;
   align-items: center;
@@ -775,7 +790,7 @@ button { -webkit-user-select: none; user-select: none; }
   grid-auto-columns: minmax(0, 1fr);
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-4);
 }
 .mnn-cover-leader {
   display: grid;
@@ -788,26 +803,26 @@ button { -webkit-user-select: none; user-select: none; }
   margin-right: var(--space-5);
 }
 .mnn-cover .template-avatar {
-  --avatar-size: clamp(88px, 24cqw, 132px);
+  --avatar-size: clamp(80px, 22cqw, 116px);
   border: 5px solid var(--mnn-paper);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
 }
 .mnn-cover--card .template-avatar {
-  --avatar-size: clamp(72px, 30cqw, 104px);
+  --avatar-size: clamp(64px, 26cqw, 88px);
 }
 .mnn-cover-leaders[data-count="1"] .template-avatar {
-  --avatar-size: clamp(104px, 30cqw, 148px);
+  --avatar-size: clamp(96px, 28cqw, 128px);
 }
 .mnn-cover--card .mnn-cover-leaders[data-count="1"]
   .template-avatar {
-  --avatar-size: clamp(88px, 36cqw, 120px);
+  --avatar-size: clamp(80px, 32cqw, 104px);
 }
 .mnn-cover-initial {
   display: grid;
   place-items: center;
   flex: none;
-  width: clamp(88px, 24cqw, 132px);
-  height: clamp(88px, 24cqw, 132px);
+  width: clamp(80px, 22cqw, 116px);
+  height: clamp(80px, 22cqw, 116px);
   border: 5px solid var(--mnn-paper);
   border-radius: 50%;
   background: var(--party-colour, var(--mnn-blue));
@@ -818,17 +833,17 @@ button { -webkit-user-select: none; user-select: none; }
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
 }
 .mnn-cover--card .mnn-cover-initial {
-  width: clamp(72px, 30cqw, 104px);
-  height: clamp(72px, 30cqw, 104px);
+  width: clamp(64px, 26cqw, 88px);
+  height: clamp(64px, 26cqw, 88px);
 }
 .mnn-cover-leaders[data-count="1"] .mnn-cover-initial {
-  width: clamp(104px, 30cqw, 148px);
-  height: clamp(104px, 30cqw, 148px);
+  width: clamp(96px, 28cqw, 128px);
+  height: clamp(96px, 28cqw, 128px);
 }
 .mnn-cover--card .mnn-cover-leaders[data-count="1"]
   .mnn-cover-initial {
-  width: clamp(88px, 36cqw, 120px);
-  height: clamp(88px, 36cqw, 120px);
+  width: clamp(80px, 32cqw, 104px);
+  height: clamp(80px, 32cqw, 104px);
 }
 .mnn-cover-logo,
 .mnn-cover-logo-fallback {
@@ -848,6 +863,49 @@ button { -webkit-user-select: none; user-select: none; }
   background: var(--party-colour, var(--mnn-blue));
   color: var(--chart-ink, #ffffff);
   font-weight: 900;
+}
+.mnn-cover-outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.mnn-cover-side {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--mnn-line-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb,
+    var(--mnn-paper) 90%, transparent);
+  color: var(--mnn-ink-soft);
+  text-align: center;
+}
+.mnn-cover-side--winner {
+  border-width: 2px;
+  color: var(--mnn-ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.mnn-cover-side-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.mnn-cover-side-share {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.6rem, 9cqw, 2.4rem);
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.mnn-cover-side-votes {
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 .mnn-cover-cabinet {
   display: flex;
@@ -898,7 +956,7 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-card { container-type: inline-size; }
 .mnn-lead-card, .mnn-story { container-type: inline-size; }
 @media (max-width: 560px) {
-  .mnn-cover-leaders { gap: var(--space-2); padding: var(--space-5) var(--space-2); }
+  .mnn-cover-leaders { gap: var(--space-2); padding: var(--space-3) var(--space-2); }
   .mnn-cover-flag, .mnn-cover-flag svg { width: 40px; }
 }
 

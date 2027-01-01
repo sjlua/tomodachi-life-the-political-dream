@@ -264,6 +264,7 @@ function (root, core, domain, identity) {
         name: name,
         person: person || (slot.leaderId
           ? { id: slot.leaderId, name: name } : null),
+        personKnown: !!person,
         partyName: mnnSlotPartyName(slot, name),
         colour: mnnColour(slot.colour),
         logoId: typeof slot.logoId === 'number' ? slot.logoId : null,
@@ -1312,6 +1313,7 @@ function (root, core, domain, identity) {
     var cabinet = (ministry.announcedCabinet || [])
       .filter(function (entry) { return !entry.vacant; });
     return {
+      kind: 'government',
       leaders: leaders,
       cabinet: cabinet,
       cabinetCount: (ministry.announcedCabinet || []).length,
@@ -1333,6 +1335,79 @@ function (root, core, domain, identity) {
             (cabinet.length === 1 ? 'minister' : 'ministers') +
             ' in the cabinet strip.'
           : '.')
+    };
+  }
+
+
+  /* Mayor and other single-office cover: same plate as a
+     government cover, winner face and party icon only, no
+     cabinet strip. Identity is the counted slot snapshot,
+     so a deleted winner keeps their recorded name with an
+     initial disc. */
+  function mnnSingleCover(state, election, winnerRow, winnerName,
+      title) {
+    if (!winnerName) return null;
+    var leader = {
+      name: winnerName,
+      person: winnerRow ? winnerRow.person : null,
+      personKnown: !!(winnerRow && winnerRow.personKnown),
+      partyName: winnerRow ? winnerRow.partyName : '',
+      colour: winnerRow ? winnerRow.colour : MNN_DEFAULT_COLOUR,
+      logoId: winnerRow ? winnerRow.logoId : null,
+      isIndependent: winnerRow ? winnerRow.isIndependent : true
+    };
+    return {
+      kind: 'single',
+      leaders: [leader],
+      cabinet: [],
+      cabinetCount: 0,
+      electionName: mnnText(election.name) || 'Election',
+      dateLabel: mnnFormatShortDate(election.countedAt),
+      islandName: mnnIslandName(state),
+      flagIndex: identity.islandFlagIndex
+        ? identity.islandFlagIndex(state) : 0,
+      caption: winnerName + ' elected ' + title +
+        (leader.partyName
+          ? (leader.isIndependent
+              ? ' as ' + leader.partyName
+              : ' for ' + leader.partyName)
+          : '') + '.'
+    };
+  }
+
+  /* Referendum cover: outcome plate in the same system,
+     recorded Yes and No shares only, no invented people.
+     A tie stays neutral and says Yes needed more than
+     half, matching the counted outcome rule. */
+  function mnnReferendumCover(state, ref, figures) {
+    var caption = figures.outcome === 'tied'
+      ? 'Tied at ' + figures.yes + ' Yes votes and ' +
+        figures.no + ' No votes. Yes needs more than 50% ' +
+        'to pass, so the motion does not pass.'
+      : (figures.outcome === 'yes' ? 'Yes wins' : 'No wins') +
+        ', ' + (figures.outcome === 'yes'
+          ? figures.yes + ' Yes votes (' +
+            figures.yesShareLabel + ') to ' + figures.no +
+            ' No votes (' + figures.noShareLabel + ').'
+          : figures.no + ' No votes (' +
+            figures.noShareLabel + ') to ' + figures.yes +
+            ' Yes votes (' + figures.yesShareLabel + ').');
+    return {
+      kind: 'referendum',
+      leaders: [],
+      cabinet: [],
+      cabinetCount: 0,
+      electionName: 'Referendum',
+      dateLabel: mnnFormatShortDate(ref.countedAt),
+      islandName: mnnIslandName(state),
+      flagIndex: identity.islandFlagIndex
+        ? identity.islandFlagIndex(state) : 0,
+      outcome: figures.outcome,
+      yes: figures.yes, no: figures.no, total: figures.total,
+      yesShare: figures.yesShare, noShare: figures.noShare,
+      yesShareLabel: figures.yesShareLabel,
+      noShareLabel: figures.noShareLabel,
+      caption: caption
     };
   }
 
@@ -1463,7 +1538,9 @@ function (root, core, domain, identity) {
         ? mnnPercentLabel(cast, electorate) : '',
       hasCount: !!result && formal > 0,
       ministry: ministry,
-      cover: mnnGovernmentCover(state, election, ministry),
+      cover: mnnGovernmentCover(state, election, ministry) ||
+        mnnSingleCover(state, election, winnerRow, winnerName,
+          title),
       governmentStatus: mnnGovernmentStatusLine(state, election),
       swing: mnnSwingModel(state, election),
       tcpFlow: mnnTcpFlow(state, election, rows, tcp),
@@ -1615,6 +1692,13 @@ function (root, core, domain, identity) {
     }
     return {
       kind: 'referendum',
+      cover: mnnReferendumCover(state, ref, {
+        outcome: outcome, yes: yes, no: no, total: total,
+        yesShare: mnnPercent(yes, total),
+        noShare: mnnPercent(no, total),
+        yesShareLabel: mnnPercentLabel(yes, total),
+        noShareLabel: mnnPercentLabel(no, total)
+      }),
       id: ref.id,
       href: mnnReferendumHref(ref),
       question: question,
@@ -1675,7 +1759,7 @@ function (root, core, domain, identity) {
       dateLabel: ref.dateLabel,
       countedAt: ref.countedAt,
       colour: ref.outcome === 'no' ? MNN_NO_COLOUR : MNN_YES_COLOUR,
-      cover: null,
+      cover: ref.cover,
       person: null, logoId: null, isIndependent: true
     };
   }
@@ -4996,12 +5080,12 @@ function (root, core, domain, identity) {
       badge.setAttribute('aria-hidden', 'true');
       return badge;
     }
-    /* Newspaper cover plate for a formed government. The
+    /* Newspaper cover plate for a counted result. The
        cover itself is visual only: leader faces and party
-       icons, with no name or party text. The whole plate is
-       one labelled image, so assistive tech hears the
-       caption naming the leaders and parties once. */
-    function mnnGovernmentCoverNode(cover, variant) {
+       icons, or the referendum Yes and No shares, with no
+       name or party text. The whole plate is one labelled
+       image, so assistive tech hears the caption once. */
+    function mnnCoverNode(cover, variant) {
       if (!cover) return null;
       var figure = mnnEl('span',
         'mnn-cover mnn-cover--' + (variant || 'card'));
@@ -5010,11 +5094,24 @@ function (root, core, domain, identity) {
       var art = mnnEl('span', 'mnn-cover-art');
       art.setAttribute('aria-hidden', 'true');
       var bands = mnnEl('span', 'mnn-cover-bands');
-      cover.leaders.forEach(function (leader) {
-        var band = mnnEl('span', 'mnn-cover-band');
-        mnnAccent(band, leader.colour);
-        bands.appendChild(band);
-      });
+      if (cover.kind === 'referendum') {
+        [['yes', cover.yesShare, MNN_YES_COLOUR],
+          ['no', cover.noShare, MNN_NO_COLOUR]
+        ].forEach(function (side) {
+          var band = mnnEl('span',
+            'mnn-cover-band mnn-cover-band--' + side[0]);
+          band.style.flexGrow =
+            String(Math.max(side[1], 2));
+          mnnAccent(band, side[2]);
+          bands.appendChild(band);
+        });
+      } else {
+        cover.leaders.forEach(function (leader) {
+          var band = mnnEl('span', 'mnn-cover-band');
+          mnnAccent(band, leader.colour);
+          bands.appendChild(band);
+        });
+      }
       art.appendChild(bands);
       var top = mnnEl('span', 'mnn-cover-top');
       top.appendChild(mnnEl('span', 'mnn-cover-stamp',
@@ -5027,6 +5124,29 @@ function (root, core, domain, identity) {
         top.appendChild(flag);
       }
       art.appendChild(top);
+      if (cover.kind === 'referendum') {
+        var outcome = mnnEl('span',
+          'mnn-cover-outcome mnn-cover-outcome--' +
+          cover.outcome);
+        [['yes', 'Yes', cover.yes, cover.yesShareLabel],
+          ['no', 'No', cover.no, cover.noShareLabel]
+        ].forEach(function (side) {
+          var cell = mnnEl('span', 'mnn-cover-side' +
+            (cover.outcome === side[0]
+              ? ' mnn-cover-side--winner' : '') +
+            (cover.outcome === 'tied'
+              ? ' mnn-cover-side--tied' : ''));
+          cell.appendChild(mnnEl('span',
+            'mnn-cover-side-label', side[1]));
+          cell.appendChild(mnnEl('span',
+            'mnn-cover-side-share', side[3]));
+          cell.appendChild(mnnEl('span',
+            'mnn-cover-side-votes',
+            side[2] + (side[2] === 1 ? ' vote' : ' votes')));
+          outcome.appendChild(cell);
+        });
+        art.appendChild(outcome);
+      } else {
       var leaders = mnnEl('span', 'mnn-cover-leaders');
       leaders.setAttribute('data-count',
         String(Math.min(cover.leaders.length, 4)));
@@ -5046,6 +5166,7 @@ function (root, core, domain, identity) {
           '+' + (cover.leaders.length - 4)));
       }
       art.appendChild(leaders);
+      }
       if (cover.cabinet.length) {
         var strip = mnnEl('span', 'mnn-cover-cabinet');
         strip.appendChild(mnnEl('span',
@@ -5099,7 +5220,7 @@ function (root, core, domain, identity) {
       }
       link.appendChild(top);
       if (card.cover) {
-        link.appendChild(mnnGovernmentCoverNode(card.cover,
+        link.appendChild(mnnCoverNode(card.cover,
           lead ? 'lead' : 'card'));
       }
       link.appendChild(mnnEl(lead ? 'h2' : 'h3',
@@ -5330,7 +5451,7 @@ function (root, core, domain, identity) {
         doc, state, election, {
           el: mnnEl, icon: mnnIcon, accent: mnnAccent,
           avatar: mnnAvatar, logo: mnnLogo,
-          coverNode: mnnGovernmentCoverNode,
+          coverNode: mnnCoverNode,
           bylineRow: mnnBylineRow,
           sectionHead: mnnSectionHead, barRow: mnnBarRow,
           downloadButton: mnnDownloadButton,
@@ -5352,7 +5473,8 @@ function (root, core, domain, identity) {
       fragment.appendChild(mnnReferendumStoryNode(
         doc, state, ref, {
           el: mnnEl, icon: mnnIcon, accent: mnnAccent,
-          avatar: mnnAvatar, logo: mnnLogo, bylineRow: mnnBylineRow,
+          avatar: mnnAvatar, logo: mnnLogo,
+          coverNode: mnnCoverNode, bylineRow: mnnBylineRow,
           sectionHead: mnnSectionHead
         }));
       return fragment;
@@ -6792,6 +6914,14 @@ function (root, core, domain, identity) {
       'mnn-outcome mnn-outcome-' + model.outcome,
       model.outcomeLabel));
     article.appendChild(mnnEl('p', 'mnn-lede', model.lede));
+    if (model.cover && helpers.coverNode) {
+      var coverFigure = mnnEl('figure', 'mnn-cover-figure');
+      coverFigure.appendChild(
+        helpers.coverNode(model.cover, 'hero'));
+      coverFigure.appendChild(mnnEl('figcaption',
+        'mnn-cover-caption', model.cover.caption));
+      article.appendChild(coverFigure);
+    }
     article.appendChild(helpers.bylineRow(model, ref));
 
     var barSection = mnnEl('section', 'mnn-results-block');
@@ -6993,7 +7123,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(223)) {
+          root.TLPLAssetRecovery.recoverOnce(224)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7012,7 +7142,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(223);
+      root.TLPLAssetRecovery.clearRecovery(224);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
