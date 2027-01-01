@@ -629,7 +629,8 @@
         var outcome = ref.result
           ? core.referendumOutcome(ref.result) : '';
         var row = el('li', 'vote-row' +
-          (outcome === 'yes' || outcome === 'no'
+          (outcome === 'yes' || outcome === 'no' ||
+            outcome === 'tied'
             ? ' vote-row--glow is-' + outcome : ''));
         row.appendChild(iconTile('scale', 'vote-row-icon'));
         var main = el('span', 'vote-main');

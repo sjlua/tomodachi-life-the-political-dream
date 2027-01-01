@@ -893,6 +893,22 @@ button { -webkit-user-select: none; user-select: none; }
   color: var(--mnn-ink);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
 }
+/* A counted tie glows red at the cover edge only. The
+   Yes and No bands and figures keep their own colours. */
+.mnn-cover--tied .mnn-cover-art {
+  border-color: color-mix(in srgb,
+    var(--mnn-no) 62%, var(--mnn-line-strong));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb,
+      var(--mnn-no) 34%, var(--mnn-line-strong)),
+    0 4px 16px color-mix(in srgb,
+      var(--mnn-no) 20%, transparent);
+}
+.mnn-cover-side--tied {
+  border-color: var(--mnn-no);
+  box-shadow: 0 4px 14px color-mix(in srgb,
+    var(--mnn-no) 22%, transparent);
+}
 .mnn-cover-side-label {
   font-size: 0.78rem;
   font-weight: 800;
@@ -1013,7 +1029,7 @@ button { -webkit-user-select: none; user-select: none; }
 
 .mnn-outcome-yes { color: var(--mnn-yes); }
 .mnn-outcome-no { color: var(--mnn-no); }
-.mnn-outcome-tied { color: var(--mnn-muted); }
+.mnn-outcome-tied { color: var(--mnn-no); }
 
 .mnn-byline {
   display: flex;
