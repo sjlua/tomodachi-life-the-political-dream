@@ -7001,7 +7001,7 @@ function (root, core, domain, identity) {
 
     var downloads = mnnEl('div', 'mnn-downloads');
     downloads.appendChild(helpers.downloadButton(
-      'Download share report', 'share',
+      'Share article', 'share',
       function () { return mnnShareSvg(state, election); },
       helpers.safeFilename(model.name) + '-mnn-report.png'));
     if (model.lineupComplete) {
@@ -7776,7 +7776,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(238)) {
+          root.TLPLAssetRecovery.recoverOnce(239)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7795,7 +7795,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(238);
+      root.TLPLAssetRecovery.clearRecovery(239);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
