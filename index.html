@@ -1,953 +1,251 @@
 <!DOCTYPE html>
-<html lang="en-AU">
+<html lang="en-AU" data-bs-theme="light" data-input-modality="pointer">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#24292e">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f6f6">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111111">
 <title>The Political Dream</title>
+<meta name="description" content="Create parties, shape votes and run preferential elections for your Tomodachi Life: Living the Dream islanders.">
+<link rel="canonical" href="https://sjlua.github.io/tomodachi-life-the-political-dream/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Political Dream">
+<meta property="og:description" content="Create parties, shape votes and run preferential elections for your Tomodachi Life: Living the Dream islanders.">
+<meta property="og:url" content="https://sjlua.github.io/tomodachi-life-the-political-dream/">
 <link rel="manifest" href="manifest.webmanifest?v=2">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2">
-<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png?v=2">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2">
-<link rel="shortcut icon" type="image/png" href="icons/favicon-32.png?v=2">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Political Dream">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="description" content="Create parties, shape votes and run preferential elections for your Tomodachi Life: Living the Dream islanders.">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=2">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=2">
 <script>
-    /* Appearance: resolve Light / Dark / System before first paint so
-       the page never flashes the wrong theme. */
-    (function () {
-      try {
-        var saved = localStorage.getItem('tlpl-theme') || 'system';
-        var dark = saved === 'dark' || (saved === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
-      } catch (e) { /* private mode: stay light */ }
-    })();
-  </script>
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.1.1/css/pico.min.css">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
-  <link rel="stylesheet" href="css/tokens.css?v=228">
-  <link rel="stylesheet" href="css/base.css?v=228">
-  <link rel="stylesheet" href="app.css?v=228">
-  <link rel="stylesheet" href="css/components.css?v=228">
+  /* Resolve Light / Dark / System before first paint, using the
+     saved tlpl-theme preference. */
+  (function () {
+    try {
+      var saved = localStorage.getItem('tlpl-theme') || 'system';
+      var dark = saved === 'dark' ||
+        (saved === 'system' &&
+          window.matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.setAttribute(
+        'data-bs-theme', dark ? 'dark' : 'light');
+    } catch (e) { /* private mode: stay light */ }
+  })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
+<link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="css/tokens.css?v=229">
+<link rel="stylesheet" href="css/base.css?v=229">
+<link rel="stylesheet" href="css/components.css?v=229">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
-<noscript><p class="noscript-message">The Political Dream needs JavaScript to run. Please enable JavaScript in your browser to use it.</p></noscript>
+<noscript><p class="app-banner">The Political Dream needs JavaScript to run. Please enable JavaScript in your browser to use it.</p></noscript>
+
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <symbol id="icon-island" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
-    <symbol id="icon-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15.2c2.6.3 4.7 1.9 5.5 4.8"/></symbol>
+    <symbol id="icon-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></symbol>
     <symbol id="icon-vote" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
     <symbol id="icon-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4"/><path d="M5 4h14l-2.5 4L19 12H5"/></symbol>
-    <symbol id="icon-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="18" r="1" fill="currentColor"/></symbol>
-    <symbol id="icon-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
-    <symbol id="icon-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 14-5v12L3 13v-2z"/><path d="M17 8a4 4 0 0 1 0 8"/><path d="M7 13v5a2 2 0 0 0 4 0v-4"/></symbol>
-    <symbol id="icon-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5 10-11"/></symbol>
-    <symbol id="icon-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5-6-3.5z" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="icon-reset" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3"/><path d="M3 4v5h5"/></symbol>
-    <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l-7-6 7-6"/></symbol>
-    <symbol id="icon-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 15l.9 2.6L22.5 18.5l-2.6.9L19 22l-.9-2.6-2.6-.9 2.6-.9L19 15z"/></symbol>
+    <symbol id="icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+    <symbol id="icon-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 21h16"/></symbol>
     <symbol id="icon-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="m7 13 5-5 5 5"/><path d="M4 3h16"/></symbol>
-    <symbol id="icon-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="icon-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M16 15.2c2.6.3 4.7 1.9 5.5 4.8"/></symbol>
+    <symbol id="icon-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4 4 5-6 5 6 4-4-1.5 11h-15L3 8z"/><path d="M5 22h14"/></symbol>
+    <symbol id="icon-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="icon-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6"/><path d="M12 16v4"/></symbol>
+    <symbol id="icon-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M8 21h8"/><path d="M4 7h16"/><path d="M6 7l-2.5 6a3.6 3.6 0 0 0 5 0L6 7z"/><path d="M18 7l-2.5 6a3.6 3.6 0 0 0 5 0L18 7z"/></symbol>
+    <symbol id="icon-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M20 14v5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19V6A1.5 1.5 0 0 1 5.5 4.5H10"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></symbol>
     <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></symbol>
-    <symbol id="icon-trophy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0V4z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/></symbol>
-    <symbol id="icon-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 8 4 4 5-6 5 6 4-4-1.5 11h-15L3 8z"/><path d="M5 22h14"/></symbol>
-    <symbol id="icon-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></symbol>
-    <symbol id="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-    <symbol id="icon-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5v15z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
-    <symbol id="icon-ballot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11h14v10H5z"/><path d="M4 11h16M9 11V7h6v4"/><path d="m9.5 16.5 1.5 1.5 3-3.5"/></symbol>
-    <symbol id="icon-github" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-4 1.5-4-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1-.3-3.4 1.3a11.8 11.8 0 0 0-6.2 0C6.6 2.8 5.6 3.1 5.6 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4.2 9.6c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l-7-6 7-6"/></symbol>
     <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
-    <symbol id="icon-threads" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
+    <symbol id="icon-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 14-5v12L3 13v-2z"/><path d="M17 8a4 4 0 0 1 0 8"/><path d="M7 13v5a2 2 0 0 0 4 0v-4"/></symbol>
     <symbol id="icon-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="1" fill="currentColor"/></symbol>
-    <symbol id="icon-trend-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 20 6-7 4 4 8-11"/><path d="M15 6h6v6"/></symbol>
-    <symbol id="icon-trend-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 4 6 7 4-4 8 11"/><path d="M15 18h6v-6"/></symbol>
-    <symbol id="icon-steady" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h14"/><path d="m13 4 5 4-5 4"/><path d="M3 16h14"/><path d="m13 12 5 4-5 4"/></symbol>
-    <symbol id="icon-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
-    <symbol id="icon-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
-    <symbol id="icon-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></symbol>
+    <symbol id="icon-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5"/></symbol>
+    <symbol id="icon-ballot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6v4H9z"/><path d="M4 11h16v10H4z"/><path d="M12 14v4"/></symbol>
   </defs>
-<div class="mobile-topbar">
-  <button type="button" id="menuToggle" class="menu-toggle" aria-expanded="false" aria-controls="mobileNav" aria-label="Open menu"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-menu"/></svg></button>
-  <span class="mobile-topbar-title">The Political Dream</span>
+</svg>
+
+<div class="app-shell">
+  <aside class="app-rail" aria-label="Primary">
+    <a class="app-brand" href="./index.html">
+      <span class="app-brand-mark" aria-hidden="true"><span class="app-brand-mark-t">T</span><span class="app-brand-mark-p">P</span><span class="app-brand-mark-d">D</span></span>
+      <span class="app-brand-copy">
+        <span class="app-brand-eyebrow">Tomodachi Life</span>
+        <span class="app-brand-name">The Political Dream</span>
+      </span>
+    </a>
+    <nav class="app-nav" aria-label="Primary">
+      <a class="nav-destination is-active" href="./index.html" data-nav-screen="home" aria-current="page">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-home"/></svg>
+        <span>Home</span>
+      </a>
+      <a class="nav-destination" href="#elections" data-nav-screen="elections">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-vote"/></svg>
+        <span>Elections</span>
+      </a>
+      <a class="nav-destination" href="#referendums" data-nav-screen="referendums">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg>
+        <span>Referendums</span>
+      </a>
+      <a class="nav-destination" href="#parties" data-nav-screen="parties">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-flag"/></svg>
+        <span>Parties</span>
+      </a>
+      <a class="nav-destination" href="mnn/index.html">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg>
+        <span>MNN</span>
+      </a>
+      <button type="button" class="nav-destination" data-bs-toggle="offcanvas" data-bs-target="#moreSheet" aria-controls="moreSheet">
+        <svg class="nav-icon" aria-hidden="true"><use href="#icon-dots"/></svg>
+        <span>More</span>
+      </button>
+    </nav>
+  </aside>
+
+  <main class="app-main" id="main">
+    <div id="appBanner" class="app-banner" role="status" aria-live="polite" hidden></div>
+    <div id="appHome"></div>
+    <footer class="app-footer">
+      <p class="app-footer-credit">Made by Sean for Tomodachi Life fans.</p>
+      <p class="app-footer-note">A fan-made project, not affiliated with Nintendo or TomodachiShare.</p>
+      <p class="app-footer-links"><a href="https://github.com/sjlua" target="_blank" rel="noopener">GitHub</a><a href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener">Threads</a></p>
+    </footer>
+  </main>
+
+  <nav class="app-bottomnav" aria-label="Primary">
+    <a class="nav-destination is-active" href="./index.html" data-nav-screen="home" aria-current="page">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-home"/></svg>
+      <span>Home</span>
+    </a>
+    <a class="nav-destination" href="#elections" data-nav-screen="elections">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-vote"/></svg>
+      <span>Elections</span>
+    </a>
+    <a class="nav-destination" href="#parties" data-nav-screen="parties">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-flag"/></svg>
+      <span>Parties</span>
+    </a>
+    <a class="nav-destination" href="mnn/index.html">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg>
+      <span>MNN</span>
+    </a>
+    <button type="button" class="nav-destination" data-bs-toggle="offcanvas" data-bs-target="#moreSheet" aria-controls="moreSheet">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-dots"/></svg>
+      <span>More</span>
+    </button>
+  </nav>
 </div>
-<div class="nav-backdrop" id="navBackdrop" hidden></div>
-<div id="dataStatus" class="data-status" role="status" aria-live="polite" hidden></div>
-<div id="corruptSaveNotice" class="corrupt-save-notice" hidden>
-  <p><strong>Your saved island data looks damaged.</strong> It could not be read, so setup is showing instead. Download a copy before you finish setup, or it will be replaced.</p>
-  <div class="form-actions">
-    <button type="button" class="btn btn-secondary" id="downloadCorruptSaveBtn">Download damaged data</button>
-    <button type="button" class="btn btn-danger" id="discardCorruptSaveBtn">Discard damaged data</button>
+
+<div class="offcanvas offcanvas-end more-sheet" tabindex="-1" id="moreSheet" aria-labelledby="moreSheetTitle">
+  <div class="offcanvas-header">
+    <h2 class="offcanvas-title" id="moreSheetTitle">More</h2>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+  </div>
+  <div class="offcanvas-body">
+    <p id="appWriteNote" class="more-note"></p>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg><span>Votes</span></h3>
+    <a class="btn btn-outline-primary more-action" href="#referendums"><svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg><span>Referendums</span></a>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg><span>Destinations</span></h3>
+    <a class="btn btn-outline-primary more-action" href="mnn/index.html"><svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg><span>MNN front page</span></a>
+    <a class="btn btn-outline-primary more-action mnn-history-action" href="mnn/index.html#/history"><span class="mnn-history-mark" aria-hidden="true"><span class="mnn-history-mark-m">M</span><span class="mnn-history-mark-n1">N</span><span class="mnn-history-mark-n2">N</span></span><span>MNN History museum</span></a>
+    <a class="btn btn-outline-primary more-action" href="mnn/index.html#/polling"><svg class="nav-icon" aria-hidden="true"><use href="#icon-chart"/></svg><span>MNN Polling desk</span></a>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-sun"/></svg><span>Appearance</span></h3>
+    <div class="btn-group theme-group" role="group" aria-label="Appearance">
+      <button type="button" class="btn btn-outline-primary" data-theme-choice="light" aria-pressed="false"><svg class="nav-icon" aria-hidden="true"><use href="#icon-sun"/></svg><span>Light</span></button>
+      <button type="button" class="btn btn-outline-primary" data-theme-choice="dark" aria-pressed="false"><svg class="nav-icon" aria-hidden="true"><use href="#icon-moon"/></svg><span>Dark</span></button>
+      <button type="button" class="btn btn-outline-primary" data-theme-choice="system" aria-pressed="false"><svg class="nav-icon" aria-hidden="true"><use href="#icon-monitor"/></svg><span>System</span></button>
+    </div>
+    <p class="more-note">System follows your device. Saved on this device only.</p>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-crown"/></svg><span>Leadership</span></h3>
+    <button type="button" id="leadershipToggle" class="btn btn-outline-primary more-action" aria-pressed="false"><svg class="nav-icon" aria-hidden="true"><use href="#icon-users"/></svg><span id="leadershipToggleLabel">Multiple leaders: off</span></button>
+    <p class="more-note">Show up to 3 current leaders, one per office title.</p>
+
+    <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Island data</span></h3>
+    <button type="button" id="exportBtn" class="btn btn-primary more-action">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-download"/></svg>
+      Save data
+    </button>
+    <button type="button" id="importBtn" class="btn btn-outline-primary more-action" data-write>
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-upload"/></svg>
+      Load data
+    </button>
+    <div id="importConfirm" class="confirm-box app-dialog" hidden>
+      <p class="confirm-copy">Load a saved island? This will replace your current island. Use Save data first if you want to keep a copy.</p>
+      <div class="editor-actions confirm-actions">
+        <button type="button" class="btn btn-primary" id="importConfirmBtn">Replace island</button>
+        <button type="button" class="btn btn-outline-primary" id="importCancelBtn">Cancel</button>
+      </div>
+    </div>
+    <input type="file" id="importInput" accept="application/json,.json" hidden>
+    <button type="button" id="clearBtn" class="btn btn-danger more-action" data-write>
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-trash"/></svg>
+      Clear data
+    </button>
+    <div id="clearConfirm" class="confirm-box app-dialog" hidden>
+      <p class="confirm-copy">Clear all island data? This deletes your island, residents, parties and every election. A backup of your current island will be downloaded first. This cannot be undone.</p>
+      <div class="editor-actions confirm-actions">
+        <button type="button" class="btn btn-danger" id="clearConfirmBtn">Clear everything</button>
+        <button type="button" class="btn btn-outline-primary" id="clearCancelBtn">Cancel</button>
+      </div>
+    </div>
+    <p class="more-note">Your island is saved on this device. A rolling backup copy is also kept here.</p>
+
+    <div id="appWarningsWrap" hidden>
+      <h3 class="more-heading"><svg class="nav-icon" aria-hidden="true"><use href="#icon-book"/></svg><span>Save notes</span></h3>
+      <ul id="appWarnings" class="app-warnings"></ul>
+    </div>
   </div>
 </div>
 
-<div class="app-shell">
-  <!-- Settings sidebar: a sticky column on desktop, a slide-in drawer on mobile. -->
-  <aside class="sidebar" id="mobileNav" aria-label="Settings">
-    <div class="drawer-header">
-      <span class="drawer-title">Menu</span>
-      <button type="button" id="menuClose" class="drawer-close" aria-label="Close menu"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-close"/></svg></button>
+<div class="modal fade" id="backupModal" tabindex="-1" aria-labelledby="backupModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content app-dialog">
+      <div class="modal-header">
+        <h2 class="modal-title" id="backupModalTitle">Before you make changes</h2>
+      </div>
+      <div class="modal-body">
+        <p>Your island is saved on this device. Download a backup first, or continue without one. A rolling backup copy also stays on this device.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-primary" id="backupSkipBtn">Continue without</button>
+        <button type="button" class="btn btn-primary" id="backupDownloadBtn"><svg class="nav-icon" aria-hidden="true"><use href="#icon-download"/></svg><span>Download backup</span></button>
+      </div>
     </div>
-    <div class="sidebar-logo" aria-label="The Political Dream">
-      <span class="sidebar-logo-eyebrow">Tomodachi Life</span>
-      <span class="sidebar-logo-title">The Political Dream</span>
-    </div>
-    <section class="sidebar-save" aria-label="Data">
-      <button type="button" id="saveDataBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-download"/></svg> Save data</button>
-      <button type="button" id="loadDataBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-upload"/></svg> Load data</button>
-      <div id="loadDataConfirm" class="delete-confirm" hidden>
-        <p>Load a saved island? This will replace your current island. Use Save data first if you want to keep a copy.</p>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" id="loadDataCancelBtn">Cancel</button>
-          <button type="button" class="btn btn-primary" id="loadDataConfirmBtn">Replace island</button>
-        </div>
-      </div>
-      <input type="file" id="loadDataFile" accept="application/json,.json" hidden>
-      <button type="button" id="clearDataBtn" class="btn btn-danger"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-trash"/></svg> Clear data</button>
-      <div id="clearDataConfirm" class="delete-confirm" hidden>
-        <p>Clear all island data? This deletes your island, residents, parties and every election. A backup of your current island will be downloaded first. This cannot be undone.</p>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" id="clearDataCancelBtn">Cancel</button>
-          <button type="button" class="btn btn-danger" id="clearDataConfirmBtn">Clear everything</button>
-        </div>
-      </div>
-    </section>
-    <section class="sidebar-appearance" aria-labelledby="appearanceLabel">
-      <h2 class="sidebar-title" id="appearanceLabel"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-sun"/></svg> Appearance</h2>
-      <div class="appearance-segmented" role="radiogroup" aria-labelledby="appearanceLabel">
-        <label class="appearance-segment">
-          <input type="radio" name="appearance" value="light">
-          <span>Light</span>
-        </label>
-        <label class="appearance-segment">
-          <input type="radio" name="appearance" value="dark">
-          <span>Dark</span>
-        </label>
-        <label class="appearance-segment">
-          <input type="radio" name="appearance" value="system">
-          <span>System</span>
-        </label>
-      </div>
-      <p class="field-hint">System follows your device. Saved on this device only.</p>
-    </section>
-    <section class="sidebar-leadership" aria-labelledby="leadershipModeLabel">
-      <h2 class="sidebar-title" id="leadershipModeLabel"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-trophy"/></svg> Leadership</h2>
-      <div class="appearance-segmented leadership-mode-segmented" role="radiogroup" aria-labelledby="leadershipModeLabel">
-        <label class="appearance-segment">
-          <input type="radio" name="leadershipMode" value="single">
-          <span>Single leader</span>
-        </label>
-        <label class="appearance-segment">
-          <input type="radio" name="leadershipMode" value="multiple">
-          <span>Multiple leaders</span>
-        </label>
-      </div>
-      <p class="field-hint">Show up to 3 current leaders, one per office title.</p>
-    </section>
-    <section class="sidebar-credits" aria-label="Credits">
-      <nav class="sidebar-credits-links" aria-label="Sean Lua on the web">
-        <a class="credit-link" href="https://github.com/sjlua" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-github"/></svg> GitHub</a>
-        <a class="credit-link" href="https://www.threads.com/@sjlua.dev" target="_blank" rel="noopener"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-threads"/></svg> Threads</a>
-      </nav>
-      <p class="sidebar-credits-title">Made by Sean for Tomodachi Life fans.</p>
-      <p class="sidebar-credits-note">TPD is a fan-made project and is not affiliated with Nintendo. This website is not affiliated with TomodachiShare.</p>
-    </section>
-  </aside>
-
-  <main id="main" tabindex="-1">
-    <!-- Onboarding: shown on first launch, when no island data is saved. -->
-    <section id="onboarding" class="onboarding" aria-label="Set up your island" hidden>
-      <div class="onboarding-progress" aria-hidden="true">
-        <div class="onboarding-progress-bar"><div class="onboarding-progress-fill" id="progressFill"></div></div>
-        <p class="onboarding-progress-text" id="progressText">Step 1 of 2</p>
-      </div>
-
-      <!-- Page 1: island details -->
-      <div class="onboarding-page" id="pageIsland">
-        <h2 tabindex="-1" id="pageIslandHeading">Your island</h2>
-        <p class="onboarding-sub">Give your island a name to get started.</p>
-        <div class="field">
-          <label for="islandName">Island name</label>
-          <input type="text" id="islandName" name="islandName" placeholder="e.g. Trium" autocomplete="off" maxlength="60">
-          <p class="field-error" id="islandNameError" hidden>Give your island a name to continue.</p>
-        </div>
-        <div class="field onboarding-candidate-count">
-          <label for="onboardingCandidateCount">How many candidates in the first election?</label>
-          <div class="candidate-count-stepper">
-            <button type="button" id="onboardingCandidateMinus" class="candidate-count-step" aria-label="One fewer candidate"><span aria-hidden="true">-</span></button>
-            <input type="number" id="onboardingCandidateCount" name="onboardingCandidateCount" value="4" min="2" step="1" inputmode="numeric" aria-describedby="onboardingCandidateHint onboardingLargeFieldNote">
-            <button type="button" id="onboardingCandidatePlus" class="candidate-count-step" aria-label="One more candidate"><span aria-hidden="true">+</span></button>
-          </div>
-          <p class="field-hint" id="onboardingCandidateHint">At least 2, no maximum. Slots can change later.</p>
-          <p class="field-hint large-field-note" id="onboardingLargeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
-        </div>
-        <p class="field-hint">You can finish setup after naming your island and add islanders later.</p>
-        <section class="onboarding-features" aria-labelledby="featuresTitle">
-          <h3 id="featuresTitle">Explore the features</h3>
-          <details class="feature-card">
-            <summary><span>Build your island</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
-            <p>Add residents and personalities to shape how they vote.</p>
-          </details>
-          <details class="feature-card">
-            <summary><span>Create parties</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
-            <p>Choose party Leaders, Deputy Leaders, members, colours, slogans and policies.</p>
-          </details>
-          <details class="feature-card">
-            <summary><span>Shape every election</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
-            <p>Add as many candidates as you like, at least 2, generate draft votes, then edit rankings by hand.</p>
-          </details>
-          <details class="feature-card">
-            <summary><span>Follow the count</span><svg class="icon icon-down" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg></summary>
-            <p>Watch preferences transfer round by round and see the final results.</p>
-          </details>
-        </section>
-        <div class="onboarding-nav">
-          <button type="button" class="btn btn-primary" id="toIslanders">Continue</button>
-        </div>
-        <div class="onboarding-alt">
-          <button type="button" class="btn btn-secondary" id="tryDemoBtn">Try a demo election</button>
-          <div class="onboarding-divider" aria-hidden="true"><span>OR</span></div>
-          <button type="button" class="btn btn-secondary" id="onboardingLoadBtn">Load saved island data</button>
-          <div id="onboardingReplaceConfirm" class="delete-confirm" hidden>
-            <p id="onboardingReplaceText"></p>
-            <div class="form-actions">
-              <button type="button" class="btn btn-secondary" id="onboardingReplaceCancelBtn">Cancel</button>
-              <button type="button" class="btn btn-primary" id="onboardingReplaceConfirmBtn">Replace island</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Page 2: add islanders -->
-      <div class="onboarding-page" id="pageIslanders" hidden>
-        <h2 tabindex="-1" id="pageIslandersHeading">Add your islanders</h2>
-        <p class="onboarding-sub">Add islanders now or later. At least one is needed before you can create an election.</p>
-        <form id="islanderForm" class="islander-form">
-          <div class="field">
-            <label for="islanderName">Name <span class="required-star" aria-hidden="true">*</span></label>
-            <input type="text" id="islanderName" placeholder="e.g. Josef" autocomplete="off" maxlength="60">
-          </div>
-          <div class="field">
-            <label for="islanderPersonality">Personality <span class="required-star" aria-hidden="true">*</span></label>
-            <select id="islanderPersonality">
-              <option value="">Choose a personality</option>
-            </select>
-          </div>
-          <p class="field-error" id="islanderFormError" hidden></p>
-          <button type="submit" class="btn btn-secondary" id="addIslander">
-            <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg>
-            Add islander
-          </button>
-        </form>
-        <ul class="resident-list" id="islanderList" aria-live="polite"></ul>
-        <p class="onboarding-hint" id="islanderHint"></p>
-        <div class="onboarding-nav">
-          <button type="button" class="btn btn-secondary" id="backToIsland">Back</button>
-          <button type="button" class="btn btn-primary" id="finishSetup">Finish setup</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Main page: shown after onboarding, once island data is saved. -->
-    <section id="mainPage" class="main-page" aria-label="Home" hidden>
-      <div class="stats-card">
-        <div class="stats-island-heading">
-          <button type="button" id="islandFlag" class="island-flag" aria-label="Choose island flag" aria-haspopup="dialog" aria-controls="islandFlagDialog"></button>
-          <h2 id="statsIslandName" class="stats-island-name" tabindex="-1"></h2>
-          <button type="button" id="renameIslandBtn" class="rename-island-btn" aria-label="Rename island"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-edit"/></svg></button>
-        </div>
-        <div class="stats-grid">
-          <div class="stat">
-            <span class="stat-value" id="statsResidents">0</span>
-            <span class="stat-label" id="statsResidentsLabel">Residents</span>
-          </div>
-          <div class="stat">
-            <span class="stat-value" id="statsElections">0</span>
-            <span class="stat-label" id="statsElectionsLabel">Elections</span>
-          </div>
-          <div class="stat">
-            <span class="stat-value" id="statsReferendums">0</span>
-            <span class="stat-label" id="statsReferendumsLabel">Referendums</span>
-          </div>
-          <div class="stat">
-            <span class="stat-value" id="statsFirstUsed">-</span>
-            <span class="stat-label">First used</span>
-          </div>
-        </div>
-        <button type="button" id="governmentCardMain" class="leader-card government-main-card" hidden>
-          <span class="leader-badge" aria-hidden="true">MNN</span>
-          <span class="leader-identity">
-            <span class="leader-visuals" id="governmentMainVisuals" aria-hidden="true"></span>
-            <span class="leader-copy">
-              <span class="leader-label">Current government</span>
-              <span class="leader-name" id="governmentMainName"></span>
-              <span class="leader-detail" id="governmentMainDetail"></span>
-            </span>
-          </span>
-        </button>
-        <button type="button" id="leaderCard" class="leader-card" hidden>
-          <span class="leader-badge" aria-hidden="true">MNN</span>
-          <span class="leader-identity">
-            <span class="leader-visuals" id="leaderVisuals" aria-hidden="true"></span>
-            <span class="leader-copy">
-              <span class="leader-label">Current leader</span>
-              <span class="leader-name" id="leaderName"></span>
-              <span class="leader-detail" id="leaderDetail"></span>
-            </span>
-          </span>
-        </button>
-        <div id="leadersMulti" class="leaders-multi" aria-label="Current elected officials" hidden></div>
-      </div>
-
-      <button type="button" id="manageIslandersCard" class="nav-card">
-        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg>
-        <span class="nav-card-text">
-          <span class="nav-card-title">Manage islanders</span>
-          <span class="nav-card-sub" id="manageIslandersSub"></span>
-        </span>
-        <span id="manageIslandersAvatars" class="resident-avatar-stack" aria-hidden="true"></span>
-        <svg class="icon icon-flip" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-      </button>
-
-      <button type="button" id="managePartiesCard" class="nav-card">
-        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg>
-        <span class="nav-card-text">
-          <span class="nav-card-title">Manage parties</span>
-          <span class="nav-card-sub" id="managePartiesSub"></span>
-        </span>
-        <span id="managePartiesLogos" class="party-logo-stack" aria-hidden="true"></span>
-        <svg class="icon icon-flip" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-      </button>
-
-      <button type="button" id="officialsCard" class="nav-card">
-        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-crown"/></svg>
-        <span class="nav-card-text">
-          <span class="nav-card-title" id="manageOfficialsTitle">Manage officials</span>
-          <span class="nav-card-sub" id="manageOfficialsSub"></span>
-        </span>
-        <svg class="icon icon-flip" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-      </button>
-
-      <button type="button" id="historyCard" class="nav-card">
-        <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-book"/></svg>
-        <span class="nav-card-text">
-          <span class="nav-card-title">History of officials</span>
-          <span class="nav-card-sub">Every official and government, elected, replaced and retired</span>
-        </span>
-        <svg class="icon icon-flip" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-      </button>
-
-      <section class="elections-section" aria-label="Elections">
-        <div class="elections-header info-tooltip-anchor">
-          <div class="section-title-row">
-            <h2 class="elections-title">Elections</h2>
-            <button type="button" class="info-tooltip-btn" id="electionsInfoBtn" aria-label="About elections" aria-expanded="false" aria-describedby="electionsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          </div>
-          <span class="info-tooltip" id="electionsInfoTooltip" role="tooltip" hidden>Elections choose who holds a job or leads the government. Islanders rank candidates in order. The lowest candidate is eliminated and their votes move to each voter's next choice, until a winner is clear. Results also show the final two-candidate-preferred count.</span>
-          <div class="elections-header-actions">
-            <button type="button" id="editElectionsBtn" class="add-election-btn edit-elections-btn" aria-label="Manage elections" title="Manage elections" aria-pressed="false">
-              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-edit"/></svg>
-            </button>
-            <button type="button" id="addElectionBtn" class="add-election-btn" aria-label="Add a new election">
-              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg>
-            </button>
-          </div>
-        </div>
-        <p class="election-create-hint" id="electionCreateHint" hidden>Add at least one islander before creating an election.</p>
-        <ul id="electionList" class="election-list"></ul>
-        <form id="newElectionForm" class="new-election-form" hidden>
-          <div class="field">
-            <label for="newElectionName">Election name</label>
-            <input type="text" id="newElectionName" maxlength="60" autocomplete="off">
-          </div>
-          <fieldset class="field election-kind-field info-tooltip-anchor">
-            <legend>What kind of election?</legend>
-            <div class="candidate-segmented election-kind-segmented">
-              <div class="election-kind-choice">
-                <label class="candidate-segment">
-                  <input type="radio" name="newElectionKind" value="office" checked>
-                  <span>Single office</span>
-                </label>
-                <button type="button" class="info-tooltip-btn" id="singleOfficeInfoBtn" aria-label="About single-office elections" aria-expanded="false" aria-describedby="singleOfficeInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-              </div>
-              <div class="election-kind-choice">
-                <label class="candidate-segment">
-                  <input type="radio" name="newElectionKind" value="mayoral">
-                  <span>Mayoral</span>
-                </label>
-                <button type="button" class="info-tooltip-btn" id="mayoralInfoBtn" aria-label="About mayoral elections" aria-expanded="false" aria-describedby="mayoralInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-              </div>
-              <div class="election-kind-choice">
-                <label class="candidate-segment">
-                  <input type="radio" name="newElectionKind" value="cabinet">
-                  <span>President and government</span>
-                </label>
-                <button type="button" class="info-tooltip-btn" id="cabinetInfoBtn" aria-label="About President and government elections" aria-expanded="false" aria-describedby="cabinetInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-              </div>
-            </div>
-            <span class="info-tooltip election-kind-tooltip" id="singleOfficeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
-            <span class="info-tooltip election-kind-tooltip" id="mayoralInfoTooltip" role="tooltip" hidden>A mayoral election chooses the Mayor, the elected local office beside the island-wide President and government. It is a single-office election, so earlier Mayor elections count as its history for swing and numbering.</span>
-            <span class="info-tooltip election-kind-tooltip" id="cabinetInfoTooltip" role="tooltip" hidden>One preferential vote chooses the leader. After the count, you decide whether they govern alone or in coalition, then choose the cabinet portfolios and ministers.</span>
-            <p class="field-hint" id="newElectionKindHint">One winner takes one job.</p>
-          </fieldset>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="newElectionCancel">Cancel</button>
-            <button type="submit" class="btn btn-primary">Create election</button>
-          </div>
-        </form>
-      </section>
-      <section class="elections-section" aria-label="Referendums">
-        <div class="elections-header info-tooltip-anchor">
-          <div class="section-title-row">
-            <h2 class="elections-title">Referendums</h2>
-            <button type="button" class="info-tooltip-btn" id="referendumsInfoBtn" aria-label="About referendums" aria-expanded="false" aria-describedby="referendumsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          </div>
-          <span class="info-tooltip" id="referendumsInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party and each ideology group can stand for Yes, Maybe or No. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Yes needs more than 50% to pass, so exactly 50% does not pass, and no office or leader changes.</span>
-          <div class="elections-header-actions">
-            <button type="button" id="addReferendumBtn" class="add-election-btn" aria-label="Add a new referendum">
-              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg>
-            </button>
-          </div>
-        </div>
-        <p class="election-create-hint" id="referendumCreateHint" hidden>Add at least one islander before creating a referendum.</p>
-        <ul id="referendumList" class="election-list"></ul>
-        <form id="newReferendumForm" class="new-election-form" hidden>
-          <div class="field">
-            <label for="newReferendumQuestion">Question</label>
-            <input type="text" id="newReferendumQuestion" maxlength="120" autocomplete="off">
-          </div>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="newReferendumCancel">Cancel</button>
-            <button type="submit" class="btn btn-primary">Create referendum</button>
-          </div>
-        </form>
-      </section>
-      <section class="elections-section polling-section" aria-label="MNN Polling">
-        <div class="elections-header polling-header">
-          <div class="polling-title-row">
-            <h2 class="elections-title">MNN Polling</h2>
-            <button type="button" class="polling-info-btn info-tooltip-btn" id="pollingInfoBtn" aria-label="About MNN Polling" aria-expanded="false" aria-describedby="pollingInfoTooltip">
-              <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
-            </button>
-          </div>
-          <span class="polling-tooltip info-tooltip" id="pollingInfoTooltip" role="tooltip" hidden>MNN can poll a share of islanders before an election or referendum is counted, to preview how the result could look. A poll is a simulation only. It does not change any votes or results. If sampled candidates tie for elimination, MNN eliminates one by lot; only a tied final two is too close to call. Each poll is saved to polling history below, so sentiment can be followed over time. Party details in an uncounted election stay live from Manage parties, so a poll always uses the current names, leaders, rankings, membership, ideology, swing and likeability. Counting locks the party details as counted.</span>
-        </div>
-        <ul id="pollingList" class="election-list"></ul>
-        <div id="pollingControls" class="polling-controls" hidden>
-          <div class="field polling-slider-field">
-            <label for="pollingShare">Share of islanders polled</label>
-            <input type="range" id="pollingShare" min="10" max="70" step="10" value="30" aria-describedby="pollingShareValue pollingShareNote">
-            <p class="polling-share-summary" id="pollingShareValue"></p>
-            <p class="field-hint" id="pollingShareNote">MNN polls at most 70% of islanders. Polling more than that would give away the result.</p>
-          </div>
-          <div class="form-actions polling-actions">
-            <button type="button" class="btn btn-primary" id="conductPollBtn">Conduct MNN poll</button>
-          </div>
-        </div>
-        <div id="pollingResult" class="polling-result" aria-live="polite" hidden></div>
-        <ul class="election-list polling-history-entry-list">
-          <li class="election-item polling-history-entry" id="pollingHistoryEntry">
-            <div class="election-item-text">
-              <div class="election-item-name">Polling history</div>
-              <div class="election-item-sub" id="pollingHistoryEntrySub">No saved polls yet</div>
-            </div>
-            <span class="election-item-actions">
-              <button type="button" class="btn btn-secondary polling-history-view-btn" id="pollingHistoryViewBtn">View</button>
-            </span>
-          </li>
-        </ul>
-      </section>
-    </section>
-
-    <!-- Resident management: residents grouped by personality family. -->
-    <section id="residentPage" class="page" aria-label="Manage islanders" hidden>
-      <div class="page-header">
-        <button type="button" id="residentBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="residentPageTitle" tabindex="-1">Manage islanders</h2>
-      </div>
-      <p class="page-sub" id="residentCountSub"></p>
-      <p class="resident-entry-tip field-hint">
-        <svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg>
-        <span><strong>Tip:</strong> In Tomodachi Life, press + to add residents, then check Island Info &gt; Resident personalities and record each type here.</span>
-      </p>
-      <div id="familyGroups"></div>
-      <form id="residentAddForm" class="resident-add-form" hidden>
-        <h3 id="residentAddTitle">Add islander</h3>
-        <div class="field">
-          <label for="residentAddName">Name <span class="required-star" aria-hidden="true">*</span></label>
-          <input type="text" id="residentAddName" maxlength="60" autocomplete="off">
-        </div>
-        <div class="field">
-          <label for="residentAddPersonality">Personality <span class="required-star" aria-hidden="true">*</span></label>
-          <select id="residentAddPersonality"></select>
-        </div>
-        <div class="field" id="residentIdeologyField" hidden>
-          <label for="residentAddIdeology">Ideology</label>
-          <select id="residentAddIdeology"></select>
-          <p class="field-hint">Progressive to Traditional. Shapes how they vote.</p>
-        </div>
-        <div class="field">
-          <label for="residentAddMiiShareUrl">Tomodachi Share Mii URL (optional)</label>
-          <input type="url" id="residentAddMiiShareUrl" maxlength="300" autocomplete="url" placeholder="https://tomodachishare.com/mii/48640">
-          <p class="field-hint">Mii page link or direct image URL.</p>
-          <p class="field-warning" id="residentAddMiiWarning" hidden></p>
-        </div>
-        <p class="field-error" id="residentAddError" hidden></p>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" id="residentAddCancel">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="residentAddSubmit">Add islander</button>
-        </div>
-      </form>
-    </section>
-
-    <!-- Party management: parties created once, reused in elections. -->
-    <section id="partyPage" class="page" aria-label="Manage parties" hidden>
-      <div class="page-header">
-        <button type="button" id="partyBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="partyPageTitle" tabindex="-1">Manage parties</h2>
-      </div>
-      <div class="party-list-toolbar">
-        <p class="page-sub" id="partyCountSub"></p>
-        <label class="party-sort-control" for="partySortMode">
-          <span>Sort by</span>
-          <select id="partySortMode">
-            <option value="custom">Custom order</option>
-            <option value="alphabetical">Alphabetical</option>
-          </select>
-        </label>
-      </div>
-      <div id="partyList"></div>
-      <section id="partyVisualiser" class="party-visualiser" aria-label="Likeability and preference flow" hidden>
-        <div class="party-visualiser-heading info-tooltip-anchor">
-          <h3 class="party-visualiser-title">Likeability and preference flow</h3>
-          <button type="button" class="info-tooltip-btn" id="partyVisualiserInfoBtn" aria-label="About likeability and preference flow" aria-expanded="false" aria-describedby="partyVisualiserTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          <span class="info-tooltip" id="partyVisualiserTooltip" role="tooltip" hidden>Preferences from shows the share of another party's first-preference voters whose next preference was this party, in recent MNN polls. Association only: polling also moves with ideology, membership, swing and the sample.</span>
-        </div>
-        <div id="partyVisualiserBody" class="party-visualiser-body"></div>
-      </section>
-      <button type="button" id="addPartyBtn" class="btn btn-secondary"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a party</button>
-      <form id="partyForm" class="party-form" hidden>
-        <h3 id="partyFormTitle">New party</h3>
-        <section class="party-form-section party-form-section-identity" aria-labelledby="partySectionIdentityTitle">
-          <h4 class="party-form-section-title" id="partySectionIdentityTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Identity</h4>
-          <div class="party-form-section-fields">
-          <div class="field party-name-field">
-          <label for="partyName">Party name</label>
-          <input type="text" id="partyName" maxlength="60" autocomplete="off">
-          </div>
-          <div class="field party-colour-field">
-          <label for="partyColour">Colour</label>
-          <div class="colour-field">
-          <input type="color" id="partyColour" class="colour-swatch" value="#0f766e" aria-label="Party colour">
-          <span class="colour-value" id="partyColourValue">#0f766e</span>
-          </div>
-          </div>
-          <div class="field party-logo-field">
-          <label for="partyLogoPreview">Party logo</label>
-          <button type="button" id="partyLogoPreview" class="party-logo-preview" aria-label="Choose party logo" aria-haspopup="dialog" aria-controls="partyLogoDialog"></button>
-          <p class="field-hint">Choose a layout and symbol; the party colour is used automatically.</p>
-          </div>
-          <div class="field party-slogan-field">
-          <label for="partySlogan">Slogan</label>
-          <input type="text" id="partySlogan" maxlength="48" placeholder="e.g. Look after each other." autocomplete="off" aria-describedby="partySloganHint">
-          <p class="field-hint" id="partySloganHint">A short phrase people remember. Up to 48 characters.</p>
-          </div>
-          </div>
-        </section>
-        <section class="party-form-section party-form-section-leadership" aria-labelledby="partySectionLeadershipTitle">
-          <h4 class="party-form-section-title" id="partySectionLeadershipTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-crown"/></svg> Leadership</h4>
-          <div class="party-form-section-fields">
-          <div class="field party-leader-field">
-          <label for="partyLeader">Leader (Presidential candidate)</label>
-          <select id="partyLeader"></select>
-          </div>
-          <div class="field party-deputy-field info-tooltip-anchor">
-          <div class="party-role-label-row">
-          <label for="partyDeputyLeader">Deputy Leader (Mayoral candidate)</label>
-          <button type="button" class="info-tooltip-btn" id="deputyLeaderInfoBtn" aria-label="About the Deputy Leader" aria-expanded="false" aria-describedby="deputyLeaderTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          </div>
-          <span class="info-tooltip" id="deputyLeaderTooltip" role="tooltip" hidden>The Deputy Leader is this party's Mayoral candidate. They are filled in automatically when a mayoral election is made. The Leader is the Presidential candidate.</span>
-          <select id="partyDeputyLeader"></select>
-          </div>
-          <div class="field party-likeability-field party-leader-likeability-field info-tooltip-anchor">
-          <div class="party-role-label-row">
-          <label for="partyLeaderLikeability">Leader likeability</label>
-          <button type="button" class="info-tooltip-btn" id="likeabilityInfoBtn" aria-label="About likeability" aria-expanded="false" aria-describedby="likeabilityTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          </div>
-          <span class="info-tooltip" id="likeabilityTooltip" role="tooltip" hidden>Each rating runs from Very disliked to Very liked. A liked role makes the whole party more electable with every islander in that role's election, and helps that person most. Presidential elections use the Leader rating. Mayoral elections use the Deputy Leader rating, or the Leader rating when there is no Deputy Leader yet.</span>
-          <select id="partyLeaderLikeability" aria-describedby="partyLikeabilityHint"></select>
-          <p class="field-hint" id="partyLikeabilityHint">Used in Presidential elections.</p>
-          </div>
-          <div class="field party-likeability-field party-deputy-likeability-field">
-          <label for="partyDeputyLeaderLikeability">Deputy Leader likeability</label>
-          <select id="partyDeputyLeaderLikeability" aria-describedby="partyDeputyLikeabilityHint"></select>
-          <p class="field-hint" id="partyDeputyLikeabilityHint">Used in mayoral elections.</p>
-          </div>
-          </div>
-        </section>
-        <section class="party-form-section party-form-section-platform" aria-labelledby="partySectionPlatformTitle">
-          <h4 class="party-form-section-title" id="partySectionPlatformTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-book"/></svg> Platform</h4>
-          <div class="party-form-section-fields">
-          <div class="field party-policy-field">
-          <label for="partyPresidentialPolicy">Presidential Policy</label>
-          <input type="text" id="partyPresidentialPolicy" maxlength="140" placeholder="e.g. Build a new library and open it every day." autocomplete="off" aria-describedby="partyPresidentialPolicyHint">
-          <p class="field-hint" id="partyPresidentialPolicyHint">One island-wide promise for the President and government. Up to 140 characters.</p>
-          </div>
-          <div class="field party-policy-field">
-          <label for="partyMayoralPolicy">Mayoral Policy</label>
-          <input type="text" id="partyMayoralPolicy" maxlength="140" placeholder="e.g. Fix the town paths and keep the hall open late." autocomplete="off" aria-describedby="partyMayoralPolicyHint">
-          <p class="field-hint" id="partyMayoralPolicyHint">One local promise for the Mayor. Up to 140 characters.</p>
-          </div>
-          <div class="field party-ideology-field">
-          <label for="partyIdeology">Ideology</label>
-          <select id="partyIdeology"></select>
-          <p class="field-hint">Progressive to Traditional. Voters favour parties close to their outlook.</p>
-          </div>
-          </div>
-        </section>
-        <section class="party-form-section party-form-section-people" aria-labelledby="partySectionPeopleTitle">
-          <h4 class="party-form-section-title" id="partySectionPeopleTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> People</h4>
-          <div class="party-form-section-fields">
-          <fieldset class="field party-members-field">
-          <legend>Members</legend>
-          <details id="partyMemberSelection" class="party-member-selection">
-          <summary id="partyMemberSummary">
-          <span>Choose residents</span>
-          <svg class="icon icon-down party-member-selection-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-          </summary>
-          <div class="party-member-selection-content">
-          <p class="field-hint">Leader is rank 1, Deputy Leader rank 2. Members put their party first.</p>
-          <div id="partyMembers" class="member-checklist"></div>
-          </div>
-          </details>
-          </fieldset>
-          <fieldset class="field party-ranking-field">
-          <legend>Member ranking</legend>
-          <p class="field-hint">Use the arrows to order members.</p>
-          <div id="partyRanking" class="party-ranking"></div>
-          </fieldset>
-          </div>
-        </section>
-        <section class="party-form-section party-form-section-relationships" aria-labelledby="partySectionRelationshipsTitle">
-          <h4 class="party-form-section-title" id="partySectionRelationshipsTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-globe"/></svg> Relationships</h4>
-          <div class="party-form-section-fields">
-          <fieldset class="field party-swing-field">
-          <legend>Swing</legend>
-          <p class="field-hint">Further-preference lean. Nudges generated votes, never guarantees them.</p>
-          <div id="partySwing" class="swing-list"></div>
-          </fieldset>
-          </div>
-        </section>
-        <p class="field-error" id="partyFormError" hidden></p>
-        <div class="form-actions">
-          <button type="button" class="btn btn-secondary" id="partyFormCancel">Cancel</button>
-          <button type="submit" class="btn btn-primary">Save party</button>
-        </div>
-        <div class="danger-zone" id="partyDeleteZone" hidden>
-          <button type="button" class="btn btn-danger" id="deletePartyBtn">Delete party</button>
-          <div id="deletePartyConfirm" class="delete-confirm" hidden>
-            <p>Delete this party? Existing elections keep their saved party details; it will no longer be available for future elections. This cannot be undone.</p>
-            <div class="form-actions">
-              <button type="button" class="btn btn-secondary" id="deletePartyCancelBtn">Cancel</button>
-              <button type="button" class="btn btn-danger" id="deletePartyConfirmBtn">Delete</button>
-            </div>
-          </div>
-        </div>
-      </form>
-    </section>
-
-    <!-- Election management: race type, candidates, parties, votes, count. -->
-    <section id="electionPage" class="page" aria-label="Manage election" hidden>
-      <div class="page-header">
-        <button type="button" id="electionBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="electionPageTitle" tabindex="-1">Election 1</h2>
-      </div>
-
-      <div class="election-card">
-        <div class="election-card-title-row info-tooltip-anchor">
-          <h3 class="election-card-title" id="raceTypeCardTitle"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Race type</h3>
-          <button type="button" class="info-tooltip-btn" id="electionTypeInfoBtn" aria-label="About this election type" aria-expanded="false" aria-describedby="electionTypeInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          <span class="info-tooltip" id="electionTypeInfoTooltip" role="tooltip" hidden>A single-office election chooses one person for one job, Islanders rank the candidates. The lowest candidate is eliminated and preferences are distributed until a winner is clear, with the two-candidate-preferred result shown.</span>
-        </div>
-        <div class="field">
-          <label for="electionNameInput">Election name</label>
-          <input type="text" id="electionNameInput" maxlength="60" autocomplete="off">
-        </div>
-        <div class="field">
-          <label for="raceTypeInput" id="raceTypeLabel">What are they running for?</label>
-          <input type="text" id="raceTypeInput" maxlength="40" placeholder="e.g. Mayor" autocomplete="off">
-          <p class="field-hint" id="raceTypeHint">The winner will be called the President, Mayor, Prime Minister, and so on.</p>
-        </div>
-      </div>
-
-      <div class="election-card" id="officeCandidatesCard">
-        <div class="election-card-heading candidates-heading">
-          <div class="candidates-heading-copy">
-            <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Candidates</h3>
-            <p class="candidate-count-summary" id="candidateCountSummary" aria-live="polite">4 candidates</p>
-          </div>
-          <button type="button" class="manage-parties-pill" id="managePartiesFromElection">Manage parties</button>
-        </div>
-        <p class="field-hint">At least 2 candidates, no maximum.</p>
-        <div id="electionPartyList"></div>
-        <p class="field-hint large-field-note" id="largeFieldNote" hidden>That is a big field. Ranking every candidate by hand will take a while.</p>
-        <button type="button" class="btn btn-secondary" id="addCandidateSlotBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-plus"/></svg> Add a candidate</button>
-        <button type="button" class="btn btn-secondary share-image-button" id="shareLineupBtn" hidden>
-          <svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-share"/></svg> <span id="shareLineupLabel">Share candidate lineup</span>
-        </button>
-      </div>
-
-      <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-ballot"/></svg> Votes</h3>
-        <div class="candidate-segmented">
-          <label class="candidate-segment">
-            <input type="radio" name="voteMode" value="auto">
-            <span>Generate</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="voteMode" value="manual">
-            <span>Manual</span>
-          </label>
-        </div>
-        <p class="field-hint" id="voteModeHint"></p>
-        <div id="voteSummary"></div>
-        <button type="button" class="btn btn-secondary" id="generateDraftVotesBtn" hidden><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-sparkle"/></svg> <span id="generateDraftVotesLabel">Generate draft votes</span></button>
-        <div id="generateDraftConfirm" class="delete-confirm" hidden>
-          <p id="generateDraftConfirmText">Replace your current rankings with generated draft votes? Your hand-made rankings will be lost.</p>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="generateDraftCancelBtn">Cancel</button>
-            <button type="button" class="btn btn-primary" id="generateDraftConfirmBtn">Generate draft votes</button>
-          </div>
-        </div>
-        <div id="manualVotes" hidden></div>
-      </div>
-
-      <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-chart"/></svg> Results</h3>
-        <div id="countedElectionWarning" class="counted-warning" hidden>
-          <p>This election has already been counted. Changing the parties, votes or candidate slots will clear the result.</p>
-        </div>
-        <p class="count-summary" id="countSummary"></p>
-        <button type="button" class="btn btn-primary" id="countBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-play"/></svg> Run the election</button>
-        <p class="field-hint" id="tieBreakRuleHint">Elimination ties are decided by lot. You choose only a tied final two.</p>
-        <div id="tieBreakArea" class="tie-break-area" hidden>
-          <p class="tie-break-text" id="tieBreakText"></p>
-          <div id="tieBreakOptions" class="tie-break-options"></div>
-        </div>
-        <div id="countArea" hidden>
-          <p class="count-status" id="countStatus">Revealing the count</p>
-          <div class="count-live-round" id="countLiveRound" aria-live="polite"></div>
-          <div class="count-progress" id="countProgress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="count-progress-fill" id="countProgressFill"></div></div>
-          <div class="count-meta-row">
-            <p class="count-timer" id="countTimer"></p>
-            <button type="button" class="btn btn-secondary" id="skipCountBtn">Skip to the result</button>
-          </div>
-        </div>
-        <div id="countResult" class="count-result" hidden></div>
-      </div>
-
-      <div class="danger-zone">
-        <button type="button" class="btn btn-danger" id="deleteElectionBtn">Delete election</button>
-        <div id="deleteElectionConfirm" class="delete-confirm" hidden>
-          <p>Delete this election? This cannot be undone.</p>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="deleteElectionCancelBtn">Cancel</button>
-            <button type="button" class="btn btn-danger" id="deleteElectionConfirmBtn">Delete</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Referendum: a Yes/No vote on a question, just for the record.
-         Party stances, votes and the result are stored here; a counted
-         referendum never creates or changes an office or leader. -->
-    <section id="referendumPage" class="page" aria-label="Manage referendum" hidden>
-      <div class="page-header">
-        <button type="button" id="referendumBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="referendumPageTitle" tabindex="-1">Referendum</h2>
-      </div>
-
-      <div class="election-card">
-        <div class="election-card-title-row info-tooltip-anchor">
-          <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Question</h3>
-          <button type="button" class="info-tooltip-btn" id="referendumPageInfoBtn" aria-label="About referendums" aria-expanded="false" aria-describedby="referendumPageInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          <span class="info-tooltip" id="referendumPageInfoTooltip" role="tooltip" hidden>A referendum asks islanders a Yes or No question. Each party and each ideology group can stand for Yes, Maybe or No. Party members mostly follow their party, while undecided voters lean the way their ideology stands. Yes needs more than 50% to pass, so exactly 50% does not pass, and no office or leader changes.</span>
-        </div>
-        <div class="field">
-          <label for="referendumQuestionInput">What is being decided?</label>
-          <input type="text" id="referendumQuestionInput" maxlength="120" autocomplete="off">
-          <p class="field-hint">Keep it short and neutral, so the Yes and No sides are both clear.</p>
-        </div>
-      </div>
-
-      <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-users"/></svg> Party stances</h3>
-        <p class="field-hint">Yes parties mostly vote Yes, No parties mostly vote No, Maybe splits evenly.</p>
-        <div id="referendumStanceList"></div>
-      </div>
-
-      <div class="election-card">
-        <div class="election-card-title-row info-tooltip-anchor">
-          <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-flag"/></svg> Ideology stances</h3>
-          <button type="button" class="info-tooltip-btn" id="referendumIdeologyInfoBtn" aria-label="About ideology stances" aria-expanded="false" aria-describedby="referendumIdeologyInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-          <span class="info-tooltip" id="referendumIdeologyInfoTooltip" role="tooltip" hidden>Ideology stances sway the undecided voters. In a Maybe party or with no party, an islander votes Yes about 70% of the time when their outlook stands for Yes, about 30% when it stands for No, and about evenly when it is Maybe. Party members mostly stay loyal: a Yes party member votes Yes 90% of the time when their outlook also stands for Yes, 80% when it is Maybe, and 70% when it stands for No. A No party mirrors that.</span>
-        </div>
-        <p class="field-hint">Sways undecided voters, nudges party members a little.</p>
-        <div id="referendumIdeologyStanceList"></div>
-      </div>
-
-      <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-ballot"/></svg> Votes</h3>
-        <div class="candidate-segmented">
-          <label class="candidate-segment">
-            <input type="radio" name="referendumVoteMode" value="auto">
-            <span>Generate</span>
-          </label>
-          <label class="candidate-segment">
-            <input type="radio" name="referendumVoteMode" value="manual">
-            <span>Manual</span>
-          </label>
-        </div>
-        <p class="field-hint" id="referendumVoteModeHint"></p>
-        <div id="referendumVoteSummary"></div>
-        <button type="button" class="btn btn-secondary" id="generateDraftReferendumVotesBtn" hidden><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-sparkle"/></svg> <span id="generateDraftReferendumVotesLabel">Generate draft votes</span></button>
-        <div id="generateDraftReferendumConfirm" class="delete-confirm" hidden>
-          <p id="generateDraftReferendumConfirmText">Replace your current votes with generated draft votes? Your hand-made votes will be lost.</p>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="generateDraftReferendumCancelBtn">Cancel</button>
-            <button type="button" class="btn btn-primary" id="generateDraftReferendumConfirmBtn">Generate draft votes</button>
-          </div>
-        </div>
-        <div id="referendumManualVotes" hidden></div>
-      </div>
-
-      <div class="election-card">
-        <h3 class="election-card-title"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-chart"/></svg> Results</h3>
-        <p class="count-summary" id="referendumCountSummary"></p>
-        <button type="button" class="btn btn-primary" id="countReferendumBtn"><svg class="icon icon-small" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-play"/></svg> Count the votes</button>
-        <div id="referendumCountResult" class="count-result" hidden></div>
-      </div>
-
-      <div class="danger-zone">
-        <button type="button" class="btn btn-danger" id="deleteReferendumBtn">Delete referendum</button>
-        <div id="deleteReferendumConfirm" class="delete-confirm" hidden>
-          <p>Delete this referendum? This cannot be undone.</p>
-          <div class="form-actions">
-            <button type="button" class="btn btn-secondary" id="deleteReferendumCancelBtn">Cancel</button>
-            <button type="button" class="btn btn-danger" id="deleteReferendumConfirmBtn">Delete</button>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Polling history: saved MNN polls, latest party lean and
-         sentiment over time, on its own page like a result. -->
-    <section id="pollingHistoryPage" class="page" aria-label="Polling history" hidden>
-      <div class="page-header">
-        <button type="button" id="pollingHistoryBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="pollingHistoryPageTitle" tabindex="-1">Polling history</h2>
-      </div>
-      <div id="pollingHistory" class="polling-history"></div>
-    </section>
-
-    <section id="resultsPage" class="page" aria-label="Election results" hidden>
-      <div class="page-header info-tooltip-anchor">
-        <button type="button" id="resultsBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="resultsPageTitle" tabindex="-1">Results</h2>
-        <button type="button" class="info-tooltip-btn" id="resultsInfoBtn" aria-label="About these results" aria-expanded="false" aria-describedby="resultsInfoTooltip"><svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-info"/></svg></button>
-        <span class="info-tooltip" id="resultsInfoTooltip" role="tooltip" hidden>Islanders ranked the candidates. The lowest candidate was eliminated and preferences were distributed until a winner was clear. The two-candidate-preferred count shows the final two after preferences.</span>
-      </div>
-      <div id="resultsContent"></div>
-    </section>
-
-    <section id="officialsPage" class="page" aria-label="Manage officials" hidden>
-      <div class="page-header">
-        <button type="button" id="officialsBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="officialsPageTitle" tabindex="-1">Manage officials</h2>
-      </div>
-      <p class="page-sub" id="officialsCountSub"></p>
-      <div id="officialsList" class="officials-list" aria-label="Offices"></div>
-    </section>
-
-    <section id="historyPage" class="page" aria-label="History of officials" hidden>
-      <div class="page-header">
-        <button type="button" id="historyBack" class="back-btn" aria-label="Back to home">
-          <svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><use href="#icon-back"/></svg>
-        </button>
-        <h2 class="page-title" id="historyPageTitle" tabindex="-1">History of officials</h2>
-      </div>
-      <div id="historyContent"></div>
-    </section>
-  </main>
+  </div>
 </div>
-  <dialog id="islandFlagDialog" class="art-picker-dialog" aria-labelledby="islandFlagDialogTitle">
-    <div class="art-picker-dialog-content">
-      <div class="art-picker-dialog-header">
-        <div>
-          <h2 id="islandFlagDialogTitle">Choose an island flag</h2>
-          <p>Select one of the 30 designs for your island.</p>
-        </div>
-        <button type="button" id="closeIslandFlagDialog" class="art-picker-dialog-close" aria-label="Close flag picker">×</button>
-      </div>
-      <div id="islandFlagOptions" class="island-flag-options" role="group" aria-label="Available island flags"></div>
-    </div>
-  </dialog>
-  <dialog id="partyLogoDialog" class="art-picker-dialog" aria-labelledby="partyLogoDialogTitle">
-    <div class="art-picker-dialog-content">
-      <div class="art-picker-dialog-header">
-        <div>
-          <h2 id="partyLogoDialogTitle">Choose a party emblem</h2>
-          <p>Pick an emblem and a background style for this party.</p>
-        </div>
-        <button type="button" id="closePartyLogoDialog" class="art-picker-dialog-close" aria-label="Close party logo picker">×</button>
-      </div>
-      <div id="partyLogoOptions" class="party-logo-options" role="group" aria-label="Available party emblems"></div>
-    </div>
-  </dialog>
-<script src="asset-recovery.js?v=228"></script>
-<script src="core.js?v=228"></script>
-<script src="storage.js?v=228"></script>
-<script src="domain.js?v=228"></script>
-<script src="store.js?v=228"></script>
-<script src="identity.js?v=228"></script>
-<script src="app-foundation.js?v=228"></script>
-<script src="app-state.js?v=228"></script>
-<script src="app-normalise.js?v=228"></script>
-<script src="app-officials.js?v=228"></script>
-<script src="app-history.js?v=228"></script>
-<script src="beta/js/mnn.js?v=228"></script>
-<script src="app-results.js?v=228"></script>
-<script src="app-main-polling.js?v=228"></script>
-<script src="app-polling-history.js?v=228"></script>
-<script src="app-referendums.js?v=228"></script>
-<script src="app-parties.js?v=228"></script>
-<script src="app-election.js?v=228"></script>
-<script src="app.js?v=228"></script>
+
+<script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
+<script src="asset-recovery.js?v=229"></script>
+<script src="core.js?v=229"></script>
+<script src="storage.js?v=229"></script>
+<script src="domain.js?v=229"></script>
+<script src="store.js?v=229"></script>
+<script src="identity.js?v=229"></script>
+<script src="js/save.js?v=229"></script>
+<script src="js/home.js?v=229"></script>
+<script src="js/parties.js?v=229"></script>
+<script src="js/editors.js?v=229"></script>
+<script src="js/dialogs.js?v=229"></script>
+<script src="js/islanders.js?v=229"></script>
+<script src="js/officials.js?v=229"></script>
+<script src="js/onboarding.js?v=229"></script>
+<script src="js/boot.js?v=229"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {

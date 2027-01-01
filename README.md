@@ -117,30 +117,32 @@ cd tomodachi-life-the-political-dream
 python3 -m http.server
 ```
 
-Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `css/tokens.css`, `css/base.css`, `css/components.css`, `app.css`, `core.js`, `storage.js`, `domain.js`, `store.js`, every `app-*.js` file, `app.js` and `.htaccess` to your web root.
+Then open <http://localhost:8000>, or open `index.html` directly from disk. For GitHub Pages, deploy from the `main` branch, `/ (root)`. For Apache, copy `index.html`, `mnn/`, `css/`, `js/`, `vendor/`, `icons/`, `core.js`, `storage.js`, `domain.js`, `store.js`, `identity.js`, `asset-recovery.js`, `sw.js`, `manifest.webmanifest` and `.htaccess` to your web root. The old `beta/` pages are redirects to the root tool and `mnn/`.
 
-Pico CSS 2.1.1 (pinned) and the Fraunces heading font load from CDNs. If a CDN is unavailable the site still works, with local styles and Georgia headings.
+Bootstrap 5.3.9 is vendored in `vendor/bootstrap/`. The Fraunces heading font loads from Google Fonts; if that CDN is unavailable the site still works with Georgia headings.
 
 ## Development
 
 | File | What it is |
 |---|---|
-| `index.html` | Page structure for every screen |
+| `index.html` | Tool shell at the site root |
+| `mnn/index.html` | MNN shell: stories, polling desk, live count and History museum |
 | `css/tokens.css` | Design tokens for light and dark themes |
 | `css/base.css` | Base look, typefaces and spacing |
-| `css/components.css` | Foldable layout and component overrides |
-| `app.css` | Charts, cards and responsive layout |
+| `css/components.css` | Tool components and responsive layout |
+| `css/mnn.css` | MNN editorial design |
+| `vendor/bootstrap/` | Vendored Bootstrap 5.3.9 CSS, JS and licence |
 | `core.js` | Pure voting, ideology, colour and history logic |
 | `storage.js` | Save envelope, validation, migration and repair warnings |
 | `domain.js` | Pure ballot generation, tallying and poll math |
 | `store.js` | Named state transitions and subscribers |
-| `app-foundation.js` to `app-election.js` | App pages and behaviour, split by area into classic scripts loaded in order |
-| `app.js` | Boot file, loaded last: creator forms, page listeners and startup checks |
+| `js/` | Tool and MNN renderers, save safeguards and boot, split by area into classic scripts loaded in order |
+| `beta/index.html`, `beta/mnn/index.html` | Redirects from the old beta addresses, preserving query and hash |
 | `DESIGN.md` | Design rules, read before changing the interface |
 | `docs/images/` | README screenshots from the demo island |
 
-- Edit the files and reload. Bump the asset version query in `index.html`, such as `app.css?v=155`, when you change a file so browsers fetch the new copy, and bump the site cache name in `sw.js` when the worker itself changes. The app scripts are classic scripts sharing one global scope, loaded in the order listed in `index.html`, so the site keeps working from `file://` with no build step. If the app starts using a new `core.js` export, add it to the required-exports check at the top of `app-foundation.js` so a stale cached core stops with a reload message instead of failing partway through loading.
-- Behaviour suites run with Node and jsdom, covering counting, ties, polling snapshots, save round trips, cabinet formation, History and contrast-safe colours.
+- Edit the files and reload. Bump the asset version query in `index.html` and `mnn/index.html` together when you change a file so browsers fetch the new copy, and bump the site cache name in `sw.js` when the worker itself changes. The scripts are classic scripts sharing one global scope, loaded in the order listed in each shell, so the site keeps working from `file://` with no build step. Asset recovery reloads once if cached assets from two versions are mixed.
+- Behaviour suites run with `node --test tests/main.test.js tests/refactor.test.js`, covering counting, ties, polling snapshots, save round trips, cabinet formation, History, promotion routes and contrast-safe colours.
 - Check interface changes rendered at phone, tablet and desktop widths in light and dark. A screenshot alone can show a stale cached stylesheet.
 - Save-format changes need repeated load and save checks. Saved polls and counted results must stay exactly as recorded.
 

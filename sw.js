@@ -8,7 +8,7 @@
    Portrait and icon images use a separate cache: a fresh cached image
    is served without another request to TomodachiShare, and an older
    cached image is shown straight away while it is refreshed. */
-var SITE_CACHE = 'political-dream-site-v5';
+var SITE_CACHE = 'political-dream-site-v6';
 var IMAGE_CACHE = 'political-dream-images-v1';
 var IMAGE_META_CACHE = 'political-dream-image-meta-v1';
 var IMAGE_CACHE_LIMIT = 200;

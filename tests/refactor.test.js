@@ -97,14 +97,14 @@ test('resize preserver debounces and restores scroll', async () => {
   preserver.disconnect();
 });
 
-test('foldable CSS split is present', () => {
+test('promoted CSS split and container layout are present', () => {
   const tokens = fs.readFileSync(path.join(__dirname, '..', 'css', 'tokens.css'), 'utf8');
   const base = fs.readFileSync(path.join(__dirname, '..', 'css', 'base.css'), 'utf8');
   const components = fs.readFileSync(path.join(__dirname, '..', 'css', 'components.css'), 'utf8');
-  assert.match(tokens, /--cream:/);
+  assert.match(tokens, /--bg:/);
   assert.match(base, /font-family:/);
   assert.match(components, /100dvh/);
   assert.match(components, /safe-area-inset-bottom/);
-  assert.match(components, /horizontal-viewport-segments: 2/);
-  assert.match(components, /env\(viewport-segment-width 0 0\)/);
+  assert.match(base, /container-name: app-main/);
+  assert.match(components, /@container app-main/);
 });

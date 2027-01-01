@@ -1,0 +1,4356 @@
+/* MNN news design. Editorial layout conventions only: masthead,
+   section nav, headline hierarchy, lead story, story cards,
+   bylines, datelines and results graphics. The identity is
+   MNN's own: Fraunces headlines, a plain sans for data, spacing, type hierarchy,
+   the prior MNN red and blue identity, and single divider rules between
+   articles and sections. Dense on purpose, because
+   news pages are for scanning. Party colour arrives per element
+   as --party-colour plus chart-safe --chart-colour variables
+   from identity.js, so bars stay readable in both themes.
+   Geometry is not MNN's own: spacing, radius, target and
+   icon sizes come from tokens.css, shared with the tool.
+   sm controls, chips and badges, md cards and panels,
+   lg dialogs, pill only for bars, tracks and discs. */
+
+:root,
+:root[data-bs-theme="light"] {
+  --mnn-paper: #ffffff;
+  --mnn-paper-soft: #f6f6f6;
+  --mnn-ink: #171717;
+  --mnn-ink-soft: #333333;
+  --mnn-muted: #525252;
+  --mnn-faint: #666666;
+  --mnn-line: #d9d9d9;
+  --mnn-line-strong: #171717;
+  --mnn-red: #c62828;
+  --mnn-red-ink: #c62828;
+  --mnn-on-red: #ffffff;
+  --mnn-blue: #1565c0;
+  --mnn-blue-ink: #1565c0;
+  --mnn-on-blue: #ffffff;
+  --mnn-yes: #0b6e00;
+  --mnn-no: #c62828;
+  --mnn-track: #ececec;
+  --mnn-chip: #f0f0f0;
+  --mnn-focus: #1565c0;
+  --mnn-disabled-bg: #ececec;
+  --mnn-disabled-border: #c9c9c9;
+  --mnn-disabled-ink: #666666;
+  --mnn-logo-bg: #000000;
+  --mnn-logo-middle: #ffffff;
+  --mnn-logo-blue: #8ab4f8;
+  --mnn-logo-red: #ff8a80;
+  --mnn-serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --mnn-sans: system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --mnn-max: var(--content-max);
+  --mnn-target: var(--target);
+}
+
+:root[data-bs-theme="dark"] {
+  --mnn-paper: #111111;
+  --mnn-paper-soft: #1a1a1a;
+  --mnn-ink: #f5f5f5;
+  --mnn-ink-soft: #e8e8e8;
+  --mnn-muted: #c4c4c4;
+  --mnn-faint: #a3a3a3;
+  --mnn-line: #3a3a3a;
+  --mnn-line-strong: #f5f5f5;
+  --mnn-red: #ff8a80;
+  --mnn-red-ink: #ff8a80;
+  --mnn-on-red: #2b0f0d;
+  --mnn-blue: #8ab4f8;
+  --mnn-blue-ink: #8ab4f8;
+  --mnn-on-blue: #102a4c;
+  --mnn-yes: #7bc47f;
+  --mnn-no: #ff8a80;
+  --mnn-track: #2c2c2c;
+  --mnn-chip: #262626;
+  --mnn-focus: #8ab4f8;
+  --mnn-disabled-bg: #1f1f1f;
+  --mnn-disabled-border: #4a4a4a;
+  --mnn-disabled-ink: #9a9a9a;
+  --mnn-logo-bg: #ffffff;
+  --mnn-logo-middle: #000000;
+  --mnn-logo-blue: #1565c0;
+  --mnn-logo-red: #c62828;
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  max-width: 100%;
+  overflow-x: clip;
+  min-height: 100dvh;
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font-family: var(--mnn-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+h1, h2, h3, h4, p { margin: 0; }
+a { color: inherit; }
+img, svg { max-width: 100%; }
+
+:focus-visible {
+  outline: 3px solid var(--mnn-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+:focus:not(:focus-visible) { outline: none; }
+
+/* Pointer and touch navigation must not ring the new
+   route title or the tapped control. Modality is tracked
+   in mnn.js; keyboard focus-visible is untouched. Body
+   text and headings remain selectable as normal. */
+html[data-input-modality="pointer"] [data-mnn-title]:focus,
+html[data-input-modality="pointer"] a:focus,
+html[data-input-modality="pointer"] button:focus,
+html[data-input-modality="pointer"] summary:focus,
+html[data-input-modality="pointer"] [tabindex]:focus {
+  outline: none;
+  box-shadow: none;
+}
+
+a, button, summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button { -webkit-user-select: none; user-select: none; }
+
+.mnn-skip-link {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 1080;
+  min-height: var(--mnn-target);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-blue-ink);
+  font-weight: 700;
+  transform: translateY(-300%);
+}
+
+.mnn-skip-link:focus-visible { transform: translateY(0); }
+
+.mnn-icon {
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: currentColor;
+}
+
+/* ---------- Masthead, top bar and section menu ---------- */
+/* Categories are a tab strip on desktop, where there is
+   room, and live in the top-bar hamburger menu below that
+   width. History joins this same list as the museum
+   section. */
+
+.mnn-masthead {
+  background: var(--mnn-paper);
+}
+
+.mnn-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background: var(--mnn-paper);
+  border-bottom: 3px solid var(--mnn-blue);
+  border-image: linear-gradient(to right,
+    var(--mnn-blue) 0 72%, var(--mnn-red) 72% 100%) 1;
+}
+
+/* One 48px row: hamburger and Sections, the labelled way
+   back to Atrium, then the current section. The
+   controls keep a 48px hit area without a filled pill
+   filling the whole bar. */
+.mnn-topbar-inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: var(--mnn-max);
+  min-width: 0;
+  min-height: calc(var(--mnn-target) + env(safe-area-inset-top, 0px));
+  margin-inline: auto;
+  padding: env(safe-area-inset-top, 0px) var(--space-4) 0;
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+}
+
+.mnn-menu-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--mnn-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--mnn-ink);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.mnn-menu-button:hover,
+.mnn-menu-button[aria-expanded="true"] {
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+}
+
+/* Desktop sections: one tab strip in the sticky top bar.
+   Below 900px the hamburger and dialog above take over,
+   so the strip is hidden rather than squeezed. */
+.mnn-section-tabs { display: none; }
+
+@media (min-width: 900px) {
+  .mnn-menu-button,
+  .mnn-current-section { display: none; }
+  .mnn-section-tabs {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: stretch;
+    gap: var(--space-1);
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .mnn-section-tabs::-webkit-scrollbar { display: none; }
+  .mnn-section-tabs a {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--mnn-target);
+    padding: var(--space-2) var(--space-3);
+    border-bottom: 3px solid transparent;
+    color: var(--mnn-ink-soft);
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .mnn-section-tabs a:hover {
+    background: var(--mnn-chip);
+    color: var(--mnn-blue-ink);
+  }
+  .mnn-section-tabs a.is-active {
+    border-bottom-color: var(--mnn-blue);
+    color: var(--mnn-blue-ink);
+  }
+  .mnn-section-tabs a[data-mnn-nav="referendums"]:hover,
+  .mnn-section-tabs a[data-mnn-nav="referendums"].is-active {
+    color: var(--mnn-red-ink);
+  }
+  .mnn-section-tabs a[data-mnn-nav="referendums"].is-active {
+    border-bottom-color: var(--mnn-red);
+  }
+  .mnn-section-tabs a:focus-visible {
+    outline: 3px solid var(--mnn-focus);
+    outline-offset: -3px;
+  }
+  .mnn-section-tabs .mnn-section-tab-back {
+    margin-left: auto;
+    color: var(--mnn-red-ink);
+  }
+  .mnn-section-tabs .mnn-section-tab-back:hover {
+    color: var(--mnn-red-ink);
+  }
+}
+
+.mnn-masthead-inner {
+  max-width: var(--mnn-max);
+  margin-inline: auto;
+  padding: var(--space-2) var(--space-4) 0;
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+}
+
+/* Back button: one component everywhere. Metrics match
+   .back-btn in components.css exactly (chevron icon-md,
+   height, padding, radius, label); only colours are MNN's.
+   The label stays visible: a bare chevron does not say
+   where it goes. */
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+  cursor: pointer;
+}
+.back-btn:hover { background: var(--mnn-chip); color: var(--mnn-ink); }
+.back-btn .icon, .back-btn .mnn-icon {
+  width: var(--icon-md); height: var(--icon-md); flex: none;
+}
+
+.mnn-topbar-status {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin-left: auto;
+}
+
+.mnn-current-section {
+  min-width: 0;
+  color: var(--mnn-muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+  text-align: right;
+}
+
+
+.mnn-wordmark {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-1) 0 var(--space-4);
+  border-bottom: 3px solid var(--mnn-blue);
+  border-image: linear-gradient(to right,
+    var(--mnn-blue) 0 72%, var(--mnn-red) 72% 100%) 1;
+  text-decoration: none;
+}
+
+.mnn-wordmark-mark {
+  flex: none;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  background: var(--mnn-logo-bg);
+  font-family: var(--mnn-serif);
+  font-size: clamp(2.4rem, 9vw, 3.8rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+
+.mnn-mark-m { color: var(--mnn-logo-blue); }
+.mnn-mark-n1 { color: var(--mnn-logo-middle); }
+.mnn-mark-n2 { color: var(--mnn-logo-red); }
+
+.mnn-wordmark-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mnn-wordmark-name {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.25rem, 4.5vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.mnn-wordmark-island {
+  color: var(--mnn-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.mnn-flag {
+  flex: none;
+  width: 64px;
+  margin-left: auto;
+}
+
+.mnn-flag svg { display: block; width: 64px; height: auto; }
+
+.mnn-section-menu {
+  width: min(380px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
+    - env(safe-area-inset-bottom, 0px));
+  margin: calc(var(--space-4) + env(safe-area-inset-top, 0px)) auto auto
+    calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding: var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-lg);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+}
+
+.mnn-section-menu::backdrop { background: rgba(0, 0, 0, 0.68); }
+
+.mnn-section-menu-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-section-menu-head h2 {
+  font-family: var(--mnn-serif);
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.mnn-section-menu-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--mnn-target);
+  height: var(--mnn-target);
+  min-height: var(--mnn-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  cursor: pointer;
+}
+
+.mnn-section-menu-close:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
+/* One row system: categories and Back to Atrium share
+   height, padding, gap, icon size and radius, separated
+   by dividers only. No detached foot gap. */
+.mnn-section-nav {
+  display: grid;
+  margin-top: var(--space-2);
+}
+
+.mnn-section-nav a,
+.mnn-section-menu-back {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  color: var(--mnn-ink-soft);
+  font-size: var(--text-base);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  text-decoration: none;
+  overflow-wrap: break-word;
+}
+
+.mnn-section-nav a { border-bottom: 1px solid var(--mnn-line); }
+.mnn-section-nav a:last-child { border-bottom: 0; }
+.mnn-section-nav a:hover {
+  background: var(--mnn-chip);
+  color: var(--mnn-blue-ink);
+}
+.mnn-section-nav a[data-mnn-nav="referendums"]:hover,
+.mnn-section-menu-back:hover {
+  background: var(--mnn-chip);
+  color: var(--mnn-red-ink);
+}
+
+/* Active is a subtle rounded fill, never a square outline.
+   Keyboard focus stays distinct: an inset blue ring. */
+.mnn-section-nav a.is-active {
+  background: var(--mnn-chip);
+  color: var(--mnn-blue-ink);
+}
+.mnn-section-nav a[data-mnn-nav="referendums"].is-active {
+  color: var(--mnn-red-ink);
+}
+.mnn-section-nav a:focus-visible,
+.mnn-section-menu-back:focus-visible {
+  outline: 3px solid var(--mnn-focus);
+  outline-offset: -3px;
+}
+
+/* ---------- Page frame ---------- */
+
+.mnn-main {
+  max-width: var(--mnn-max);
+  margin-inline: auto;
+  /* One page inset on every side; safe areas add only the
+     clearance the device itself needs. */
+  padding: var(--space-4);
+  padding-top: calc(var(--space-4) +
+    env(safe-area-inset-top, 0px));
+  padding-bottom: calc(var(--space-4) +
+    env(safe-area-inset-bottom, 0px));
+  padding-left: calc(var(--space-4) + env(safe-area-inset-left, 0px));
+  padding-right: calc(var(--space-4) + env(safe-area-inset-right, 0px));
+  min-width: 0;
+}
+
+#mnnMain { min-width: 0; max-width: 100%; }
+
+.mnn-banner {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+  color: var(--mnn-ink-soft);
+  font-size: 0.925rem;
+}
+
+.mnn-banner-reload {
+  min-height: var(--mnn-target);
+  margin-left: var(--space-3);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--mnn-blue);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--mnn-blue-ink);
+  font: inherit;
+  font-weight: 800;
+}
+
+.mnn-footer {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--mnn-line);
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mnn-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mnn-target);
+  font-weight: 700;
+  color: var(--mnn-blue-ink);
+}
+.mnn-footer a.back-btn { color: var(--mnn-ink); }
+.mnn-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+.mnn-footer-links a {
+  min-height: var(--mnn-target);
+  padding: 0 var(--space-2);
+}
+.mnn-footer-links a.back-btn {
+  margin-left: auto;
+  padding: 0 var(--space-4);
+}
+@media (max-width: 560px) {
+  .mnn-footer-links a.back-btn { margin-left: 0; }
+}
+
+.mnn-empty {
+  max-width: 42rem;
+  padding: var(--space-3) 0;
+  color: var(--mnn-muted);
+}
+
+.mnn-note {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--mnn-target);
+  color: var(--mnn-blue-ink);
+  font-weight: 700;
+}
+
+/* ---------- Front page and cards ---------- */
+
+.mnn-front-title {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+  font-weight: 900;
+  line-height: 1.1;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-lead-card,
+.mnn-card {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.mnn-lead-card {
+  padding: var(--pad-card) 0 var(--space-5);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 0 var(--space-5);
+}
+
+.mnn-card {
+  padding: var(--space-4) 0 var(--pad-card);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-2);
+  min-height: 28px;
+}
+
+.mnn-kicker {
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+/* Category colour: elections, polling and History carry
+   the studio blue; referendums and the live count carry
+   the breaking-news red. Party colours are untouched. */
+.mnn-kicker--referendum,
+.mnn-kicker--live { color: var(--mnn-red-ink); }
+.mnn-card-top .mnn-icon { color: var(--mnn-blue-ink); }
+.mnn-card-top:has(.mnn-kicker--referendum) .mnn-icon {
+  color: var(--mnn-red-ink);
+}
+
+.mnn-card-date {
+  margin-left: auto;
+  color: var(--mnn-faint);
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mnn-card-headline {
+  font-family: var(--mnn-serif);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.mnn-lead-card .mnn-card-headline {
+  font-size: clamp(2rem, 6.5vw, 3.4rem);
+  font-weight: 900;
+  margin-top: var(--space-2);
+}
+
+.mnn-card .mnn-card-headline {
+  font-size: 1.35rem;
+  margin-top: var(--space-2);
+}
+
+.mnn-lead-card:hover .mnn-card-headline,
+.mnn-card:hover .mnn-card-headline {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.mnn-card-summary {
+  display: block;
+  margin-top: var(--space-2);
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
+.mnn-lead-card .mnn-card-summary {
+  max-width: 46rem;
+  font-size: 1.08rem;
+  line-height: 1.55;
+}
+
+.mnn-lead-visuals {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+
+/* Counted-result cover plate: poster composition with the
+   stamp bar and flag clear at the top, leader faces and
+   party icons over split halftone party-colour bands, the
+   referendum Yes and No shares, and the cabinet footer on
+   government covers. Card covers share one aspect ratio
+   across government, Mayor and referendum cards, so a
+   mixed grid row carries no dead space beside a tall
+   cover. No name or party text on the cover; the headline
+   and caption outside it carry the names. */
+.mnn-cover { display: block; margin-top: var(--space-3); }
+.mnn-cover--card .mnn-cover-art { aspect-ratio: 5 / 4; }
+.mnn-cover-art {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+  border: 1px solid var(--mnn-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  isolation: isolate;
+}
+.mnn-cover-figure { margin: var(--space-4) 0 0; }
+.mnn-cover-figure .mnn-cover { margin-top: 0; }
+.mnn-cover-caption {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.mnn-cover-bands {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  z-index: -1;
+}
+.mnn-cover-band {
+  flex: 1 1 0;
+  min-width: 0;
+  background:
+    radial-gradient(circle,
+      color-mix(in srgb, var(--mnn-paper) 34%, transparent)
+        1.6px, transparent 1.7px),
+    color-mix(in srgb,
+      var(--party-colour, var(--mnn-blue)) 82%, var(--mnn-paper));
+  background-size: 18px 18px, auto;
+}
+.mnn-cover-band + .mnn-cover-band {
+  border-left: 3px solid var(--mnn-paper);
+}
+.mnn-cover-band--yes,
+.mnn-cover-band--no {
+  background:
+    radial-gradient(circle,
+      color-mix(in srgb, var(--mnn-paper) 34%, transparent)
+        1.6px, transparent 1.7px),
+    color-mix(in srgb,
+      var(--party-colour, var(--mnn-blue)) 52%, var(--mnn-paper));
+  background-size: 18px 18px, auto;
+}
+.mnn-cover-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--mnn-line-strong);
+  background: var(--mnn-paper);
+}
+.mnn-cover-stamp {
+  min-width: 0;
+  color: var(--mnn-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+.mnn-cover-flag { flex: none; width: 48px; margin-left: auto; }
+.mnn-cover-flag svg { display: block; width: 48px; height: auto; }
+.mnn-cover-leaders {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.mnn-cover-leader {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+}
+.mnn-cover-portrait-wrap {
+  position: relative;
+  display: inline-grid;
+  margin-right: var(--space-5);
+}
+.mnn-cover .template-avatar {
+  --avatar-size: clamp(80px, 22cqw, 116px);
+  border: 5px solid var(--mnn-paper);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+.mnn-cover--card .template-avatar {
+  --avatar-size: clamp(64px, 26cqw, 88px);
+}
+.mnn-cover-leaders[data-count="1"] .template-avatar {
+  --avatar-size: clamp(96px, 28cqw, 128px);
+}
+.mnn-cover--card .mnn-cover-leaders[data-count="1"]
+  .template-avatar {
+  --avatar-size: clamp(80px, 32cqw, 104px);
+}
+.mnn-cover-initial {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: clamp(80px, 22cqw, 116px);
+  height: clamp(80px, 22cqw, 116px);
+  border: 5px solid var(--mnn-paper);
+  border-radius: 50%;
+  background: var(--party-colour, var(--mnn-blue));
+  color: var(--chart-ink, #ffffff);
+  font-family: var(--mnn-serif);
+  font-size: 2.4rem;
+  font-weight: 900;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
+}
+.mnn-cover--card .mnn-cover-initial {
+  width: clamp(64px, 26cqw, 88px);
+  height: clamp(64px, 26cqw, 88px);
+}
+.mnn-cover-leaders[data-count="1"] .mnn-cover-initial {
+  width: clamp(96px, 28cqw, 128px);
+  height: clamp(96px, 28cqw, 128px);
+}
+.mnn-cover--card .mnn-cover-leaders[data-count="1"]
+  .mnn-cover-initial {
+  width: clamp(80px, 32cqw, 104px);
+  height: clamp(80px, 32cqw, 104px);
+}
+.mnn-cover-logo,
+.mnn-cover-logo-fallback {
+  position: absolute;
+  right: calc(-1 * var(--space-5));
+  bottom: var(--space-1);
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 3px solid var(--mnn-paper);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+}
+.mnn-cover-logo-fallback {
+  display: grid;
+  place-items: center;
+  background: var(--party-colour, var(--mnn-blue));
+  color: var(--chart-ink, #ffffff);
+  font-weight: 900;
+}
+.mnn-cover-outcome {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+.mnn-cover-side {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3) var(--space-2);
+  border: 1px solid var(--mnn-line-strong);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb,
+    var(--mnn-paper) 90%, transparent);
+  color: var(--mnn-ink-soft);
+  text-align: center;
+}
+.mnn-cover-side--winner {
+  border-width: 2px;
+  color: var(--mnn-ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+}
+.mnn-cover-side-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.mnn-cover-side-share {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.6rem, 9cqw, 2.4rem);
+  font-weight: 900;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.mnn-cover-side-votes {
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mnn-cover-cabinet {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--mnn-line-strong);
+  background: var(--mnn-paper);
+}
+.mnn-cover-cabinet-label {
+  flex: none;
+  color: var(--mnn-ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mnn-cover-faces {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.mnn-cover-faces .template-avatar,
+.mnn-cover-faces .mnn-cover-initial {
+  --avatar-size: 32px;
+  width: 32px;
+  height: 32px;
+  border-width: 2px;
+  font-size: 0.9rem;
+  box-shadow: none;
+}
+.mnn-cover-faces > * + * { margin-left: calc(-1 * var(--space-2)); }
+.mnn-cover-more {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-1);
+  border: 2px solid var(--mnn-paper);
+  border-radius: 50%;
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.mnn-card { container-type: inline-size; }
+.mnn-lead-card, .mnn-story { container-type: inline-size; }
+@media (max-width: 560px) {
+  .mnn-cover-leaders { gap: var(--space-2); padding: var(--space-3) var(--space-2); }
+  .mnn-cover-flag, .mnn-cover-flag svg { width: 40px; }
+}
+
+/* ---------- Story ---------- */
+
+/* The article column keeps a readable measure and sits
+   centred inside the wider page frame, so desktop stories
+   do not hug the left edge with dead space on the right.
+   Front page, section pages and the polling desk use the
+   full frame; the museum centres its own column. */
+.mnn-story {
+  min-width: 0;
+  max-width: 52rem;
+  margin-inline: auto;
+  padding-top: var(--space-2);
+}
+
+.mnn-headline {
+  font-family: var(--mnn-serif);
+  font-size: clamp(2.1rem, 7vw, 3.6rem);
+  font-weight: 900;
+  line-height: 1.08;
+  margin-top: var(--space-2);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.mnn-lede {
+  margin-top: var(--space-3);
+  font-size: 1.13rem;
+  line-height: 1.6;
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
+.mnn-slogan {
+  margin-top: var(--space-2);
+  font-family: var(--mnn-serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
+.mnn-outcome {
+  margin-top: var(--space-3);
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.mnn-outcome-yes { color: var(--mnn-yes); }
+.mnn-outcome-no { color: var(--mnn-no); }
+.mnn-outcome-tied { color: var(--mnn-muted); }
+
+.mnn-byline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--pad-card);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--mnn-line);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-byline-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.mnn-byline-name { font-weight: 800; }
+.mnn-dateline { color: var(--mnn-muted); }
+
+.mnn-story-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.mnn-downloads {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.mnn-download-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-download-btn {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  cursor: pointer;
+}
+
+.mnn-download-btn:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
+.mnn-download-status {
+  min-height: 1.2em;
+  color: var(--mnn-muted);
+  font-size: 0.85rem;
+}
+
+/* ---------- Sections, stats, graphics ---------- */
+
+.mnn-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-6) 0 var(--space-3);
+  padding-top: var(--pad-card);
+  border-top: 1px solid var(--mnn-line);
+}
+
+.mnn-section-head .mnn-icon { color: var(--mnn-blue-ink); }
+
+.mnn-section-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.45rem;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.mnn-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.mnn-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+}
+
+.mnn-stat-value {
+  font-family: var(--mnn-serif);
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.mnn-stat-label {
+  color: var(--mnn-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mnn-results-block { min-width: 0; }
+.mnn-results-block .mnn-note { margin-top: var(--space-2); }
+
+.mnn-bar-row {
+  padding: var(--space-3) 0 var(--space-4);
+  min-width: 0;
+}
+
+.mnn-bar-row + .mnn-bar-row {
+  border-top: 1px solid var(--mnn-line);
+}
+
+.mnn-bar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-bar-names {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mnn-bar-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+
+.mnn-elected-tag {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mnn-bar-party {
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-bar-figure {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.mnn-bar-track {
+  height: 14px;
+  margin-top: var(--space-2);
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-bar-fill {
+  background: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-tcp-bar,
+.mnn-ref-bar {
+  display: flex;
+  height: 26px;
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-tcp-segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-tcp-segment {
+  background: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-tcp-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-3);
+}
+
+.mnn-tcp-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-tcp-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.mnn-tcp-copy span { color: var(--mnn-muted); }
+
+.mnn-yes-segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background: var(--mnn-yes);
+}
+
+.mnn-no-segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background: var(--mnn-no);
+}
+
+.mnn-ref-labels {
+  margin-top: var(--space-2);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Ministry and tracker ---------- */
+
+.mnn-ministry-pending {
+  max-width: 42rem;
+  font-size: 1.05rem;
+  color: var(--mnn-ink-soft);
+}
+
+.mnn-president {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+}
+
+.mnn-president-copy { min-width: 0; }
+
+.mnn-president-title {
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.mnn-president-name {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+  font-weight: 900;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.mnn-president-party,
+.mnn-minister-party {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  color: var(--mnn-ink-soft);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.mnn-coalition { margin-top: var(--space-2); color: var(--mnn-muted); }
+
+.mnn-cabinet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  align-items: start;
+}
+
+.mnn-cabinet-card {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+  height: auto;
+}
+
+.mnn-cabinet-card.is-vacant {
+  padding: var(--space-3) var(--space-4);
+  background: var(--mnn-paper-soft);
+  opacity: 0.75;
+}
+
+.mnn-portfolio {
+  color: var(--mnn-red-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.mnn-cabinet-card .template-avatar { margin-top: var(--space-2); }
+
+.mnn-minister {
+  margin-top: var(--space-2);
+  font-family: var(--mnn-serif);
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.mnn-vacant {
+  margin-top: var(--space-1);
+  color: var(--mnn-faint);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.mnn-announced {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.85rem;
+}
+
+.mnn-tracker {
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+}
+
+.mnn-tracker-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mnn-status-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--target-min) - var(--space-4));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.mnn-status-delivered { background: var(--mnn-yes); color: var(--mnn-paper); }
+.mnn-status-broken { background: var(--mnn-no); color: var(--mnn-paper); }
+
+.mnn-tracker-policy {
+  margin-top: var(--space-3);
+  font-size: 1.05rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-tracker .mnn-note { margin-top: var(--space-2); }
+
+/* ---------- Tables and breakdowns ---------- */
+
+.mnn-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+  padding: var(--space-2) var(--space-2);
+}
+
+.mnn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-table th,
+.mnn-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--mnn-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.mnn-table th {
+  background: transparent;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.mnn-table .mnn-num { text-align: right; }
+
+.mnn-breakdown-row {
+  border-bottom: 1px solid var(--mnn-line);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 1.2fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
+  min-width: 0;
+}
+
+.mnn-breakdown-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-weight: 700;
+}
+
+.mnn-breakdown-name { overflow-wrap: break-word; }
+
+.mnn-logo-gap {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+.mnn-swatch {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-swatch {
+  background: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-breakdown-bar {
+  display: flex;
+  height: 16px;
+  min-width: 0;
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-breakdown-counts {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Shared identity visuals ---------- */
+
+.template-avatar {
+  --avatar-size: var(--portrait-md);
+  position: relative;
+  display: block;
+  flex: 0 0 var(--avatar-size);
+  width: var(--avatar-size);
+  height: var(--avatar-size);
+  min-width: var(--avatar-size);
+  max-width: var(--avatar-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--mnn-track);
+}
+
+.template-avatar-small { --avatar-size: var(--portrait-sm); }
+.template-avatar-regular { --avatar-size: var(--portrait-md); }
+.template-avatar-large { --avatar-size: var(--portrait-lg); }
+
+.template-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.template-avatar-external {
+  border: 3px solid var(--chart-colour, var(--mnn-red));
+  padding: var(--space-1);
+  background: var(--mnn-paper);
+}
+
+:root[data-bs-theme="dark"] .template-avatar-external {
+  border-color: var(--chart-colour-dark, var(--mnn-red));
+}
+
+.template-avatar-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  font-size: calc(var(--avatar-size) * 0.42);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.template-avatar-unavailable img { display: none; }
+.template-avatar-unavailable .template-avatar-fallback { display: grid; }
+
+.party-logo {
+  display: block;
+  flex: none;
+  width: var(--logo-md);
+  height: var(--logo-md);
+  border-radius: var(--radius-sm);
+}
+
+.party-logo-size-small,
+.party-logo-size-sm { width: var(--logo-sm); height: var(--logo-sm); }
+
+.party-logo-size-regular,
+.party-logo-size-md { width: var(--logo-md); height: var(--logo-md); }
+
+.party-logo-size-large,
+.party-logo-size-lg { width: var(--logo-lg); height: var(--logo-lg); }
+
+/* ---------- Polling desk ---------- */
+/* News charts from saved snapshots. Soft panels, spacing
+   and divider rules between articles and rows carry the
+   hierarchy. Party colour
+   arrives as --party-colour plus chart-safe variables. */
+
+.mnn-polling { min-width: 0; max-width: 100%; }
+.mnn-polling .mnn-headline { margin-top: var(--space-1); }
+
+.mnn-poll-summary-line {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-picker { margin-top: var(--space-5); min-width: 0; }
+
+.mnn-poll-picker-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+  margin-bottom: var(--space-2);
+}
+
+.mnn-poll-picker-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 38rem;
+  min-height: var(--mnn-target);
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+  color: var(--mnn-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mnn-poll-picker-btn:hover { background: var(--mnn-chip); }
+
+.mnn-poll-picker-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mnn-poll-picker-name {
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-picker-meta {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-chevron {
+  flex: none;
+  transform: rotate(-90deg);
+}
+
+.mnn-poll-dialog {
+  inset: 0;
+  width: min(560px, calc(100vw - 32px
+    - env(safe-area-inset-left, 0px)
+    - env(safe-area-inset-right, 0px)));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top, 0px)
+    - env(safe-area-inset-bottom, 0px));
+  margin: auto;
+  padding: var(--pad-card);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-lg);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  overflow: hidden;
+}
+
+.mnn-poll-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.mnn-poll-dialog::backdrop { background: rgba(0, 0, 0, 0.68); }
+
+.mnn-poll-dialog-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-poll-dialog-head h3 {
+  font-family: var(--mnn-serif);
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.mnn-poll-dialog-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--mnn-target);
+  height: var(--mnn-target);
+  min-height: var(--mnn-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  cursor: pointer;
+}
+
+.mnn-poll-dialog-close:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
+.mnn-poll-dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-top: var(--space-1);
+  padding-right: var(--space-1);
+}
+
+.mnn-poll-picker-section-title {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.mnn-poll-picker-section-title--referendums {
+  color: var(--mnn-red-ink);
+}
+
+.mnn-poll-picker-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mnn-poll-picker-option {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: calc(var(--target) + var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+  color: var(--mnn-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mnn-poll-picker-option:hover { background: var(--mnn-chip); }
+
+.mnn-poll-picker-option.is-selected {
+  border-color: var(--mnn-blue);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  box-shadow: inset 4px 0 0 var(--mnn-blue);
+}
+
+.mnn-poll-picker-option.is-selected .mnn-poll-picker-meta {
+  color: var(--mnn-muted);
+}
+
+.mnn-poll-picker-option:focus-visible {
+  outline: 2px solid var(--mnn-blue-ink);
+  outline-offset: 2px;
+}
+
+.mnn-poll-picker-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mnn-poll-picker-mark .mnn-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.mnn-poll-final {
+  display: block;
+  margin-top: var(--space-5);
+  padding: var(--space-4) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.mnn-poll-final-body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-poll-final-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mnn-poll-final-outcome {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.3rem, 4vw, 1.8rem);
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-final:hover .mnn-poll-final-outcome {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.mnn-poll-final-detail {
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-final-open {
+  flex: none;
+  color: var(--mnn-blue-ink);
+  font-weight: 800;
+}
+
+.mnn-poll-summary .mnn-section-head,
+.mnn-poll-lean .mnn-section-head,
+.mnn-poll-graphs .mnn-section-head,
+.mnn-poll-saved .mnn-section-head { margin-top: var(--space-6); }
+
+.mnn-poll-lean .mnn-note { margin-bottom: var(--space-3); }
+
+.mnn-poll-lean-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.mnn-poll-lean-card {
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+  height: auto;
+}
+
+.mnn-poll-lean-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-poll-lean-name {
+  font-weight: 800;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.mnn-poll-lean-figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.mnn-poll-lean-share {
+  font-family: var(--mnn-serif);
+  font-size: 2.1rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-poll-change {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--target-min) - var(--space-4));
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mnn-poll-change.is-up { color: var(--mnn-yes); }
+.mnn-poll-change.is-down { color: var(--mnn-no); }
+.mnn-poll-change.is-steady,
+.mnn-poll-change.is-new { color: var(--mnn-muted); }
+
+.mnn-poll-role {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-poll-role-who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mnn-poll-role-name {
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-role-label,
+.mnn-poll-role-candidate {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-ref-lean { display: grid; gap: var(--space-3); }
+
+.mnn-poll-ref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.mnn-poll-ref-name {
+  flex: none;
+  width: 36px;
+  font-weight: 800;
+}
+
+.mnn-poll-ref-track {
+  flex: 1 1 120px;
+  height: 16px;
+  min-width: 0;
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-poll-ref-fill {
+  display: block;
+  height: 100%;
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-poll-ref-fill {
+  background: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-poll-ref-share {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-poll-history { margin-top: var(--space-4); min-width: 0; }
+
+.mnn-poll-history-head {
+  color: var(--mnn-muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: var(--space-2);
+}
+
+.mnn-poll-history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+
+.mnn-poll-history-item {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--mnn-muted);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.mnn-poll-segment {
+  min-width: 0;
+  min-height: var(--mnn-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink-soft);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.mnn-poll-segment:hover { color: var(--mnn-ink); }
+.mnn-poll-segment.is-selected {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
+.mnn-poll-graph-stack {
+  display: grid;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.mnn-poll-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+}
+
+.mnn-poll-panel[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.mnn-poll-panel .mnn-note { margin-top: var(--space-3); }
+
+.mnn-poll-chart-wrap {
+  position: relative;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.mnn-poll-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 100%;
+}
+
+.mnn-poll-grid { stroke: var(--mnn-line); stroke-width: 1; }
+.mnn-poll-axis { stroke: var(--mnn-faint); stroke-width: 1; }
+
+.mnn-poll-chart-label {
+  fill: var(--mnn-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mnn-poll-line {
+  stroke: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-poll-line {
+  stroke: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-poll-dot {
+  fill: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-poll-dot {
+  fill: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-poll-endlabel {
+  fill: var(--chart-colour, var(--party-colour, var(--mnn-ink)));
+  font-size: 13px;
+  font-weight: 800;
+}
+
+:root[data-bs-theme="dark"] .mnn-poll-endlabel {
+  fill: var(--chart-colour-dark, var(--party-colour, var(--mnn-ink)));
+}
+
+.mnn-poll-endlabel.is-historical {
+  fill: var(--mnn-faint);
+  font-weight: 600;
+}
+
+.mnn-poll-point {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.mnn-poll-point.is-active {
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  opacity: 0.25;
+}
+
+.mnn-poll-tooltip {
+  position: absolute;
+  z-index: 3;
+  width: min(240px, 72vw);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+  transform: translateY(calc(-100% - 16px));
+  pointer-events: none;
+}
+
+.mnn-poll-tooltip.is-below {
+  transform: translateY(16px);
+}
+
+.mnn-poll-tooltip-heading,
+.mnn-poll-tooltip-meta {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-tooltip-meta {
+  margin-top: var(--space-1);
+  font-size: 0.85rem;
+}
+
+.mnn-poll-legend-wrap { margin-top: var(--space-3); min-width: 0; }
+
+.mnn-poll-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-2) var(--space-5);
+}
+
+.mnn-poll-legend-item {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-poll-legend-name {
+  flex: 1 1 max-content;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
+}
+
+.mnn-poll-legend-share {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mnn-poll-legend-item .mnn-chip,
+.mnn-poll-legend-item .mnn-delta { flex: none; white-space: nowrap; }
+
+.mnn-poll-hypo { margin-top: var(--space-5); min-width: 0; }
+
+.mnn-poll-hypo-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
+.mnn-poll-hypo .mnn-note { margin-top: var(--space-2); }
+
+.mnn-poll-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  align-items: start;
+}
+
+.mnn-poll-pair {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper);
+  min-width: 0;
+  height: auto;
+}
+
+.mnn-poll-pair-label {
+  color: var(--mnn-blue-ink);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: var(--space-2);
+}
+
+.mnn-poll-pair-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-2);
+  padding: var(--space-2) 0;
+  min-width: 0;
+}
+
+.mnn-poll-pair-name {
+  font-weight: 700;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.mnn-poll-pair-share {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-poll-pair-bar {
+  grid-column: 1 / -1;
+  height: 10px;
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-poll-pair-fill {
+  display: block;
+  height: 100%;
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-poll-pair-fill {
+  background: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-poll-pair-margin {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-data-btn,
+.mnn-poll-saved-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--mnn-target);
+  margin-top: var(--space-4);
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-snug);
+  cursor: pointer;
+}
+
+.mnn-poll-data-btn:hover,
+.mnn-poll-saved-btn:hover {
+  background: var(--mnn-ink);
+  color: var(--mnn-paper);
+}
+
+.mnn-poll-saved-btn { margin-top: 0; }
+
+.mnn-poll-table-wrap {
+  margin-top: var(--space-3);
+  max-width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  padding: var(--space-2) var(--space-2);
+}
+
+.mnn-poll-table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-poll-table caption {
+  padding: var(--space-2) var(--space-2);
+  text-align: left;
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-table th,
+.mnn-poll-table td {
+  padding: var(--space-2) var(--space-2);
+  border-bottom: 1px solid var(--mnn-line);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-table thead th {
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.mnn-poll-table .mnn-num { text-align: right; }
+
+.mnn-poll-saved-list { margin-top: var(--space-3); min-width: 0; }
+
+.mnn-poll-saved-day {
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mnn-poll-saved-row {
+  border-bottom: 1px solid var(--mnn-line);
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+  min-width: 0;
+}
+
+.mnn-poll-saved-time {
+  color: var(--mnn-muted);
+  font-size: 0.92rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mnn-poll-saved-outcome {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-poll-saved-dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-poll-saved-dot {
+  background: var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-poll-saved-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mnn-poll-saved-label {
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-saved-detail {
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-poll-saved-sample {
+  color: var(--mnn-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .mnn-poll-panel { padding: var(--space-3); }
+  .mnn-poll-final-body { flex-wrap: wrap; }
+  .mnn-poll-final-open { margin-left: auto; }
+  .mnn-poll-saved-row {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: var(--space-2) var(--space-2);
+  }
+  .mnn-poll-saved-row .mnn-poll-delete-btn {
+    grid-column: 2 / -1;
+    justify-self: start;
+  }
+  .mnn-poll-saved .mnn-poll-saved-list .mnn-poll-confirm {
+    margin-left: 0;
+  }
+  .mnn-poll-saved-sample { font-size: 0.85rem; }
+  .mnn-poll-table { font-size: 0.82rem; }
+  .mnn-poll-table th,
+  .mnn-poll-table td { padding: var(--space-2) var(--space-2); }
+}
+
+/* ---------- One divider between blocks ---------- */
+/* A section head carries the rule above its heading, except
+   where the block before it already ends in one: the lead
+   card before More counted results, the framed byline
+   before a referendum result, and the downloads under that
+   byline before the ministry. Those heads keep the spacing
+   and drop their own rule, so the pair reads as one line. */
+.mnn-lead-card + .mnn-section-head,
+.mnn-byline + section > .mnn-section-head:first-child,
+.mnn-downloads + section:not(.mnn-tracker) > .mnn-section-head:first-child {
+  margin-top: var(--space-5);
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* The tracker panel is its own separation, so its heading
+   gets no rule or section spacing inside the panel. */
+.mnn-tracker > .mnn-section-head:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* List rows rule between rows only, never after the last
+   one: the following section head, heading or footer then
+   supplies the single section rule instead of a second
+   line trailing the list. Saved rows before a day heading
+   are not last, so they keep the rule above that heading. */
+.mnn-breakdown-row:last-child,
+.mnn-poll-history-item:last-child,
+.mnn-poll-legend-item:last-child,
+.mnn-poll-saved-row:last-child,
+.mnn-table tbody tr:last-child th,
+.mnn-table tbody tr:last-child td,
+.mnn-poll-table tbody tr:last-child th,
+.mnn-poll-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Story cards keep their bottom rule as the last line on
+   the page, so the footer does not repeat it. Content
+   ending any other way keeps the footer's rule. */
+#mnnMain:has(> section > .mnn-card-grid:last-child,
+  > section > .mnn-lead-card:last-child) + .mnn-footer {
+  margin-top: var(--space-6);
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ---------- Wide and phone ---------- */
+
+@media (min-width: 900px) {
+  .mnn-main {
+    padding: var(--space-5);
+    padding-top: calc(var(--space-5) +
+      env(safe-area-inset-top, 0px));
+    padding-bottom: calc(var(--space-5) +
+      env(safe-area-inset-bottom, 0px));
+    padding-left: calc(var(--space-5) +
+      env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--space-5) +
+      env(safe-area-inset-right, 0px));
+  }
+  .mnn-story { max-width: 56rem; }
+  .mnn-lead-card { padding: var(--space-5) 0 var(--space-5); }
+  .mnn-card-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .mnn-flag { width: 48px; }
+  .mnn-flag svg { width: 48px; }
+  .mnn-wordmark { gap: var(--space-2); }
+  /* Still one 48px row, with the label kept: Sections and
+     Back to Atrium on the left, current section
+     on the right instead of crowding all four across. */
+  .mnn-topbar-inner {
+    gap: var(--space-1);
+    padding-left: calc(var(--space-3) + env(safe-area-inset-left, 0px));
+    padding-right: calc(var(--space-3) + env(safe-area-inset-right, 0px));
+  }
+  .mnn-topbar-status {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--space-1);
+  }
+  .mnn-current-section {
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
+  }
+  .mnn-section-menu { margin-left: var(--space-4); }
+  .mnn-bar-head { align-items: flex-start; }
+  .mnn-bar-figure { font-size: 0.92rem; }
+  .mnn-breakdown-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .mnn-breakdown-bar {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+  .mnn-president { align-items: flex-start; }
+  .mnn-download-btn { width: 100%; }
+  .mnn-download-wrap { flex: 1 1 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+  .mnn-section-nav a.is-active {
+    color: Highlight;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
+/* Back to Atrium lives in the Sections menu, not the top
+   bar: the next row in the same list, set apart by one
+   stronger divider and nothing else. Row geometry is the
+   shared .mnn-section-nav a rule above; the chevron is
+   icon-md like every back button. */
+.mnn-section-menu-foot {
+  border-top: 1px solid var(--mnn-line-strong);
+}
+.mnn-section-menu-back {
+  border: 0;
+  background: transparent;
+  color: var(--mnn-ink);
+}
+.mnn-section-menu-back:hover { background: var(--mnn-chip); }
+
+/* Live count desk. Same panel language as the polling
+   result: monochrome surface, exact MNN blue and red as
+   the top accent, Fraunces titles, party colour only on
+   candidate identity and vote bars. */
+.mnn-live { max-width: 56rem; }
+.mnn-live-head { padding-bottom: var(--space-4); }
+.mnn-live-head-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.mnn-live-head .mnn-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mnn-live-dot {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background: var(--mnn-red);
+  box-shadow: 0 0 0 var(--space-1) var(--mnn-chip);
+}
+.mnn-live-status {
+  margin-left: auto;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mnn-live-title { margin-top: var(--space-2); }
+.mnn-live-office {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.mnn-live-panel {
+  padding: var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-top: var(--space-1) solid var(--mnn-blue);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  box-shadow: 0 var(--space-2) var(--space-5)
+    color-mix(in srgb, var(--mnn-ink) 7%, transparent);
+}
+.mnn-live-panel--warning,
+.mnn-live-panel--tie,
+.mnn-live-panel--reveal { border-top-color: var(--mnn-red); }
+.mnn-live-panel-title {
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+.mnn-live-message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mnn-live-message-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--target);
+  height: var(--target);
+  border-radius: 50%;
+  background: var(--mnn-chip);
+  color: var(--mnn-blue-ink);
+}
+.mnn-live-panel--locked .mnn-live-message-mark,
+.mnn-live-panel--warning .mnn-live-message-mark {
+  color: var(--mnn-red-ink);
+}
+.mnn-live-message-copy { display: grid; gap: var(--space-2); min-width: 0; }
+.mnn-live-message-text {
+  color: var(--mnn-ink-soft);
+  font-size: 1.02rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
+}
+.mnn-live-error {
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border-left: var(--space-1) solid var(--mnn-red);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-red-ink);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.mnn-live-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.mnn-live-stat {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+.mnn-live-stat-value {
+  font-family: var(--mnn-serif);
+  font-size: 1.65rem;
+  font-weight: 900;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.mnn-live-stat-label {
+  color: var(--mnn-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+.mnn-live-lineup-wrap .mnn-section-head {
+  margin: var(--space-5) 0 var(--space-3);
+  padding-top: var(--space-4);
+}
+.mnn-live-lineup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,
+    minmax(min(220px, 100%), 1fr));
+  gap: var(--space-2);
+}
+.mnn-live-candidate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--mnn-line);
+  border-left: var(--space-1) solid
+    var(--chart-colour, var(--party-colour, var(--mnn-blue)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+:root[data-bs-theme="dark"] .mnn-live-candidate {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-blue)));
+}
+.mnn-live-identity {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.mnn-live-initial,
+.mnn-live-logo-fallback {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--party-colour, var(--mnn-blue));
+  color: #ffffff;
+  font-weight: 900;
+}
+.mnn-live-initial {
+  width: var(--portrait-md);
+  height: var(--portrait-md);
+  font-size: 1.1rem;
+}
+.mnn-live-logo-fallback {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  border-radius: var(--radius-sm);
+  font-size: 0.85rem;
+}
+.mnn-live-copy { display: grid; flex: 1 1 auto; min-width: 0; }
+.mnn-live-copy strong,
+.mnn-live-copy span { overflow-wrap: break-word; }
+.mnn-live-copy span { color: var(--mnn-muted); font-size: 0.92rem; }
+.mnn-live-note {
+  margin-top: var(--space-4);
+  color: var(--mnn-muted);
+  overflow-wrap: break-word;
+}
+.mnn-live-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.mnn-live-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--target);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-weight: 800;
+  line-height: var(--leading-snug);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+.mnn-live-btn:hover { background: var(--mnn-chip); }
+.mnn-live-btn--primary {
+  border-color: var(--mnn-red);
+  background: var(--mnn-red);
+  color: var(--mnn-on-red);
+}
+.mnn-live-btn--primary:hover {
+  border-color: var(--mnn-blue);
+  background: var(--mnn-blue);
+  color: var(--mnn-on-blue);
+}
+.mnn-live-btn:disabled {
+  border-color: var(--mnn-disabled-border);
+  background: var(--mnn-disabled-bg);
+  color: var(--mnn-disabled-ink);
+  cursor: not-allowed;
+}
+.mnn-live-conflicts {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 var(--space-4);
+  padding-left: var(--space-5);
+  color: var(--mnn-ink-soft);
+}
+.mnn-live-conflicts li { overflow-wrap: break-word; }
+.mnn-live-tie-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,
+    minmax(min(240px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.mnn-live-tie-choice {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  min-height: var(--target);
+  padding: var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-top: var(--space-1) solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+:root[data-bs-theme="dark"] .mnn-live-tie-choice {
+  border-top-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+.mnn-live-tie-choice:hover { background: var(--mnn-chip); }
+.mnn-live-tie-label { color: var(--mnn-red-ink); font-weight: 900; }
+.mnn-live-progress-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+.mnn-live-progress-label {
+  margin-left: auto;
+  color: var(--mnn-muted);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mnn-live-progress {
+  height: var(--space-2);
+  margin: var(--space-3) 0 var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+}
+.mnn-live-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(to right,
+    var(--mnn-blue) 0 72%, var(--mnn-red) 72% 100%);
+  transition: width 300ms ease;
+}
+.mnn-live-round {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--mnn-line);
+  opacity: 0.78;
+}
+.mnn-live-round.is-current {
+  margin-inline: calc(-1 * var(--space-3));
+  padding: var(--space-3);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper);
+  opacity: 1;
+}
+.mnn-live-round-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-2);
+}
+.mnn-live-round-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+.mnn-live-round-note { color: var(--mnn-muted); font-weight: 700; }
+.mnn-live-row {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--mnn-line);
+  min-width: 0;
+}
+.mnn-live-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.mnn-live-row.is-eliminated { opacity: 0.62; }
+.mnn-live-row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.mnn-live-state {
+  flex: none;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-muted);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.mnn-live-state.is-winner,
+.mnn-live-state.is-majority {
+  background: var(--mnn-blue);
+  color: var(--mnn-on-blue);
+}
+.mnn-live-state.is-eliminated {
+  background: var(--mnn-red);
+  color: var(--mnn-on-red);
+}
+.mnn-live-votes {
+  flex: none;
+  min-width: 2ch;
+  font-size: 1.45rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.mnn-live-share {
+  flex: none;
+  width: 4.5rem;
+  color: var(--mnn-muted);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.mnn-live-track {
+  height: var(--space-3);
+  margin-top: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+}
+.mnn-live-bar {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--chart-colour,
+    var(--party-colour, var(--mnn-blue)));
+  transition: width 300ms ease;
+}
+:root[data-bs-theme="dark"] .mnn-live-bar {
+  background: var(--chart-colour-dark,
+    var(--party-colour, var(--mnn-blue)));
+}
+.mnn-live-actions--sticky {
+  position: sticky;
+  bottom: var(--space-3);
+  z-index: 5;
+  padding: var(--space-2);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper);
+  box-shadow: 0 var(--space-2) var(--space-4)
+    color-mix(in srgb, var(--mnn-ink) 10%, transparent);
+}
+@media (max-width: 699px) {
+  .mnn-live-panel { padding: var(--space-3); }
+  .mnn-live-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mnn-live-status { margin-left: 0; }
+  .mnn-live-row-head { flex-wrap: wrap; }
+  .mnn-live-row-head .mnn-live-copy { flex-basis: 9rem; }
+  .mnn-live-votes { margin-left: auto; }
+  .mnn-live-actions > * { flex: 1 1 100%; }
+  .mnn-live-round.is-current {
+    margin-inline: calc(-1 * var(--space-2));
+    padding: var(--space-3) var(--space-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mnn-live-progress-fill,
+  .mnn-live-bar { transition: none; }
+}
+
+/* Results bottom: candidate progression, compact tracker. */
+.mnn-round-progress { display: grid; gap: 0; }
+.mnn-round-candidate {
+  border-bottom: 1px solid var(--mnn-line);
+  padding: var(--space-3) 0;
+  min-width: 0;
+}
+.mnn-round-candidate:last-child { border-bottom: 0; padding-bottom: var(--space-1); }
+.mnn-round-candidate.is-winner {
+  background: var(--mnn-paper-soft);
+  border-bottom: 0;
+  border-left: 4px solid var(--party-colour, var(--mnn-red));
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+}
+.mnn-round-candidate-head {
+  align-items: center;
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mnn-round-candidate-copy { display: grid; flex: 1 1 auto; min-width: 0; }
+.mnn-round-candidate-copy strong,
+.mnn-round-candidate-copy span { overflow-wrap: break-word; }
+.mnn-round-candidate-copy span { color: var(--mnn-muted); font-size: 0.9rem; }
+.mnn-round-outcome {
+  background: var(--mnn-chip);
+  border-radius: var(--radius-sm);
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 800;
+  min-height: calc(var(--target-min) - var(--space-4));
+  padding: var(--space-1) var(--space-3);
+  white-space: nowrap;
+}
+.is-winner .mnn-round-outcome {
+  background: var(--party-colour, var(--mnn-red));
+  color: #ffffff;
+}
+.mnn-round-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+}
+.mnn-round-step {
+  align-items: baseline;
+  background: var(--mnn-paper-soft);
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  gap: var(--space-2);
+  min-height: calc(var(--target-min) - var(--space-2));
+  padding: var(--space-2) var(--space-3);
+}
+.is-winner .mnn-round-step { background: var(--mnn-paper); }
+.mnn-round-step-label { color: var(--mnn-muted); font-size: 0.8rem; font-weight: 800; }
+.mnn-round-step.is-final { outline: 2px solid var(--party-colour, var(--mnn-red)); }
+.mnn-tracker { margin-top: var(--space-5); padding: var(--space-4); }
+.mnn-tracker .mnn-section-head {
+  border-top: 0;
+  margin: 0 0 var(--space-2);
+  padding-top: 0;
+}
+.mnn-tracker-status { margin: 0; }
+.mnn-tracker-policy { margin-top: var(--space-2); }
+.mnn-tracker .mnn-text-link { margin-top: var(--space-2); }
+.mnn-download-status:empty { display: none; }
+.mnn-footer { margin-top: var(--space-6); padding-top: var(--space-4); }
+.mnn-footer p { margin: 0; max-width: 42rem; text-wrap: balance; }
+.mnn-footer-credit { color: var(--mnn-ink); font-weight: 800; }
+.mnn-footer-links { gap: var(--space-2) var(--space-4); }
+.mnn-footer-links a { text-underline-offset: 3px; }
+@media (max-width: 560px) {
+  .mnn-round-candidate-head { align-items: flex-start; }
+  .mnn-round-outcome { white-space: normal; text-align: center; }
+  .mnn-downloads { gap: var(--space-3); }
+}
+
+/* Mobile scale, one step down, matching tokens.css:
+   masthead, headlines and article spacing sit slightly
+   smaller on a phone; targets stay 48px. */
+@media (max-width: 699px) {
+  body { font-size: 0.96875rem; }
+  .mnn-wordmark-mark { font-size: clamp(2rem, 9vw, 3.2rem); }
+  .mnn-wordmark-name { font-size: clamp(1.125rem, 4.5vw, 1.6rem); }
+  .mnn-front-title,
+  .mnn-president-name { font-size: clamp(1.5rem, 5vw, 2.1rem); }
+  .mnn-lead-card .mnn-card-headline { font-size: clamp(1.75rem, 6.5vw, 3rem); }
+  .mnn-card .mnn-card-headline { font-size: 1.25rem; }
+  .mnn-headline { font-size: clamp(1.875rem, 7vw, 3.2rem); }
+  .mnn-lede { font-size: 1.0625rem; }
+  .mnn-section-title { font-size: 1.3125rem; }
+  .mnn-minister { font-size: 1.1875rem; }
+  .mnn-poll-lean-share { font-size: 1.875rem; }
+}
+
+/* Phase 7 parity: swing rows, TCP flow, stale note. */
+.mnn-stale-note { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--mnn-line); border-radius: var(--radius-sm); background: var(--mnn-paper-soft); font-weight: 700; }
+.mnn-subhead { margin-top: var(--space-4); font-size: 1rem; font-weight: 800; }
+.mnn-swing-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--mnn-line); }
+.mnn-swing-label { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; font-weight: 700; }
+.mnn-swing-value { flex: none; font-variant-numeric: tabular-nums; }
+.mnn-tcp-flow-row { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
+.mnn-tcp-flow-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
+.mnn-tcp-flow-head span { color: var(--mnn-muted); }
+.mnn-tcp-flow-bar { height: 12px; }
+.mnn-tcp-flow-counts { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--mnn-muted); font-size: 0.875rem; }
+
+/* ---------- Ballot insights and vote breakdown ---------- */
+/* Both belong to the election story. Insights are a compact
+   grid of factual lines with portraits; the vote breakdown
+   is a collapsed, read-only record of every eligible
+   voter ranking. One divider above each section head, then
+   soft panels instead of nested rules. */
+
+.mnn-insights-intro { margin-top: var(--space-2); }
+
+.mnn-insights-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-insight {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+}
+
+:root[data-bs-theme="dark"] .mnn-insight {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-insight-mark,
+.mnn-voter-mark,
+.mnn-exhibit-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--portrait-sm);
+  height: var(--portrait-sm);
+  border-radius: 50%;
+  background: var(--mnn-chip);
+  color: var(--mnn-muted);
+}
+
+.mnn-insight-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-insight-kind,
+.mnn-exhibit-kind {
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.mnn-insight-line {
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
+.mnn-vote-breakdown {
+  margin-top: var(--space-3);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+}
+
+.mnn-vote-breakdown-summary,
+.mnn-voter-summary,
+.mnn-exhibit-summary {
+  cursor: pointer;
+  list-style: none;
+}
+
+.mnn-vote-breakdown-summary::-webkit-details-marker,
+.mnn-voter-summary::-webkit-details-marker,
+.mnn-exhibit-summary::-webkit-details-marker {
+  display: none;
+}
+
+.mnn-vote-breakdown-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--mnn-target);
+  padding: var(--space-3) 0;
+}
+
+.mnn-vote-breakdown-summary-copy {
+  display: grid;
+  flex: 1 1 auto;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-vote-breakdown-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.mnn-vote-breakdown-meta {
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+
+.mnn-disclosure-icon {
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+details[open] > summary .mnn-disclosure-icon {
+  transform: rotate(90deg);
+}
+
+.mnn-vote-breakdown-body {
+  padding-bottom: var(--space-4);
+  min-width: 0;
+}
+
+.mnn-voter-list {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-voter-card {
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.mnn-voter-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: calc(var(--mnn-target) + var(--space-2));
+  padding: var(--space-2) var(--space-3);
+}
+
+.mnn-voter-summary-copy {
+  display: grid;
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.mnn-voter-name {
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+
+.mnn-voter-rank-count {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-ballot-chip,
+.mnn-exhibit-status,
+.mnn-holder-kind {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink-soft);
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.mnn-ballot-chip.is-formal {
+  background: var(--mnn-yes);
+  color: var(--mnn-paper);
+}
+
+.mnn-ballot-chip.is-incomplete,
+.mnn-ballot-chip.is-informal {
+  background: var(--mnn-no);
+  color: var(--mnn-paper);
+}
+
+.mnn-voter-body {
+  padding: 0 var(--space-3) var(--space-3);
+  min-width: 0;
+}
+
+.mnn-voter-status-detail {
+  margin-bottom: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-voter-ranking {
+  display: grid;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-voter-rank {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-voter-rank:last-child { border-bottom: 0; }
+
+.mnn-voter-rank-number {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background:
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  color: #ffffff;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+:root[data-bs-theme="dark"] .mnn-voter-rank-number {
+  background:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+  color: #111111;
+}
+
+.mnn-voter-candidate-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mnn-voter-candidate-name {
+  font-weight: 800;
+  overflow-wrap: break-word;
+}
+
+.mnn-voter-candidate-party,
+.mnn-holder-party {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--mnn-muted);
+  overflow-wrap: break-word;
+}
+
+.mnn-voter-unranked {
+  margin-top: var(--space-2);
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+
+/* ---------- History museum ---------- */
+/* A stylised online museum inside MNN: a newspaper hero
+   directly on the page, a
+   current holders gallery, records and party-time bars,
+   then chronological timeline exhibits. Party colour is
+   the accent on portraits, card tops, bars and exhibit
+   rails; surfaces stay paper and soft grey in both
+   themes. Exhibits are native details, so every summary
+   is a 48px target and the detail is reachable by
+   keyboard without any script. */
+
+.mnn-museum {
+  width: min(64rem, 100%);
+  min-width: 0;
+  margin-inline: auto;
+}
+
+/* No card behind the museum hero and no second rule:
+   the masthead already ends in the split blue and red
+   rule, so eyebrow, title, intro and stats sit directly
+   on the page below it. Stat tiles keep their soft
+   surface so they still read as figures. */
+.mnn-museum-hero {
+  padding: var(--space-4) 0 0;
+  min-width: 0;
+}
+
+.mnn-museum-title { margin-top: var(--space-2); }
+
+.mnn-holder-role {
+  color: var(--mnn-red-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  line-height: 1.25;
+  text-transform: uppercase;
+  overflow-wrap: break-word;
+}
+
+.mnn-museum-stats {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+  min-width: 0;
+}
+
+.mnn-museum-stat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper-soft);
+}
+
+.mnn-museum-empty {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+}
+
+.mnn-museum-section { min-width: 0; }
+
+.mnn-holder-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-holder-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--mnn-target);
+  padding: var(--space-4);
+  border-top: 5px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  color: inherit;
+  text-decoration: none;
+}
+
+:root[data-bs-theme="dark"] .mnn-holder-card {
+  border-top-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+a.mnn-holder-card:hover .mnn-holder-name {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+.mnn-holder-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.mnn-holder-name {
+  font-family: var(--mnn-serif);
+  font-size: 1.4rem;
+  font-weight: 900;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+}
+
+.mnn-holder-meta,
+.mnn-museum-vacant {
+  color: var(--mnn-muted);
+  font-size: 0.9rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-museum-vacant { margin-top: var(--space-3); }
+
+.mnn-records-grid {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  min-width: 0;
+}
+
+.mnn-museum-panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+}
+
+.mnn-museum-panel-title {
+  font-family: var(--mnn-serif);
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+}
+
+.mnn-longest-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-longest-card:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.mnn-longest-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-longest-name {
+  font-family: var(--mnn-serif);
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.mnn-longest-record {
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
+.mnn-party-time-bar {
+  display: flex;
+  height: 22px;
+  margin-top: var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-party-time-segment {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  background:
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-party-time-segment {
+  background:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-party-time-legend {
+  display: grid;
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-party-time-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-party-time-row:last-child { border-bottom: 0; }
+
+.mnn-party-time-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.mnn-party-time-value {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  text-align: right;
+}
+
+.mnn-museum-panel .mnn-note { margin-top: var(--space-2); }
+.mnn-records-grid + .mnn-note { margin-top: var(--space-3); }
+
+.mnn-museum-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-2);
+  color: var(--mnn-faint);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.mnn-exhibits {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.mnn-exhibit {
+  border-left: 5px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  min-width: 0;
+  overflow: hidden;
+}
+
+:root[data-bs-theme="dark"] .mnn-exhibit {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-exhibit.is-archived {
+  border-top: 1px dashed var(--mnn-line);
+  border-right: 1px dashed var(--mnn-line);
+  border-bottom: 1px dashed var(--mnn-line);
+  opacity: 0.88;
+}
+
+.mnn-exhibit.is-vacant { opacity: 0.82; }
+
+.mnn-exhibit-summary {
+  display: grid;
+  grid-template-columns: 96px auto minmax(0, 1fr) auto;
+  grid-template-areas: "date avatar copy side";
+  align-items: center;
+  gap: var(--space-3);
+  min-height: calc(var(--mnn-target) + var(--space-4));
+  padding: var(--space-3) var(--space-4);
+  min-width: 0;
+}
+
+.mnn-exhibit-date {
+  grid-area: date;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.mnn-exhibit-date-start { font-weight: 900; }
+
+.mnn-exhibit-date-end {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+}
+
+.mnn-exhibit-summary .template-avatar,
+.mnn-exhibit-mark { grid-area: avatar; }
+
+.mnn-exhibit-copy {
+  grid-area: copy;
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-exhibit-name {
+  font-family: var(--mnn-serif);
+  font-size: 1.2rem;
+  font-weight: 900;
+  line-height: 1.15;
+  overflow-wrap: break-word;
+}
+
+.mnn-exhibit-sublabel {
+  color: var(--mnn-muted);
+  overflow-wrap: break-word;
+}
+
+.mnn-exhibit-track {
+  position: relative;
+  display: block;
+  height: 10px;
+  margin-top: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+  overflow: hidden;
+}
+
+.mnn-exhibit-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 16px;
+  max-width: 100%;
+  border-radius: var(--radius-pill);
+  background:
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+}
+
+:root[data-bs-theme="dark"] .mnn-exhibit-bar {
+  background:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-exhibit.is-vacant .mnn-exhibit-bar {
+  background: var(--mnn-faint);
+}
+
+.mnn-exhibit-side {
+  grid-area: side;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.mnn-exhibit-body {
+  padding: 0 var(--space-4) var(--space-4);
+  border-top: 1px solid var(--mnn-line);
+  min-width: 0;
+}
+
+.mnn-exhibit-facts {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  min-width: 0;
+}
+
+.mnn-exhibit-fact {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.mnn-exhibit-fact dt {
+  color: var(--mnn-faint);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.mnn-exhibit-fact dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.mnn-exhibit-cabinet,
+.mnn-exhibit-policy,
+.mnn-museum-refs {
+  margin-top: var(--space-4);
+  min-width: 0;
+}
+
+.mnn-cabinet-roster {
+  display: grid;
+  grid-template-columns:
+    repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: var(--space-2);
+  list-style: none;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-cabinet-roster-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border-left: 4px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+
+:root[data-bs-theme="dark"] .mnn-cabinet-roster-item {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-cabinet-roster-item.is-vacant { opacity: 0.78; }
+
+.mnn-cabinet-roster-copy {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.mnn-cabinet-roster-history {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+}
+
+.mnn-exhibit-policy {
+  padding: var(--space-3) var(--space-4);
+  border-left: 4px solid
+    var(--chart-colour, var(--party-colour, var(--mnn-red)));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+}
+
+:root[data-bs-theme="dark"] .mnn-exhibit-policy {
+  border-left-color:
+    var(--chart-colour-dark, var(--party-colour, var(--mnn-red)));
+}
+
+.mnn-exhibit-policy-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.mnn-exhibit-policy-line {
+  margin-top: var(--space-2);
+  overflow-wrap: break-word;
+}
+
+.mnn-exhibit-policy .mnn-note { margin-top: var(--space-1); }
+
+.mnn-museum-ref-list {
+  display: grid;
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.mnn-museum-ref {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+
+.mnn-museum-ref:last-child { border-bottom: 0; }
+
+.mnn-museum-ref-copy {
+  display: grid;
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.mnn-museum-ref-question {
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.mnn-museum-ref-meta {
+  color: var(--mnn-muted);
+  font-size: 0.875rem;
+  overflow-wrap: break-word;
+}
+
+.mnn-exhibit-no-refs { margin-top: var(--space-4); }
+
+@media (max-width: 699px) {
+  .mnn-museum-hero { padding-top: var(--space-4); }
+  .mnn-holder-name { font-size: 1.25rem; }
+  .mnn-exhibit-name { font-size: 1.1rem; }
+}
+
+@media (max-width: 560px) {
+  .mnn-vote-breakdown { padding: 0 var(--space-3); }
+  .mnn-voter-summary { padding: var(--space-2); }
+  .mnn-voter-body { padding: 0 var(--space-2) var(--space-3); }
+  .mnn-ballot-chip { order: 4; }
+  .mnn-exhibit-summary {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "date date date"
+      "avatar copy side";
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+  }
+  .mnn-exhibit-date {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-2);
+  }
+  .mnn-exhibit-body { padding: 0 var(--space-3) var(--space-3); }
+  .mnn-exhibit-status { display: none; }
+  .mnn-party-time-value { white-space: normal; }
+}
+
+@media (forced-colors: active) {
+  .mnn-insight,
+  .mnn-holder-card,
+  .mnn-exhibit,
+  .mnn-cabinet-roster-item,
+  .mnn-exhibit-policy {
+    border: 1px solid CanvasText;
+  }
+  .mnn-party-time-bar,
+  .mnn-exhibit-track {
+    border: 1px solid CanvasText;
+  }
+}
+
+
+/* Editable museum plaques and polling desk controls. They
+   are deliberately plain beside the editorial content:
+   one soft panel, 48px targets, red only for destructive
+   confirmation. */
+.mnn-edit-btn {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--mnn-target);
+  padding: var(--space-2) var(--space-4);
+  line-height: var(--leading-snug);
+  text-align: center;
+  overflow-wrap: break-word;
+  border: 1px solid var(--mnn-line-strong, var(--mnn-line));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-weight: 800;
+}
+/* Compact secondary action for exhibit note controls:
+   proportionate to the note text, still a comfortable
+   target, same radius and disabled treatment. */
+.mnn-edit-btn--compact {
+  min-height: calc(var(--mnn-target) - var(--space-1));
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.mnn-edit-btn--primary {
+  border-color: var(--mnn-blue);
+  background: var(--mnn-blue);
+  color: var(--mnn-on-blue);
+}
+.mnn-edit-btn--danger {
+  border-color: var(--mnn-red);
+  background: var(--mnn-red);
+  color: #ffffff;
+}
+/* Disabled MNN controls: same neutral grey treatment as
+   the tool, never logo blue/red. Covers edit, policy,
+   polling and download buttons. */
+.mnn-edit-btn:disabled,
+.mnn-policy-btn:disabled,
+button:disabled,
+button[aria-disabled="true"] {
+  background-color: var(--mnn-disabled-bg);
+  border-color: var(--mnn-disabled-border);
+  color: var(--mnn-disabled-ink);
+  box-shadow: none;
+  opacity: 1;
+  cursor: default;
+}
+button:disabled:hover,
+button:disabled:active,
+button:disabled:focus,
+button[aria-disabled="true"]:hover {
+  background-color: var(--mnn-disabled-bg);
+  border-color: var(--mnn-disabled-border);
+  color: var(--mnn-disabled-ink);
+  box-shadow: none;
+}
+.mnn-policy-btn.is-selected:disabled {
+  background-color: var(--mnn-disabled-border);
+  color: var(--mnn-ink);
+}
+.mnn-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.mnn-exhibit-plaque {
+  margin-top: var(--space-4);
+  padding: var(--space-3);
+  border-left: var(--space-1) solid var(--mnn-blue);
+  background: var(--mnn-paper-soft);
+}
+.mnn-exhibit-plaque-head {
+  margin: 0 0 var(--space-2);
+  color: var(--mnn-blue-ink);
+  font-size: .8rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.mnn-exhibit-note { margin: 0 0 var(--space-3); overflow-wrap: break-word; }
+.mnn-exhibit-note-input {
+  width: 100%;
+  min-height: calc(var(--mnn-target) * 2);
+  padding: var(--space-3);
+  border: 1px solid var(--mnn-line-strong, var(--mnn-line));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+}
+.mnn-policy-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+@media (min-width: 700px) {
+  .mnn-policy-controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.mnn-policy-btn {
+  min-height: var(--mnn-target);
+  padding: var(--space-2);
+  border: 1px solid var(--mnn-line-strong, var(--mnn-line));
+  border-radius: var(--radius-sm);
+  background: var(--mnn-paper);
+  color: var(--mnn-ink);
+  font: inherit;
+  font-weight: 700;
+}
+.mnn-policy-btn.is-selected {
+  border-color: var(--mnn-blue);
+  background: var(--mnn-chip);
+  color: var(--mnn-blue-ink);
+  box-shadow: inset 0 0 0 1px var(--mnn-blue);
+}
+.mnn-poll-conduct { margin-top: var(--space-5); }
+.mnn-poll-conduct-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.mnn-poll-conduct-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--mnn-line);
+}
+.mnn-poll-conduct-copy { display: grid; gap: var(--space-1); min-width: 0; }
+.mnn-poll-conduct-sub { color: var(--mnn-muted); font-size: .875rem; }
+.mnn-poll-controls {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+}
+.mnn-poll-share-label { font-weight: 800; }
+.mnn-poll-slider { width: 100%; min-height: var(--mnn-target); accent-color: var(--mnn-blue); }
+.mnn-poll-share-value { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mnn-poll-error {
+  padding: var(--space-3);
+  border-left: var(--space-1) solid var(--mnn-red);
+  background: var(--mnn-paper-soft);
+  color: var(--mnn-red-ink);
+  font-weight: 700;
+}
+.mnn-poll-result {
+  max-width: 52rem;
+  margin: var(--space-4) auto 0;
+  padding: var(--space-4);
+  border: 1px solid var(--mnn-line);
+  border-top: var(--space-1) solid var(--mnn-blue);
+  border-radius: var(--radius-md);
+  background: var(--mnn-paper-soft);
+  font-family: var(--mnn-sans);
+}
+.mnn-poll-result--referendum { border-top-color: var(--mnn-red); }
+.mnn-poll-result-kicker {
+  margin: 0 0 var(--space-1);
+  color: var(--mnn-blue-ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mnn-poll-result--referendum .mnn-poll-result-kicker {
+  color: var(--mnn-red-ink);
+}
+.mnn-poll-result-title {
+  margin: 0;
+  font-family: var(--mnn-serif);
+  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-weight: 900;
+  line-height: 1.12;
+  overflow-wrap: break-word;
+}
+.mnn-poll-result-outcome {
+  margin-top: var(--space-2);
+  font-size: 1.125rem;
+  font-weight: 800;
+  line-height: var(--leading-snug);
+  overflow-wrap: break-word;
+}
+.mnn-poll-result-meta {
+  margin-top: var(--space-1);
+  color: var(--mnn-muted);
+  font-size: 0.925rem;
+  overflow-wrap: break-word;
+}
+.mnn-poll-result-shares {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  padding: 0;
+  list-style: none;
+}
+.mnn-poll-result-share {
+  display: grid;
+  grid-template-columns: minmax(9rem, 13rem)
+    minmax(5rem, 1fr) 4rem;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.mnn-poll-result-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mnn-poll-result-name {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+.mnn-poll-result-track {
+  height: var(--space-3);
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track);
+}
+.mnn-poll-result-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--chart-colour,
+    var(--party-colour, var(--mnn-blue)));
+}
+:root[data-bs-theme="dark"] .mnn-poll-result-fill {
+  background: var(--chart-colour-dark,
+    var(--party-colour, var(--mnn-blue)));
+}
+.mnn-poll-result-share.is-yes .mnn-poll-result-fill {
+  background: var(--mnn-yes);
+}
+.mnn-poll-result-share.is-no .mnn-poll-result-fill {
+  background: var(--mnn-no);
+}
+.mnn-poll-result-share.is-yes .mnn-swatch {
+  background: var(--mnn-yes);
+}
+.mnn-poll-result-share.is-no .mnn-swatch {
+  background: var(--mnn-no);
+}
+.mnn-poll-result-figure {
+  width: 4rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.mnn-poll-confirm {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-left: var(--space-1) solid var(--mnn-red);
+  background: var(--mnn-paper-soft);
+}
+/* A saved poll confirmation aligns under the row copy,
+   clear of the time column. */
+.mnn-poll-saved-list .mnn-poll-confirm {
+  margin-left: calc(var(--space-8) + var(--space-4) +
+    var(--space-3));
+  margin-bottom: var(--space-3);
+}
+.mnn-poll-confirm p { margin: 0; }
+.mnn-poll-saved-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.mnn-poll-delete-btn {
+  justify-self: end;
+  width: max-content;
+  min-width: max-content;
+  white-space: nowrap;
+}
+/* Conduct and confirm actions keep their label width and
+   wrap as whole buttons rather than shrinking. */
+.mnn-poll-conduct-row .mnn-edit-btn { flex: none; }
+.mnn-edit-actions .mnn-edit-btn,
+.mnn-poll-saved-actions .mnn-edit-btn { min-width: 0; }
+@media (max-width: 560px) {
+  .mnn-poll-conduct-row { align-items: flex-start; }
+  .mnn-poll-result { padding: var(--space-3); }
+  .mnn-poll-result-share {
+    grid-template-columns: minmax(0, 1fr) 4rem;
+    gap: var(--space-2) var(--space-3);
+  }
+  .mnn-poll-result-track { grid-column: 1 / -1; order: 3; }
+}
+
+/* First MNN content starts at the shared page inset.
+   Lead, story and museum heroes keep their internal
+   rhythm below the first line, but do not stack a second
+   top pad on the main frame padding. */
+#mnnMain > section:first-child > .mnn-lead-card:first-child,
+#mnnMain > .mnn-story:first-child,
+#mnnMain > section:first-child > .mnn-story:first-child {
+  padding-top: 0;
+}
+
+#mnnMain > section:first-child .mnn-museum-hero:first-child {
+  padding-top: 0;
+}
+
+/* Native control insets, shared with the tool: browser
+   defaults must not stack a second gap inside MNN fields.
+   The polling slider uses the same track and thumb
+   geometry as tool range fields, in MNN blue. */
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.mnn-poll-slider {
+  height: var(--mnn-target);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.mnn-poll-slider::-webkit-slider-runnable-track {
+  height: var(--space-2);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track, var(--mnn-chip));
+}
+
+.mnn-poll-slider::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: var(--range-thumb-offset);
+  border: 3px solid var(--mnn-paper);
+  border-radius: 50%;
+  background: var(--mnn-blue);
+  box-shadow: var(--shadow-card);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.mnn-poll-slider::-moz-range-track {
+  height: var(--space-2);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track, var(--mnn-chip));
+}
+
+.mnn-poll-slider::-moz-range-progress {
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-blue);
+}
+
+.mnn-poll-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--mnn-paper);
+  border-radius: 50%;
+  background: var(--mnn-blue);
+  box-shadow: var(--shadow-card);
+}
+
+.mnn-poll-slider:disabled {
+  cursor: default;
+}
+
+.mnn-poll-slider:disabled::-webkit-slider-thumb,
+.mnn-poll-slider:disabled::-moz-range-thumb {
+  background: var(--mnn-disabled-ink);
+}
+
+.mnn-exhibit-note-input {
+  display: block;
+  margin: 0;
+  vertical-align: top;
+  resize: vertical;
+  line-height: var(--leading-snug);
+}
+
+.mnn-poll-segment {
+  line-height: var(--leading-snug);
+}
+
+.mnn-live-progress-fill {
+  margin: 0;
+  padding: 0;
+}
