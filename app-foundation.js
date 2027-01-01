@@ -94,7 +94,7 @@ window.__tlplParts = { foundation: 221 };
       return typeof TLPLCore[name] !== 'function';
     });
   if (coreMismatch && window.TLPLAssetRecovery &&
-      window.TLPLAssetRecovery.recoverOnce(227)) {
+      window.TLPLAssetRecovery.recoverOnce(228)) {
     window.__tlplCoreMismatch = true;
   } else if (coreMismatch) {
     var mismatchStatus = document.getElementById('dataStatus');

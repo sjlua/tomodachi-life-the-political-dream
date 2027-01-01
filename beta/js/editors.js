@@ -370,16 +370,24 @@
             (a.countedAt || a.createdAt || 0)) ||
             ((b.createdAt || 0) - (a.createdAt || 0));
         }).forEach(function (item) {
-          var row = el('li', 'editor-list-row vote-row--glow');
-          var glowParty = !isReferendums && core.winningPartyOf
+          var row = el('li', 'editor-list-row');
+          var glowParty = !isReferendums && countedFor(item) &&
+            core.winningPartyOf
             ? core.winningPartyOf(item) : null;
-          if (glowParty) {
+          var recordedColour = glowParty &&
+            typeof glowParty.colour === 'string' &&
+            glowParty.colour ? glowParty.colour : '';
+          if (recordedColour) {
+            row.classList.add('vote-row--glow');
             row.style.setProperty('--party-colour',
-              identity.partyColour(glowParty));
+              recordedColour);
           }
           if (isReferendums && item.result) {
-            row.classList.add('is-' +
-              core.referendumOutcome(item.result));
+            var outcome = core.referendumOutcome(item.result);
+            if (outcome === 'yes' || outcome === 'no') {
+              row.classList.add('vote-row--glow');
+              row.classList.add('is-' + outcome);
+            }
           }
           var main = el('span', 'editor-list-main');
           main.appendChild(el('strong', '',

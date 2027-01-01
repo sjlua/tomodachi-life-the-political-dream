@@ -564,18 +564,23 @@
         var counted = !!(election.winnerName ||
           (isGov && election.formation));
         var winningParty = core.winningPartyOf(election);
-        var row = el('li', 'vote-row vote-row--glow');
-        if (winningParty) {
-          row.style.setProperty('--party-colour',
-            identity.partyColour(winningParty));
+        var recordedColour = winningParty &&
+          typeof winningParty.colour === 'string' &&
+          winningParty.colour ? winningParty.colour : '';
+        var hasResult = !!(election.countedAt ||
+          election.countResult || counted);
+        var row = el('li', 'vote-row' +
+          (hasResult && recordedColour ? ' vote-row--glow' : ''));
+        if (hasResult && recordedColour) {
+          row.style.setProperty('--party-colour', recordedColour);
         }
         var rowIcon = iconTile('vote', 'vote-row-icon');
-        if (counted && winningParty) {
+        if (hasResult && recordedColour) {
           /* Party colour rings the row icon, so counted and
              uncounted rows keep one aligned text column. */
           rowIcon.classList.add('has-party');
           rowIcon.style.setProperty('--party-colour',
-            identity.partyColour(winningParty));
+            recordedColour);
         }
         row.appendChild(rowIcon);
         var main = el('span', 'vote-main');
@@ -589,7 +594,7 @@
             ? islanderById(election.winnerId) : null;
           if (winner) {
             action.appendChild(avatar(winner, 'small',
-              winningParty ? identity.partyColour(winningParty) : ''));
+              recordedColour));
           }
           action.appendChild(el('span', 'vote-winner',
             winner ? winner.name : (election.winnerName || '')));
@@ -621,9 +626,11 @@
       'referendums', 'Referendums', state.referendums,
       'No referendums yet. Use the plus button to ask your island a question.',
       function (ref) {
-        var row = el('li', 'vote-row vote-row--glow' +
-          (ref.result
-            ? ' is-' + core.referendumOutcome(ref.result) : ''));
+        var outcome = ref.result
+          ? core.referendumOutcome(ref.result) : '';
+        var row = el('li', 'vote-row' +
+          (outcome === 'yes' || outcome === 'no'
+            ? ' vote-row--glow is-' + outcome : ''));
         row.appendChild(iconTile('scale', 'vote-row-icon'));
         var main = el('span', 'vote-main');
         main.appendChild(el('strong', 'vote-title', ref.question));
@@ -632,7 +639,6 @@
         row.appendChild(main);
         var action = el('span', 'vote-action');
         if (ref.result) {
-          var outcome = core.referendumOutcome(ref.result);
           var chip = el('span',
             'status-chip status-' + outcome,
             core.referendumOutcomeLabel(outcome));

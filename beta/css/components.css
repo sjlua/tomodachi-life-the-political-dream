@@ -191,7 +191,7 @@ button[aria-disabled="true"]:focus {
   display: block;
   height: var(--space-3);
   border-radius: var(--radius-pill);
-  background: var(--party-colour, var(--accent));
+  background: var(--party-colour, var(--line-strong));
 }
 
 /* ---------- Island header ---------- */
@@ -421,9 +421,11 @@ button.mini-leader:hover { background: var(--surface-hover); }
 }
 
 .vote-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--portrait-sm) minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-4);
+  column-gap: var(--space-4);
+  row-gap: var(--space-3);
   min-height: calc(var(--target) + var(--space-4));
   padding: var(--space-4) var(--pad-card);
   border: 1px solid var(--line);
@@ -433,26 +435,27 @@ button.mini-leader:hover { background: var(--surface-hover); }
   text-decoration: none;
 }
 
-/* Election and referendum previews carry a tasteful
-   edge-only glow in the winning party colour, or the
-   outcome colour for a referendum, falling back to the
-   brand accent. The card surface stays monochrome; the
-   colour lives in the border and outer shadow only.
+/* Counted election and referendum previews carry a
+   tasteful edge-only glow in the recorded winning party
+   colour, or the Yes/No outcome colour for a referendum.
+   Uncounted and tied rows get no glow class and stay on
+   the neutral border. The card surface stays monochrome;
+   the colour lives in the border and outer shadow only.
    Mixing toward the strong line colour keeps pale, grey
    and white party colours visible at a similar strength
    to saturated ones in both themes. */
 .vote-row--glow,
 .editor-list-row.vote-row--glow {
   border-color: color-mix(in srgb,
-    var(--party-colour, var(--accent)) 62%,
+    var(--party-colour, var(--line-strong)) 62%,
     var(--line-strong));
   background: var(--surface);
   box-shadow:
     0 0 0 1px color-mix(in srgb,
-      var(--party-colour, var(--accent)) 34%,
+      var(--party-colour, var(--line-strong)) 34%,
       var(--line-strong)),
     0 4px 16px color-mix(in srgb,
-      var(--party-colour, var(--accent)) 20%, transparent);
+      var(--party-colour, var(--line-strong)) 20%, transparent);
 }
 .vote-row--glow.is-yes { --party-colour: var(--accent); }
 .vote-row--glow.is-no { --party-colour: var(--danger); }
@@ -467,7 +470,6 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .vote-main {
-  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -489,7 +491,6 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .vote-action {
-  flex: 0 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1336,9 +1337,14 @@ progress::-moz-progress-bar {
   overflow-wrap: break-word;
   font-weight: var(--weight-bold);
 }
-@media (max-width: 559px) {
-  .vote-row { flex-wrap: wrap; }
-  .vote-action { flex-wrap: wrap; }
+@container beta-main (max-width: 639px) {
+  .vote-row {
+    grid-template-columns: var(--portrait-sm) minmax(0, 1fr);
+  }
+  .vote-action {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
 }
 
 /* ---------- Shell glue: brand, rail, footer, More sheet ---------- */
@@ -1835,7 +1841,7 @@ progress::-moz-progress-bar {
 }
 
 .vote-row-icon.has-party {
-  border-color: var(--party-colour, var(--accent));
+  border-color: var(--party-colour, var(--line-strong));
   color: var(--ink);
 }
 
@@ -2124,8 +2130,8 @@ progress::-moz-progress-bar {
 }
 
 .flow-scale-dot.is-active {
-  background: var(--party-colour, var(--accent));
-  border-color: var(--party-colour, var(--accent));
+  background: var(--party-colour, var(--line-strong));
+  border-color: var(--party-colour, var(--line-strong));
 }
 
 .flow-person-value {
@@ -2154,7 +2160,7 @@ progress::-moz-progress-bar {
   display: block;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: var(--party-colour, var(--accent));
+  background: var(--party-colour, var(--line-strong));
 }
 
 .flow-poll-value,
@@ -2705,7 +2711,7 @@ progress::-moz-progress-bar {
   height: 100%;
   min-width: 0;
   border-radius: var(--radius-pill);
-  background: var(--chart-colour, var(--party-colour, var(--accent)));
+  background: var(--chart-colour, var(--party-colour, var(--line-strong)));
 }
 
 /* Currently in office rows */
@@ -2849,7 +2855,7 @@ progress::-moz-progress-bar {
   top: 0;
   height: 100%;
   border-radius: var(--radius-pill);
-  background: var(--chart-colour, var(--party-colour, var(--accent)));
+  background: var(--chart-colour, var(--party-colour, var(--line-strong)));
 }
 .history-timeline-bar.is-vacant {
   background: var(--surface-hover);
@@ -3202,7 +3208,7 @@ progress::-moz-progress-bar {
    sets, so white and near-black parties stay visible. */
 :root[data-bs-theme="dark"] .history-bar-fill,
 :root[data-bs-theme="dark"] .history-timeline-bar {
-  background: var(--chart-colour-dark, var(--party-colour, var(--accent)));
+  background: var(--chart-colour-dark, var(--party-colour, var(--line-strong)));
 }
 :root[data-bs-theme="dark"] .history-timeline-bar.is-vacant {
   background: var(--surface-hover);
