@@ -4265,7 +4265,13 @@ function (root, core, domain, identity) {
     confirm.setAttribute('data-mnn-focus', 'confirm-' + key);
     confirm.addEventListener('click', function () {
       mnnPollingUi.confirm = '';
-      onConfirm();
+      var result = onConfirm();
+      if (result && result.error) {
+        mnnPollingUi.error = result.error;
+        if (options && options.rerender) {
+          options.rerender(focusKey);
+        }
+      }
     });
     actions.appendChild(confirm);
     var cancel = helpers.el('button', 'mnn-edit-btn', 'Cancel');
@@ -4733,6 +4739,12 @@ function (root, core, domain, identity) {
     savedToggle.setAttribute('data-mnn-focus',
       'poll-saved-toggle');
     savedSection.appendChild(savedToggle);
+    if (mnnPollingUi.error) {
+      var savedError = helpers.el('p', 'mnn-poll-error',
+        mnnPollingUi.error);
+      savedError.setAttribute('role', 'alert');
+      savedSection.appendChild(savedError);
+    }
     var savedList = helpers.el('div', 'mnn-poll-saved-list');
     savedList.hidden = !mnnPollingSavedOpen;
     var savedDay = '';
@@ -4786,6 +4798,7 @@ function (root, core, domain, identity) {
         (function (pollId, focusKey) {
           deleteButton.addEventListener('click', function () {
             mnnPollingUi.confirm = 'delete-' + pollId;
+            mnnPollingUi.error = '';
             if (options && options.rerender) {
               options.rerender('confirm-delete-' + pollId);
             }
@@ -4800,9 +4813,9 @@ function (root, core, domain, identity) {
         'Delete poll', 'poll-delete-' + poll.id,
         (function (pollId) {
           return function () {
-            if (options && options.onDeletePolls) {
-              options.onDeletePolls({ pollId: pollId });
-            }
+            var result = options && options.onDeletePolls
+              ? options.onDeletePolls({ pollId: pollId }) : null;
+            if (result && result.error) return result;
             if (mnnPollingUi.lastPollId === pollId) {
               mnnPollingUi.lastPollId = null;
             }
@@ -4846,11 +4859,11 @@ function (root, core, domain, identity) {
         'Delete every saved poll for ' + selected.name +
           '? This cannot be undone.',
         'Delete polling', 'poll-delete-group', function () {
-          if (options && options.onDeletePolls) {
-            options.onDeletePolls({
+          var result = options && options.onDeletePolls
+            ? options.onDeletePolls({
               kind: selected.kind, itemId: selected.id
-            });
-          }
+            }) : null;
+          if (result && result.error) return result;
           mnnPollingUi.lastPollId = null;
           if (options && options.rerender) {
             options.rerender('poll-conduct');
@@ -4862,9 +4875,9 @@ function (root, core, domain, identity) {
         'Clear every saved poll for the island? ' +
           'This cannot be undone.',
         'Clear history', 'poll-clear-all', function () {
-          if (options && options.onDeletePolls) {
-            options.onDeletePolls({ all: true });
-          }
+          var result = options && options.onDeletePolls
+            ? options.onDeletePolls({ all: true }) : null;
+          if (result && result.error) return result;
           mnnPollingUi.lastPollId = null;
           if (options && options.rerender) {
             options.rerender('poll-conduct');
@@ -6959,7 +6972,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(216)) {
+          root.TLPLAssetRecovery.recoverOnce(217)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6978,7 +6991,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(216);
+      root.TLPLAssetRecovery.clearRecovery(217);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

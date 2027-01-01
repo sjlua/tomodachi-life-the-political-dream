@@ -1263,7 +1263,11 @@
     } else {
       return { error: 'Choose which polls to delete.' };
     }
-    return { removed: before - state.polls.length };
+    var removed = before - state.polls.length;
+    if (!removed) {
+      return { error: 'That saved poll could not be found.' };
+    }
+    return { removed: removed };
   }
 
   /* ---------- Polling desk (shared by main and beta) ----------
@@ -1845,6 +1849,7 @@
           'Converted from seat election';
       }
       return {
+        id: poll.id,
         conductedAt: poll.conductedAt,
         percent: poll.percent, sampleSize: poll.sampleSize,
         electorateSize: poll.electorateSize,

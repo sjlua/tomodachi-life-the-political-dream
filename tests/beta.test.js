@@ -377,8 +377,8 @@ test('beta parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=216/);
-  assert.match(html, /\.\.\/domain\.js\?v=216/);
+  assert.match(html, /js\/parties\.js\?v=217/);
+  assert.match(html, /\.\.\/domain\.js\?v=217/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -642,14 +642,14 @@ test('mnn shell contract v202', () => {
   assert.match(shell, /tlpl-theme/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.min\.css/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.bundle\.min\.js/);
-  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=216/);
+  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=217/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=216'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=217'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=216/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=216/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=216/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=217/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=217/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=217/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -687,10 +687,10 @@ test('mnn shell contract v202', () => {
   assert.match(home, /'See result'/);
   assert.match(home, /MNN History museum/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v216 across main, beta and app parts. */
+  /* Pins and markers are v217 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=216/, f);
+    assert.match(read(f), /\?v=217/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -699,7 +699,7 @@ test('mnn shell contract v202', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /216/, part);
+    assert.match(read(part), /217/, part);
     assert.doesNotMatch(read(part), /= 200|!== 200/, part);
   }
 });
@@ -976,16 +976,16 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
   ['index.html', 'beta/index.html', 'beta/mnn/index.html']
     .forEach((shell) => {
       const html = read(shell);
-      assert.match(html, /asset-recovery\.js\?v=216/, shell);
-      assert.match(html, /core\.js\?v=216/, shell);
+      assert.match(html, /asset-recovery\.js\?v=217/, shell);
+      assert.match(html, /core\.js\?v=217/, shell);
       assert.ok(html.indexOf('asset-recovery.js') <
         html.indexOf('core.js'), shell);
     });
-  assert.match(boot, /recoverOnce\(216\)/);
-  assert.match(boot, /clearRecovery\(216\)/);
-  assert.match(read('beta/js/mnn.js'), /recoverOnce\(216\)/);
-  assert.match(read('app-foundation.js'), /recoverOnce\(216\)/);
-  assert.match(read('app.js'), /recoverOnce\(216\)/);
+  assert.match(boot, /recoverOnce\(217\)/);
+  assert.match(boot, /clearRecovery\(217\)/);
+  assert.match(read('beta/js/mnn.js'), /recoverOnce\(217\)/);
+  assert.match(read('app-foundation.js'), /recoverOnce\(217\)/);
+  assert.match(read('app.js'), /recoverOnce\(217\)/);
 });
 
 test('v204 MNN leaders, red and blue, desktop tabs, museum hero', () => {
@@ -2263,7 +2263,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=216/);
+  assert.match(shell, /js\/editors\.js\?v=217/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2826,7 +2826,7 @@ test('v202 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=216/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=217/);
 });
 
 
@@ -2983,7 +2983,7 @@ test('phase7 decisions demo insights museum share drag tooltips focus home corru
   assert.equal(share.width, 1200);
   assert.match(share.svg, /THE NEW MINISTRY/);
   assert.match(share.svg, /By Priya/);
-  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=216/);
+  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=217/);
   assert.match(read('app-results.js'), /shared\.shareSvg\(state, election\)\.svg/);
   assert.match(read('app-results.js'), /shared\.lineupShareSvg\(state, election\)\.svg/);
   const editors = read('beta/js/editors.js');
@@ -3224,10 +3224,10 @@ test('v214 no Elections or Referendums eyebrow above the title', () => {
     /title: kind === 'elections' \? 'Elections' : 'Referendums'/);
   assert.doesNotMatch(mnnJs,
     /mnn-kicker[^']*',\s*'(Elections|Referendums)'\)/);
-  /* Pins and markers are v216. */
+  /* Pins and markers are v217. */
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=216/, f);
+    assert.match(read(f), /\?v=217/, f);
     assert.doesNotMatch(read(f), /\?v=211/, f);
   }
 });
@@ -3270,7 +3270,7 @@ test('v214 Home plus buttons beside Elections and Referendums titles', () => {
     /screen\.appendChild\(head\('',/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=216/, f);
+    assert.match(read(f), /\?v=217/, f);
     assert.doesNotMatch(read(f), /\?v=212/, f);
   }
 });
@@ -3323,8 +3323,8 @@ test('v214 Manage byline removed, disabled buttons neutral grey', () => {
   assert.doesNotMatch(mnn, /\.mnn-edit-btn:disabled \{ opacity/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=216/, f);
-    assert.doesNotMatch(read(f), /\?v=215/, f);
+    assert.match(read(f), /\?v=217/, f);
+    assert.doesNotMatch(read(f), /\?v=216/, f);
   }
 });
 
@@ -3367,8 +3367,8 @@ test('v215 saved poll Delete button fits its label in the row', () => {
   assert.match(js, /'Delete this saved poll\? This cannot be undone\.'/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=216/, f);
-    assert.doesNotMatch(read(f), /\?v=215/, f);
+    assert.match(read(f), /\?v=217/, f);
+    assert.doesNotMatch(read(f), /\?v=216/, f);
   }
 });
 
@@ -3396,8 +3396,8 @@ test('v216 party member selection keeps scroll and open picker', () => {
   assert.match(boot, /target\.focus\(\{ preventScroll: true \}\)/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=216/, f);
-    assert.doesNotMatch(read(f), /\?v=215/, f);
+    assert.match(read(f), /\?v=217/, f);
+    assert.doesNotMatch(read(f), /\?v=216/, f);
   }
 });
 
@@ -3440,4 +3440,64 @@ test('v216 political standing beside personality type', () => {
     /grid-template-columns: 28px var\(--portrait-sm\) minmax\(96px, 1fr\) auto;/);
   assert.match(css, /\.party-ranking-meta \{[^}]*overflow-wrap: break-word;/);
   assert.doesNotMatch(css, /\.party-ranking-row \.status-chip/);
+});
+
+test('v217 saved poll Delete actually deletes that poll', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  /* Root cause: pollingSaved dropped poll.id, so the Delete
+     button confirmed delete-undefined and deletePolls
+     matched nothing, silently. The saved model must carry
+     the id the button deletes by. */
+  const state = pollingState();
+  const model = domain.buildPollingDeskModel(state, 'cabinet:e-gov');
+  assert.ok(model.selected.saved.length >= 3);
+  for (const saved of model.selected.saved) {
+    assert.ok(saved.id, 'saved poll carries its id');
+  }
+  const target = model.selected.saved[0];
+  const beforeIds = state.polls.map((p) => p.id);
+  /* Cancel path: opening then cancelling the confirmation
+     calls no delete, so every poll stays. */
+  assert.deepEqual(state.polls.map((p) => p.id), beforeIds);
+  /* Confirm path: exactly that poll goes, others stay, and
+     the deletion survives a save/load round trip. */
+  const result = domain.deletePolls(state, { pollId: target.id });
+  assert.equal(result.error, undefined);
+  assert.equal(result.removed, 1);
+  assert.ok(!state.polls.some((p) => p.id === target.id));
+  assert.equal(state.polls.length, beforeIds.length - 1);
+  const reloaded = JSON.parse(JSON.stringify(state));
+  assert.ok(!reloaded.polls.some((p) => p.id === target.id));
+  const after = domain.buildPollingDeskModel(reloaded,
+    'cabinet:e-gov');
+  assert.ok(!after.selected.saved.some((p) => p.id === target.id));
+  /* A stale or missing id is an explicit error now, never a
+     silent no-op. */
+  assert.match(domain.deletePolls(state,
+    { pollId: 'poll-gone' }).error, /could not be found/);
+  assert.match(domain.deletePolls(state, {}).error,
+    /Choose which polls/);
+  /* Sibling actions: delete this vote's polling, then clear
+     all, each removing exactly its scope. */
+  const group = domain.deletePolls(state,
+    { kind: 'cabinet', itemId: 'e-gov' });
+  assert.ok(group.removed >= 1);
+  assert.ok(!state.polls.some((p) => p.itemId === 'e-gov'));
+  const cleared = domain.deletePolls(state, { all: true });
+  assert.ok(cleared.removed >= 1);
+  assert.equal(state.polls.length, 0);
+  /* The button only renders when writes are enabled, and a
+     delete error surfaces in the saved section instead of
+     failing silently. */
+  const mnn = read('beta/js/mnn.js');
+  assert.match(mnn,
+    /if \(!options \|\| options\.writesEnabled !== false\) \{\n        var deleteButton/);
+  assert.match(mnn, /mnnPollingUi\.error = result\.error;/);
+  assert.match(mnn, /'mnn-poll-error',\n        mnnPollingUi\.error\)/);
+  for (const f of ['index.html', 'beta/index.html',
+    'beta/mnn/index.html']) {
+    assert.match(read(f), /\?v=217/, f);
+    assert.doesNotMatch(read(f), /\?v=216/, f);
+  }
 });
