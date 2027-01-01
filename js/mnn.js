@@ -3071,18 +3071,22 @@ function (root, core, domain, identity) {
       '#000000' + '"/>');
     /* Logo letters: blue M, white first N, red second N
        on a black ground, matching the light-mode masthead
-       on the white share paper. Each letter is placed
-       separately so the colours cannot drift. */
-    var logoY = Math.round(top + blockHeight / 2 + 24);
-    [['M', design.margin + 38, '#8ab4f8'],
-      ['N', design.margin + 95, '#ffffff'],
-      ['N', design.margin + 150, '#ff8a80']
-    ].forEach(function (letter) {
-      parts.push(mnnSvgTextLines([letter[0]], letter[1],
-        logoY, 64, letter[2], 900, 'middle', {
-          family: design.serif
-        }));
-    });
+       on the white share paper. One text element anchored
+       at the block centre, so the whole word is centred
+       by its real advance widths in the rendering font,
+       not by separately placed letter centres. The
+       baseline sits half a cap height (about 42px at
+       64px) below the block centre, centring the glyphs
+       vertically as well. */
+    var logoCentreX = design.margin + 95;
+    var logoY = Math.round(top + blockHeight / 2 + 21);
+    parts.push('<text x="' + logoCentreX + '" y="' + logoY +
+      '" font-family="' + design.serif +
+      '" font-size="64" font-weight="900"' +
+      ' text-anchor="middle">' +
+      '<tspan fill="#8ab4f8">M</tspan>' +
+      '<tspan fill="#ffffff">N</tspan>' +
+      '<tspan fill="#ff8a80">N</tspan></text>');
     parts.push(mnnShareFlagAsset(state,
       design.width - design.margin - flagWidth, top,
       flagWidth, 72));
@@ -3224,22 +3228,35 @@ function (root, core, domain, identity) {
     parts.push('<rect x="' + design.margin + '" y="' + y +
       '" width="' + design.contentWidth +
       '" height="1" fill="' + design.line + '"/>');
-    var bylineTop = y + 16;
+    /* Explicit field between the rules: the disc and the
+       two text lines share the field centre, so neither
+       sits high or low against the rules. */
+    var bylineLines = mnnShareWrapForWidth(
+      report.reporter.byline, design.contentWidth - 72, 22,
+      { family: design.sans });
+    var datelineLines = mnnShareWrapForWidth(
+      report.reporter.dateline, design.contentWidth - 72, 20,
+      { family: design.sans });
+    var bylineHeight = (bylineLines.length - 1) * 29 + 24;
+    var datelineHeight = (datelineLines.length - 1) * 26 + 22;
+    var bylineTextHeight = bylineHeight + 2 + datelineHeight;
+    var bylineField = Math.max(88, bylineTextHeight + 32);
+    var bylineTop = y + Math.round(
+      (bylineField - bylineTextHeight) / 2);
     mnnShareDisc(parts, report.reporter,
-      design.margin + 28, bylineTop + 28, 28);
+      design.margin + 28, y + bylineField / 2, 28);
     var byline = mnnShareText(parts, report.reporter.byline,
       design.margin + 72, bylineTop,
       design.contentWidth - 72, 22, {
         family: design.sans, weight: 800
       });
-    var dateline = mnnShareText(parts,
+    mnnShareText(parts,
       report.reporter.dateline, design.margin + 72,
       bylineTop + byline.height + 2,
       design.contentWidth - 72, 20, {
         family: design.sans, weight: 400, fill: design.muted
       });
-    y = bylineTop + Math.max(56,
-      byline.height + dateline.height + 2) + 16;
+    y += bylineField;
     parts.push('<rect x="' + design.margin + '" y="' + y +
       '" width="' + design.contentWidth +
       '" height="1" fill="' + design.line + '"/>');
@@ -3644,20 +3661,31 @@ function (root, core, domain, identity) {
     parts.push('<rect x="' + margin + '" y="' + y +
       '" width="' + contentWidth + '" height="1" fill="' +
       design.line + '"/>');
-    var metaTop = y + 16;
     var dateText = lineup.dateLabel
       ? lineup.dateKind + ' · ' + lineup.dateLabel
       : officeLabel;
-    var dateMeta = text(dateText, margin, metaTop, 520, 20, {
+    /* Explicit 66px field to the next rule: 22px of air
+       above and below the 22px text block puts the cap
+       centre on the field centre, left and right alike.
+       A wrapped meta line grows the field evenly. */
+    var metaLines = Math.max(
+      mnnShareWrapForWidth(dateText, 520, 20,
+        { family: design.sans }).length,
+      mnnShareWrapForWidth(lineup.reporter.byline, 520, 20,
+        { family: design.sans }).length);
+    var metaTextHeight = (metaLines - 1) * 26 + 22;
+    var metaField = metaTextHeight + 44;
+    var metaTop = y + Math.round(
+      (metaField - metaTextHeight) / 2);
+    text(dateText, margin, metaTop, 520, 20, {
       family: design.sans, weight: 800, fill: design.ink
     });
-    var reporterMeta = text(lineup.reporter.byline,
+    text(lineup.reporter.byline,
       width - margin, metaTop, 520, 20, {
         family: design.sans, weight: 600,
         fill: design.muted, anchor: 'end'
       });
-    y = metaTop + Math.max(dateMeta.height,
-      reporterMeta.height) + 28;
+    y += metaField;
     y = mnnShareSectionHead(parts, 'The candidates', y);
 
     var columns = count === 3 ? 3
@@ -7748,7 +7776,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(237)) {
+          root.TLPLAssetRecovery.recoverOnce(238)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7767,7 +7795,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(237);
+      root.TLPLAssetRecovery.clearRecovery(238);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

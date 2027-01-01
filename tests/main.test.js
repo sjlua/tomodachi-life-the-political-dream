@@ -377,8 +377,8 @@ test('parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=237/);
-  assert.match(html, /src=\"domain\.js\?v=237\"/);
+  assert.match(html, /js\/parties\.js\?v=238/);
+  assert.match(html, /src=\"domain\.js\?v=238\"/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -641,14 +641,14 @@ test('mnn shell contract v202', () => {
   assert.match(shell, /tlpl-theme/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.min\.css/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.bundle\.min\.js/);
-  assert.match(shell, /\.\.\/core\.js\?v=237/);
+  assert.match(shell, /\.\.\/core\.js\?v=238/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./' + shared + '\\.js\\?v=237'), shared);
+      new RegExp('\\.\\./' + shared + '\\.js\\?v=238'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=237/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=237/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=237/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=238/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=238/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=238/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -685,10 +685,10 @@ test('mnn shell contract v202', () => {
   assert.match(home, /'See results'/);
   assert.match(home, /'See result'/);
   assert.match(home, /MNN History museum/);
-  /* Pins are v237 across the tool and MNN shells. */
+  /* Pins are v238 across the tool and MNN shells. */
   for (const f of ['index.html', 'mnn/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
   }
 });
 
@@ -966,14 +966,14 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
   ['index.html', 'mnn/index.html']
     .forEach((shell) => {
       const html = read(shell);
-      assert.match(html, /asset-recovery\.js\?v=237/, shell);
-      assert.match(html, /core\.js\?v=237/, shell);
+      assert.match(html, /asset-recovery\.js\?v=238/, shell);
+      assert.match(html, /core\.js\?v=238/, shell);
       assert.ok(html.indexOf('asset-recovery.js') <
         html.indexOf('core.js'), shell);
     });
-  assert.match(boot, /recoverOnce\(237\)/);
-  assert.match(boot, /clearRecovery\(237\)/);
-  assert.match(read('js/mnn.js'), /recoverOnce\(237\)/);
+  assert.match(boot, /recoverOnce\(238\)/);
+  assert.match(boot, /clearRecovery\(238\)/);
+  assert.match(read('js/mnn.js'), /recoverOnce\(238\)/);
   assert.doesNotMatch(read('index.html'), /app-foundation|app\.js/);
 });
 
@@ -2250,7 +2250,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=237/);
+  assert.match(shell, /js\/editors\.js\?v=238/);
   const boot = read('js/boot.js');
   assert.match(boot, /TLPLEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2813,7 +2813,7 @@ test('v202 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('index.html'), /js\/islanders\.js\?v=237/);
+  assert.match(read('index.html'), /js\/islanders\.js\?v=238/);
 });
 
 
@@ -2970,7 +2970,7 @@ test('phase7 decisions demo insights museum share arrows tooltips focus home cor
   assert.equal(share.width, 1200);
   assert.match(share.svg, /THE NEW MINISTRY/);
   assert.match(share.svg, /By Priya/);
-  assert.match(read('mnn/index.html'), /\.\.\/js\/mnn\.js\?v=237/);
+  assert.match(read('mnn/index.html'), /\.\.\/js\/mnn\.js\?v=238/);
   assert.match(read('js/mnn.js'), /shareSvg: mnnShareSvg/);
   assert.match(read('js/mnn.js'), /lineupShareSvg: mnnLineupShareSvg/);
   const editors = read('js/editors.js');
@@ -3105,9 +3105,8 @@ test('v207 inverted MNN logo and government cover art', () => {
   const state = mnnState();
   const svg = appMnn.shareSvg(state, state.elections[1]).svg;
   assert.match(svg, /width="190"[^>]*fill="#000000"/);
-  assert.match(svg, /fill="#8ab4f8"[^>]*><tspan[^>]*>M</);
-  assert.match(svg, /fill="#ffffff"[^>]*><tspan[^>]*>N</);
-  assert.match(svg, /fill="#ff8a80"[^>]*><tspan[^>]*>N</);
+  assert.match(svg,
+    /<tspan fill="#8ab4f8">M<\/tspan><tspan fill="#ffffff">N<\/tspan><tspan fill="#ff8a80">N<\/tspan>/);
   /* Cover identities are the formation snapshot, even after
      a party changes leader and a minister is deleted. */
   const before = JSON.stringify(state);
@@ -3210,9 +3209,9 @@ test('v214 no Elections or Referendums eyebrow above the title', () => {
     /title: kind === 'elections' \? 'Elections' : 'Referendums'/);
   assert.doesNotMatch(mnnJs,
     /mnn-kicker[^']*',\s*'(Elections|Referendums)'\)/);
-  /* Pins and markers are v237. */
+  /* Pins and markers are v238. */
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=211/, f);
   }
 });
@@ -3254,7 +3253,7 @@ test('v214 Home plus buttons beside Elections and Referendums titles', () => {
   assert.match(read('js/editors.js'),
     /screen\.appendChild\(head\('',/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=212/, f);
   }
 });
@@ -3306,7 +3305,7 @@ test('v214 Manage byline removed, disabled buttons neutral grey', () => {
   assert.match(mnn, /\.mnn-edit-btn:disabled,/);
   assert.doesNotMatch(mnn, /\.mnn-edit-btn:disabled \{ opacity/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
@@ -3349,7 +3348,7 @@ test('v215 saved poll Delete button fits its label in the row', () => {
   assert.match(js, /onDeletePolls\(\{ pollId: pollId \}\)/);
   assert.match(js, /'Delete this saved poll\? This cannot be undone\.'/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
@@ -3377,7 +3376,7 @@ test('v216 party member selection keeps scroll and open picker', () => {
     /activeEl\.getAttribute\('data-focus-key'\) ===\n            anchor\.focusKey/);
   assert.match(boot, /target\.focus\(\{ preventScroll: true \}\)/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
@@ -3477,7 +3476,7 @@ test('v217 saved poll Delete actually deletes that poll', () => {
   assert.match(mnn, /mnnPollingUi\.error = result\.error;/);
   assert.match(mnn, /'mnn-poll-error',\n        mnnPollingUi\.error\)/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
@@ -3514,7 +3513,7 @@ test('v218 MNN article column centred in the page frame', () => {
     /\.mnn-museum \{\n  width: min\(64rem, 100%\);\n  min-width: 0;\n  margin-inline: auto;\n\}/);
   assert.match(mnn, /\.mnn-polling \{ min-width: 0; max-width: 100%; \}/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
@@ -3538,7 +3537,7 @@ test('v221 exhibit Edit note button is compact', () => {
   assert.match(js, /input\.maxLength = 500;/);
   assert.match(js, /mnnHistoryUi\.noteDraft = \{/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
@@ -3572,7 +3571,7 @@ test('v221 conducted poll result uses MNN typography and layout', () => {
   assert.match(js,
     /'mnn-edit-btn mnn-edit-btn--compact',\n        'Poll again with a new sample'\)/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=219/, f);
   }
 });
@@ -3622,7 +3621,7 @@ test('v221 glow previews arrows only brand P field anchoring', () => {
   assert.match(editors,
     /Read the MNN article[\s\S]*?mnn\/index\.html#\/referendum\//);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=223/, f);
   }
 });
@@ -3674,7 +3673,7 @@ test('v223 cover faces and icons only, edge-only preview glow', () => {
     /\.see-more-row \{[\s\S]*?padding: 0;[\s\S]*?border: 0;[\s\S]*?background: transparent;/);
   assert.match(components, /\.see-more-row \.see-more \{ margin-top: 0; \}/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=223/, f);
   }
 });
@@ -3743,7 +3742,7 @@ test('v224 cover parity: Mayor, referendum, shared card height', () => {
     /coverNode: mnnCoverNode, bylineRow: mnnBylineRow/);
   assert.doesNotMatch(mnnJs, /mnnGovernmentCoverNode/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=223/, f);
   }
 });
@@ -3791,7 +3790,7 @@ test('v225 native control gaps share one inset system', () => {
   assert.match(mnnCss,
     /\.mnn-exhibit-note-input \{[\s\S]*?display: block;[\s\S]*?margin: 0;/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=225/, f);
   }
 });
@@ -3819,7 +3818,7 @@ test('v226 main content top gap is one shared inset', () => {
   assert.match(mnnCss,
     /#mnnMain > section:first-child \.mnn-museum-hero:first-child \{\n  padding-top: 0;\n\}/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=227/, f);
   }
 });
@@ -3875,7 +3874,7 @@ test('v227 MNN live count matches the news design', () => {
   assert.match(block, /\.mnn-live-actions--sticky \{[\s\S]*?position: sticky;/);
   assert.match(block, /prefers-reduced-motion: reduce/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=227/, f);
   }
 });
@@ -3937,7 +3936,7 @@ test('v234 tied referendums glow red, uncounted neutral', () => {
   assert.doesNotMatch(css,
     /@media \(max-width: 559px\) \{\n  \.vote-row \{ flex-wrap: wrap; \}/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=227/, f);
   }
 });
@@ -3951,13 +3950,13 @@ test('v230 promotion: root tool, /mnn/, beta redirects, save keys', () => {
   assert.match(root, /rel="canonical" href="https:\/\/sjlua\.github\.io\/tomodachi-life-the-political-dream\/"/);
   assert.match(root, /rel="manifest" href="manifest\.webmanifest/);
   assert.match(root, /vendor\/bootstrap\/bootstrap\.min\.css/);
-  assert.match(root, /css\/components\.css\?v=237/);
-  assert.match(root, /js\/boot\.js\?v=237/);
+  assert.match(root, /css\/components\.css\?v=238/);
+  assert.match(root, /js\/boot\.js\?v=238/);
   assert.match(root, /navigator\.serviceWorker\.register\('sw\.js'/);
   assert.doesNotMatch(root, /Open current site|current site|\(beta\)|Beta redesign/);
   assert.match(mnn, /name="robots" content="noindex, nofollow"/);
-  assert.match(mnn, /\.\.\/css\/mnn\.css\?v=237/);
-  assert.match(mnn, /\.\.\/js\/mnn\.js\?v=237/);
+  assert.match(mnn, /\.\.\/css\/mnn\.css\?v=238/);
+  assert.match(mnn, /\.\.\/js\/mnn\.js\?v=238/);
   assert.match(mnn, /href="\.\.\/index\.html"[\s\S]*?Back to Atrium/);
   assert.doesNotMatch(mnn, /Open the current site|current site/);
   const beta = read('beta/index.html');
@@ -4005,8 +4004,8 @@ test('v230 sort left, collapsible sidebar, foldable icon rail', () => {
   assert.match(css, /@media \(min-width: 700px\) and \(max-width: 1023px\)[\s\S]*?\.app-rail \.nav-label/);
   assert.match(css, /html\[data-sidebar="collapsed"\] \.app-rail \.nav-destination/);
   assert.match(read('css/base.css'), /html\[data-sidebar="collapsed"\] \.app-shell/);
-  assert.match(shell, /\?v=237/);
-  assert.match(read('mnn/index.html'), /\?v=237/);
+  assert.match(shell, /\?v=238/);
+  assert.match(read('mnn/index.html'), /\?v=238/);
 });
 
 
@@ -4041,8 +4040,8 @@ test('v231 sidebar toggle registered once, instant swap', () => {
   assert.match(base, /prefers-reduced-motion: reduce/);
   /* Resize scroll restore is instant, not smooth-scroll lag. */
   assert.match(read('store.js'), /behavior: 'instant'/);
-  assert.match(read('index.html'), /\?v=237/);
-  assert.match(boot, /recoverOnce\(237\)/);
+  assert.match(read('index.html'), /\?v=238/);
+  assert.match(boot, /recoverOnce\(238\)/);
 });
 
 test('v232 polling legend grid, quiet danger, footer grid', () => {
@@ -4087,7 +4086,7 @@ test('v232 polling legend grid, quiet danger, footer grid', () => {
   assert.match(read('css/components.css'),
     /\.app-footer p:not\(\.app-footer-links\)/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=232/, f);
   }
 });
@@ -4123,7 +4122,7 @@ test('v233 candidate lineup download handler', () => {
   assert.doesNotMatch(css,
     /\.lineup-download-btn \{ justify-self: start; \}/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=232/, f);
   }
 });
@@ -4273,11 +4272,11 @@ test('v235 candidate lineup report branding', () => {
   assert.match(editors, /root\.TLPLMnn\.downloadImage/);
   assert.doesNotMatch(editors, /saveBlob\(/);
   assert.match(read('index.html'),
-    /js\/mnn\.js\?v=237[\s\S]*js\/editors\.js\?v=237/);
+    /js\/mnn\.js\?v=238[\s\S]*js\/editors\.js\?v=238/);
   assert.match(read('js/boot.js'),
     /TLPLMnn: \['lineupShareSvg', 'downloadImage'\]/);
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=234/, f);
   }
 });
@@ -4543,7 +4542,7 @@ test('v236 lineup download never hangs, reporter meta', () => {
     assert.match(newsroom.svg, /By the MNN Newsroom/);
 
     for (const f of ['index.html', 'mnn/index.html']) {
-      assert.match(read(f), /\?v=237/, f);
+      assert.match(read(f), /\?v=238/, f);
       assert.doesNotMatch(read(f), /\?v=235/, f);
     }
   })();
@@ -4666,8 +4665,128 @@ test('v237 results report keeps policy, excludes tracker', () => {
   const dir = path.join(__dirname, '..');
   const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
   for (const f of ['index.html', 'mnn/index.html']) {
-    assert.match(read(f), /\?v=237/, f);
+    assert.match(read(f), /\?v=238/, f);
     assert.doesNotMatch(read(f), /\?v=236/, f);
   }
 });
 
+
+
+test('v238 share logo and meta lines are centred', () => {
+  const appMnn = require('../js/mnn.js');
+  const state = {
+    islandName: 'Synthetic Island',
+    islanders: [{ id: 'a', name: 'Ana' },
+      { id: 'c', name: 'Cid' }, { id: 'r', name: 'Rae' }],
+    parties: [], referendums: [], polls: [],
+    elections: [{
+      id: 'e-gov', kind: 'cabinet',
+      name: 'Presidential Election I', winnerTitle: 'President',
+      createdAt: 4000, countedAt: 5000, winnerId: 'c',
+      winnerName: 'Cid', candidateCount: 2, reporterId: 'r',
+      reporterName: 'Rae', reporterCountedAt: 5000,
+      electorateSnapshot: { size: 4,
+        voterIds: ['a', 'c', 'r', 'x'] },
+      votes: { a: ['c', 'a'], c: ['c', 'a'] },
+      countResult: { formal: 4, informal: 0, winner: 'c',
+        rounds: [{ round: 1, counts: { c: 3, a: 1 },
+          remaining: ['c', 'a'], eliminated: 'a',
+          winner: 'c', majority: 'c' }],
+        tcp: { candidates: ['c', 'a'],
+          counts: { c: 3, a: 1 } }, notes: [] },
+      parties: [
+        { partyId: 'p3', name: 'Green', leaderId: 'c',
+          candidateName: 'Cid', colour: '#0b6e00', logoId: 3,
+          presidentialPolicy: 'A park on every street.',
+          policyKind: 'presidential' },
+        { partyId: 'p1', name: 'Red', leaderId: 'a',
+          candidateName: 'Ana', colour: '#b91c1c', logoId: 1,
+          presidentialPolicy: 'A library card for all.',
+          policyKind: 'presidential' }
+      ],
+      formation: { formedAt: 6000, presidentId: 'c',
+        presidentName: 'Cid', presidentPartyKey: 'p3',
+        partyKeys: ['p3', 'p1'],
+        governingParties: [
+          { key: 'p3', partyId: 'p3', name: 'Green',
+            candidateName: 'Cid', colour: '#0b6e00', logoId: 3,
+            presidentialPolicy: 'A park on every street.',
+            policyKind: 'presidential' },
+          { key: 'p1', partyId: 'p1', name: 'Red',
+            candidateName: 'Ana', colour: '#b91c1c', logoId: 1 }
+        ],
+        cabinet: [{ id: 'port-1', title: 'Treasurer',
+          ministerId: 'a', ministerName: 'Ana',
+          ministerPartyKey: 'p1', ministerPartyName: 'Red',
+          colour: '#b91c1c', logoId: 1 }] }
+    }]
+  };
+  const election = state.elections[0];
+  const report = appMnn.shareReportSvg(state, election);
+  const lineup = appMnn.lineupShareSvg(state, election);
+
+  function textY(svg, label) {
+    const match = svg.match(new RegExp(
+      '<text x="([0-9.]+)" y="([0-9.]+)"[^>]*>' +
+      '<tspan[^>]*>' + label + '<'));
+    assert.ok(match, label);
+    return { x: Number(match[1]), y: Number(match[2]) };
+  }
+  function ruleYs(svg) {
+    return Array.from(svg.matchAll(
+      /<rect x="72" y="([0-9.]+)" width="1056" height="1"/g),
+      (match) => Number(match[1]));
+  }
+
+  /* Logo: one middle-anchored word at the block centre
+     (72 + 190/2 = 167), baseline half a cap height below
+     the block centre (48 + 96/2 + 21 = 117), in both
+     share images through the shared masthead. */
+  for (const svg of [report.svg, lineup.svg]) {
+    assert.match(svg,
+      /<rect x="72" y="48" width="190" height="96" fill="#000000"\/>/);
+    assert.match(svg, new RegExp(
+      '<text x="167" y="117"[^>]*font-size="64"' +
+      '[^>]*text-anchor="middle">' +
+      '<tspan fill="#8ab4f8">M</tspan>' +
+      '<tspan fill="#ffffff">N</tspan>' +
+      '<tspan fill="#ff8a80">N</tspan></text>'));
+  }
+
+  /* Lineup meta: left and right share one baseline, 40px
+     below the top rule and 26px above the next rule, so
+     the cap centre sits on the 66px field centre. */
+  const date = textY(lineup.svg, 'Election date[^<]*');
+  const by = textY(lineup.svg, 'By Rae');
+  assert.equal(by.y, date.y);
+  const lineupRules = ruleYs(lineup.svg);
+  assert.ok(lineupRules.includes(date.y - 40),
+    'meta top rule ' + lineupRules.join(','));
+  assert.ok(lineupRules.includes(date.y + 26),
+    'meta bottom rule ' + lineupRules.join(','));
+
+  /* Report byline: disc centre and the two-line text
+     block share the 88px field centre between rules. */
+  const byline = textY(report.svg, 'By Rae');
+  const dateline = textY(report.svg, 'Synthetic Island, [^<]*');
+  const disc = report.svg.match(
+    /<circle cx="100" cy="([0-9.]+)" r="28"/);
+  assert.ok(disc);
+  const discCy = Number(disc[1]);
+  const reportRules = ruleYs(report.svg);
+  assert.ok(reportRules.includes(discCy - 44));
+  assert.ok(reportRules.includes(discCy + 44));
+  /* Text block top is byline baseline less 20px ascent;
+     block height 48px, so its centre is baseline + 4. */
+  assert.equal(byline.y + 4, discCy);
+  assert.equal(dateline.y - byline.y, 24);
+
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  for (const f of ['index.html', 'mnn/index.html']) {
+    assert.match(read(f), /\?v=238/, f);
+    assert.doesNotMatch(read(f), /\?v=237/, f);
+  }
+});
