@@ -30,6 +30,9 @@
           window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute(
         'data-bs-theme', dark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-sidebar',
+        localStorage.getItem('tlpl-sidebar') === 'collapsed'
+          ? 'collapsed' : 'expanded');
     } catch (e) { /* private mode: stay light */ }
   })();
 </script>
@@ -37,9 +40,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;1,9..144,400&display=swap">
 <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="css/tokens.css?v=229">
-<link rel="stylesheet" href="css/base.css?v=229">
-<link rel="stylesheet" href="css/components.css?v=229">
+<link rel="stylesheet" href="css/tokens.css?v=230">
+<link rel="stylesheet" href="css/base.css?v=230">
+<link rel="stylesheet" href="css/components.css?v=230">
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to main content</a>
@@ -66,6 +69,7 @@
     <symbol id="icon-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></symbol>
     <symbol id="icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></symbol>
+    <symbol id="icon-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></symbol>
     <symbol id="icon-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 18l-7-6 7-6"/></symbol>
     <symbol id="icon-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></symbol>
     <symbol id="icon-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 14-5v12L3 13v-2z"/><path d="M17 8a4 4 0 0 1 0 8"/><path d="M7 13v5a2 2 0 0 0 4 0v-4"/></symbol>
@@ -87,31 +91,35 @@
       </span>
     </a>
     <nav class="app-nav" aria-label="Primary">
-      <a class="nav-destination is-active" href="./index.html" data-nav-screen="home" aria-current="page">
+      <a class="nav-destination is-active" href="./index.html" data-nav-screen="home" aria-current="page" aria-label="Home" title="Home">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-home"/></svg>
-        <span>Home</span>
+        <span class="nav-label">Home</span>
       </a>
-      <a class="nav-destination" href="#elections" data-nav-screen="elections">
+      <a class="nav-destination" href="#elections" data-nav-screen="elections" aria-label="Elections" title="Elections">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-vote"/></svg>
-        <span>Elections</span>
+        <span class="nav-label">Elections</span>
       </a>
-      <a class="nav-destination" href="#referendums" data-nav-screen="referendums">
+      <a class="nav-destination" href="#referendums" data-nav-screen="referendums" aria-label="Referendums" title="Referendums">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-scale"/></svg>
-        <span>Referendums</span>
+        <span class="nav-label">Referendums</span>
       </a>
-      <a class="nav-destination" href="#parties" data-nav-screen="parties">
+      <a class="nav-destination" href="#parties" data-nav-screen="parties" aria-label="Parties" title="Parties">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-flag"/></svg>
-        <span>Parties</span>
+        <span class="nav-label">Parties</span>
       </a>
-      <a class="nav-destination" href="mnn/index.html">
+      <a class="nav-destination" href="mnn/index.html" aria-label="MNN" title="MNN">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-news"/></svg>
-        <span>MNN</span>
+        <span class="nav-label">MNN</span>
       </a>
-      <button type="button" class="nav-destination" data-bs-toggle="offcanvas" data-bs-target="#moreSheet" aria-controls="moreSheet">
+      <button type="button" class="nav-destination" data-bs-toggle="offcanvas" data-bs-target="#moreSheet" aria-controls="moreSheet" aria-label="More" title="More">
         <svg class="nav-icon" aria-hidden="true"><use href="#icon-dots"/></svg>
-        <span>More</span>
+        <span class="nav-label">More</span>
       </button>
     </nav>
+    <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-expanded="true" aria-label="Collapse sidebar" title="Collapse sidebar">
+      <svg class="nav-icon" aria-hidden="true"><use href="#icon-collapse"/></svg>
+      <span class="nav-label">Collapse</span>
+    </button>
   </aside>
 
   <main class="app-main" id="main">
@@ -231,21 +239,21 @@
 </div>
 
 <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
-<script src="asset-recovery.js?v=229"></script>
-<script src="core.js?v=229"></script>
-<script src="storage.js?v=229"></script>
-<script src="domain.js?v=229"></script>
-<script src="store.js?v=229"></script>
-<script src="identity.js?v=229"></script>
-<script src="js/save.js?v=229"></script>
-<script src="js/home.js?v=229"></script>
-<script src="js/parties.js?v=229"></script>
-<script src="js/editors.js?v=229"></script>
-<script src="js/dialogs.js?v=229"></script>
-<script src="js/islanders.js?v=229"></script>
-<script src="js/officials.js?v=229"></script>
-<script src="js/onboarding.js?v=229"></script>
-<script src="js/boot.js?v=229"></script>
+<script src="asset-recovery.js?v=230"></script>
+<script src="core.js?v=230"></script>
+<script src="storage.js?v=230"></script>
+<script src="domain.js?v=230"></script>
+<script src="store.js?v=230"></script>
+<script src="identity.js?v=230"></script>
+<script src="js/save.js?v=230"></script>
+<script src="js/home.js?v=230"></script>
+<script src="js/parties.js?v=230"></script>
+<script src="js/editors.js?v=230"></script>
+<script src="js/dialogs.js?v=230"></script>
+<script src="js/islanders.js?v=230"></script>
+<script src="js/officials.js?v=230"></script>
+<script src="js/onboarding.js?v=230"></script>
+<script src="js/boot.js?v=230"></script>
 <script>
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () {

@@ -54,6 +54,38 @@
   }
   document.addEventListener('pointerdown', function () {
     setModality('pointer');
+
+  /* Collapsible sidebar: preference only, never island data.
+     Intermediate widths use the designed icon rail in CSS
+     regardless; the toggle governs desktop widths. */
+  function applySidebar() {
+    var collapsed = document.documentElement.getAttribute(
+      'data-sidebar') === 'collapsed';
+    var toggle = $('sidebarToggle');
+    if (!toggle) return;
+    toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    toggle.setAttribute('aria-label',
+      collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    toggle.setAttribute('title',
+      collapsed ? 'Expand sidebar' : 'Collapse sidebar');
+    var label = toggle.querySelector('.nav-label');
+    if (label) label.textContent = collapsed ? 'Expand' : 'Collapse';
+  }
+  applySidebar();
+  document.addEventListener('click', function (event) {
+    var toggle = event.target.closest &&
+      event.target.closest('#sidebarToggle');
+    if (!toggle) return;
+    var collapsed = document.documentElement.getAttribute(
+      'data-sidebar') !== 'collapsed';
+    document.documentElement.setAttribute('data-sidebar',
+      collapsed ? 'collapsed' : 'expanded');
+    try {
+      localStorage.setItem('tlpl-sidebar',
+        collapsed ? 'collapsed' : 'expanded');
+    } catch (e) { /* preference applies this visit */ }
+    applySidebar();
+  });
   }, true);
   document.addEventListener('touchstart', function () {
     setModality('pointer');
@@ -77,7 +109,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(229)) {
+        window.TLPLAssetRecovery.recoverOnce(230)) {
       return;
     }
     var banner = $('appBanner');
@@ -97,7 +129,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(229);
+    window.TLPLAssetRecovery.clearRecovery(230);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
@@ -984,6 +1016,11 @@
         'this page before making changes here.', true);
     }
     if (event.key === 'tlpl-theme') applyTheme();
+    if (event.key === 'tlpl-sidebar') {
+      document.documentElement.setAttribute('data-sidebar',
+        event.newValue === 'collapsed' ? 'collapsed' : 'expanded');
+      applySidebar();
+    }
   });
 
   if (store) {

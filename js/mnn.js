@@ -7365,7 +7365,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(229)) {
+          root.TLPLAssetRecovery.recoverOnce(230)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7384,7 +7384,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(229);
+      root.TLPLAssetRecovery.clearRecovery(230);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

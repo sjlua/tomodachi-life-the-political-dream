@@ -228,12 +228,21 @@ button,
   }
 }
 
+@media (min-width: 1024px) {
+  html[data-sidebar="collapsed"] .app-shell {
+    grid-template-columns: var(--rail-width) minmax(0, 1fr);
+  }
+  html[data-sidebar="collapsed"] .app-rail {
+    padding-inline: var(--space-3);
+  }
+}
+
 @media (min-width: 1280px) {
   .app-shell {
     grid-template-columns: var(--rail-width-xl) minmax(0, 1fr);
   }
 
-  .app-rail {
+  html:not([data-sidebar="collapsed"]) .app-rail {
     padding-inline: var(--space-5);
     padding-left: calc(var(--space-5) + env(safe-area-inset-left, 0px));
   }
