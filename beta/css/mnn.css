@@ -944,9 +944,15 @@ button { -webkit-user-select: none; user-select: none; }
 
 /* ---------- Story ---------- */
 
+/* The article column keeps a readable measure and sits
+   centred inside the wider page frame, so desktop stories
+   do not hug the left edge with dead space on the right.
+   Front page, section pages and the polling desk use the
+   full frame; the museum centres its own column. */
 .mnn-story {
   min-width: 0;
   max-width: 52rem;
+  margin-inline: auto;
   padding-top: var(--space-2);
 }
 

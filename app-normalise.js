@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['normalise'] = 217;
+window.__tlplParts['normalise'] = 218;
   function normaliseState() {
     normaliseWarnings = [];
     function isRecord(value) {
