@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['polling-history'] = 225;
+window.__tlplParts['polling-history'] = 226;
   /* Polling history page, formatted like a polling aggregator:
      headline latest figures first, then a trend chart for one
      selected vote, then a compact table of saved polls. Detail

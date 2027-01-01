@@ -163,7 +163,14 @@ button,
   max-width: 100%;
 }
 
-.beta-main > * + * { margin-top: var(--gap-section); }
+/* Section spacing only between visible siblings. The
+   hidden banner must not push the first screen down by a
+   second page inset: desktop top gap was padding 24px
+   plus margin 24px, now the shared 24px inset alone.
+   Phone likewise drops from 16px plus 16px to 16px. */
+.beta-main > :not([hidden]) + :not([hidden]) {
+  margin-top: var(--gap-section);
+}
 
 /* Rail is hidden on phone; bottom nav carries navigation. */
 .beta-rail { display: none; }

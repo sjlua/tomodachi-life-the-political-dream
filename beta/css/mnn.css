@@ -3858,6 +3858,20 @@ button[aria-disabled="true"]:hover {
   .mnn-poll-result-track { grid-column: 1 / -1; order: 3; }
 }
 
+/* First MNN content starts at the shared page inset.
+   Lead, story and museum heroes keep their internal
+   rhythm below the first line, but do not stack a second
+   top pad on the main frame padding. */
+#mnnMain > section:first-child > .mnn-lead-card:first-child,
+#mnnMain > .mnn-story:first-child,
+#mnnMain > section:first-child > .mnn-story:first-child {
+  padding-top: 0;
+}
+
+#mnnMain > section:first-child .mnn-museum-hero:first-child {
+  padding-top: 0;
+}
+
 /* Native control insets, shared with the tool: browser
    defaults must not stack a second gap inside MNN fields.
    The polling slider uses the same track and thumb
