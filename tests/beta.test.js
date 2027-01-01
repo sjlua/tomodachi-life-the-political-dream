@@ -377,8 +377,8 @@ test('beta parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=215/);
-  assert.match(html, /\.\.\/domain\.js\?v=215/);
+  assert.match(html, /js\/parties\.js\?v=216/);
+  assert.match(html, /\.\.\/domain\.js\?v=216/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -642,14 +642,14 @@ test('mnn shell contract v202', () => {
   assert.match(shell, /tlpl-theme/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.min\.css/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.bundle\.min\.js/);
-  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=215/);
+  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=216/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=215'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=216'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=215/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=215/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=215/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=216/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=216/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=216/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -687,10 +687,10 @@ test('mnn shell contract v202', () => {
   assert.match(home, /'See result'/);
   assert.match(home, /MNN History museum/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v215 across main, beta and app parts. */
+  /* Pins and markers are v216 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=215/, f);
+    assert.match(read(f), /\?v=216/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -699,7 +699,7 @@ test('mnn shell contract v202', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /215/, part);
+    assert.match(read(part), /216/, part);
     assert.doesNotMatch(read(part), /= 200|!== 200/, part);
   }
 });
@@ -976,16 +976,16 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
   ['index.html', 'beta/index.html', 'beta/mnn/index.html']
     .forEach((shell) => {
       const html = read(shell);
-      assert.match(html, /asset-recovery\.js\?v=215/, shell);
-      assert.match(html, /core\.js\?v=215/, shell);
+      assert.match(html, /asset-recovery\.js\?v=216/, shell);
+      assert.match(html, /core\.js\?v=216/, shell);
       assert.ok(html.indexOf('asset-recovery.js') <
         html.indexOf('core.js'), shell);
     });
-  assert.match(boot, /recoverOnce\(215\)/);
-  assert.match(boot, /clearRecovery\(215\)/);
-  assert.match(read('beta/js/mnn.js'), /recoverOnce\(215\)/);
-  assert.match(read('app-foundation.js'), /recoverOnce\(215\)/);
-  assert.match(read('app.js'), /recoverOnce\(215\)/);
+  assert.match(boot, /recoverOnce\(216\)/);
+  assert.match(boot, /clearRecovery\(216\)/);
+  assert.match(read('beta/js/mnn.js'), /recoverOnce\(216\)/);
+  assert.match(read('app-foundation.js'), /recoverOnce\(216\)/);
+  assert.match(read('app.js'), /recoverOnce\(216\)/);
 });
 
 test('v204 MNN leaders, red and blue, desktop tabs, museum hero', () => {
@@ -2263,7 +2263,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=215/);
+  assert.match(shell, /js\/editors\.js\?v=216/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2826,7 +2826,7 @@ test('v202 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=215/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=216/);
 });
 
 
@@ -2983,7 +2983,7 @@ test('phase7 decisions demo insights museum share drag tooltips focus home corru
   assert.equal(share.width, 1200);
   assert.match(share.svg, /THE NEW MINISTRY/);
   assert.match(share.svg, /By Priya/);
-  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=215/);
+  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=216/);
   assert.match(read('app-results.js'), /shared\.shareSvg\(state, election\)\.svg/);
   assert.match(read('app-results.js'), /shared\.lineupShareSvg\(state, election\)\.svg/);
   const editors = read('beta/js/editors.js');
@@ -3224,10 +3224,10 @@ test('v214 no Elections or Referendums eyebrow above the title', () => {
     /title: kind === 'elections' \? 'Elections' : 'Referendums'/);
   assert.doesNotMatch(mnnJs,
     /mnn-kicker[^']*',\s*'(Elections|Referendums)'\)/);
-  /* Pins and markers are v215. */
+  /* Pins and markers are v216. */
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=215/, f);
+    assert.match(read(f), /\?v=216/, f);
     assert.doesNotMatch(read(f), /\?v=211/, f);
   }
 });
@@ -3270,7 +3270,7 @@ test('v214 Home plus buttons beside Elections and Referendums titles', () => {
     /screen\.appendChild\(head\('',/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=215/, f);
+    assert.match(read(f), /\?v=216/, f);
     assert.doesNotMatch(read(f), /\?v=212/, f);
   }
 });
@@ -3323,8 +3323,8 @@ test('v214 Manage byline removed, disabled buttons neutral grey', () => {
   assert.doesNotMatch(mnn, /\.mnn-edit-btn:disabled \{ opacity/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=215/, f);
-    assert.doesNotMatch(read(f), /\?v=214/, f);
+    assert.match(read(f), /\?v=216/, f);
+    assert.doesNotMatch(read(f), /\?v=215/, f);
   }
 });
 
@@ -3367,7 +3367,77 @@ test('v215 saved poll Delete button fits its label in the row', () => {
   assert.match(js, /'Delete this saved poll\? This cannot be undone\.'/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=215/, f);
-    assert.doesNotMatch(read(f), /\?v=214/, f);
+    assert.match(read(f), /\?v=216/, f);
+    assert.doesNotMatch(read(f), /\?v=215/, f);
   }
+});
+
+test('v216 party member selection keeps scroll and open picker', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const parties = read('beta/js/parties.js');
+  /* Root cause: the member picker details element was
+     rebuilt closed on every rerender, collapsing the form
+     height and clamping scroll. Open state now survives,
+     for the emblem picker too, and resets per draft. */
+  assert.match(parties, /var partyFormUi = \{ draftKey: null/);
+  assert.match(parties, /memberDetails\.open = !!formUi\.membersOpen;/);
+  assert.match(parties,
+    /memberDetails\.addEventListener\('toggle'/);
+  assert.match(parties, /logoDetails\.open = !!formUi\.logoOpen;/);
+  assert.match(parties, /logoDetails\.addEventListener\('toggle'/);
+  /* Shared rerender anchors the focused control at its
+     viewport position, so height changes above it do not
+     move it. Deliberate focus moves are not anchored. */
+  const boot = read('beta/js/boot.js');
+  assert.match(boot, /anchor\.toggleTop =\n          activeEl\.getBoundingClientRect\(\)\.top;/);
+  assert.match(boot,
+    /activeEl\.getAttribute\('data-focus-key'\) ===\n            anchor\.focusKey/);
+  assert.match(boot, /target\.focus\(\{ preventScroll: true \}\)/);
+  for (const f of ['index.html', 'beta/index.html',
+    'beta/mnn/index.html']) {
+    assert.match(read(f), /\?v=216/, f);
+    assert.doesNotMatch(read(f), /\?v=215/, f);
+  }
+});
+
+test('v216 political standing beside personality type', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const dialogs = read('beta/js/dialogs.js');
+  /* Standing is the recorded outlook, never inferred from
+     party, and missing values invent nothing. */
+  assert.match(dialogs, /function standingLabel\(entry\)/);
+  assert.match(dialogs,
+    /return core\.ideologyLabel\(entry\.ideology\) \|\| '';/);
+  assert.match(dialogs, /function identityMeta\(entry, partyText, showMissing\)/);
+  assert.match(dialogs,
+    /standingLabel: standingLabel, identityMeta: identityMeta,/);
+  /* Islanders rows: type, standing and party on the sub
+     line, outlook chip consolidated away. */
+  const islanders = read('beta/js/islanders.js');
+  assert.match(islanders,
+    /h\.identityMeta\(person,\n              party \? party\.name : '', true\)/);
+  assert.doesNotMatch(islanders, /ideologyBadge\(person\.ideology\)/);
+  /* Party form: Leader/Deputy picker, member selection and
+     Ranking rows all carry type alongside standing. */
+  const parties = read('beta/js/parties.js');
+  assert.match(parties,
+    /return person\.name \+ ' · ' \+\n        identityMeta\(person, party \? party\.name : ''\);/);
+  assert.match(parties,
+    /'party-member-type',\n            identityMeta\(person\)\)/);
+  assert.match(parties, /'party-ranking-meta',\n          identityMeta\(person\)\)/);
+  assert.doesNotMatch(parties, /status-chip',\n            core\.ideologyLabel/);
+  /* Officials candidate meta and election candidate picker. */
+  assert.match(read('beta/js/officials.js'),
+    /return h\.identityMeta\(candidate,/);
+  assert.match(read('beta/js/editors.js'),
+    /label: p\.name \+ ' · ' \+ p\.type \+/);
+  /* Ranking grid drops the old chip column; meta wraps at
+     word boundaries under the name. */
+  const css = read('beta/css/components.css');
+  assert.match(css,
+    /grid-template-columns: 28px var\(--portrait-sm\) minmax\(96px, 1fr\) auto;/);
+  assert.match(css, /\.party-ranking-meta \{[^}]*overflow-wrap: break-word;/);
+  assert.doesNotMatch(css, /\.party-ranking-row \.status-chip/);
 });

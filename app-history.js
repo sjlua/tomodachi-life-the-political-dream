@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['history'] = 215;
+window.__tlplParts['history'] = 216;
   /* A free-text note per official (per term), keyed by the term id.
      The note explains why an official left office or any other
      context. It is stored on state, so save() keeps it. Reading

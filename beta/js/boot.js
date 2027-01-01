@@ -77,7 +77,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(215)) {
+        window.TLPLAssetRecovery.recoverOnce(216)) {
       return;
     }
     var banner = $('betaBanner');
@@ -97,7 +97,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(215);
+    window.TLPLAssetRecovery.clearRecovery(216);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
@@ -403,6 +403,23 @@
       return;
     }
     var mount = $('betaHome');
+    /* In-place rerenders anchor the active control at its
+       exact viewport position, not just the scroll offset:
+       if the layout above it changes height (a ranking row
+       added, a section kept open), the control Sean just used
+       stays where his eye and finger already are. Only the
+       control that actually has focus is anchored, so
+       deliberate focus moves keep their scroll position. */
+    if (anchor && anchor.focusKey &&
+        typeof anchor.toggleTop !== 'number') {
+      var activeEl = document.activeElement;
+      if (activeEl && activeEl.getAttribute &&
+          activeEl.getAttribute('data-focus-key') ===
+            anchor.focusKey) {
+        anchor.toggleTop =
+          activeEl.getBoundingClientRect().top;
+      }
+    }
     mount.innerHTML = '';
     if (guard.emergencyInfo()) {
       renderEmergency(mount);

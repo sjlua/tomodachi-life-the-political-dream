@@ -25,6 +25,22 @@
 })(typeof window !== 'undefined' ? window : null, function (root) {
   'use strict';
 
+  /* Open sections in the party form survive in-place
+     rerenders. Rebuilding the member picker closed collapsed
+     the form height on every selection, which clamped the
+     scroll position and made the page jump. A new draft
+     (different party, or Add after editing) starts closed. */
+  var partyFormUi = { draftKey: null, membersOpen: false,
+    logoOpen: false };
+  function formUiFor(draft) {
+    var key = draft ? (draft.id || 'new') : null;
+    if (partyFormUi.draftKey !== key) {
+      partyFormUi = { draftKey: key, membersOpen: false,
+        logoOpen: false };
+    }
+    return partyFormUi;
+  }
+
   function formatShare(share) {
     var value = Number(share) || 0;
     return (Math.round(value * 10) / 10).toFixed(1) + '%';
@@ -231,10 +247,18 @@
       strip.style.setProperty('--party-colour', partyColour(party));
       return strip;
     }
+    function standingLabel(person) {
+      return core.ideologyLabel
+        ? (core.ideologyLabel(person.ideology) || '') : '';
+    }
+    function identityMeta(person, partyText) {
+      return [person.type, standingLabel(person), partyText]
+        .filter(Boolean).join(' · ');
+    }
     function pickerLabel(person) {
       var party = domain.partyForIslander(state, person.id);
-      return person.name + ' · ' + person.type +
-        (party ? ' · ' + party.name : '');
+      return person.name + ' · ' +
+        identityMeta(person, party ? party.name : '');
     }
 
     var fragment = doc.createDocumentFragment();
@@ -675,7 +699,12 @@
       colourWrap.appendChild(colourInput);
       colourWrap.appendChild(el('span', 'party-colour-value',
         draft.colour));
+      var formUi = formUiFor(draft);
       var logoDetails = el('details', 'party-logo-picker');
+      logoDetails.open = !!formUi.logoOpen;
+      logoDetails.addEventListener('toggle', function () {
+        formUi.logoOpen = !!logoDetails.open;
+      });
       var logoSummary = el('summary', 'party-logo-summary');
       logoSummary.appendChild(identity.createPartyLogo(
         doc, draft.colour, draft.logoId, 'regular'));
@@ -809,6 +838,10 @@
       /* People */
       var people = section('People', 'users');
       var memberDetails = el('details', 'party-members');
+      memberDetails.open = !!formUi.membersOpen;
+      memberDetails.addEventListener('toggle', function () {
+        formUi.membersOpen = !!memberDetails.open;
+      });
       var summary = el('summary', 'party-members-summary',
         'Choose residents · ' + draft.ranking.length + ' selected');
       memberDetails.appendChild(summary);
@@ -861,7 +894,7 @@
           text.appendChild(el('strong', 'party-member-name',
             person.name));
           text.appendChild(el('span', 'party-member-type',
-            person.type));
+            identityMeta(person)));
           var memberParty = domain.partyForIslander(state, person.id);
           if (memberParty) {
             text.appendChild(el('span', 'party-member-party',
@@ -893,14 +926,13 @@
         row.appendChild(el('span', 'party-ranking-rank',
           String(index + 1)));
         row.appendChild(avatar(person, draft.colour));
-        row.appendChild(el('span', 'party-ranking-name',
+        var rankCopy = el('span', 'party-ranking-copy');
+        rankCopy.appendChild(el('span', 'party-ranking-name',
           person.name + (index === 0 && id === draft.leaderId
             ? ' (Leader)' : index === 1 ? ' (Deputy Leader)' : '')));
-        var ideologyValue = core.normaliseIdeology(person.ideology);
-        if (ideologyValue !== null) {
-          row.appendChild(el('span', 'status-chip',
-            core.ideologyLabel(ideologyValue)));
-        }
+        rankCopy.appendChild(el('span', 'party-ranking-meta',
+          identityMeta(person)));
+        row.appendChild(rankCopy);
         var actions = el('span', 'party-ranking-actions');
         [['up', -1], ['down', 1]].forEach(function (move) {
           var btn = el('button', 'btn btn-outline-primary party-icon-btn');

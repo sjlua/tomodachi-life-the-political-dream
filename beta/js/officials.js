@@ -736,8 +736,8 @@
               snapshot = domain.governingSnapshotFor(
                 state, partyKey, government.election);
             }
-            return candidate.type + ' · ' +
-              h.partyName(snapshot, h.displayName(candidate)) +
+            return h.identityMeta(candidate,
+              h.partyName(snapshot, h.displayName(candidate))) +
               (government.governingPartyKeys.indexOf(partyKey) ===
                   -1
                 ? ' · Outside the coalition' : '');

@@ -471,7 +471,10 @@
         .concat((state.islanders || []).map(function (p) {
           var owner = domain.partyForIslander ?
             domain.partyForIslander(state, p.id) : null;
-          return { value: p.id, label: p.name +
+          var standing = core.ideologyLabel
+            ? core.ideologyLabel(p.ideology) : '';
+          return { value: p.id, label: p.name + ' · ' + p.type +
+            (standing ? ' · ' + standing : '') +
             (owner ? ' · ' + owner.name : ' · Independent') };
         }));
       grid.appendChild(field('Candidate',

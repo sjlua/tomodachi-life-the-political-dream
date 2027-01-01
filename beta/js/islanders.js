@@ -335,9 +335,8 @@
             h.displayName(person)));
           var party = h.partyFor(person);
           copy.appendChild(el('span', 'people-sub',
-            person.type +
-              (party ? ' · ' + party.name : '')));
-          copy.appendChild(h.ideologyBadge(person.ideology));
+            h.identityMeta(person,
+              party ? party.name : '', true)));
           row.appendChild(copy);
           var actions = el('span', 'people-actions');
           actions.appendChild(h.iconButton(

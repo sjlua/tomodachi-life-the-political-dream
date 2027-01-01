@@ -128,10 +128,26 @@
         ? domain.partyDisplayName(state, party, personName)
         : (party ? party.name : 'Independent');
     }
+    /* Political standing is the islander's recorded outlook
+       on the Progressive to Traditional scale. It is never
+       inferred from party membership, and a missing or
+       unreadable value invents nothing. */
+    function standingLabel(entry) {
+      if (!entry || !core.ideologyLabel) return '';
+      return core.ideologyLabel(entry.ideology) || '';
+    }
+    /* Under-name identity line: personality type alongside
+       political standing, party kept separate after them. */
+    function identityMeta(entry, partyText, showMissing) {
+      var parts = [entry && entry.type,
+        standingLabel(entry) ||
+          (showMissing ? 'No outlook set' : ''), partyText];
+      return parts.filter(Boolean).join(' · ');
+    }
     function pickerLabel(entry) {
       var party = partyFor(entry);
-      return displayName(entry) + ' · ' + entry.type + ' · ' +
-        (party ? party.name
+      return displayName(entry) + ' · ' +
+        identityMeta(entry, party ? party.name
           : domain.independentDisplayName(entry.name));
     }
     function ideologyBadge(value) {
@@ -360,6 +376,7 @@
       link: link, person: person, displayName: displayName,
       partyFor: partyFor, avatar: avatar, partyName: partyName,
       pickerLabel: pickerLabel, ideologyBadge: ideologyBadge,
+      standingLabel: standingLabel, identityMeta: identityMeta,
       band: band, head: head, field: field,
       infoTooltip: infoTooltip, draftValue: draftValue,
       setDraft: setDraft, textInput: textInput, select: select,
