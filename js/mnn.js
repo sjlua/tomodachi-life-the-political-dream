@@ -493,6 +493,60 @@ function (root, core, domain, identity) {
     };
   }
 
+  /* Policies for the downloadable results report. Sean asked
+     for the policy itself without the tracker, so this model
+     carries no status. A formed government shows every
+     governing party policy as recorded for the election; a
+     coalition partner falls back to its formation snapshot
+     only when the counted slot has no policy text. Other
+     results show the winning candidate policy. Empty text is
+     kept so the report can say no policy was recorded. */
+  function mnnReportPolicies(state, election, winnerRow) {
+    function slotForGoverning(party) {
+      var key = String(party.key || party.partyKey || '');
+      var found = null;
+      mnnCandidateSlots(election).forEach(function (slot) {
+        var slotKey = String(slot.partyId || slot.deletedPartyId || '');
+        if (!found && key && slotKey === key) found = slot;
+      });
+      return found;
+    }
+    function entry(snapshot, personName) {
+      if (!snapshot) return null;
+      var policy = mnnSnapshotPolicy(snapshot, election);
+      return {
+        partyName: mnnPartyDisplayName(snapshot, personName),
+        policy: policy.text,
+        policyKind: policy.kind,
+        policyLabel: mnnPolicyKindLabel(policy.kind),
+        colour: mnnColour(snapshot.colour)
+      };
+    }
+    if (mnnIsCabinet(election) && election.formation &&
+        Array.isArray(election.formation.governingParties) &&
+        election.formation.governingParties.length) {
+      var seen = {};
+      var policies = [];
+      election.formation.governingParties.forEach(function (party) {
+        var key = String(party.key || party.partyKey || party.name || '');
+        if (key && seen[key]) return;
+        if (key) seen[key] = true;
+        var slot = slotForGoverning(party);
+        var slotPolicy = slot
+          ? mnnSnapshotPolicy(slot, election) : null;
+        var snapshot = slotPolicy && slotPolicy.text ? slot : party;
+        var personName = party.candidateName || party.leaderName ||
+          (slot && slot.candidateName) || '';
+        var item = entry(snapshot, personName);
+        if (item) policies.push(item);
+      });
+      if (policies.length) return policies;
+    }
+    var winning = mnnWinningSnapshot(election, winnerRow);
+    var single = entry(winning, mnnWinnerName(election, winnerRow));
+    return single ? [single] : [];
+  }
+
   function mnnGovernmentRecord(state, election) {
     if (!core.buildGovernmentHistory || !election.formation) {
       return null;
@@ -1496,6 +1550,7 @@ function (root, core, domain, identity) {
         }) : [];
     var ministry = mnnMinistryModel(state, election, winnerRow);
     var tracker = mnnPolicyTracker(state, election, winnerRow);
+    var policies = mnnReportPolicies(state, election, winnerRow);
     var winningSnapshot = mnnWinningSnapshot(election, winnerRow);
     var model = {
       kind: 'election',
@@ -1551,6 +1606,7 @@ function (root, core, domain, identity) {
         : null,
       stale: !!election.resultStale,
       tracker: tracker,
+      policies: policies,
       lineupComplete: rows.length >= 2 && rows.every(function (row) {
         return !!row.id;
       }) && !election.convertedFromSeats
@@ -2554,12 +2610,11 @@ function (root, core, domain, identity) {
             ' ballots cast · ' + model.turnoutLabel + ' turnout'
           : ''));
     }
-    if (model.tracker) {
-      lines.push(model.tracker.partyName + ' ' +
-        model.tracker.policyLabel.toLowerCase() + ': ' +
-        model.tracker.policy);
-      lines.push('Policy status: ' + model.tracker.statusLabel);
-    }
+    (model.policies || []).forEach(function (policy) {
+      lines.push(policy.partyName + ' ' +
+        policy.policyLabel.toLowerCase() + ': ' +
+        (policy.policy || 'No policy recorded.'));
+    });
     return lines;
   }
 
@@ -2785,15 +2840,15 @@ function (root, core, domain, identity) {
         } : null,
         swing: model.swing
       },
-      tracker: model.tracker ? {
-        partyName: model.tracker.partyName,
-        policyLabel: model.tracker.policyLabel,
-        policy: model.tracker.policy,
-        status: model.tracker.status,
-        statusLabel: model.tracker.statusLabel,
-        colour: model.tracker.colour,
-        safeColour: mnnShareSafeColour(model.tracker.colour)
-      } : null,
+      policies: (model.policies || []).map(function (policy) {
+        return {
+          partyName: policy.partyName,
+          policyLabel: policy.policyLabel,
+          policy: policy.policy,
+          colour: policy.colour,
+          safeColour: mnnShareSafeColour(policy.colour)
+        };
+      }),
       lines: mnnShareLinesForModel(state, model)
     };
   }
@@ -3479,42 +3534,35 @@ function (root, core, domain, identity) {
       y += converted.height + 24;
     }
 
-    if (report.tracker) {
-      y = mnnShareSectionHead(parts, 'Policy tracker', y);
-      var policyText = report.tracker.partyName + ' ' +
-        report.tracker.policyLabel.toLowerCase() + ': ' +
-        report.tracker.policy;
-      var policyLines = mnnShareWrapForWidth(policyText,
-        design.contentWidth - 48, 23,
-        { family: design.sans });
-      var panelHeight = 24 + 38 + 14 +
-        policyLines.length * 30 + 24;
-      parts.push('<rect x="' + design.margin + '" y="' + y +
-        '" width="' + design.contentWidth + '" height="' +
-        panelHeight + '" rx="20" fill="' +
-        design.paperSoft + '"/>');
-      parts.push('<rect x="' + design.margin + '" y="' + y +
-        '" width="6" height="' + panelHeight + '" rx="3" ' +
-        'fill="' + report.tracker.safeColour + '"/>');
-      mnnShareText(parts, report.tracker.policyLabel,
-        design.margin + 24, y + 24, 520, 24,
-        { weight: 900 });
-      var chipText = report.tracker.statusLabel;
-      var chipWidth = Math.min(420,
-        Math.max(150, chipText.length * 12 + 40));
-      var chipX = design.width - design.margin - 24 - chipWidth;
-      parts.push('<rect x="' + chipX + '" y="' + (y + 20) +
-        '" width="' + chipWidth + '" height="40" rx="12" ' +
-        'fill="' + design.ink + '"/>');
-      parts.push(mnnSvgTextLines([chipText],
-        chipX + chipWidth / 2, y + 47, 19, '#ffffff', 800,
-        'middle', { family: design.sans }));
-      mnnShareText(parts, policyText, design.margin + 24,
-        y + 76, design.contentWidth - 48, 23, {
-          family: design.sans, weight: 400,
-          fill: design.inkSoft
-        });
-      y += panelHeight + 28;
+    if (report.policies && report.policies.length) {
+      y = mnnShareSectionHead(parts,
+        report.policies.length > 1 ? 'Policies' : 'Policy', y);
+      report.policies.forEach(function (policy) {
+        var policyText = policy.partyName + ' ' +
+          policy.policyLabel.toLowerCase() + ': ' +
+          (policy.policy || 'No policy recorded.');
+        var policyLines = mnnShareWrapForWidth(policyText,
+          design.contentWidth - 48, 23,
+          { family: design.sans });
+        var panelHeight = 24 + 38 + 14 +
+          policyLines.length * 30 + 24;
+        parts.push('<rect x="' + design.margin + '" y="' + y +
+          '" width="' + design.contentWidth + '" height="' +
+          panelHeight + '" rx="20" fill="' +
+          design.paperSoft + '"/>');
+        parts.push('<rect x="' + design.margin + '" y="' + y +
+          '" width="6" height="' + panelHeight + '" rx="3" ' +
+          'fill="' + policy.safeColour + '"/>');
+        mnnShareText(parts, policy.policyLabel,
+          design.margin + 24, y + 24,
+          design.contentWidth - 48, 24, { weight: 900 });
+        mnnShareText(parts, policyText, design.margin + 24,
+          y + 76, design.contentWidth - 48, 23, {
+            family: design.sans, weight: 400,
+            fill: design.inkSoft
+          });
+        y += panelHeight + 28;
+      });
     }
 
     var height = mnnShareFooter(parts, report.islandName,
@@ -7700,7 +7748,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(236)) {
+          root.TLPLAssetRecovery.recoverOnce(237)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7719,7 +7767,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(236);
+      root.TLPLAssetRecovery.clearRecovery(237);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
