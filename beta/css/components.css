@@ -807,35 +807,317 @@ button.vote-row:hover { background: var(--surface-hover); }
 
 /* ---------- Forms, modal, offcanvas ---------- */
 
+/* Native controls share one inset system. Bootstrap and
+   browser defaults otherwise stack their own padding inside
+   ours: the colour swatch floated in a white frame, select
+   text ran under the chevron, and range/checkbox defaults
+   sat at different offsets from their labels. Sean,
+   1 Jan 2027: fix these weird gaps throughout. */
 .form-label {
-  margin-bottom: var(--space-2);
+  margin: 0 0 var(--space-2);
   font-size: var(--text-sm);
+  line-height: var(--leading-snug);
   font-weight: var(--weight-bold);
 }
 
 .form-control,
 .form-select {
   min-height: var(--target);
+  margin: 0;
   padding: var(--space-2) var(--space-3);
   border: 2px solid var(--line-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
   font-family: var(--font-body);
   font-size: var(--text-base);
+  line-height: var(--leading-snug);
+}
+
+/* Reserve the chevron lane instead of letting the shared
+   field padding overwrite Bootstrap's right inset. */
+.form-select {
+  padding-right: calc(var(--space-5) + var(--space-3));
+  background-position: right var(--space-3) center;
+  background-size: 16px 12px;
+}
+
+textarea.form-control {
+  display: block;
+  vertical-align: top;
+  resize: vertical;
+}
+
+/* Colour: the swatch is the field. No text-field padding,
+   no native wrapper inset, no double border in Safari,
+   Chrome or Firefox. The 2px field border keeps pale and
+   white party colours visible in both themes. */
+input[type="color"].form-control,
+.party-colour-input {
+  height: var(--target);
+  min-height: var(--target);
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input[type="color"].form-control::-webkit-color-swatch-wrapper,
+.party-colour-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"].form-control::-webkit-color-swatch,
+.party-colour-input::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--radius-inner);
+}
+
+input[type="color"].form-control::-moz-color-swatch,
+.party-colour-input::-moz-color-swatch {
+  border: 0;
+  border-radius: var(--radius-inner);
+}
+
+input[type="color"].form-control:disabled,
+.party-colour-input:disabled {
+  border-color: var(--disabled-border);
+  background: var(--disabled-bg);
+  cursor: default;
+  filter: saturate(0.35);
+}
+
+/* Range: one 48px target, 8px track, 28px thumb centred
+   on the track in every engine. Swing, likeability and
+   polling sample sliders all use this geometry. */
+input[type="range"].form-range,
+input[type="range"].polling-slider {
+  width: 100%;
+  height: var(--target);
+  min-height: var(--target);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input[type="range"].form-range::-webkit-slider-runnable-track,
+input[type="range"].polling-slider::-webkit-slider-runnable-track {
+  height: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+
+input[type="range"].form-range::-webkit-slider-thumb,
+input[type="range"].polling-slider::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: var(--range-thumb-offset);
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent-ink);
+  box-shadow: var(--shadow-card);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input[type="range"].form-range::-moz-range-track,
+input[type="range"].polling-slider::-moz-range-track {
+  height: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+
+input[type="range"].form-range::-moz-range-progress,
+input[type="range"].polling-slider::-moz-range-progress {
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--accent-ink);
+}
+
+input[type="range"].form-range::-moz-range-thumb,
+input[type="range"].polling-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent-ink);
+  box-shadow: var(--shadow-card);
+}
+
+input[type="range"].form-range:disabled,
+input[type="range"].polling-slider:disabled {
+  cursor: default;
+}
+
+input[type="range"].form-range:disabled::-webkit-slider-thumb,
+input[type="range"].polling-slider:disabled::-webkit-slider-thumb,
+input[type="range"].form-range:disabled::-moz-range-thumb,
+input[type="range"].polling-slider:disabled::-moz-range-thumb {
+  background: var(--disabled-ink);
+}
+
+/* Checkbox and radio: fixed box, no Bootstrap float or
+   negative margin pulling it away from its label copy. */
+.form-check-input,
+.people-check input[type="checkbox"],
+.people-check input[type="radio"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  vertical-align: middle;
+  border: 2px solid var(--line-strong);
+  border-radius: var(--radius-xs);
+  background-color: var(--surface);
+  accent-color: var(--accent-ink);
+  cursor: pointer;
+}
+
+.form-check-input[type="radio"],
+.people-check input[type="radio"] {
+  border-radius: 50%;
+}
+
+.form-check-input:checked,
+.people-check input:checked {
+  border-color: var(--accent-ink);
+  background-color: var(--accent-ink);
+}
+
+.form-check-input:disabled,
+.people-check input:disabled {
+  border-color: var(--disabled-border);
+  background-color: var(--disabled-bg);
+  cursor: default;
+  opacity: 1;
+}
+
+/* Disclosure summaries: remove the native marker lane.
+   A drawn chevron sits in the shared right inset and
+   turns when open, instead of a browser triangle plus
+   flex gap shifting the label. */
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+details > .party-logo-summary,
+details > .party-members-summary,
+.manual-voter > summary {
+  position: relative;
+  padding-right: calc(var(--space-4) + var(--space-4));
+}
+
+.party-logo-summary::after,
+.party-members-summary::after,
+.manual-voter summary::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  transition: transform var(--motion-fast) var(--ease-out);
+}
+
+details[open] > .party-logo-summary::after,
+details[open] > .party-members-summary::after,
+details[open] > summary::after {
+  transform: translateY(-30%) rotate(225deg);
+}
+
+/* File, search and progress native insets. The import
+   input is hidden behind its button, but if a file field
+   is ever shown it follows the same field geometry. */
+input[type="file"].form-control {
+  padding: var(--space-1);
+}
+
+input[type="file"].form-control::file-selector-button {
+  min-height: calc(var(--target) - var(--space-2) - 4px);
+  margin-right: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-inner);
+  background: var(--surface-sunken);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-bold);
+  cursor: pointer;
+}
+
+input[type="search"].form-control::-webkit-search-cancel-button {
+  margin-left: var(--space-2);
+}
+
+progress,
+meter {
+  display: block;
+  width: 100%;
+  height: var(--space-2);
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+progress::-webkit-progress-bar,
+meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-sunken);
+}
+
+progress::-webkit-progress-value,
+meter::-webkit-meter-optimum-value {
+  border-radius: var(--radius-pill);
+  background: var(--accent-ink);
+}
+
+progress::-moz-progress-bar {
+  border-radius: var(--radius-pill);
+  background: var(--accent-ink);
 }
 
 .form-control:focus,
 .form-select:focus {
   border-color: var(--focus);
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-focus);
 }
 
+.form-control:disabled,
+.form-select:disabled {
+  border-color: var(--disabled-border);
+  background-color: var(--disabled-bg);
+  color: var(--disabled-ink);
+  opacity: 1;
+}
+
 .form-text {
+  margin: 0;
   color: var(--ink-muted);
   font-size: var(--text-sm);
+  line-height: var(--leading-snug);
 }
 
 .modal-backdrop,
@@ -1966,7 +2248,7 @@ button.vote-row:hover { background: var(--surface-hover); }
   .party-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.party-field { display: grid; gap: var(--space-1); align-content: start; }
+.party-field { display: grid; gap: var(--space-2); align-content: start; }
 
 .party-field-label { font-weight: var(--weight-bold); }
 
@@ -1990,13 +2272,8 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 .party-colour-input {
+  flex: none;
   width: 56px;
-  height: var(--target);
-  padding: var(--space-1);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-  cursor: pointer;
 }
 
 .party-colour-value {
@@ -2039,8 +2316,13 @@ button.vote-row:hover { background: var(--surface-hover); }
   cursor: pointer;
 }
 
+.party-logo-option {
+  padding: 0;
+}
+
 .party-logo-option.is-selected {
-  border: 3px solid var(--accent-ink);
+  border-color: var(--accent-ink);
+  box-shadow: inset 0 0 0 2px var(--accent-ink);
 }
 
 .party-members-summary {
@@ -2097,9 +2379,6 @@ button.vote-row:hover { background: var(--surface-hover); }
 
 .party-member-check .form-check-input {
   flex: none;
-  width: 22px;
-  height: 22px;
-  margin: 0;
 }
 
 .party-member-copy { display: grid; min-width: 0; }
@@ -2171,7 +2450,7 @@ button.vote-row:hover { background: var(--surface-hover); }
   background: var(--party-colour, var(--line-strong));
 }
 
-.party-swing-slider { min-height: var(--target); }
+.party-swing-slider { accent-color: var(--accent-ink); }
 
 .party-swing-value {
   font-size: var(--text-sm);
@@ -3143,7 +3422,7 @@ button.vote-row:hover { background: var(--surface-hover); }
    segments at every width. The old phone rule stacked them
    into a tall right-hand column beside a stranded label. */
 .segmented { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); width:100%; min-width:0; gap:var(--space-1); padding:var(--space-1); border:1px solid var(--line-strong); border-radius:var(--radius-sm); background:var(--surface-sunken); }
-.segmented button { display:flex; align-items:center; justify-content:center; min-width:0; min-height:var(--target); padding:var(--space-2) var(--space-3); border:0; border-radius:var(--radius-sm); background:transparent; color:var(--ink); font:inherit; font-weight:var(--weight-bold); line-height:var(--leading-snug); text-align:center; overflow-wrap:break-word; cursor:pointer; }
+.segmented button { display:flex; align-items:center; justify-content:center; min-width:0; min-height:var(--target); padding:var(--space-2) var(--space-3); border:0; border-radius:var(--radius-inner); background:transparent; color:var(--ink); font:inherit; font-weight:var(--weight-bold); line-height:var(--leading-snug); text-align:center; overflow-wrap:break-word; cursor:pointer; }
 .segmented button:hover { background:var(--surface-hover); color:var(--ink); }
 .segmented button[aria-pressed="true"] { background:var(--ink); color:var(--surface); }
 .segmented button:disabled { background:transparent; color:var(--disabled-ink); opacity:1; cursor:default; }
@@ -3254,10 +3533,10 @@ button.vote-row:hover { background: var(--surface-hover); }
 .people-picker-list { display:grid; gap:var(--space-2); min-width:0; }
 .people-candidate { display:flex; align-items:center; gap:var(--space-3); width:100%; min-height:var(--target); padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); color:var(--ink); font:inherit; text-align:left; cursor:pointer; }
 .people-candidate:hover { background:var(--surface-hover); }
-.people-candidate.is-selected { border:2px solid var(--accent-ink); background:var(--accent-soft); }
+.people-candidate.is-selected { border-color:var(--accent-ink); box-shadow:inset 0 0 0 1px var(--accent-ink); background:var(--accent-soft); }
 .people-check-list { display:grid; gap:var(--space-2); min-width:0; }
 .people-check { display:flex; align-items:center; gap:var(--space-3); min-height:var(--target); padding:var(--space-2) var(--space-3); border:1px solid var(--line); border-radius:var(--radius-sm); cursor:pointer; }
-.people-check input { flex:none; width:24px; height:24px; accent-color:var(--accent-ink); }
+.people-check input { accent-color:var(--accent-ink); }
 .people-cabinet-row { display:grid; gap:var(--space-3); min-width:0; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-md); }
 .people-pending { border:2px solid var(--accent-ink); }
 /* One dialog shell: same radius and padding inline and in
@@ -3305,7 +3584,7 @@ button.vote-row:hover { background: var(--surface-hover); }
 .polling-sub { color:var(--ink-muted); font-size:var(--text-sm); }
 .polling-controls { display:grid; gap:var(--space-2); }
 .polling-share-label { font-weight:var(--weight-bold); }
-.polling-slider { width:100%; min-height:var(--target); accent-color:var(--accent); }
+.polling-slider { accent-color:var(--accent-ink); }
 .polling-share-value { min-width:64px; text-align:right; white-space:nowrap; font-weight:var(--weight-bold); font-variant-numeric:tabular-nums; }
 .polling-result { display:grid; gap:var(--space-2); border-top:1px solid var(--line); padding-top:var(--space-4); }
 .polling-outcome { font-size:var(--text-md); font-weight:var(--weight-bold); }

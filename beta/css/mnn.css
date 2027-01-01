@@ -3857,3 +3857,92 @@ button[aria-disabled="true"]:hover {
   }
   .mnn-poll-result-track { grid-column: 1 / -1; order: 3; }
 }
+
+/* Native control insets, shared with the tool: browser
+   defaults must not stack a second gap inside MNN fields.
+   The polling slider uses the same track and thumb
+   geometry as beta range fields, in MNN blue. */
+summary {
+  list-style: none;
+}
+
+summary::-webkit-details-marker {
+  display: none;
+}
+
+.mnn-poll-slider {
+  height: var(--mnn-target);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.mnn-poll-slider::-webkit-slider-runnable-track {
+  height: var(--space-2);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track, var(--mnn-chip));
+}
+
+.mnn-poll-slider::-webkit-slider-thumb {
+  width: 28px;
+  height: 28px;
+  margin-top: var(--range-thumb-offset);
+  border: 3px solid var(--mnn-paper);
+  border-radius: 50%;
+  background: var(--mnn-blue);
+  box-shadow: var(--shadow-card);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.mnn-poll-slider::-moz-range-track {
+  height: var(--space-2);
+  border: 1px solid var(--mnn-line);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-track, var(--mnn-chip));
+}
+
+.mnn-poll-slider::-moz-range-progress {
+  height: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--mnn-blue);
+}
+
+.mnn-poll-slider::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--mnn-paper);
+  border-radius: 50%;
+  background: var(--mnn-blue);
+  box-shadow: var(--shadow-card);
+}
+
+.mnn-poll-slider:disabled {
+  cursor: default;
+}
+
+.mnn-poll-slider:disabled::-webkit-slider-thumb,
+.mnn-poll-slider:disabled::-moz-range-thumb {
+  background: var(--mnn-disabled-ink);
+}
+
+.mnn-exhibit-note-input {
+  display: block;
+  margin: 0;
+  vertical-align: top;
+  resize: vertical;
+  line-height: var(--leading-snug);
+}
+
+.mnn-poll-segment {
+  line-height: var(--leading-snug);
+}
+
+.mnn-live-progress-fill {
+  margin: 0;
+  padding: 0;
+}

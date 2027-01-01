@@ -81,6 +81,7 @@
   --gap-section: 24px;
   --target: 48px;
   --target-min: 44px;
+  --range-thumb-offset: -11px;
   --content-max: 1120px;
   --rail-width: 88px;
   --rail-width-wide: 272px;
@@ -98,6 +99,8 @@
      discs. Nav destinations use the small radius: a
      rounded rectangle highlight, not an oval. Literal
      radii outside this file are 50% (portraits) and 0. */
+  --radius-xs: 6px;
+  --radius-inner: 8px;
   --radius-sm: 12px;
   --radius-md: 20px;
   --radius-lg: 28px;
