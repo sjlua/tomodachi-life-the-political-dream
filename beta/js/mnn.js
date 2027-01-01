@@ -4192,41 +4192,64 @@ function (root, core, domain, identity) {
       if (poll.id === mnnPollingUi.lastPollId) lastPoll = poll;
     });
     if (lastPoll) {
-      var resultCard = el('div', 'mnn-poll-result');
+      var resultCard = el('div', 'mnn-poll-result' +
+        (lastPoll.kind === 'referendum'
+          ? ' mnn-poll-result--referendum' : ''));
       resultCard.setAttribute('aria-live', 'polite');
+      resultCard.appendChild(el('p', 'mnn-poll-result-kicker',
+        'Latest MNN poll'));
       resultCard.appendChild(el('h3', 'mnn-poll-result-title',
         lastPoll.itemName));
       resultCard.appendChild(el('p', 'mnn-poll-result-outcome',
         lastPoll.outcomeText));
-      resultCard.appendChild(el('p', 'mnn-note',
+      resultCard.appendChild(el('p', 'mnn-poll-result-meta',
         'MNN polled ' + lastPoll.sampleSize + ' of ' +
         lastPoll.electorateSize + ' islanders (' +
         lastPoll.percent + '%). Saved to polling history.'));
-      if (lastPoll.kind === 'referendum') {
-        resultCard.appendChild(el('p', '',
-          'Yes ' + domain.pollingShareLabel(lastPoll.yesShare) +
-          ' · No ' + domain.pollingShareLabel(lastPoll.noShare)));
-      } else {
-        var shares = el('ul', 'mnn-poll-result-shares');
-        (lastPoll.partyShares || []).forEach(function (row) {
-          var item = el('li', 'mnn-poll-result-share');
-          helpers.accent(item, row.colour);
-          item.appendChild(el('span', 'mnn-poll-result-name',
-            domain.pollingPartyDisplayName(state, row, lastPoll)));
-          var track = el('span', 'mnn-poll-result-track');
-          track.setAttribute('aria-hidden', 'true');
-          var fill = el('span', 'mnn-poll-result-fill');
-          fill.style.width =
-            Math.max(0, Math.min(100, row.share)) + '%';
-          track.appendChild(fill);
-          item.appendChild(track);
-          item.appendChild(el('span', 'mnn-poll-result-figure',
-            domain.pollingShareLabel(row.share)));
-          shares.appendChild(item);
-        });
-        resultCard.appendChild(shares);
+      var resultShares = el('ul', 'mnn-poll-result-shares');
+      function resultShareRow(identity, share, colour, logoId,
+          isIndependent) {
+        var item = el('li', 'mnn-poll-result-share');
+        helpers.accent(item, colour);
+        var identityNode = el('span',
+          'mnn-poll-result-identity');
+        identityNode.appendChild(mnnPollLogoOrSwatch(
+          doc, helpers, {
+            colour: colour, logoId: logoId,
+            isIndependent: isIndependent
+          }));
+        identityNode.appendChild(el('span',
+          'mnn-poll-result-name', identity));
+        item.appendChild(identityNode);
+        var track = el('span', 'mnn-poll-result-track');
+        track.setAttribute('aria-hidden', 'true');
+        var fill = el('span', 'mnn-poll-result-fill');
+        fill.style.width =
+          Math.max(0, Math.min(100, share)) + '%';
+        track.appendChild(fill);
+        item.appendChild(track);
+        item.appendChild(el('span', 'mnn-poll-result-figure',
+          domain.pollingShareLabel(share)));
+        return item;
       }
-      var again = el('button', 'mnn-edit-btn',
+      if (lastPoll.kind === 'referendum') {
+        resultShares.appendChild(resultShareRow('Yes',
+          lastPoll.yesShare, null, null, true));
+        resultShares.appendChild(resultShareRow('No',
+          lastPoll.noShare, null, null, true));
+        resultShares.children[0].classList.add('is-yes');
+        resultShares.children[1].classList.add('is-no');
+      } else {
+        (lastPoll.partyShares || []).forEach(function (row) {
+          resultShares.appendChild(resultShareRow(
+            domain.pollingPartyDisplayName(state, row, lastPoll),
+            row.share, row.colour, row.logoId,
+            row.isIndependent));
+        });
+      }
+      resultCard.appendChild(resultShares);
+      var again = el('button',
+        'mnn-edit-btn mnn-edit-btn--compact',
         'Poll again with a new sample');
       again.type = 'button';
       again.disabled = !writes;
@@ -6975,7 +6998,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(219)) {
+          root.TLPLAssetRecovery.recoverOnce(220)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6994,7 +7017,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(219);
+      root.TLPLAssetRecovery.clearRecovery(220);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['parties'] = 219;
+window.__tlplParts['parties'] = 220;
   /* Likeability and preference flow cards in Manage
      parties. Flow is inbound and recorded: the share of each
      other party's first-preference voters in recent MNN polls
