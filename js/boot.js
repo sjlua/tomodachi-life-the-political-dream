@@ -26,7 +26,7 @@
     TLPLSave: ['createSaveGuard'],
     TLPLHome: ['renderHome'],
     TLPLParties: ['renderParties', 'newDraft', 'reconcileDraft'],
-    TLPLMnn: ['lineupShareSvg'],
+    TLPLMnn: ['lineupShareSvg', 'downloadImage'],
     TLPLEditors: ['renderEditors', 'parseRoute'],
     TLPLDialogs: ['createHelpers'],
     TLPLIslanders: ['renderIslanders'],
@@ -126,7 +126,7 @@
 
   if (sharedMismatch()) {
     if (window.TLPLAssetRecovery &&
-        window.TLPLAssetRecovery.recoverOnce(235)) {
+        window.TLPLAssetRecovery.recoverOnce(236)) {
       return;
     }
     var banner = $('appBanner');
@@ -146,7 +146,7 @@
     return;
   }
   if (window.TLPLAssetRecovery) {
-    window.TLPLAssetRecovery.clearRecovery(235);
+    window.TLPLAssetRecovery.clearRecovery(236);
   }
 
   /* Theme: same tlpl-theme preference as main, resolved onto
@@ -260,15 +260,22 @@
   }
 
   function download(filename, text) {
-    var blob = new Blob([text], { type: 'application/json' });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    try {
+      var blob = new Blob([text], { type: 'application/json' });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      return true;
+    } catch (error) {
+      showBanner('That download could not be prepared. ' +
+        'Try again.', true);
+      return false;
+    }
   }
 
   function backupFilename() {

@@ -2798,6 +2798,40 @@ function (root, core, domain, identity) {
     };
   }
 
+  /* Lineup byline. A counted lineup keeps the reporter
+     settled for that count, stable after rename or removal.
+     An uncounted lineup previews the same deterministic
+     non-candidate pick the count will settle, without
+     writing it to the save. No eligible reporter means the
+     newsroom, never an invented person or a candidate. */
+  function mnnLineupReporter(state, election, model) {
+    var stored = election && election.countedAt &&
+      mnnText(election.reporterName) &&
+      election.reporterCountedAt === election.countedAt;
+    var preview = null;
+    if (!stored && election && !election.countedAt &&
+        domain && domain.previewReporter) {
+      preview = domain.previewReporter(state, election,
+        model.candidates.map(function (row) {
+          return row.id;
+        }).filter(Boolean));
+    }
+    var name = stored ? mnnText(election.reporterName)
+      : preview && preview.name ? preview.name : 'MNN Newsroom';
+    var reporterId = stored ? election.reporterId
+      : preview ? preview.id : '';
+    var person = reporterId
+      ? mnnIslanderById(state, reporterId) : null;
+    var reporter = mnnSharePerson(name, person,
+      MNN_SHARE_DESIGN.ink);
+    reporter.id = reporterId || '';
+    reporter.byline = name === 'MNN Newsroom'
+      ? 'By the MNN Newsroom' : 'By ' + name;
+    reporter.stored = !!stored;
+    reporter.preview = !!preview;
+    return reporter;
+  }
+
   function mnnLineupShareModel(state, election) {
     var model = mnnElectionModel(state, election);
     return {
@@ -2813,6 +2847,7 @@ function (root, core, domain, identity) {
         mnnFormatShortDate(election.createdAt),
       dateKind: model.dateLabel ? 'Election date'
         : (election.createdAt ? 'Created' : ''),
+      reporter: mnnLineupReporter(state, election, model),
       candidates: model.candidates.map(function (row) {
         var candidate = mnnSharePerson(
           row.name, row.person, row.colour);
@@ -3564,19 +3599,17 @@ function (root, core, domain, identity) {
     var metaTop = y + 16;
     var dateText = lineup.dateLabel
       ? lineup.dateKind + ' · ' + lineup.dateLabel
-      : (lineup.counted ? 'Counted lineup'
-          : 'Before the count');
+      : officeLabel;
     var dateMeta = text(dateText, margin, metaTop, 520, 20, {
       family: design.sans, weight: 800, fill: design.ink
     });
-    var officeMeta = text(
-      lineup.counted ? 'Counted lineup' : 'Before the count',
+    var reporterMeta = text(lineup.reporter.byline,
       width - margin, metaTop, 520, 20, {
         family: design.sans, weight: 600,
         fill: design.muted, anchor: 'end'
       });
     y = metaTop + Math.max(dateMeta.height,
-      officeMeta.height) + 28;
+      reporterMeta.height) + 28;
     y = mnnShareSectionHead(parts, 'The candidates', y);
 
     var columns = count === 3 ? 3
@@ -3736,6 +3769,7 @@ function (root, core, domain, identity) {
       model: lineup,
       svg: mnnShareSvgDocument(width, height,
         'Candidate lineup · ' + lineup.electionName,
+        lineup.reporter.byline + '. ' +
         lineup.candidates.map(function (candidate) {
           return 'Candidate ' + candidate.number + ': ' +
             candidate.name + ' · ' + candidate.partyName;
@@ -5430,18 +5464,25 @@ function (root, core, domain, identity) {
       var status = mnnEl('span', 'mnn-download-status');
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
+      var busy = false;
       button.addEventListener('click', function () {
+        if (busy) return;
         var image;
         try {
           image = makeImage();
         } catch (error) {
-          status.textContent = 'That image could not be prepared.';
+          status.textContent =
+            'That image could not be prepared. Try again.';
           return;
         }
+        busy = true;
+        button.disabled = true;
         status.textContent = 'Preparing image.';
         mnnDownloadImage(image, filename, function (message) {
+          busy = false;
+          button.disabled = false;
           status.textContent = message;
-        });
+        }, { title: label.replace(/^Download /, '') });
       });
       wrap.appendChild(button);
       wrap.appendChild(status);
@@ -7379,103 +7420,252 @@ function (root, core, domain, identity) {
     return article;
   }
 
-  /* PNG through a canvas where available, SVG blob otherwise.
-     Either way the full wrapped report downloads; nothing is
-     written to the save. */
-  function mnnDownloadImage(image, filename, done) {
-    function mnnSaveBlob(blob, name) {
-      var url = URL.createObjectURL(blob);
-      var link = document.createElement('a');
+  /* Shared share-image pipeline for the MNN report, the
+     counted lineup and the editor lineup. Every stage is
+     bounded and the done callback fires exactly once with
+     a terminal status, so Preparing image can never hang:
+     image load, canvas encode and the share sheet each
+     time out into the SVG or PNG download fallback, and a
+     tainted canvas or a throwing save lands on a plain
+     error instead of silence. The SVG is self-contained
+     (initial discs, inline emblems and flag), so no
+     external portrait can block or taint generation; if
+     one ever slips in, the encode failure falls back to
+     the SVG download. */
+  function mnnDownloadImage(image, filename, done, options) {
+    options = options || {};
+    var doc = options.document ||
+      (typeof document !== 'undefined' ? document : null);
+    var ImageCtor = options.Image ||
+      (typeof Image !== 'undefined' ? Image : null);
+    var nav = options.navigator ||
+      (typeof navigator !== 'undefined' ? navigator : null);
+    var UrlApi = options.URL ||
+      (typeof URL !== 'undefined' ? URL : null);
+    var BlobCtor = options.Blob ||
+      (typeof Blob !== 'undefined' ? Blob : null);
+    var FileCtor = options.File ||
+      (typeof File !== 'undefined' ? File : null);
+    var setTimer = options.setTimeout || setTimeout;
+    var clearTimer = options.clearTimeout || clearTimeout;
+    var timeouts = options.timeouts || {};
+    var imageTimeout = timeouts.image || 8000;
+    var encodeTimeout = timeouts.encode || 8000;
+    var shareTimeout = timeouts.share || 120000;
+    var finished = false;
+    var timers = [];
+    var svgUrl = null;
+
+    function later(fn, ms) {
+      var timer = setTimer(fn, ms);
+      timers.push(timer);
+      return timer;
+    }
+    function finish(message) {
+      if (finished) return;
+      finished = true;
+      timers.forEach(function (timer) { clearTimer(timer); });
+      timers = [];
+      if (svgUrl && UrlApi && UrlApi.revokeObjectURL) {
+        try { UrlApi.revokeObjectURL(svgUrl); } catch (e) {}
+        svgUrl = null;
+      }
+      if (done) {
+        try { done(message); } catch (e) {}
+      }
+    }
+    function saveBlob(blob, name) {
+      if (options.saveBlob) {
+        options.saveBlob(blob, name);
+        return;
+      }
+      if (!doc || !UrlApi || !UrlApi.createObjectURL) {
+        throw new Error('Download unavailable');
+      }
+      var url = UrlApi.createObjectURL(blob);
+      var link = doc.createElement('a');
       link.href = url;
       link.download = name;
-      document.body.appendChild(link);
+      doc.body.appendChild(link);
       link.click();
       link.remove();
-      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      setTimer(function () {
+        try { UrlApi.revokeObjectURL(url); } catch (e) {}
+      }, 30000);
     }
-    function mnnSaveSvg(message) {
-      mnnSaveBlob(new Blob([image.svg],
-        { type: 'image/svg+xml;charset=utf-8' }),
-        filename.replace(/\.png$/, '.svg'));
-      done(message || 'SVG downloaded.');
+    function saveSvg(message) {
+      if (finished) return;
+      try {
+        if (!BlobCtor) throw new Error('Blob unavailable');
+        saveBlob(new BlobCtor([image.svg],
+          { type: 'image/svg+xml;charset=utf-8' }),
+          filename.replace(/\.png$/, '.svg'));
+        finish(message || 'SVG downloaded.');
+      } catch (error) {
+        finish('That image could not be prepared. Try again.');
+      }
     }
-    if (typeof document === 'undefined' ||
-        typeof Image === 'undefined') {
-      done('Image download is unavailable here.');
+    function savePng(blob, message) {
+      if (finished) return;
+      try {
+        saveBlob(blob, filename);
+        finish(message || 'PNG downloaded.');
+      } catch (error) {
+        saveSvg('PNG was unavailable, so the SVG was ' +
+          'downloaded.');
+      }
+    }
+
+    if (!image || !image.svg || !filename) {
+      finish('That image could not be prepared. Try again.');
       return;
     }
-    var svgUrl = URL.createObjectURL(new Blob([image.svg],
-      { type: 'image/svg+xml;charset=utf-8' }));
-    var picture = new Image();
-    var settled = false;
-    var timer = setTimeout(function () {
-      if (settled) return;
-      settled = true;
-      URL.revokeObjectURL(svgUrl);
-      mnnSaveSvg('PNG took too long, so the SVG was downloaded.');
-    }, 12000);
+    if (!doc || !ImageCtor || !UrlApi ||
+        !UrlApi.createObjectURL || !BlobCtor) {
+      saveSvg();
+      return;
+    }
+
+    var stage = 'load';
+    var loadTimer = later(function () {
+      if (stage !== 'load') return;
+      stage = 'done';
+      saveSvg('PNG took too long, so the SVG was downloaded.');
+    }, imageTimeout);
+
+    var picture;
+    try {
+      svgUrl = UrlApi.createObjectURL(new BlobCtor([image.svg],
+        { type: 'image/svg+xml;charset=utf-8' }));
+      picture = new ImageCtor();
+    } catch (error) {
+      clearTimer(loadTimer);
+      saveSvg('PNG was unavailable, so the SVG was downloaded.');
+      return;
+    }
     picture.onload = function () {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      URL.revokeObjectURL(svgUrl);
+      if (finished || stage !== 'load') return;
+      stage = 'encode';
+      clearTimer(loadTimer);
+      if (svgUrl) {
+        try { UrlApi.revokeObjectURL(svgUrl); } catch (e) {}
+        svgUrl = null;
+      }
+      var encodeTimer = later(function () {
+        if (stage !== 'encode') return;
+        stage = 'done';
+        saveSvg('PNG took too long, so the SVG was ' +
+          'downloaded.');
+      }, encodeTimeout);
       try {
-        var canvas = document.createElement('canvas');
-        canvas.width = image.width * 2;
-        canvas.height = image.height * 2;
+        var canvas = doc.createElement('canvas');
+        /* Cap the raster area so a tall report stays inside
+           mobile canvas limits instead of encoding to null
+           or stalling. */
+        var scale = Math.min(2, Math.sqrt(12000000 /
+          Math.max(1, image.width * image.height)));
+        canvas.width = Math.max(1,
+          Math.round(image.width * scale));
+        canvas.height = Math.max(1,
+          Math.round(image.height * scale));
         var context = canvas.getContext('2d');
         if (!context) throw new Error('Canvas unavailable');
-        context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+        context.drawImage(picture, 0, 0,
+          canvas.width, canvas.height);
+        if (!canvas.toBlob) throw new Error('Canvas unavailable');
         canvas.toBlob(function (blob) {
-          if (blob) {
-            /* Mobile share sheet, as on main; download is
-               the fallback everywhere else. */
-            var shared = false;
-            if (typeof navigator !== 'undefined' &&
-                navigator.share && navigator.canShare &&
-                typeof File !== 'undefined' &&
-                /Android|iPhone|iPad|iPod|Mobile/i.test(
-                  navigator.userAgent || '')) {
-              try {
-                var file = new File([blob], filename,
-                  { type: 'image/png' });
-                if (navigator.canShare({ files: [file] })) {
-                  shared = true;
-                  navigator.share({ files: [file],
-                    title: 'MNN result' }).then(function () {
-                    done('Share image ready.');
-                  }, function (error) {
-                    if (error && error.name === 'AbortError') {
-                      done('');
-                      return;
-                    }
-                    mnnSaveBlob(blob, filename);
-                    done('Sharing was unavailable; the PNG ' +
-                      'was downloaded instead.');
-                  });
-                }
-              } catch (error) { shared = false; }
-            }
-            if (!shared) {
-              mnnSaveBlob(blob, filename);
-              done('PNG downloaded.');
-            }
-          } else {
-            mnnSaveSvg('PNG was unavailable, so the SVG was downloaded.');
+          if (finished || stage !== 'encode') return;
+          clearTimer(encodeTimer);
+          if (!blob) {
+            stage = 'done';
+            saveSvg('PNG was unavailable, so the SVG was ' +
+              'downloaded.');
+            return;
           }
+          stage = 'share';
+          var canShareFile = false;
+          var file = null;
+          if (nav && nav.share && nav.canShare && FileCtor &&
+              /Android|iPhone|iPad|iPod|Mobile/i.test(
+                nav.userAgent || '')) {
+            try {
+              file = new FileCtor([blob], filename,
+                { type: 'image/png' });
+              canShareFile = !!nav.canShare({ files: [file] });
+            } catch (shareCheckError) {
+              canShareFile = false;
+            }
+          }
+          if (!canShareFile) {
+            stage = 'done';
+            savePng(blob, 'PNG downloaded.');
+            return;
+          }
+          var shareTimer = later(function () {
+            if (stage !== 'share') return;
+            stage = 'done';
+            savePng(blob, 'Sharing took too long, so the PNG ' +
+              'was downloaded instead.');
+          }, shareTimeout);
+          var shareResult;
+          try {
+            shareResult = nav.share({ files: [file],
+              title: options.title || 'MNN result' });
+          } catch (shareError) {
+            clearTimer(shareTimer);
+            stage = 'done';
+            savePng(blob, 'Sharing was unavailable; the PNG ' +
+              'was downloaded instead.');
+            return;
+          }
+          if (!shareResult || !shareResult.then) {
+            clearTimer(shareTimer);
+            stage = 'done';
+            finish('Share image ready.');
+            return;
+          }
+          shareResult.then(function () {
+            if (finished || stage !== 'share') return;
+            clearTimer(shareTimer);
+            stage = 'done';
+            finish('Share image ready.');
+          }, function (error) {
+            if (finished || stage !== 'share') return;
+            clearTimer(shareTimer);
+            stage = 'done';
+            if (error && error.name === 'AbortError') {
+              finish('');
+              return;
+            }
+            savePng(blob, 'Sharing was unavailable; the PNG ' +
+              'was downloaded instead.');
+          });
         }, 'image/png');
-      } catch (error) {
-        mnnSaveSvg('PNG was unavailable, so the SVG was downloaded.');
+      } catch (canvasError) {
+        clearTimer(encodeTimer);
+        if (stage === 'encode') {
+          stage = 'done';
+          saveSvg('PNG was unavailable, so the SVG was ' +
+            'downloaded.');
+        }
       }
     };
     picture.onerror = function () {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      URL.revokeObjectURL(svgUrl);
-      mnnSaveSvg('PNG was unavailable, so the SVG was downloaded.');
+      if (finished || stage !== 'load') return;
+      stage = 'done';
+      clearTimer(loadTimer);
+      saveSvg('PNG was unavailable, so the SVG was downloaded.');
     };
-    picture.src = svgUrl;
+    try {
+      picture.src = svgUrl;
+    } catch (srcError) {
+      if (stage === 'load') {
+        stage = 'done';
+        clearTimer(loadTimer);
+        saveSvg('PNG was unavailable, so the SVG was ' +
+          'downloaded.');
+      }
+    }
   }
 
   /* Browser boot for mnn/index.html. Reads the shared save
@@ -7510,7 +7700,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(235)) {
+          root.TLPLAssetRecovery.recoverOnce(236)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7529,7 +7719,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(235);
+      root.TLPLAssetRecovery.clearRecovery(236);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
@@ -7865,6 +8055,7 @@ function (root, core, domain, identity) {
     lineupLines: mnnLineupLines,
     shareSvg: mnnShareSvg,
     lineupSvg: mnnLineupSvg,
+    downloadImage: mnnDownloadImage,
     wrapText: mnnWrapText,
     renderMnn: mnnRender
   };

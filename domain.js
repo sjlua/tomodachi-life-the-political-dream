@@ -3732,12 +3732,9 @@
      id, picked by a hash of the item id. Stored reporterId,
      reporterName and reporterCountedAt survive renames and
      removal of the reporter. */
-  function settleReporter(state, item, candidateIds) {
-    if (!state || !item || !item.countedAt) return null;
-    if (item.reporterName &&
-        item.reporterCountedAt === item.countedAt) {
-      return { id: item.reporterId || '', name: item.reporterName };
-    }
+  function chooseReporter(state, item, candidateIds,
+      allowCandidateFallback) {
+    if (!state || !item) return null;
     var candidates = candidateIds || [];
     var partyAffiliates = Object.create(null);
     (item.parties || []).concat(state.parties || [])
@@ -3759,7 +3756,7 @@
         return candidates.indexOf(islander.id) === -1;
       }).sort(byIdOrder);
     }
-    if (!pool.length) {
+    if (!pool.length && allowCandidateFallback) {
       pool = (state.islanders || []).slice().sort(byIdOrder);
     }
     if (!pool.length) return null;
@@ -3770,8 +3767,28 @@
       hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
     }
     var chosen = pool[hash % pool.length];
+    return { id: chosen.id, name: pollDisplayName(state, chosen) };
+  }
+
+  /* Preview the reporter an uncounted lineup will carry,
+     using the same deterministic non-candidate pick the
+     count will settle. This never writes to the item or
+     the save; downloading a preview does not settle a
+     byline early. */
+  function previewReporter(state, item, candidateIds) {
+    return chooseReporter(state, item, candidateIds, false);
+  }
+
+  function settleReporter(state, item, candidateIds) {
+    if (!state || !item || !item.countedAt) return null;
+    if (item.reporterName &&
+        item.reporterCountedAt === item.countedAt) {
+      return { id: item.reporterId || '', name: item.reporterName };
+    }
+    var chosen = chooseReporter(state, item, candidateIds, true);
+    if (!chosen) return null;
     item.reporterId = chosen.id;
-    item.reporterName = pollDisplayName(state, chosen);
+    item.reporterName = chosen.name;
     item.reporterCountedAt = item.countedAt;
     return { id: chosen.id, name: item.reporterName };
   }
@@ -6639,6 +6656,7 @@
     conductPoll: conductPoll,
     deletePolls: deletePolls,
     settleReporter: settleReporter,
+    previewReporter: previewReporter,
     pollingShareLabel: pollingShareLabel,
     pollingShareExactLabel: pollingShareExactLabel,
     pollingPointsLabel: pollingPointsLabel,

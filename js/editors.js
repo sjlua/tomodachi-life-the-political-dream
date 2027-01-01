@@ -894,122 +894,46 @@
         var lineupStatus = el('p', 'editor-note lineup-status');
         lineupStatus.setAttribute('role', 'status');
         lineupStatus.setAttribute('aria-live', 'polite');
-        lineupCard.appendChild(button('Download candidate lineup',
+        var lineupBusy = false;
+        var lineupButton = button('Download candidate lineup',
           'btn btn-outline-primary lineup-download-btn',
           'download-lineup', function () {
+            if (lineupBusy) return;
             try {
-              lineupStatus.textContent = 'Preparing image.';
               var rows = (election.parties || []).filter(
                 function (slot) { return !!slot.leaderId; });
               if (rows.length < 2 || !root.TLPLMnn ||
-                  !root.TLPLMnn.lineupShareSvg) {
+                  !root.TLPLMnn.lineupShareSvg ||
+                  !root.TLPLMnn.downloadImage) {
                 throw new Error('Lineup incomplete');
               }
-              /* Same builder as the counted MNN article, so
-                 the pre-count editor image is the bold MNN
-                 election-preview poster, not a plain list. */
+              lineupBusy = true;
+              lineupButton.disabled = true;
+              lineupStatus.textContent = 'Preparing image.';
+              /* Same builder and bounded download pipeline
+                 as the counted MNN article, so the editor
+                 image matches and Preparing image always
+                 reaches a terminal status. */
               var image = root.TLPLMnn.lineupShareSvg(
                 state, election);
-              var svg = image.svg;
-              var height = image.height;
               var baseName = String(election.name || 'election')
                 .toLowerCase().replace(/[^a-z0-9]+/g, '-')
                 .replace(/^-+|-+$/g, '') || 'election';
-              var filename = baseName + '-candidate-lineup.png';
-              function saveSvg(message) {
-                saveBlob(new Blob([svg],
-                  { type: 'image/svg+xml;charset=utf-8' }),
-                  filename.replace(/\.png$/, '.svg'));
-                lineupStatus.textContent = message ||
-                  'SVG downloaded.';
-              }
-              if (typeof Image === 'undefined' ||
-                  !doc.createElement) {
-                saveSvg();
-                return;
-              }
-              var svgUrl = URL.createObjectURL(new Blob([svg],
-                { type: 'image/svg+xml;charset=utf-8' }));
-              var picture = new Image();
-              var settled = false;
-              var timer = setTimeout(function () {
-                if (settled) return;
-                settled = true;
-                URL.revokeObjectURL(svgUrl);
-                saveSvg('PNG took too long, so the SVG was ' +
-                  'downloaded.');
-              }, 12000);
-              picture.onload = function () {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                URL.revokeObjectURL(svgUrl);
-                try {
-                  var canvas = doc.createElement('canvas');
-                  canvas.width = image.width * 2;
-                  canvas.height = height * 2;
-                  var context = canvas.getContext('2d');
-                  if (!context) throw new Error('Canvas unavailable');
-                  context.drawImage(picture, 0, 0,
-                    canvas.width, canvas.height);
-                  canvas.toBlob(function (blob) {
-                    if (!blob) {
-                      saveSvg('PNG was unavailable, so the SVG ' +
-                        'was downloaded.');
-                      return;
-                    }
-                    var nav = typeof navigator !== 'undefined'
-                      ? navigator : null;
-                    if (nav && nav.share && nav.canShare &&
-                        typeof File !== 'undefined' &&
-                        /Android|iPhone|iPad|iPod|Mobile/i.test(
-                          nav.userAgent || '')) {
-                      try {
-                        var file = new File([blob], filename,
-                          { type: 'image/png' });
-                        if (nav.canShare({ files: [file] })) {
-                          nav.share({ files: [file],
-                            title: 'Candidate lineup' }).then(
-                            function () {
-                              lineupStatus.textContent =
-                                'Share image ready.';
-                            }, function (error) {
-                              if (error &&
-                                  error.name === 'AbortError') {
-                                lineupStatus.textContent = '';
-                                return;
-                              }
-                              saveBlob(blob, filename);
-                              lineupStatus.textContent =
-                                'Sharing was unavailable; the PNG ' +
-                                'was downloaded instead.';
-                            });
-                          return;
-                        }
-                      } catch (shareError) { /* fall through */ }
-                    }
-                    saveBlob(blob, filename);
-                    lineupStatus.textContent = 'PNG downloaded.';
-                  }, 'image/png');
-                } catch (canvasError) {
-                  saveSvg('PNG was unavailable, so the SVG was ' +
-                    'downloaded.');
-                }
-              };
-              picture.onerror = function () {
-                if (settled) return;
-                settled = true;
-                clearTimeout(timer);
-                URL.revokeObjectURL(svgUrl);
-                saveSvg('PNG was unavailable, so the SVG was ' +
-                  'downloaded.');
-              };
-              picture.src = svgUrl;
+              root.TLPLMnn.downloadImage(image,
+                baseName + '-candidate-lineup.png',
+                function (message) {
+                  lineupBusy = false;
+                  lineupButton.disabled = !writes;
+                  lineupStatus.textContent = message;
+                }, { title: 'Candidate lineup' });
             } catch (error) {
+              lineupBusy = false;
+              lineupButton.disabled = !writes;
               lineupStatus.textContent =
                 'That image could not be prepared. Try again.';
             }
-          }, 'list'));
+          }, 'list');
+        lineupCard.appendChild(lineupButton);
         lineupCard.appendChild(lineupStatus);
         screen.appendChild(lineupCard);
       }
