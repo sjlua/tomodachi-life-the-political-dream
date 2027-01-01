@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['results'] = 220;
+window.__tlplParts['results'] = 221;
   /* Ballot insights: add a line here for each new factual reaction.
      The results page shows six insights, picked from a pool built
      from the real count: candidate finishes, first preferences, and
@@ -369,8 +369,8 @@ window.__tlplParts['results'] = 220;
       '<rect y="102" width="1200" height="44" fill="#c62828"/>',
       shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28),
       shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
-      '<rect x="52" y="174" width="1096" height="' + (height - 220) + '" rx="24" fill="#ffffff"/>',
-      '<rect x="52" y="174" width="10" height="' + (height - 220) + '" rx="5" fill="' + presidentColour + '"/>',
+      '<rect x="52" y="174" width="1096" height="' + (height - 221) + '" rx="24" fill="#ffffff"/>',
+      '<rect x="52" y="174" width="10" height="' + (height - 221) + '" rx="5" fill="' + presidentColour + '"/>',
       presidentLogo,
       shareSvgText(formation ? 'NEW GOVERNMENT' : 'PRESIDENT-ELECT', 180, 236, 15, presidentColour, 800, 24),
       shareSvgTextLines(model.headlineLines, 180, model.headlineY, 36, '#142033', 800),
@@ -637,8 +637,8 @@ window.__tlplParts['results'] = 220;
       '<rect y="102" width="1200" height="44" fill="#c62828"/>',
       shareSvgText('OFFICIAL ELECTION RESULT', 58, 131, 16, '#ffffff', 800, 28),
       shareSvgText(dateLabel, 1140, 131, 16, '#ffffff', 700, 24, 1, 'end'),
-      '<rect x="52" y="174" width="1096" height="' + (height - 220) + '" rx="24" fill="#ffffff"/>',
-      '<rect x="52" y="174" width="10" height="' + (height - 220) + '" rx="5" fill="' + model.winnerColour + '"/>',
+      '<rect x="52" y="174" width="1096" height="' + (height - 221) + '" rx="24" fill="#ffffff"/>',
+      '<rect x="52" y="174" width="10" height="' + (height - 221) + '" rx="5" fill="' + model.winnerColour + '"/>',
       winnerLogo,
       shareSvgText('ELECTION WINNER', 180, 236, 15, model.winnerColour, 800, 24),
       shareSvgTextLines(model.winnerLines, 180, model.winnerY, 38, '#142033', 800),

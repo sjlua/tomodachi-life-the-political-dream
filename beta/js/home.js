@@ -564,7 +564,11 @@
         var counted = !!(election.winnerName ||
           (isGov && election.formation));
         var winningParty = core.winningPartyOf(election);
-        var row = el('li', 'vote-row');
+        var row = el('li', 'vote-row vote-row--glow');
+        if (winningParty) {
+          row.style.setProperty('--party-colour',
+            identity.partyColour(winningParty));
+        }
         var rowIcon = iconTile('vote', 'vote-row-icon');
         if (counted && winningParty) {
           /* Party colour rings the row icon, so counted and
@@ -617,7 +621,9 @@
       'referendums', 'Referendums', state.referendums,
       'No referendums yet. Use the plus button to ask your island a question.',
       function (ref) {
-        var row = el('li', 'vote-row');
+        var row = el('li', 'vote-row vote-row--glow' +
+          (ref.result
+            ? ' is-' + core.referendumOutcome(ref.result) : ''));
         row.appendChild(iconTile('scale', 'vote-row-icon'));
         var main = el('span', 'vote-main');
         main.appendChild(el('strong', 'vote-title', ref.question));

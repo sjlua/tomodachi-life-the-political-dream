@@ -139,7 +139,8 @@
       return wrap;
     }
     function textInput(id, value, focusKey, onChange, maxLength, rows) {
-      var input = el(rows ? 'textarea' : 'input', 'form-control');
+      var input = el(rows ? 'textarea' : 'input',
+        'form-control' + (rows === 1 ? ' editor-single-line' : ''));
       input.id = id;
       if (!rows) input.type = 'text';
       if (rows) input.rows = rows;
@@ -301,7 +302,7 @@
             ui.drafts = ui.drafts || {};
             ui.drafts['new-election-name'] = value;
             setUi(ui);
-          }, 120, 2);
+          }, 120, 1);
         creator.appendChild(field('Election name', nameInput,
           'The full name stays visible as you type.'));
         var createActions = el('div', 'editor-actions');
@@ -369,7 +370,17 @@
             (a.countedAt || a.createdAt || 0)) ||
             ((b.createdAt || 0) - (a.createdAt || 0));
         }).forEach(function (item) {
-          var row = el('li', 'editor-list-row');
+          var row = el('li', 'editor-list-row vote-row--glow');
+          var glowParty = !isReferendums && core.winningPartyOf
+            ? core.winningPartyOf(item) : null;
+          if (glowParty) {
+            row.style.setProperty('--party-colour',
+              identity.partyColour(glowParty));
+          }
+          if (isReferendums && item.result) {
+            row.classList.add('is-' +
+              core.referendumOutcome(item.result));
+          }
           var main = el('span', 'editor-list-main');
           main.appendChild(el('strong', '',
             item.name || item.question || 'Untitled'));
@@ -495,7 +506,7 @@
               act(domain.updateCandidateSlot(state, election.id,
                 index, { name: value.trim() }),
                 'slot-name-' + index);
-            }, 60, 2)));
+            }, 60, 1)));
         grid.appendChild(field('Slogan',
           textInput('slotSlogan' + index,
             draftValue('slot-slogan-' + index, slot.slogan || ''),
@@ -575,22 +586,17 @@
       return card;
     }
 
-    /* Manual rankings: drag a ranked row by its handle, use
-       the up and down buttons, or focus the handle and press
-       ArrowUp and ArrowDown. Every path lands in the same
+    /* Manual rankings reorder with the up and down arrow
+       buttons only. Every move lands in the same
        setManualRanking transition and persists in place, so
-       scroll and the open voter stay put. Dragging only marks
-       the drop position until the drop, so nothing reflows or
-       jumps mid-drag. */
+       scroll and the open voter stay put. */
     function manualVotes(election, locked) {
       var section = el('section', 'card editor-card');
       section.appendChild(el('h2', 'section-title', 'Manual votes'));
       var instructions = el('p', 'editor-note',
         'Rank every candidate for a ballot to count. ' +
-        'Incomplete ballots are informal. Drag a ranked ' +
-        'candidate by its handle to reorder, use the up and ' +
-        'down buttons, or focus the handle and press ArrowUp ' +
-        'and ArrowDown.');
+        'Incomplete ballots are informal. Use the up and ' +
+        'down arrow buttons to reorder a ranked candidate.');
       instructions.id = 'manual-rank-instructions';
       section.appendChild(instructions);
       var candidateIds = election.parties.map(function (slot) {
@@ -631,7 +637,6 @@
         var list = el('ol', 'manual-rank-list');
         list.setAttribute('aria-label',
           voter.name + ' ranking');
-        var drag = null;
 
         function slotFor(candidateId) {
           return election.parties.filter(function (entry) {
@@ -653,81 +658,6 @@
           return act(domain.setManualRanking(state, election.id,
             voter.id, next), focusKey);
         }
-        function clearDropMarks() {
-          Array.prototype.forEach.call(
-            list.querySelectorAll('.manual-rank-row'),
-            function (rowEl) {
-              rowEl.classList.remove('is-drop-before');
-              rowEl.classList.remove('is-drop-after');
-            });
-        }
-        function endDrag() {
-          if (drag && drag.handle) {
-            drag.handle.setAttribute('aria-grabbed', 'false');
-          }
-          if (drag && drag.item) {
-            drag.item.classList.remove('is-dragging');
-          }
-          drag = null;
-          clearDropMarks();
-        }
-        function startDrag(candidateId, rank, item, handle) {
-          drag = { candidateId: candidateId, fromRank: rank,
-            item: item, handle: handle, targetRank: rank };
-          handle.setAttribute('aria-grabbed', 'true');
-          item.classList.add('is-dragging');
-          announce('Picked up ' +
-            candidateName(slotFor(candidateId)) + ', rank ' +
-            (rank + 1) + ' of ' + ranking.length + ' for ' +
-            voter.name + '. Drop it on another rank, or press ' +
-            'Escape to cancel.');
-        }
-        /* The rank a drop at this point would land on. */
-        function targetRankAt(rowEl, clientY) {
-          var rank = Number(rowEl.getAttribute('data-rank'));
-          var rect = rowEl.getBoundingClientRect();
-          var insert = rank +
-            (clientY > rect.top + rect.height / 2 ? 1 : 0);
-          if (drag && drag.fromRank < insert) insert--;
-          return Math.max(0, Math.min(
-            ranking.length - 1, insert));
-        }
-        function markDrop(rowEl, clientY) {
-          if (!drag || !rowEl) return;
-          clearDropMarks();
-          var rect = rowEl.getBoundingClientRect();
-          rowEl.classList.add(clientY > rect.top + rect.height / 2
-            ? 'is-drop-after' : 'is-drop-before');
-          drag.targetRank = targetRankAt(rowEl, clientY);
-        }
-        function dropDrag() {
-          if (!drag) return;
-          var candidateId = drag.candidateId;
-          var target = drag.targetRank;
-          var focusKey = 'rank-drag-' + voter.id + '-' +
-            candidateId;
-          endDrag();
-          if (!moveTo(candidateId, target, focusKey)) {
-            announce(candidateName(slotFor(candidateId)) +
-              ' stayed at rank ' +
-              (ranking.indexOf(candidateId) + 1) + ' of ' +
-              ranking.length + ' for ' + voter.name + '.');
-          }
-        }
-        function rowAtPoint(clientX, clientY) {
-          var node = doc.elementFromPoint
-            ? doc.elementFromPoint(clientX, clientY) : null;
-          while (node && node !== list) {
-            if (node.classList &&
-                node.classList.contains('manual-rank-row') &&
-                node.getAttribute('data-rank') !== null) {
-              return node;
-            }
-            node = node.parentNode;
-          }
-          return null;
-        }
-
         function row(candidateId, rank) {
           var slot = slotFor(candidateId);
           var item = el('li', 'manual-rank-row');
@@ -751,127 +681,6 @@
             add.disabled = !writes || locked;
             actions.appendChild(add);
           } else {
-            var handle = el('button',
-              'icon-btn manual-rank-handle');
-            handle.type = 'button';
-            handle.disabled = !writes || locked;
-            handle.draggable = writes && !locked;
-            handle.setAttribute('aria-label',
-              'Drag to reorder ' + candidateName(slot) +
-              ' for ' + voter.name + ', rank ' + (rank + 1) +
-              ' of ' + ranking.length);
-            handle.setAttribute('aria-grabbed', 'false');
-            handle.setAttribute('aria-describedby',
-              'manual-rank-instructions ' + live.id);
-            handle.setAttribute('aria-keyshortcuts',
-              'ArrowUp ArrowDown');
-            handle.setAttribute('data-focus-key',
-              'rank-drag-' + voter.id + '-' + candidateId);
-            var grip = el('span', 'manual-rank-grip');
-            grip.setAttribute('aria-hidden', 'true');
-            handle.appendChild(grip);
-            handle.addEventListener('keydown', function (event) {
-              if (locked || !writes) return;
-              var target = null;
-              if (event.key === 'ArrowUp') target = rank - 1;
-              else if (event.key === 'ArrowDown') {
-                target = rank + 1;
-              } else if (event.key === 'Home') target = 0;
-              else if (event.key === 'End') {
-                target = ranking.length - 1;
-              } else if (event.key === 'Escape' && drag) {
-                endDrag();
-                announce('Reordering cancelled.');
-                event.preventDefault();
-                return;
-              } else return;
-              event.preventDefault();
-              moveTo(candidateId, target,
-                'rank-drag-' + voter.id + '-' + candidateId);
-            });
-            /* HTML5 drag for mouse. */
-            handle.addEventListener('dragstart', function (event) {
-              if (locked || !writes || drag) {
-                event.preventDefault();
-                return;
-              }
-              startDrag(candidateId, rank, item, handle);
-              if (event.dataTransfer) {
-                event.dataTransfer.effectAllowed = 'move';
-                try {
-                  event.dataTransfer.setData('text/plain',
-                    candidateId);
-                } catch (e) { /* the drag state still holds */ }
-                if (event.dataTransfer.setDragImage) {
-                  event.dataTransfer.setDragImage(item, 24, 24);
-                }
-              }
-            });
-            handle.addEventListener('dragend', function () {
-              if (drag && drag.candidateId === candidateId) {
-                endDrag();
-              }
-            });
-            /* Pointer drag for touch and pen, where HTML5 drag
-               does not run. The handle alone opts out of
-               scrolling, so the rest of the row still scrolls
-               the page. */
-            handle.addEventListener('pointerdown',
-              function (event) {
-                if (locked || !writes || drag ||
-                    event.pointerType === 'mouse') return;
-                event.preventDefault();
-                startDrag(candidateId, rank, item, handle);
-                drag.pointerId = event.pointerId;
-                if (handle.setPointerCapture) {
-                  try {
-                    handle.setPointerCapture(event.pointerId);
-                  } catch (e) { /* capture is a nicety */ }
-                }
-              });
-            handle.addEventListener('pointermove',
-              function (event) {
-                if (!drag || drag.pointerId !== event.pointerId) {
-                  return;
-                }
-                event.preventDefault();
-                markDrop(rowAtPoint(event.clientX, event.clientY),
-                  event.clientY);
-              });
-            function pointerDrop(event) {
-              if (!drag || drag.pointerId !== event.pointerId) {
-                return;
-              }
-              event.preventDefault();
-              dropDrag();
-            }
-            handle.addEventListener('pointerup', pointerDrop);
-            handle.addEventListener('pointercancel', function (event) {
-              if (!drag || drag.pointerId !== event.pointerId) {
-                return;
-              }
-              endDrag();
-              announce('Reordering cancelled.');
-            });
-            item.addEventListener('dragover', function (event) {
-              if (!drag) return;
-              event.preventDefault();
-              if (event.dataTransfer) {
-                event.dataTransfer.dropEffect = 'move';
-              }
-              markDrop(item, event.clientY);
-            });
-            item.addEventListener('dragleave', function () {
-              item.classList.remove('is-drop-before');
-              item.classList.remove('is-drop-after');
-            });
-            item.addEventListener('drop', function (event) {
-              if (!drag) return;
-              event.preventDefault();
-              markDrop(item, event.clientY);
-              dropDrag();
-            });
-            actions.appendChild(handle);
             [['up', -1], ['down', 1]].forEach(function (move) {
               var btn = el('button', 'icon-btn',
                 move[0] === 'up' ? '↑' : '↓');
@@ -961,7 +770,7 @@
         'election-name', function (value) {
           if (!locked) act(domain.updateElection(state, election.id,
             { name: value.trim() }), 'election-name');
-        }, 120, 2);
+        }, 120, 1);
       name.disabled = !writes || locked;
       grid.appendChild(field('Election name', name));
       var title = textInput('electionTitle',
@@ -969,14 +778,15 @@
         'election-title', function (value) {
           if (!locked) act(domain.updateElection(state, election.id,
             { winnerTitle: value.trim() }), 'election-title');
-        }, 60, 2);
+        }, 60, 1);
       title.disabled = !writes || locked;
       grid.appendChild(field(core.isCabinetElection(election)
         ? 'Leader title' : 'Winner title', title,
         'Mayor uses Deputy Leaders and Mayoral Policy.'));
       basics.appendChild(grid);
       basics.appendChild(link('Manage parties', '#parties',
-        'btn btn-outline-primary', 'manage-parties', 'flag'));
+        'btn btn-outline-primary editor-shortcut-btn',
+        'manage-parties', 'flag'));
       screen.appendChild(basics);
 
       var candidates = el('section', 'editor-screen');
@@ -1137,6 +947,11 @@
       if (locked) {
         count.appendChild(el('p', 'editor-note',
           'This count is locked.'));
+        count.appendChild(link('Read the MNN article',
+          'mnn/index.html#/election/' +
+            encodeURIComponent(election.id),
+          'btn btn-outline-primary editor-shortcut-btn',
+          'count-mnn-article', 'news'));
       } else {
         count.appendChild(el('p', '',
           'MNN will reveal the count round by round. ' +
@@ -1367,6 +1182,11 @@
       if (locked) {
         count.appendChild(el('p', 'editor-note',
           'This referendum is counted and locked.'));
+        count.appendChild(link('Read the MNN article',
+          'mnn/index.html#/referendum/' +
+            encodeURIComponent(ref.id),
+          'btn btn-outline-primary editor-shortcut-btn',
+          'count-mnn-article', 'news'));
       } else {
         var countButton = button('Count referendum',
           'btn btn-primary', 'count-referendum', function () {

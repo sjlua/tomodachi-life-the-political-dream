@@ -3634,7 +3634,7 @@ function (root, core, domain, identity) {
   function mnnPollChart(doc, helpers, selected, series, isTcp) {
     var ns = 'http://www.w3.org/2000/svg';
     var width = 560;
-    var height = 220;
+    var height = 221;
     var left = 36;
     var top = 14;
     var bottom = 32;
@@ -6998,7 +6998,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(220)) {
+          root.TLPLAssetRecovery.recoverOnce(221)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7017,7 +7017,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(220);
+      root.TLPLAssetRecovery.clearRecovery(221);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {
