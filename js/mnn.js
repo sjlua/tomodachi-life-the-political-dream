@@ -4936,7 +4936,8 @@ function (root, core, domain, identity) {
     savedSection.appendChild(savedList);
     if (!options || options.writesEnabled !== false) {
       var savedActions = helpers.el('div', 'mnn-poll-saved-actions');
-      var groupDelete = helpers.el('button', 'mnn-edit-btn',
+      var groupDelete = helpers.el('button',
+        'mnn-edit-btn mnn-edit-btn--danger-quiet',
         'Delete polling for this vote');
       groupDelete.type = 'button';
       groupDelete.setAttribute('data-mnn-focus',
@@ -4949,7 +4950,7 @@ function (root, core, domain, identity) {
       });
       savedActions.appendChild(groupDelete);
       var clearAll = helpers.el('button',
-        'mnn-edit-btn mnn-edit-btn--danger',
+        'mnn-edit-btn mnn-edit-btn--danger-quiet',
         'Clear polling history');
       clearAll.type = 'button';
       clearAll.setAttribute('data-mnn-focus', 'poll-clear-all');
@@ -7365,7 +7366,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(231)) {
+          root.TLPLAssetRecovery.recoverOnce(232)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7384,7 +7385,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(231);
+      root.TLPLAssetRecovery.clearRecovery(232);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

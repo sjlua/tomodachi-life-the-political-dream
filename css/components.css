@@ -1444,7 +1444,8 @@ progress::-moz-progress-bar {
   font-size: var(--text-sm);
   line-height: var(--leading-snug);
 }
-.app-footer p { margin: 0; max-width: 42rem; text-wrap: balance; }
+.app-footer p:not(.app-footer-links) { margin: 0; max-width: 42rem; text-wrap: balance; }
+.app-footer-links { width: 100%; }
 .app-footer-credit { color: var(--ink); font-weight: var(--weight-bold); }
 .app-footer-links {
   display: flex;

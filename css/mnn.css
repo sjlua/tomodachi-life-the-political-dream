@@ -565,7 +565,11 @@ button { -webkit-user-select: none; user-select: none; }
   padding: 0 var(--space-4);
 }
 @media (max-width: 560px) {
-  .mnn-footer-links a.back-btn { margin-left: 0; }
+  .mnn-footer-links a.back-btn {
+    margin-left: 0;
+    flex: 1 1 100%;
+    justify-content: center;
+  }
 }
 
 .mnn-empty {
@@ -1843,15 +1847,17 @@ button { -webkit-user-select: none; user-select: none; }
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--space-3);
-  align-items: start;
+  align-items: stretch;
 }
 
 .mnn-poll-lean-card {
+  display: flex;
+  flex-direction: column;
   padding: var(--space-4);
   border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
   min-width: 0;
-  height: auto;
+  height: 100%;
 }
 
 .mnn-poll-lean-head {
@@ -1868,12 +1874,13 @@ button { -webkit-user-select: none; user-select: none; }
 }
 
 .mnn-poll-lean-figure {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-2);
 }
+.mnn-poll-lean-figure .mnn-poll-change { justify-self: start; }
 
 .mnn-poll-lean-share {
   font-family: var(--mnn-serif);
@@ -1881,6 +1888,7 @@ button { -webkit-user-select: none; user-select: none; }
   font-weight: 900;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .mnn-poll-change {
@@ -1906,7 +1914,8 @@ button { -webkit-user-select: none; user-select: none; }
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-3);
   min-width: 0;
 }
 
@@ -1931,21 +1940,18 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-poll-ref-lean { display: grid; gap: var(--space-3); }
 
 .mnn-poll-ref-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 4.25rem;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
 
 .mnn-poll-ref-name {
-  flex: none;
-  width: 36px;
   font-weight: 800;
 }
 
 .mnn-poll-ref-track {
-  flex: 1 1 120px;
   height: 16px;
   min-width: 0;
   background: var(--mnn-track);
@@ -1965,6 +1971,8 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-poll-ref-share {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .mnn-poll-history { margin-top: var(--space-4); min-width: 0; }
@@ -2151,36 +2159,48 @@ button { -webkit-user-select: none; user-select: none; }
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  grid-auto-rows: 1fr;
   gap: var(--space-2) var(--space-5);
 }
 
+/* One grid per party: logo, name and a fixed share column
+   on the first row, movement chip always on the second row
+   under the name. Chip placement never depends on how long
+   the party name is, and every item keeps its bottom rule,
+   including the last in a multi-column row. */
 .mnn-poll-legend-item {
   padding: var(--space-2) 0;
   border-bottom: 1px solid var(--mnn-line);
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) 4.25rem;
+  grid-template-rows: auto auto;
   align-items: center;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
   min-width: 0;
+  height: 100%;
 }
 
+.mnn-poll-legend-item > :first-child { justify-self: center; }
 .mnn-poll-legend-name {
-  flex: 1 1 max-content;
   min-width: 0;
   font-weight: 700;
-  overflow-wrap: normal;
+  overflow-wrap: break-word;
   word-break: normal;
   hyphens: none;
 }
 
 .mnn-poll-legend-share {
-  flex: none;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-align: right;
 }
-.mnn-poll-legend-item .mnn-chip,
-.mnn-poll-legend-item .mnn-delta { flex: none; white-space: nowrap; }
+.mnn-poll-legend-item .mnn-poll-change {
+  grid-column: 2 / -1;
+  justify-self: start;
+  white-space: nowrap;
+}
 
 .mnn-poll-hypo { margin-top: var(--space-5); min-width: 0; }
 
@@ -2219,7 +2239,7 @@ button { -webkit-user-select: none; user-select: none; }
 
 .mnn-poll-pair-row {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: 2rem minmax(0, 1fr) 4.25rem;
   align-items: center;
   gap: var(--space-2) var(--space-2);
   padding: var(--space-2) 0;
@@ -2235,6 +2255,8 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-poll-pair-share {
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
 }
 
 .mnn-poll-pair-bar {
@@ -2270,9 +2292,9 @@ button { -webkit-user-select: none; user-select: none; }
   margin-top: var(--space-4);
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  border: 0;
+  border: 1px solid var(--mnn-line-strong, var(--mnn-line));
   border-radius: var(--radius-sm);
-  background: var(--mnn-chip);
+  background: var(--mnn-paper);
   color: var(--mnn-ink);
   font: inherit;
   font-weight: var(--weight-bold);
@@ -2282,8 +2304,8 @@ button { -webkit-user-select: none; user-select: none; }
 
 .mnn-poll-data-btn:hover,
 .mnn-poll-saved-btn:hover {
-  background: var(--mnn-ink);
-  color: var(--mnn-paper);
+  background: var(--mnn-chip);
+  color: var(--mnn-ink);
 }
 
 .mnn-poll-saved-btn { margin-top: 0; }
@@ -2450,7 +2472,6 @@ button { -webkit-user-select: none; user-select: none; }
    are not last, so they keep the rule above that heading. */
 .mnn-breakdown-row:last-child,
 .mnn-poll-history-item:last-child,
-.mnn-poll-legend-item:last-child,
 .mnn-poll-saved-row:last-child,
 .mnn-table tbody tr:last-child th,
 .mnn-table tbody tr:last-child td,
@@ -3057,7 +3078,8 @@ button { -webkit-user-select: none; user-select: none; }
 .mnn-tracker .mnn-text-link { margin-top: var(--space-2); }
 .mnn-download-status:empty { display: none; }
 .mnn-footer { margin-top: var(--space-6); padding-top: var(--space-4); }
-.mnn-footer p { margin: 0; max-width: 42rem; text-wrap: balance; }
+.mnn-footer p:not(.mnn-footer-links) { margin: 0; max-width: 42rem; text-wrap: balance; }
+.mnn-footer-links { width: 100%; }
 .mnn-footer-credit { color: var(--mnn-ink); font-weight: 800; }
 .mnn-footer-links { gap: var(--space-2) var(--space-4); }
 .mnn-footer-links a { text-underline-offset: 3px; }
@@ -3987,6 +4009,16 @@ a.mnn-holder-card:hover .mnn-holder-name {
   background: var(--mnn-red);
   color: #ffffff;
 }
+/* Destructive actions outside their confirmation stay
+   quiet: red ink and border on paper, never a solid red
+   block competing with the section content. The solid
+   fill is reserved for the confirmation step itself. */
+.mnn-edit-btn--danger-quiet {
+  border-color: var(--mnn-red-ink);
+  background: var(--mnn-paper);
+  color: var(--mnn-red-ink);
+}
+.mnn-edit-btn--danger-quiet:hover { background: var(--mnn-chip); }
 /* Disabled MNN controls: same neutral grey treatment as
    the tool, never logo blue/red. Covers edit, policy,
    polling and download buttons. */
@@ -4225,11 +4257,22 @@ button[aria-disabled="true"]:hover {
   margin-bottom: var(--space-3);
 }
 .mnn-poll-confirm p { margin: 0; }
+/* Danger zone: set apart by one rule and pushed to the
+   right edge on wide screens, opposite the routine Show
+   saved polls control, so the section reads as one grid
+   instead of a left-hand cluster with dead space. */
 .mnn-poll-saved-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--mnn-line);
+}
+@media (max-width: 560px) {
+  .mnn-poll-saved-actions { justify-content: stretch; }
+  .mnn-poll-saved-actions .mnn-edit-btn { flex: 1 1 100%; }
 }
 .mnn-poll-delete-btn {
   justify-self: end;
