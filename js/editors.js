@@ -890,63 +890,171 @@
           'Candidate lineup'));
         lineupCard.appendChild(el('p', 'editor-note',
           'Share who is standing before the count.'));
+        var lineupStatus = el('p', 'editor-note lineup-status');
+        lineupStatus.setAttribute('role', 'status');
+        lineupStatus.setAttribute('aria-live', 'polite');
         lineupCard.appendChild(button('Download candidate lineup',
-          'btn btn-outline-primary', 'download-lineup', function () {
+          'btn btn-outline-primary lineup-download-btn',
+          'download-lineup', function () {
             function esc(value) {
               return String(value || '')
                 .replace(/&/g, '&amp;').replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             }
-            var rows = (election.parties || []).filter(
-              function (slot) { return !!slot.leaderId; });
-            var height = 180 + rows.length * 92;
-            var parts = ['<svg xmlns="http://www.w3.org/2000/svg" ' +
-              'width="1200" height="' + height + '" ' +
-              'viewBox="0 0 1200 ' + height + '">',
-              '<rect width="1200" height="' + height +
-              '" fill="#ffffff"/>',
-              '<text x="64" y="84" font-family="Georgia,serif" ' +
-              'font-size="52" font-weight="700" fill="#171717">' +
-              esc(election.name) + '</text>',
-              '<text x="64" y="128" font-family="Arial,sans-serif" ' +
-              'font-size="26" fill="#525252">Candidate lineup' +
-              (state.islandName ? ' · ' + esc(state.islandName)
-                : '') + '</text>'];
-            rows.forEach(function (slot, index) {
-              var person = person(slot.leaderId);
-              var name = person ? domain.historyDisplayName(state, person)
-                : (slot.candidateName || 'Candidate');
-              var party = core.isIndependentSlot(slot)
-                ? 'Independent (' + name + ')'
-                : (slot.name || 'Party');
-              var y = 180 + index * 92;
-              var colour = /^#[0-9a-f]{6}$/i.test(slot.colour || '')
-                ? slot.colour : '#0f766e';
-              parts.push('<rect x="64" y="' + y + '" width="14" ' +
-                'height="64" rx="7" fill="' + colour + '"/>');
-              parts.push('<text x="104" y="' + (y + 30) +
-                '" font-family="Georgia,serif" font-size="34" ' +
-                'font-weight="700" fill="#171717">' +
-                esc(name) + '</text>');
-              parts.push('<text x="104" y="' + (y + 62) +
-                '" font-family="Arial,sans-serif" font-size="24" ' +
-                'fill="#525252">' + esc(party) + '</text>');
-            });
-            parts.push('</svg>');
-            var blob = new Blob([parts.join('')],
-              { type: 'image/svg+xml;charset=utf-8' });
-            var url = URL.createObjectURL(blob);
-            var linkNode = doc.createElement('a');
-            linkNode.href = url;
-            linkNode.download = String(election.name || 'election')
-              .toLowerCase().replace(/[^a-z0-9]+/g, '-') +
-              '-candidate-lineup.svg';
-            doc.body.appendChild(linkNode);
-            linkNode.click();
-            linkNode.remove();
-            setTimeout(function () { URL.revokeObjectURL(url); },
-              30000);
+            function saveBlob(blob, filename) {
+              var url = URL.createObjectURL(blob);
+              var linkNode = doc.createElement('a');
+              linkNode.href = url;
+              linkNode.download = filename;
+              doc.body.appendChild(linkNode);
+              linkNode.click();
+              linkNode.remove();
+              setTimeout(function () {
+                URL.revokeObjectURL(url);
+              }, 30000);
+            }
+            try {
+              lineupStatus.textContent = 'Preparing image.';
+              var rows = (election.parties || []).filter(
+                function (slot) { return !!slot.leaderId; });
+              if (rows.length < 2) {
+                throw new Error('Lineup incomplete');
+              }
+              var height = 180 + rows.length * 92;
+              var parts = ['<svg xmlns="http://www.w3.org/2000/svg" ' +
+                'width="1200" height="' + height + '" ' +
+                'viewBox="0 0 1200 ' + height + '">',
+                '<rect width="1200" height="' + height +
+                '" fill="#ffffff"/>',
+                '<text x="64" y="84" font-family="Georgia,serif" ' +
+                'font-size="52" font-weight="700" fill="#171717">' +
+                esc(election.name) + '</text>',
+                '<text x="64" y="128" font-family="Arial,sans-serif" ' +
+                'font-size="26" fill="#525252">Candidate lineup' +
+                (state.islandName ? ' · ' + esc(state.islandName)
+                  : '') + '</text>'];
+              rows.forEach(function (slot, index) {
+                var candidatePerson = person(slot.leaderId);
+                var name = candidatePerson
+                  ? domain.historyDisplayName(state, candidatePerson)
+                  : (slot.candidateName || 'Candidate');
+                var partyName = core.isIndependentSlot(slot)
+                  ? 'Independent (' + name + ')'
+                  : (slot.name || 'Party');
+                var y = 180 + index * 92;
+                var colour = /^#[0-9a-f]{6}$/i.test(slot.colour || '')
+                  ? slot.colour : '#0f766e';
+                parts.push('<rect x="64" y="' + y + '" width="14" ' +
+                  'height="64" rx="7" fill="' + colour + '"/>');
+                parts.push('<text x="104" y="' + (y + 30) +
+                  '" font-family="Georgia,serif" font-size="34" ' +
+                  'font-weight="700" fill="#171717">' +
+                  esc(name) + '</text>');
+                parts.push('<text x="104" y="' + (y + 62) +
+                  '" font-family="Arial,sans-serif" font-size="24" ' +
+                  'fill="#525252">' + esc(partyName) + '</text>');
+              });
+              parts.push('</svg>');
+              var svg = parts.join('');
+              var baseName = String(election.name || 'election')
+                .toLowerCase().replace(/[^a-z0-9]+/g, '-')
+                .replace(/^-+|-+$/g, '') || 'election';
+              var filename = baseName + '-candidate-lineup.png';
+              function saveSvg(message) {
+                saveBlob(new Blob([svg],
+                  { type: 'image/svg+xml;charset=utf-8' }),
+                  filename.replace(/\.png$/, '.svg'));
+                lineupStatus.textContent = message ||
+                  'SVG downloaded.';
+              }
+              if (typeof Image === 'undefined' ||
+                  !doc.createElement) {
+                saveSvg();
+                return;
+              }
+              var svgUrl = URL.createObjectURL(new Blob([svg],
+                { type: 'image/svg+xml;charset=utf-8' }));
+              var picture = new Image();
+              var settled = false;
+              var timer = setTimeout(function () {
+                if (settled) return;
+                settled = true;
+                URL.revokeObjectURL(svgUrl);
+                saveSvg('PNG took too long, so the SVG was ' +
+                  'downloaded.');
+              }, 12000);
+              picture.onload = function () {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                URL.revokeObjectURL(svgUrl);
+                try {
+                  var canvas = doc.createElement('canvas');
+                  canvas.width = 2400;
+                  canvas.height = height * 2;
+                  var context = canvas.getContext('2d');
+                  if (!context) throw new Error('Canvas unavailable');
+                  context.drawImage(picture, 0, 0,
+                    canvas.width, canvas.height);
+                  canvas.toBlob(function (blob) {
+                    if (!blob) {
+                      saveSvg('PNG was unavailable, so the SVG ' +
+                        'was downloaded.');
+                      return;
+                    }
+                    var nav = typeof navigator !== 'undefined'
+                      ? navigator : null;
+                    if (nav && nav.share && nav.canShare &&
+                        typeof File !== 'undefined' &&
+                        /Android|iPhone|iPad|iPod|Mobile/i.test(
+                          nav.userAgent || '')) {
+                      try {
+                        var file = new File([blob], filename,
+                          { type: 'image/png' });
+                        if (nav.canShare({ files: [file] })) {
+                          nav.share({ files: [file],
+                            title: 'Candidate lineup' }).then(
+                            function () {
+                              lineupStatus.textContent =
+                                'Share image ready.';
+                            }, function (error) {
+                              if (error &&
+                                  error.name === 'AbortError') {
+                                lineupStatus.textContent = '';
+                                return;
+                              }
+                              saveBlob(blob, filename);
+                              lineupStatus.textContent =
+                                'Sharing was unavailable; the PNG ' +
+                                'was downloaded instead.';
+                            });
+                          return;
+                        }
+                      } catch (shareError) { /* fall through */ }
+                    }
+                    saveBlob(blob, filename);
+                    lineupStatus.textContent = 'PNG downloaded.';
+                  }, 'image/png');
+                } catch (canvasError) {
+                  saveSvg('PNG was unavailable, so the SVG was ' +
+                    'downloaded.');
+                }
+              };
+              picture.onerror = function () {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                URL.revokeObjectURL(svgUrl);
+                saveSvg('PNG was unavailable, so the SVG was ' +
+                  'downloaded.');
+              };
+              picture.src = svgUrl;
+            } catch (error) {
+              lineupStatus.textContent =
+                'That image could not be prepared. Try again.';
+            }
           }, 'list'));
+        lineupCard.appendChild(lineupStatus);
         screen.appendChild(lineupCard);
       }
 

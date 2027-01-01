@@ -3361,6 +3361,13 @@ progress::-moz-progress-bar {
   min-height: var(--target);
   padding: var(--space-2) var(--space-4);
 }
+/* Candidate lineup download is a routine secondary action:
+   sized to its label and left aligned on wide screens, full
+   width only on phones. Status sits under it and takes no
+   space until there is something to say. */
+.lineup-download-btn { justify-self: start; }
+.lineup-status { margin: 0; }
+.lineup-status:empty { display: none; }
 .editor-choice-grid { display:grid; grid-auto-rows:1fr; gap:var(--space-3); }
 .editor-choice { display:grid; align-content:start; gap:var(--space-1); min-height:calc(var(--target) + var(--space-5)); padding:var(--space-4); font:inherit; cursor:pointer; border:2px solid var(--line-strong); border-radius:var(--radius-md); background:var(--surface); color:var(--ink); text-align:left; }
 .editor-choice[aria-pressed="true"] { border-color:var(--accent-ink); background:var(--accent-soft); }
@@ -3418,6 +3425,7 @@ progress::-moz-progress-bar {
      no wrapped-label oval beside a one-line button. */
   .editor-actions { display:grid; grid-template-columns:1fr; }
   .editor-actions .btn, .editor-actions .back-btn { width:100%; }
+  .lineup-download-btn { justify-self: stretch; width:100%; }
 }
 
 /* ---------- Phase 6: islanders, officials, onboarding ----------
