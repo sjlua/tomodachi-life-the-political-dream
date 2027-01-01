@@ -4997,9 +4997,10 @@ function (root, core, domain, identity) {
       return badge;
     }
     /* Newspaper cover plate for a formed government. The
-       whole plate is one labelled image; names inside are
-       decorative duplicates of the headline and caption, so
-       assistive tech hears the caption once. */
+       cover itself is visual only: leader faces and party
+       icons, with no name or party text. The whole plate is
+       one labelled image, so assistive tech hears the
+       caption naming the leaders and parties once. */
     function mnnGovernmentCoverNode(cover, variant) {
       if (!cover) return null;
       var figure = mnnEl('span',
@@ -5038,12 +5039,6 @@ function (root, core, domain, identity) {
           leader.colour, variant === 'card' ? 'regular' : 'large'));
         portraitWrap.appendChild(mnnCoverLogo(leader));
         item.appendChild(portraitWrap);
-        var plate = mnnEl('span', 'mnn-cover-plate');
-        plate.appendChild(mnnEl('span', 'mnn-cover-name',
-          leader.name));
-        plate.appendChild(mnnEl('span', 'mnn-cover-party',
-          leader.partyName));
-        item.appendChild(plate);
         leaders.appendChild(item);
       });
       if (cover.leaders.length > 4) {
@@ -6998,7 +6993,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(222)) {
+          root.TLPLAssetRecovery.recoverOnce(223)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -7017,7 +7012,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(222);
+      root.TLPLAssetRecovery.clearRecovery(223);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

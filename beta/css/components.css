@@ -433,21 +433,26 @@ button.mini-leader:hover { background: var(--surface-hover); }
   text-decoration: none;
 }
 
-/* Election and referendum previews carry a soft glow in
-   the winning party colour, or the outcome colour for a
-   referendum, falling back to the brand accent. The tint
-   stays faint so title and meta text keep their contrast
-   in both themes. */
-.vote-row--glow {
+/* Election and referendum previews carry a tasteful
+   edge-only glow in the winning party colour, or the
+   outcome colour for a referendum, falling back to the
+   brand accent. The card surface stays monochrome; the
+   colour lives in the border and outer shadow only.
+   Mixing toward the strong line colour keeps pale, grey
+   and white party colours visible at a similar strength
+   to saturated ones in both themes. */
+.vote-row--glow,
+.editor-list-row.vote-row--glow {
   border-color: color-mix(in srgb,
-    var(--party-colour, var(--accent)) 55%, var(--line));
-  background: color-mix(in srgb,
-    var(--party-colour, var(--accent)) 9%, var(--surface));
+    var(--party-colour, var(--accent)) 62%,
+    var(--line-strong));
+  background: var(--surface);
   box-shadow:
     0 0 0 1px color-mix(in srgb,
-      var(--party-colour, var(--accent)) 28%, transparent),
-    0 6px 22px color-mix(in srgb,
-      var(--party-colour, var(--accent)) 24%, transparent);
+      var(--party-colour, var(--accent)) 34%,
+      var(--line-strong)),
+    0 4px 16px color-mix(in srgb,
+      var(--party-colour, var(--accent)) 20%, transparent);
 }
 .vote-row--glow.is-yes { --party-colour: var(--accent); }
 .vote-row--glow.is-no { --party-colour: var(--danger); }
@@ -1039,11 +1044,11 @@ button.vote-row:hover { background: var(--surface-hover); }
 .see-more-row {
   display: flex;
   justify-content: center;
-  padding: var(--space-3) var(--pad-card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
+.see-more-row .see-more { margin-top: 0; }
 .vote-winner {
   min-width: 0;
   overflow-wrap: break-word;
