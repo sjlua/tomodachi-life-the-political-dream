@@ -377,8 +377,8 @@ test('beta parties shell contract v202', () => {
   const dir = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(dir, 'beta/index.html'), 'utf8');
   assert.match(html, /href="#parties" data-nav-screen="parties"/);
-  assert.match(html, /js\/parties\.js\?v=218/);
-  assert.match(html, /\.\.\/domain\.js\?v=218/);
+  assert.match(html, /js\/parties\.js\?v=219/);
+  assert.match(html, /\.\.\/domain\.js\?v=219/);
   ['icon-plus', 'icon-edit', 'icon-trash', 'icon-back', 'icon-globe']
     .forEach((id) => assert.ok(html.includes('id="' + id + '"'), id));
   const css = fs.readFileSync(
@@ -642,14 +642,14 @@ test('mnn shell contract v202', () => {
   assert.match(shell, /tlpl-theme/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.min\.css/);
   assert.match(shell, /\.\.\/vendor\/bootstrap\/bootstrap\.bundle\.min\.js/);
-  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=218/);
+  assert.match(shell, /\.\.\/\.\.\/core\.js\?v=219/);
   for (const shared of ['storage', 'domain', 'store', 'identity']) {
     assert.match(shell,
-      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=218'), shared);
+      new RegExp('\\.\\./\\.\\./' + shared + '\\.js\\?v=219'), shared);
   }
-  assert.match(shell, /\.\.\/js\/save\.js\?v=218/);
-  assert.match(shell, /\.\.\/js\/mnn\.js\?v=218/);
-  assert.match(shell, /\.\.\/css\/mnn\.css\?v=218/);
+  assert.match(shell, /\.\.\/js\/save\.js\?v=219/);
+  assert.match(shell, /\.\.\/js\/mnn\.js\?v=219/);
+  assert.match(shell, /\.\.\/css\/mnn\.css\?v=219/);
   assert.match(shell, /Back to Atrium/);
   assert.match(shell, /href="\.\.\/index\.html"/);
   assert.match(shell, /href="#\/elections"/);
@@ -687,10 +687,10 @@ test('mnn shell contract v202', () => {
   assert.match(home, /'See result'/);
   assert.match(home, /MNN History museum/);
   assert.doesNotMatch(read('beta/js/parties.js'), /MNN/);
-  /* Pins and markers are v218 across main, beta and app parts. */
+  /* Pins and markers are v219 across main, beta and app parts. */
   for (const f of ['index.html', 'beta/index.html']) {
     assert.doesNotMatch(read(f), /\?v=192/, f);
-    assert.match(read(f), /\?v=218/, f);
+    assert.match(read(f), /\?v=219/, f);
   }
   const parts = ['app-foundation.js', 'app-state.js',
     'app-normalise.js', 'app-officials.js', 'app-history.js',
@@ -699,7 +699,7 @@ test('mnn shell contract v202', () => {
     'app-parties.js', 'app-election.js', 'app.js'];
   assert.equal(parts.length, 12);
   for (const part of parts) {
-    assert.match(read(part), /218/, part);
+    assert.match(read(part), /219/, part);
     assert.doesNotMatch(read(part), /= 200|!== 200/, part);
   }
 });
@@ -976,16 +976,16 @@ test('v204 stale asset guard has no false positive, recovers once', () => {
   ['index.html', 'beta/index.html', 'beta/mnn/index.html']
     .forEach((shell) => {
       const html = read(shell);
-      assert.match(html, /asset-recovery\.js\?v=218/, shell);
-      assert.match(html, /core\.js\?v=218/, shell);
+      assert.match(html, /asset-recovery\.js\?v=219/, shell);
+      assert.match(html, /core\.js\?v=219/, shell);
       assert.ok(html.indexOf('asset-recovery.js') <
         html.indexOf('core.js'), shell);
     });
-  assert.match(boot, /recoverOnce\(218\)/);
-  assert.match(boot, /clearRecovery\(218\)/);
-  assert.match(read('beta/js/mnn.js'), /recoverOnce\(218\)/);
-  assert.match(read('app-foundation.js'), /recoverOnce\(218\)/);
-  assert.match(read('app.js'), /recoverOnce\(218\)/);
+  assert.match(boot, /recoverOnce\(219\)/);
+  assert.match(boot, /clearRecovery\(219\)/);
+  assert.match(read('beta/js/mnn.js'), /recoverOnce\(219\)/);
+  assert.match(read('app-foundation.js'), /recoverOnce\(219\)/);
+  assert.match(read('app.js'), /recoverOnce\(219\)/);
 });
 
 test('v204 MNN leaders, red and blue, desktop tabs, museum hero', () => {
@@ -2263,7 +2263,7 @@ test('phase 5 editors and live count contract', () => {
     { name: 'live', id: 'e1' });
   const shell = read('beta/index.html');
   assert.match(shell, /data-nav-screen="elections"/);
-  assert.match(shell, /js\/editors\.js\?v=218/);
+  assert.match(shell, /js\/editors\.js\?v=219/);
   const boot = read('beta/js/boot.js');
   assert.match(boot, /TLPLBetaEditors/);
   assert.match(boot, /guard\.write\(state\)/);
@@ -2826,7 +2826,7 @@ test('v202 islander add form anchored under family heading', () => {
   /* Officials and party rows audited to the same scale. */
   assert.match(css, /\.people-role \{[^}]*padding:var\(--space-3\);/s);
   assert.match(css, /\.people-profile \.template-avatar \{ --avatar-size:var\(--portrait-md\); \}/);
-  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=218/);
+  assert.match(read('beta/index.html'), /js\/islanders\.js\?v=219/);
 });
 
 
@@ -2983,7 +2983,7 @@ test('phase7 decisions demo insights museum share drag tooltips focus home corru
   assert.equal(share.width, 1200);
   assert.match(share.svg, /THE NEW MINISTRY/);
   assert.match(share.svg, /By Priya/);
-  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=218/);
+  assert.match(read('index.html'), /beta\/js\/mnn\.js\?v=219/);
   assert.match(read('app-results.js'), /shared\.shareSvg\(state, election\)\.svg/);
   assert.match(read('app-results.js'), /shared\.lineupShareSvg\(state, election\)\.svg/);
   const editors = read('beta/js/editors.js');
@@ -3224,10 +3224,10 @@ test('v214 no Elections or Referendums eyebrow above the title', () => {
     /title: kind === 'elections' \? 'Elections' : 'Referendums'/);
   assert.doesNotMatch(mnnJs,
     /mnn-kicker[^']*',\s*'(Elections|Referendums)'\)/);
-  /* Pins and markers are v218. */
+  /* Pins and markers are v219. */
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
+    assert.match(read(f), /\?v=219/, f);
     assert.doesNotMatch(read(f), /\?v=211/, f);
   }
 });
@@ -3270,7 +3270,7 @@ test('v214 Home plus buttons beside Elections and Referendums titles', () => {
     /screen\.appendChild\(head\('',/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
+    assert.match(read(f), /\?v=219/, f);
     assert.doesNotMatch(read(f), /\?v=212/, f);
   }
 });
@@ -3323,8 +3323,8 @@ test('v214 Manage byline removed, disabled buttons neutral grey', () => {
   assert.doesNotMatch(mnn, /\.mnn-edit-btn:disabled \{ opacity/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
-    assert.doesNotMatch(read(f), /\?v=217/, f);
+    assert.match(read(f), /\?v=219/, f);
+    assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
 
@@ -3367,8 +3367,8 @@ test('v215 saved poll Delete button fits its label in the row', () => {
   assert.match(js, /'Delete this saved poll\? This cannot be undone\.'/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
-    assert.doesNotMatch(read(f), /\?v=217/, f);
+    assert.match(read(f), /\?v=219/, f);
+    assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
 
@@ -3396,8 +3396,8 @@ test('v216 party member selection keeps scroll and open picker', () => {
   assert.match(boot, /target\.focus\(\{ preventScroll: true \}\)/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
-    assert.doesNotMatch(read(f), /\?v=217/, f);
+    assert.match(read(f), /\?v=219/, f);
+    assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
 
@@ -3497,8 +3497,8 @@ test('v217 saved poll Delete actually deletes that poll', () => {
   assert.match(mnn, /'mnn-poll-error',\n        mnnPollingUi\.error\)/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
-    assert.doesNotMatch(read(f), /\?v=217/, f);
+    assert.match(read(f), /\?v=219/, f);
+    assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });
 
@@ -3535,7 +3535,32 @@ test('v218 MNN article column centred in the page frame', () => {
   assert.match(mnn, /\.mnn-polling \{ min-width: 0; max-width: 100%; \}/);
   for (const f of ['index.html', 'beta/index.html',
     'beta/mnn/index.html']) {
-    assert.match(read(f), /\?v=218/, f);
-    assert.doesNotMatch(read(f), /\?v=217/, f);
+    assert.match(read(f), /\?v=219/, f);
+    assert.doesNotMatch(read(f), /\?v=218/, f);
+  }
+});
+
+test('v219 exhibit Edit note button is compact', () => {
+  const dir = path.join(__dirname, '..');
+  const read = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+  const mnn = read('beta/css/mnn.css');
+  /* Compact modifier: tighter padding, smaller text and
+     weight, near-target height, shared radius/disabled. */
+  assert.match(mnn,
+    /\.mnn-edit-btn--compact \{\n  min-height: calc\(var\(--mnn-target\) - var\(--space-1\)\);\n  padding: var\(--space-1\) var\(--space-3\);\n  font-size: 0\.9rem;\n  font-weight: 700;\n\}/);
+  const js = read('beta/js/mnn.js');
+  assert.match(js,
+    /'mnn-edit-btn mnn-edit-btn--compact',\n          exhibit\.note \? 'Edit note' : 'Add a note'\)/);
+  assert.match(js,
+    /'mnn-edit-btn mnn-edit-btn--compact', 'Cancel'\)/);
+  assert.match(js,
+    /'mnn-edit-btn mnn-edit-btn--compact mnn-edit-btn--primary',/);
+  /* Note behaviour unchanged: 500 cap, draft preserved. */
+  assert.match(js, /input\.maxLength = 500;/);
+  assert.match(js, /mnnHistoryUi\.noteDraft = \{/);
+  for (const f of ['index.html', 'beta/index.html',
+    'beta/mnn/index.html']) {
+    assert.match(read(f), /\?v=219/, f);
+    assert.doesNotMatch(read(f), /\?v=218/, f);
   }
 });

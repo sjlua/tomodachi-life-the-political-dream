@@ -6235,7 +6235,8 @@ function (root, core, domain, identity) {
         mnnHistoryUi.noteDraft.termId === exhibit.termId
         ? mnnHistoryUi.noteDraft : null;
       if (writes && !draft) {
-        var noteToggle = mnnEl('button', 'mnn-edit-btn',
+        var noteToggle = mnnEl('button',
+          'mnn-edit-btn mnn-edit-btn--compact',
           exhibit.note ? 'Edit note' : 'Add a note');
         noteToggle.type = 'button';
         noteToggle.setAttribute('aria-label',
@@ -6273,7 +6274,8 @@ function (root, core, domain, identity) {
         });
         editor.appendChild(input);
         var noteActions = mnnEl('div', 'mnn-edit-actions');
-        var cancel = mnnEl('button', 'mnn-edit-btn', 'Cancel');
+        var cancel = mnnEl('button',
+          'mnn-edit-btn mnn-edit-btn--compact', 'Cancel');
         cancel.type = 'button';
         cancel.setAttribute('data-mnn-focus',
           'history-note-cancel-' + exhibit.termId);
@@ -6286,7 +6288,8 @@ function (root, core, domain, identity) {
         });
         noteActions.appendChild(cancel);
         var save = mnnEl('button',
-          'mnn-edit-btn mnn-edit-btn--primary', 'Save note');
+          'mnn-edit-btn mnn-edit-btn--compact mnn-edit-btn--primary',
+          'Save note');
         save.type = 'button';
         save.setAttribute('data-mnn-focus',
           'history-note-save-' + exhibit.termId);
@@ -6972,7 +6975,7 @@ function (root, core, domain, identity) {
     });
     if (mismatch) {
       if (root.TLPLAssetRecovery &&
-          root.TLPLAssetRecovery.recoverOnce(218)) {
+          root.TLPLAssetRecovery.recoverOnce(219)) {
         return;
       }
       mnnShowBanner('MNN is holding an older copy of part of the ' +
@@ -6991,7 +6994,7 @@ function (root, core, domain, identity) {
       return;
     }
     if (root.TLPLAssetRecovery) {
-      root.TLPLAssetRecovery.clearRecovery(218);
+      root.TLPLAssetRecovery.clearRecovery(219);
     }
     var themeQuery = window.matchMedia('(prefers-color-scheme: dark)');
     function mnnApplyTheme() {

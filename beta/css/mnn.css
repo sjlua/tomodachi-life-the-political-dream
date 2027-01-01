@@ -3556,6 +3556,15 @@ a.mnn-holder-card:hover .mnn-holder-name {
   font: inherit;
   font-weight: 800;
 }
+/* Compact secondary action for exhibit note controls:
+   proportionate to the note text, still a comfortable
+   target, same radius and disabled treatment. */
+.mnn-edit-btn--compact {
+  min-height: calc(var(--mnn-target) - var(--space-1));
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
 .mnn-edit-btn--primary {
   border-color: var(--mnn-blue);
   background: var(--mnn-blue);
