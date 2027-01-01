@@ -5,7 +5,7 @@
 if (window.__tlplCoreMismatch || !window.__tlplParts) {
   throw new Error('The Political Dream stopped: stale or missing app foundation. Reload the page.');
 }
-window.__tlplParts['polling-history'] = 221;
+window.__tlplParts['polling-history'] = 222;
   /* Polling history page, formatted like a polling aggregator:
      headline latest figures first, then a trend chart for one
      selected vote, then a compact table of saved polls. Detail
@@ -167,7 +167,7 @@ window.__tlplParts['polling-history'] = 221;
   function pollTrendChart(group, series, options) {
     var shareKind = options && options.shareKind ? options.shareKind : 'first-preference';
     var ns = 'http://www.w3.org/2000/svg';
-    var width = 560, height = 221;
+    var width = 560, height = 222;
     var left = 34, top = 14, bottom = 32;
     /* Reserve enough room on the right for the longest end label
        at its actual position. Label text is 13px bold in the body
