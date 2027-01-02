@@ -239,6 +239,23 @@
         if (active) link.setAttribute('aria-current', 'page');
         else link.removeAttribute('aria-current');
       });
+    /* More carries the active highlight for screens its
+       nav does not list directly: Referendums, Islanders
+       and Officials in the phone bottom nav, Islanders and
+       Officials in the rail. Without it the bottom nav
+       showed nothing active on the Referendums page. */
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-more-toggle]'),
+      function (toggle) {
+        var listed = toggle.getAttribute('data-more-toggle') ===
+          'bottom'
+          ? ['home', 'elections', 'parties']
+          : ['home', 'elections', 'referendums', 'parties'];
+        var active = listed.indexOf(screen) === -1;
+        toggle.classList.toggle('is-active', active);
+        if (active) toggle.setAttribute('aria-current', 'true');
+        else toggle.removeAttribute('aria-current');
+      });
     document.title = screen === 'parties'
       ? 'Parties - The Political Dream'
       : screen === 'elections'
@@ -834,6 +851,14 @@
   }
 
   window.addEventListener('hashchange', function () {
+    /* A route change never leaves the More sheet open over
+       the new page, including Back while it is open. The
+       nav-link handler below closes it first; this covers
+       every other hash change. */
+    closeMoreSheet(true);
+    if (pendingCreateKind && moreNavClose) {
+      moreNavClose.scrollTop = false;
+    }
     partyConfirmDeleteId = null;
     editorUi = {};
     peopleUi = {};
@@ -902,7 +927,136 @@
     else modalEl.hidden = false;
   }
 
-  /* More sheet controls */
+  /* More sheet controls. Navigation links in the sheet
+     close it as they navigate. The sheet links carried no
+     dismiss behaviour, so tapping Referendums changed the
+     hash and rendered the page behind the still-open
+     panel (Sean, 2 Jan 2027). Bootstrap's own
+     data-bs-dismiss cannot go on the links: its handler
+     preventDefaults anchors, which would stop the
+     navigation itself. Non-navigation controls in the
+     sheet (appearance, leadership, island data) keep the
+     sheet open as before. */
+  var moreSheet = $('moreSheet');
+  var moreNavClose = null;
+  function moreSheetOpen() {
+    return !!moreSheet &&
+      (moreSheet.classList.contains('show') ||
+        moreSheet.classList.contains('showing'));
+  }
+  function syncMoreToggles(open) {
+    Array.prototype.forEach.call(
+      document.querySelectorAll('[data-more-toggle]'),
+      function (toggle) {
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+  }
+  function settleMoreNavFocus(navClose) {
+    if (!navClose) return;
+    if (navClose.scrollTop) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    if (navClose.keyboard) {
+      var title = document.querySelector('[data-screen-title]');
+      if (title) title.focus({ preventScroll: true });
+    } else if (document.activeElement &&
+        (moreSheet.contains(document.activeElement) ||
+          document.activeElement.hasAttribute('data-more-toggle'))) {
+      document.activeElement.blur();
+    }
+  }
+  function closeMoreSheet(fromRouteChange) {
+    if (!moreSheetOpen()) return;
+    if (fromRouteChange && !moreNavClose) {
+      moreNavClose = {
+        keyboard: inputModality === 'keyboard',
+        scrollTop: true
+      };
+    }
+    if (window.bootstrap && window.bootstrap.Offcanvas) {
+      window.bootstrap.Offcanvas
+        .getOrCreateInstance(moreSheet).hide();
+    } else {
+      moreSheet.classList.remove('show', 'showing');
+      moreSheet.setAttribute('aria-hidden', 'true');
+      syncMoreToggles(false);
+      var navClose = moreNavClose;
+      moreNavClose = null;
+      settleMoreNavFocus(navClose);
+    }
+  }
+  if (moreSheet) {
+    moreSheet.addEventListener('show.bs.offcanvas', function () {
+      moreNavClose = null;
+      moreSheet.removeAttribute('aria-hidden');
+      syncMoreToggles(true);
+    });
+    moreSheet.addEventListener('shown.bs.offcanvas', function () {
+      moreSheet.removeAttribute('aria-hidden');
+      syncMoreToggles(true);
+    });
+    moreSheet.addEventListener('hide.bs.offcanvas', function () {
+      syncMoreToggles(false);
+    });
+    moreSheet.addEventListener('hidden.bs.offcanvas', function () {
+      moreSheet.setAttribute('aria-hidden', 'true');
+      syncMoreToggles(false);
+      var navClose = moreNavClose;
+      moreNavClose = null;
+      if (navClose) {
+        /* Bootstrap refocuses the More toggle on hidden.
+           After navigation that steals focus back from the
+           new page title, so settle focus a frame later:
+           title for keyboard, blur for pointer. */
+        window.requestAnimationFrame(function () {
+          settleMoreNavFocus(navClose);
+        });
+      }
+    });
+    /* Resizing across the phone/rail breakpoints keeps the
+       expanded state honest whichever toggle is visible. */
+    window.addEventListener('resize', function () {
+      syncMoreToggles(moreSheetOpen());
+    });
+    Array.prototype.forEach.call(
+      moreSheet.querySelectorAll('a[href]'),
+      function (link) {
+        link.addEventListener('click', function (event) {
+          if (event.defaultPrevented || event.button > 0 ||
+              event.metaKey || event.ctrlKey || event.shiftKey ||
+              event.altKey ||
+              (link.target && link.target !== '_self')) {
+            return;
+          }
+          var wasOpen = moreSheetOpen();
+          moreNavClose = {
+            keyboard: inputModality === 'keyboard',
+            scrollTop: link.pathname ===
+              window.location.pathname
+          };
+          var sameHash = !!link.hash &&
+            link.pathname === window.location.pathname &&
+            link.hash === window.location.hash;
+          closeMoreSheet(false);
+          if (sameHash) {
+            /* Already on this page: no hashchange fires, so
+               close, rerender and start at the top here. */
+            event.preventDefault();
+            partyConfirmDeleteId = null;
+            editorUi = {};
+            peopleUi = {};
+            render();
+            window.scrollTo({ top: 0, behavior: 'instant' });
+            if (!wasOpen) {
+              var navClose = moreNavClose;
+              moreNavClose = null;
+              settleMoreNavFocus(navClose);
+            }
+          }
+        });
+      });
+  }
+
   Array.prototype.forEach.call(
     document.querySelectorAll('[data-theme-choice]'),
     function (button) {
