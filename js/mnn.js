@@ -1840,31 +1840,40 @@ function (root, core, domain, identity) {
     var referendums = mnnSortByOccurrence(
       ((state && state.referendums) || []).filter(
         mnnIsCountedReferendum));
-    var stories = elections.map(function (item) {
-      return { kind: 'election', item: item };
-    }).concat(referendums.map(function (item) {
-      return { kind: 'referendum', item: item };
+    var stories = elections.map(function (item, index) {
+      return { kind: 'election', item: item, sequence: index };
+    }).concat(referendums.map(function (item, index) {
+      return { kind: 'referendum', item: item, sequence: index };
     }));
+    /* One chronological story order across every counted
+       result. Counted time decides; a legacy result with no
+       counted time falls back to its created time. Exact ties
+       keep the newer created record first, then the saved
+       occurrence order within each kind, so ordering never
+       depends on sort stability or array accident. */
     stories.sort(function (a, b) {
       return mnnOccurrenceAt(b.item) - mnnOccurrenceAt(a.item) ||
-        ((b.item.createdAt || 0) - (a.item.createdAt || 0));
+        ((b.item.createdAt || 0) - (a.item.createdAt || 0)) ||
+        (a.kind === b.kind
+          ? a.sequence - b.sequence
+          : (a.kind === 'election' ? -1 : 1));
     });
     return { elections: elections, referendums: referendums,
       stories: stories };
   }
 
-  /* Front page: the latest counted election leads, then every
-     other counted story newest first. The lead is not repeated
-     in the list below it. */
+  /* Front page: the latest counted story leads, whether it is
+     a government election, a single-office or Mayor election,
+     or a referendum. Every other counted story follows in the
+     same chronological order. The lead is not repeated below. */
   function mnnFrontModel(state) {
     var counted = mnnCountedStories(state);
-    var leadElection = counted.elections[0] || null;
-    var lead = leadElection
-      ? mnnElectionModel(state, leadElection) : null;
-    var cards = counted.stories.filter(function (story) {
-      return !(leadElection && story.kind === 'election' &&
-        story.item.id === leadElection.id);
-    }).map(function (story) {
+    var leadStory = counted.stories[0] || null;
+    var lead = !leadStory ? null
+      : leadStory.kind === 'election'
+        ? mnnElectionModel(state, leadStory.item)
+        : mnnReferendumModel(state, leadStory.item);
+    var cards = counted.stories.slice(1).map(function (story) {
       return mnnStoryCard(state, story.kind, story.item);
     });
     return {
@@ -5645,23 +5654,32 @@ function (root, core, domain, identity) {
         if (front.lead) {
           var lead = front.lead;
           var leadCard = mnnStoryCardNode({
-            kind: 'election', href: lead.href, kicker: lead.kicker,
+            kind: lead.kind, href: lead.href, kicker: lead.kicker,
             headline: lead.headline,
             summary: lead.lede, cover: lead.cover,
-            dateLabel: lead.dateLabel, colour: lead.winnerColour
+            dateLabel: lead.dateLabel,
+            colour: lead.kind === 'referendum'
+              ? (lead.outcome === 'yes'
+                ? MNN_YES_COLOUR : MNN_NO_COLOUR)
+              : lead.winnerColour,
+            outcome: lead.outcome
           }, true);
           var leadVisuals = mnnEl('span', 'mnn-lead-visuals');
-          if (lead.cover) leadVisuals = null;
-          var leadAvatar = mnnAvatar(
-            lead.winnerPerson, 'large', lead.winnerColour);
-          if (leadAvatar && leadVisuals) {
-            leadVisuals.appendChild(leadAvatar);
+          if (lead.cover || lead.kind !== 'election') {
+            leadVisuals = null;
           }
-          if (!lead.winnerIndependent) {
-            var leadLogo = mnnLogo(
-              lead.winnerColour, lead.winnerLogoId, 'regular');
-            if (leadLogo && leadVisuals) {
-              leadVisuals.appendChild(leadLogo);
+          if (leadVisuals) {
+            var leadAvatar = mnnAvatar(
+              lead.winnerPerson, 'large', lead.winnerColour);
+            if (leadAvatar) {
+              leadVisuals.appendChild(leadAvatar);
+            }
+            if (!lead.winnerIndependent) {
+              var leadLogo = mnnLogo(
+                lead.winnerColour, lead.winnerLogoId, 'regular');
+              if (leadLogo) {
+                leadVisuals.appendChild(leadLogo);
+              }
             }
           }
           if (leadVisuals && leadVisuals.childNodes.length) {
