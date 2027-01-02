@@ -6240,38 +6240,39 @@
     return office && office.appointed ? 'appointed' : 'elected';
   }
 
-  /* Chamber seat geometry (v252). Positions are percentages
+  /* Chamber seat geometry (v253). Positions are percentages
      of the stage, ordered left to right along the back arc
      then the front arc, so cabinet order grouped by governing
-     party stays contiguous around the chamber. Wide seats sit
-     in the lower two-thirds over the desks; narrow seats use
-     two arcs from four portfolios so label plates never
-     collide at phone width. President sits front centre. */
+     party stays contiguous around the chamber. Arcs sit low
+     over the desk rows in the background photo, back arc
+     clear of the wall; narrow seats use two arcs from four
+     portfolios so label plates never collide at phone width.
+     President sits front centre at the central desk. */
   var CHAMBER_SEATS_WIDE = {
-    1: [[50, 34]],
-    2: [[36, 40], [64, 40]],
-    3: [[25, 46], [50, 34], [75, 46]],
-    4: [[16, 52], [38, 38], [62, 38], [84, 52]],
-    5: [[12, 56], [31, 42], [50, 36], [69, 42], [88, 56]],
-    6: [[10, 58], [26, 44], [42, 36], [58, 36], [74, 44],
-        [90, 58]],
-    7: [[14, 32], [38, 22], [62, 22], [86, 32],
-        [24, 60], [50, 52], [76, 60]],
-    8: [[14, 32], [38, 22], [62, 22], [86, 32],
-        [16, 62], [38, 52], [62, 52], [84, 62]]
+    1: [[50, 36]],
+    2: [[34, 40], [66, 40]],
+    3: [[24, 50], [50, 38], [76, 50]],
+    4: [[15, 56], [38, 42], [62, 42], [85, 56]],
+    5: [[11, 60], [30, 46], [50, 40], [70, 46], [89, 60]],
+    6: [[10, 62], [26, 48], [42, 40], [58, 40], [74, 48],
+        [90, 62]],
+    7: [[13, 32], [37, 23], [63, 23], [87, 32],
+        [23, 62], [50, 52], [77, 62]],
+    8: [[13, 32], [37, 23], [63, 23], [87, 32],
+        [15, 62], [38, 52], [62, 52], [85, 62]]
   };
   var CHAMBER_SEATS_NARROW = {
-    1: [[50, 32]],
-    2: [[32, 38], [68, 38]],
-    3: [[20, 48], [50, 34], [80, 48]],
-    4: [[28, 24], [72, 24], [28, 54], [72, 54]],
-    5: [[18, 26], [50, 18], [82, 26], [30, 56], [70, 56]],
-    6: [[18, 26], [50, 18], [82, 26],
-        [18, 58], [50, 50], [82, 58]],
-    7: [[14, 28], [38, 18], [62, 18], [86, 28],
-        [20, 58], [50, 50], [80, 58]],
-    8: [[14, 28], [38, 18], [62, 18], [86, 28],
-        [14, 60], [38, 50], [62, 50], [86, 60]]
+    1: [[50, 36]],
+    2: [[32, 42], [68, 42]],
+    3: [[20, 50], [50, 36], [80, 50]],
+    4: [[28, 30], [72, 30], [28, 60], [72, 60]],
+    5: [[14, 30], [50, 22], [86, 30], [30, 58], [70, 58]],
+    6: [[18, 28], [50, 20], [82, 28],
+        [18, 62], [50, 52], [82, 62]],
+    7: [[14, 34], [38, 26], [62, 26], [86, 34],
+        [20, 62], [50, 54], [80, 62]],
+    8: [[14, 34], [38, 26], [62, 26], [86, 34],
+        [14, 62], [38, 54], [62, 54], [86, 62]]
   };
   function chamberSeatPositions(count, narrow) {
     var table = narrow ? CHAMBER_SEATS_NARROW
@@ -6281,7 +6282,8 @@
       seats: seats.map(function (pair) {
         return { x: pair[0], y: pair[1] };
       }),
-      president: { x: 50, y: count > 6 ? 85 : 79 }
+      president: { x: 50, y: count > 6 ? 84
+        : narrow && count > 3 ? 84 : 80 }
     };
   }
 

@@ -835,14 +835,9 @@
           config.note));
       }
       btn.appendChild(label);
-      btn.addEventListener('click', function () {
-        ui.chamberSeat = ui.chamberSeat === config.key
-          ? '' : config.key;
-        ui.picker = '';
-        ui.confirm = '';
-        ui.chamberRename = '';
-        h.setUi(ui);
-        h.rerender('chamber-seat-' + config.key);
+      btn.addEventListener('click', function (event) {
+        event.stopPropagation();
+        toggleChamberPopup(config, btn);
       });
       return btn;
     }
@@ -1242,15 +1237,29 @@
       head.appendChild(h.actionButton('Close',
         'btn btn-outline-primary chamber-popup-close',
         'chamber-popup-close', function () {
-          ui.chamberSeat = '';
-          ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
-          h.setUi(ui);
-          h.rerender('chamber-seat-' + closeKey);
+          closeChamberPopup(closeKey);
         }));
       panel.appendChild(head);
       if (extra) panel.appendChild(extra);
       else if (actions.childNodes.length) panel.appendChild(actions);
       return panel;
+    }
+    function positionChamberPopup(detail, pos) {
+      var above = pos.wide.y >= 50;
+      detail.classList.add(above ? 'is-above' : 'is-below');
+      detail.style.left = 'clamp(152px, ' + pos.wide.x +
+        '%, calc(100% - 152px))';
+      detail.style.top = 'calc(' + pos.wide.y + '% ' +
+        (above ? '- 72px)' : '+ 72px)');
+      detail.style.setProperty('--popup-x-narrow',
+        'clamp(142px, ' + pos.narrow.x +
+        '%, calc(100% - 142px))');
+      detail.style.setProperty('--popup-y-narrow',
+        'calc(' + pos.narrow.y + '% ' +
+        (pos.narrow.y >= 50 ? '- 62px)' : '+ 62px)'));
+      if (pos.narrow.y >= 50) {
+        detail.classList.add('is-above-narrow');
+      }
     }
     function placeChamberPopup(arc) {
       if (!ui.chamberSeat) return;
@@ -1258,22 +1267,61 @@
       if (!pos) return;
       var detail = chamberDetail();
       if (!detail) return;
-      var above = pos.wide.y >= 50;
-      detail.classList.add(above ? 'is-above' : 'is-below');
-      detail.style.left = 'clamp(152px, ' + pos.wide.x +
-        '%, calc(100% - 152px))';
-      detail.style.top = 'calc(' + pos.wide.y + '% ' +
-        (above ? '- 78px)' : '+ 78px)');
-      detail.style.setProperty('--popup-x-narrow',
-        'clamp(142px, ' + pos.narrow.x +
-        '%, calc(100% - 142px))');
-      detail.style.setProperty('--popup-y-narrow',
-        'calc(' + pos.narrow.y + '% ' +
-        (pos.narrow.y >= 50 ? '- 66px)' : '+ 66px)'));
-      if (pos.narrow.y >= 50) {
-        detail.classList.add('is-above-narrow');
-      }
+      positionChamberPopup(detail, pos);
       arc.appendChild(detail);
+    }
+    /* Opening, switching and closing a seat popup is a local
+       DOM toggle only. A full rerender rebuilds the page,
+       collapses its height, reloads the chamber photo and
+       avatars, then scroll-restores, which reads as a page
+       glitch on every profile-pic press. Actions inside the
+       popup that change state still rerender, and the popup
+       state in ui reopens it in place. */
+    function syncChamberSeats(card, openBtn) {
+      if (!card) return;
+      Array.prototype.forEach.call(
+        card.querySelectorAll('.chamber-seat'),
+        function (seat) {
+          var open = seat === openBtn;
+          seat.classList.toggle('is-selected', open);
+          seat.setAttribute('aria-expanded', String(open));
+        });
+      Array.prototype.forEach.call(
+        card.querySelectorAll('.chamber-popup'),
+        function (popup) { popup.remove(); });
+    }
+    function closeChamberPopup(focusKey) {
+      ui.chamberSeat = '';
+      ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
+      h.setUi(ui);
+      syncChamberSeats(
+        doc.querySelector('.chamber-card'), null);
+      if (focusKey) {
+        var seat = doc.querySelector(
+          '[data-focus-key="chamber-seat-' + focusKey + '"]');
+        if (seat) seat.focus({ preventScroll: true });
+      }
+    }
+    function toggleChamberPopup(config, btn) {
+      var opening = ui.chamberSeat !== config.key;
+      ui.chamberSeat = opening ? config.key : '';
+      ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
+      h.setUi(ui);
+      var card = btn.closest ? btn.closest('.chamber-card')
+        : null;
+      syncChamberSeats(card, opening ? btn : null);
+      if (!opening) return;
+      var detail = chamberDetail();
+      if (!detail) return;
+      if (config.pos) {
+        positionChamberPopup(detail, config.pos);
+        var arc = btn.closest
+          ? btn.closest('.chamber-arc') : null;
+        if (arc) arc.appendChild(detail);
+      } else {
+        detail.classList.add('is-bench');
+        btn.parentNode.appendChild(detail);
+      }
     }
     function renderChamber() {
       if (!chamber) return null;
@@ -1388,22 +1436,18 @@
       section.appendChild(credit);
       section.addEventListener('click', function (event) {
         if (!ui.chamberSeat) return;
+        /* A popup action that rerendered detaches its target;
+           that stale bubble must not close the reopened popup. */
+        if (event.target.isConnected === false) return;
         if (event.target.closest &&
             event.target.closest('.chamber-seat, .chamber-popup')) {
           return;
         }
-        ui.chamberSeat = '';
-        ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
-        h.setUi(ui);
-        h.rerender();
+        closeChamberPopup('');
       });
       section.addEventListener('keydown', function (event) {
         if (event.key !== 'Escape' || !ui.chamberSeat) return;
-        var key = ui.chamberSeat;
-        ui.chamberSeat = '';
-        ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
-        h.setUi(ui);
-        h.rerender('chamber-seat-' + key);
+        closeChamberPopup(ui.chamberSeat);
       });
       return section;
     }
