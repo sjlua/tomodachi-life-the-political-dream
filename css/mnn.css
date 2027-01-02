@@ -1957,10 +1957,53 @@ button { -webkit-user-select: none; user-select: none; }
   font-weight: 800;
 }
 
-.mnn-poll-summary .mnn-section-head,
-.mnn-poll-lean .mnn-section-head,
-.mnn-poll-graphs .mnn-section-head,
-.mnn-poll-saved .mnn-section-head { margin-top: var(--space-6); }
+/* Polling sections share one tighter rhythm: the divider
+   sits one step below the block above and the heading one
+   step below the divider, instead of stacking the generic
+   section margin and card padding. */
+.mnn-polling .mnn-section-head {
+  margin-top: var(--space-5);
+  margin-bottom: var(--space-3);
+  padding-top: var(--space-4);
+}
+.mnn-poll-conduct { margin-top: 0; }
+.mnn-poll-conduct > .mnn-note { margin-bottom: var(--space-3); }
+
+/* Latest poll summary: two columns until four values fit
+   without squeezing, deliberate value lines, labels pinned
+   to the same baseline row in every card. */
+.mnn-poll-summary-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-top: 0;
+  align-items: stretch;
+}
+.mnn-poll-summary-stats .mnn-stat {
+  height: 100%;
+  padding: var(--space-3) var(--space-4);
+}
+.mnn-poll-summary-stats .mnn-stat-value {
+  display: grid;
+  gap: var(--space-1);
+  font-size: clamp(1.2rem, 2.2vw, 1.45rem);
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.mnn-stat-line {
+  display: block;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+.mnn-poll-summary-stats .mnn-stat-label {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  overflow-wrap: break-word;
+}
+@media (min-width: 900px) {
+  .mnn-poll-summary-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 
 .mnn-poll-lean .mnn-note { margin-bottom: var(--space-3); }
 
@@ -1995,13 +2038,13 @@ button { -webkit-user-select: none; user-select: none; }
 }
 
 .mnn-poll-lean-figure {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-2);
+  min-width: 0;
 }
-.mnn-poll-lean-figure .mnn-poll-change { justify-self: start; }
 
 .mnn-poll-lean-share {
   font-family: var(--mnn-serif);
@@ -2060,12 +2103,32 @@ button { -webkit-user-select: none; user-select: none; }
 
 .mnn-poll-ref-lean { display: grid; gap: var(--space-3); }
 
+/* Label, bar, fixed share column and fixed movement-chip
+   column on one row, so the chip stays attached to its
+   side instead of dropping detached below the bar. */
 .mnn-poll-ref-row {
   display: grid;
-  grid-template-columns: 36px minmax(0, 1fr) 4.25rem;
+  grid-template-columns: 36px minmax(0, 1fr) 4.25rem 7rem;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   min-width: 0;
+}
+.mnn-poll-ref-row .mnn-poll-change {
+  justify-self: end;
+  max-width: 100%;
+}
+@media (max-width: 560px) {
+  .mnn-poll-ref-row {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name share change"
+      "bar bar bar";
+    gap: var(--space-2) var(--space-3);
+  }
+  .mnn-poll-ref-name { grid-area: name; }
+  .mnn-poll-ref-track { grid-area: bar; }
+  .mnn-poll-ref-share { grid-area: share; }
+  .mnn-poll-ref-row .mnn-poll-change { grid-area: change; }
 }
 
 .mnn-poll-ref-name {
@@ -4222,16 +4285,16 @@ button[aria-disabled="true"]:hover {
   color: var(--mnn-blue-ink);
   box-shadow: inset 0 0 0 1px var(--mnn-blue);
 }
-.mnn-poll-conduct { margin-top: var(--space-5); }
 .mnn-poll-controls {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   padding: var(--space-4);
   border: 1px solid var(--mnn-line);
   border-radius: var(--radius-md);
   background: var(--mnn-paper-soft);
 }
-.mnn-poll-share-label { font-weight: 800; }
+.mnn-poll-share-label { font-weight: 800; margin-bottom: 0; }
+.mnn-poll-controls .mnn-note { margin: var(--space-1) 0 var(--space-2); }
 .mnn-poll-slider { width: 100%; min-height: var(--mnn-target); accent-color: var(--mnn-blue); }
 .mnn-poll-share-value { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mnn-poll-error {

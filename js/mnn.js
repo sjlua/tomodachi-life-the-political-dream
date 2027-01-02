@@ -5248,29 +5248,46 @@ function (root, core, domain, identity) {
     var summary = helpers.el('section', 'mnn-poll-summary');
     summary.setAttribute('aria-label', 'Latest poll summary');
     summary.appendChild(helpers.sectionHead('Latest poll', 'chart'));
-    var stats = helpers.el('div', 'mnn-stats');
-    function addStat(label, value) {
+    var stats = helpers.el('div',
+      'mnn-stats mnn-poll-summary-stats');
+    /* Deliberate value lines, never accidental wraps:
+       Yes/No shares, date/time and sample/percent each
+       keep their own line, so no orphan am or split
+       figure can appear at any width. */
+    function addStat(label, lines) {
       var stat = helpers.el('div', 'mnn-stat');
-      stat.appendChild(helpers.el('span', 'mnn-stat-value', value));
+      var value = helpers.el('span', 'mnn-stat-value');
+      (Array.isArray(lines) ? lines : [lines]).forEach(
+        function (line) {
+          value.appendChild(helpers.el('span',
+            'mnn-stat-line', line));
+        });
+      stat.appendChild(value);
       stat.appendChild(helpers.el('span', 'mnn-stat-label', label));
       stats.appendChild(stat);
     }
     if (selected.kind === 'referendum') {
       addStat('Projected outcome', selected.summary.projectedLabel);
-      addStat('Latest lean',
-        'Yes ' + domain.pollingShareLabel(selected.summary.yesShare) +
-        ' · No ' + domain.pollingShareLabel(selected.summary.noShare));
+      addStat('Latest lean', [
+        'Yes ' + domain.pollingShareLabel(selected.summary.yesShare),
+        'No ' + domain.pollingShareLabel(selected.summary.noShare)
+      ]);
     } else {
       addStat('Projected winner', selected.summary.projectedLabel);
       addStat('First-preference leader', selected.summary.firstLeader
-        ? selected.summary.firstLeader.name + ' ' +
-          selected.summary.firstLeader.shareLabel
+        ? [selected.summary.firstLeader.name,
+            selected.summary.firstLeader.shareLabel]
         : 'Not recorded');
     }
-    addStat('Latest poll', mnnFormatDateTime(selected.latestAt));
-    addStat('Sample', selected.latestPoll.sampleSize + ' of ' +
-      selected.latestPoll.electorateSize + ' islanders (' +
-      selected.latestPoll.percent + '% polled)');
+    addStat('Latest poll', [
+      mnnFormatShortDate(selected.latestAt),
+      mnnFormatTime(selected.latestAt)
+    ]);
+    addStat('Sample', [
+      selected.latestPoll.sampleSize + ' of ' +
+        selected.latestPoll.electorateSize,
+      selected.latestPoll.percent + '% polled'
+    ]);
     summary.appendChild(stats);
     section.appendChild(summary);
 
