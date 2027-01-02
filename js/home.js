@@ -383,33 +383,29 @@
       miniChamber.setAttribute('aria-hidden', 'true');
       var miniCabinet = chamber ? chamber.cabinet
         : government.cabinet;
-      var miniRows = miniCabinet.length > 6
-        ? [miniCabinet.slice(0, Math.ceil(miniCabinet.length / 2)),
-           miniCabinet.slice(Math.ceil(miniCabinet.length / 2))]
-        : [miniCabinet];
-      miniRows.forEach(function (row, rowIndex) {
-        row.forEach(function (entry, index) {
-          var holder = entry.holder;
-          var fraction = row.length === 1 ? 0.5
-            : index / (row.length - 1);
-          var seat = el('span', 'power-mini-seat' +
-            (holder ? '' : ' is-vacant'));
-          seat.style.left = (10 + fraction * 80) + '%';
-          seat.style.top = (miniRows.length === 2
-            ? (rowIndex === 0 ? 28 : 68)
-            : 38 + Math.pow(Math.abs(fraction - 0.5) * 2, 2) * 18) + '%';
-          if (holder && holder.party) {
-            seat.style.setProperty('--seat-colour',
-              identity.partyColour(holder.party));
-          }
-          if (holder && holder.islander) {
-            seat.appendChild(avatar(holder.islander, 'small',
-              identity.partyColour(holder.party)));
-          } else {
-            seat.appendChild(el('span', 'power-mini-vacant', '+'));
-          }
-          miniChamber.appendChild(seat);
-        });
+      var miniPos = domain.chamberSeatPositions
+        ? domain.chamberSeatPositions(miniCabinet.length, false)
+        : null;
+      miniCabinet.forEach(function (entry, index) {
+        var holder = entry.holder;
+        var seat = el('span', 'power-mini-seat' +
+          (holder ? '' : ' is-vacant'));
+        var pos = miniPos ? miniPos.seats[index]
+          : { x: 50, y: 50 };
+        seat.style.left = pos.x + '%';
+        /* Compress the chamber arc into the mini stage. */
+        seat.style.top = (10 + pos.y * 0.72) + '%';
+        if (holder && holder.party) {
+          seat.style.setProperty('--seat-colour',
+            identity.partyColour(holder.party));
+        }
+        if (holder && holder.islander) {
+          seat.appendChild(avatar(holder.islander, 'small',
+            identity.partyColour(holder.party)));
+        } else {
+          seat.appendChild(el('span', 'power-mini-vacant', '+'));
+        }
+        miniChamber.appendChild(seat);
       });
       govCard.appendChild(miniChamber);
       power.appendChild(govCard);

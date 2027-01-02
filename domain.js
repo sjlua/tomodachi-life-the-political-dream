@@ -6240,6 +6240,51 @@
     return office && office.appointed ? 'appointed' : 'elected';
   }
 
+  /* Chamber seat geometry (v252). Positions are percentages
+     of the stage, ordered left to right along the back arc
+     then the front arc, so cabinet order grouped by governing
+     party stays contiguous around the chamber. Wide seats sit
+     in the lower two-thirds over the desks; narrow seats use
+     two arcs from four portfolios so label plates never
+     collide at phone width. President sits front centre. */
+  var CHAMBER_SEATS_WIDE = {
+    1: [[50, 34]],
+    2: [[36, 40], [64, 40]],
+    3: [[25, 46], [50, 34], [75, 46]],
+    4: [[16, 52], [38, 38], [62, 38], [84, 52]],
+    5: [[12, 56], [31, 42], [50, 36], [69, 42], [88, 56]],
+    6: [[10, 58], [26, 44], [42, 36], [58, 36], [74, 44],
+        [90, 58]],
+    7: [[14, 32], [38, 22], [62, 22], [86, 32],
+        [24, 60], [50, 52], [76, 60]],
+    8: [[14, 32], [38, 22], [62, 22], [86, 32],
+        [16, 62], [38, 52], [62, 52], [84, 62]]
+  };
+  var CHAMBER_SEATS_NARROW = {
+    1: [[50, 32]],
+    2: [[32, 38], [68, 38]],
+    3: [[20, 48], [50, 34], [80, 48]],
+    4: [[28, 24], [72, 24], [28, 54], [72, 54]],
+    5: [[18, 26], [50, 18], [82, 26], [30, 56], [70, 56]],
+    6: [[18, 26], [50, 18], [82, 26],
+        [18, 58], [50, 50], [82, 58]],
+    7: [[14, 28], [38, 18], [62, 18], [86, 28],
+        [20, 58], [50, 50], [80, 58]],
+    8: [[14, 28], [38, 18], [62, 18], [86, 28],
+        [14, 60], [38, 50], [62, 50], [86, 60]]
+  };
+  function chamberSeatPositions(count, narrow) {
+    var table = narrow ? CHAMBER_SEATS_NARROW
+      : CHAMBER_SEATS_WIDE;
+    var seats = table[Math.max(1, Math.min(8, count || 1))] || [];
+    return {
+      seats: seats.map(function (pair) {
+        return { x: pair[0], y: pair[1] };
+      }),
+      president: { x: 50, y: count > 6 ? 85 : 79 }
+    };
+  }
+
   /* Adaptive chamber model: cabinet arcs sized by portfolio
      count, then only the benches that actually exist. */
   function chamberModel(state) {
@@ -8035,6 +8080,7 @@
     appointerForTerm: appointerForTerm,
     officeBenchKind: officeBenchKind,
     chamberModel: chamberModel,
+    chamberSeatPositions: chamberSeatPositions,
     appointMayorConflict: appointMayorConflict,
     appointOfficial: appointOfficial,
     appointmentStories: appointmentStories,

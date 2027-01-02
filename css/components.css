@@ -3703,69 +3703,104 @@ progress::-moz-progress-bar {
   }
 }
 
-/* Adaptive chamber and Home power strip (v251). Seats are
+/* Adaptive chamber and Home power strip (v252 geometry).
+   Seats sit in semicircular arcs over the chamber desks,
    generated from the offices that exist; party colour is a
-   ring and badge accent on monochrome surfaces. */
-.chamber-card { display:grid; gap:var(--space-4); overflow:hidden; }
+   ring accent and a small badge at the portrait edge. Label
+   plates carry name and portfolio over the photo. */
+.chamber-card { display:grid; gap:var(--space-4); overflow:visible; }
 .chamber-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-2) var(--space-4); min-width:0; }
 .chamber-head .section-title { margin:0; margin-right:auto; }
-.chamber-appointer { color:var(--ink-muted); font-size:var(--text-sm); overflow-wrap:break-word; }
-.chamber-arc { position:relative; min-height:340px; border:1px solid var(--line); border-radius:var(--radius-lg); background:url('../assets/chamber-background.svg') center 58% / cover no-repeat, var(--surface); box-shadow:inset 0 0 0 999px color-mix(in srgb, var(--surface) 82%, transparent); overflow:hidden; }
-.chamber-arc.is-double { min-height:390px; }
-.chamber-arc.is-elect { min-height:240px; }
-.chamber-arc::before,.chamber-arc::after { content:""; position:absolute; left:8%; right:8%; bottom:24px; height:110px; border:2px solid var(--line); border-bottom:0; border-radius:var(--radius-lg) var(--radius-lg) 0 0; pointer-events:none; }
-.chamber-arc::after { left:22%; right:22%; bottom:72px; height:82px; }
-.chamber-seat { position:absolute; transform:translate(-50%,-50%); width:104px; min-height:var(--target); display:grid; justify-items:center; gap:var(--space-1); padding:var(--space-1); border:0; border-radius:var(--radius-md); background:transparent; color:var(--ink); font:inherit; text-align:center; cursor:pointer; }
-.chamber-seat:hover { background:var(--surface-hover); }
+.chamber-context { color:var(--ink-muted); font-size:var(--text-sm); overflow-wrap:break-word; }
+.chamber-arc { position:relative; height:380px; border:1px solid var(--line); border-radius:var(--radius-lg); background:url('../assets/chamber-background.svg') center 82% / cover no-repeat, var(--surface); box-shadow:inset 0 0 0 999px color-mix(in srgb, var(--surface) 62%, transparent); overflow:visible; }
+.chamber-arc.is-double { height:510px; }
+.chamber-arc.is-elect { height:260px; }
+.chamber-seat { position:absolute; left:var(--seat-x,50%); top:var(--seat-y,50%); transform:translate(-50%,-50%); width:118px; min-height:var(--target); display:grid; justify-items:center; gap:var(--space-1); padding:var(--space-1); border:0; border-radius:var(--radius-md); background:transparent; color:var(--ink); font:inherit; text-align:center; cursor:pointer; }
+@media (hover:hover) and (pointer:fine) {
+  .chamber-seat:hover .chamber-seat-label { border-color:var(--line-strong); }
+}
 .chamber-seat:focus-visible { outline:3px solid var(--focus-ring, var(--accent-ink)); outline-offset:2px; }
-.chamber-seat.is-selected { background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent-ink); }
-.chamber-face { position:relative; display:grid; place-items:center; width:62px; height:62px; border-radius:50%; border:4px solid var(--seat-colour, var(--line-strong)); background:var(--surface-sunken); }
-.chamber-face .template-avatar { --avatar-size:54px; }
+.chamber-seat.is-selected .chamber-seat-label { border-color:var(--accent-ink); box-shadow:inset 0 0 0 1px var(--accent-ink); }
+.chamber-seat.is-selected .chamber-face { outline:3px solid var(--accent-ink); outline-offset:2px; }
+.chamber-face { position:relative; display:grid; place-items:center; width:56px; height:56px; border-radius:50%; border:4px solid var(--seat-colour, var(--line-strong)); background:var(--surface-sunken); }
+.chamber-face .template-avatar { --avatar-size:48px; }
 .chamber-seat.is-president { width:132px; z-index:2; }
-.chamber-seat.is-president .chamber-face { width:84px; height:84px; }
-.chamber-seat.is-president .template-avatar { --avatar-size:76px; }
+.chamber-seat.is-president .chamber-face { width:76px; height:76px; }
+.chamber-seat.is-president .template-avatar { --avatar-size:68px; }
 .chamber-seat.is-vacant .chamber-face { border-style:dashed; color:var(--ink-muted); }
 .chamber-vacant-mark { font-size:var(--text-xl); font-weight:var(--weight-heavy); }
-.chamber-party-badge { position:absolute; right:-10px; bottom:-6px; display:grid; place-items:center; padding:var(--space-1); border-radius:var(--radius-sm); background:var(--surface); box-shadow:0 0 0 1px var(--line); }
-.chamber-seat-name,.chamber-seat-role { max-width:100%; overflow-wrap:break-word; line-height:var(--leading-snug); }
+.chamber-party-badge { position:absolute; right:-5px; bottom:-3px; display:grid; place-items:center; padding:var(--space-1); border-radius:var(--radius-sm); background:var(--surface); box-shadow:0 0 0 1px var(--line); }
+.chamber-party-badge .party-logo { width:18px; height:18px; }
+.chamber-seat.is-president .chamber-party-badge .party-logo { width:20px; height:20px; }
+.chamber-seat-label { display:grid; justify-items:center; gap:0; width:100%; padding:var(--space-1) var(--space-2); border:1px solid var(--line); border-radius:var(--radius-md); background:color-mix(in srgb, var(--surface) 90%, transparent); }
+.chamber-seat-name,.chamber-seat-role,.chamber-seat-note { max-width:100%; overflow-wrap:break-word; line-height:var(--leading-snug); }
 .chamber-seat-name { font-size:var(--text-sm); }
 .chamber-seat-role { color:var(--ink-muted); font-size:var(--text-xs); }
-.chamber-bench { display:grid; gap:var(--space-2); min-width:0; }
-.chamber-bench-seats { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:var(--space-2); min-width:0; }
-.chamber-bench .chamber-seat { position:relative; transform:none; width:auto; min-height:118px; align-content:start; border:1px solid var(--line); background:var(--surface); }
+.chamber-seat-note { color:var(--ink-muted); font-size:var(--text-xs); }
+.chamber-benches { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:var(--space-3); align-items:start; min-width:0; }
+.chamber-bench { display:grid; gap:var(--space-2); align-content:start; padding:var(--space-3); border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-sunken); min-width:0; }
+.chamber-bench .people-subtitle { margin:0; }
+.chamber-bench-seats { display:flex; flex-wrap:wrap; gap:var(--space-2); min-width:0; }
+.chamber-bench .chamber-seat { position:relative; left:auto; top:auto; transform:none; flex:0 1 112px; width:112px; align-content:start; }
+.chamber-bench .chamber-seat-label { background:var(--surface); }
 .chamber-bench.is-judicial .chamber-face { border-color:var(--line-strong); }
 .chamber-detail { display:grid; gap:var(--space-3); padding:var(--space-4); border:1px solid var(--line-strong); border-radius:var(--radius-md); background:var(--surface-sunken); min-width:0; }
 .chamber-detail-head { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
 .chamber-detail-head .template-avatar { --avatar-size:var(--portrait-md); }
 .chamber-detail-name { font-size:var(--text-lg); overflow-wrap:break-word; }
 .chamber-rename { display:grid; gap:var(--space-3); }
+/* Seat popup: anchored under the person, flipping above
+   lower seats and clamped inside the stage at the edges. */
+.chamber-popup { position:absolute; z-index:6; max-height:min(70vh, 560px); overflow:auto; width:min(300px, calc(100% - var(--space-5))); transform:translate(-50%, 0); box-shadow:0 var(--space-3) var(--space-6) color-mix(in srgb, var(--ink) 28%, transparent); background:var(--surface); }
+.chamber-popup.is-above { transform:translate(-50%, -100%); }
+.chamber-popup-close { margin-left:auto; min-height:var(--target-min); flex:0 0 auto; }
+.chamber-bench-seat-wrap { position:relative; display:inline-grid; }
+.chamber-popup.is-bench { left:0; top:calc(100% + var(--space-2)); width:min(280px, calc(100vw - var(--space-7))); transform:none; }
+.chamber-bench:last-child .chamber-popup.is-bench { left:auto; right:0; }
 .power-strip { display:grid; gap:var(--space-4); margin-top:var(--space-5); min-width:0; }
 .island-hero .power-strip .gov-card,.island-hero .power-strip .mini-leaders { margin-top:0; }
 .power-government { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); padding:var(--space-4); padding-top:calc(var(--space-4) + var(--space-2)); background:var(--surface); }
 .power-government > .party-band { position:absolute; inset:0 0 auto; height:var(--space-2); border-radius:0; }
-.power-mini-chamber { position:relative; flex:1 1 240px; min-width:min(240px,100%); height:104px; margin-left:auto; }
-.power-mini-seat { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:42px; height:42px; border-radius:50%; border:3px solid var(--seat-colour, var(--line-strong)); background:var(--surface-sunken); }
-.power-mini-seat .template-avatar { --avatar-size:36px; }
+.power-mini-chamber { position:relative; flex:1 1 260px; min-width:min(260px,100%); height:118px; margin-left:auto; }
+.power-mini-seat { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:36px; height:36px; border-radius:50%; border:3px solid var(--seat-colour, var(--line-strong)); background:var(--surface-sunken); }
+.power-mini-seat .template-avatar { --avatar-size:30px; }
 .power-mini-seat.is-vacant { border-style:dashed; color:var(--ink-muted); font-weight:var(--weight-heavy); }
 .power-offices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:var(--space-4); min-width:0; }
 .power-office { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + var(--space-2)); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface); color:var(--ink); text-decoration:none; min-width:0; }
 .power-office.is-judicial > .party-band { background:var(--line-strong); }
 .power-appointed-by { color:var(--ink-muted); font-size:var(--text-xs); line-height:var(--leading-snug); overflow-wrap:break-word; }
+@container app-main (max-width:899px) {
+  .chamber-seat { width:100px; }
+  .chamber-face { width:52px; height:52px; }
+  .chamber-face .template-avatar { --avatar-size:44px; }
+  .chamber-bench .chamber-seat { flex-basis:100px; width:100px; }
+}
 @container app-main (max-width:699px) {
-  .chamber-arc { min-height:330px; }
-  .chamber-arc.is-double { min-height:440px; }
-  .chamber-seat { width:78px; }
-  .chamber-face { width:52px; height:52px; border-width:3px; }
-  .chamber-face .template-avatar { --avatar-size:46px; }
-  .chamber-seat.is-president { width:96px; }
-  .chamber-seat.is-president .chamber-face { width:72px; height:72px; }
-  .chamber-seat.is-president .template-avatar { --avatar-size:64px; }
-  .chamber-bench-seats { grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); }
+  .chamber-arc { height:400px; }
+  .chamber-arc.is-wide { height:500px; }
+  .chamber-arc.is-double { height:540px; }
+  .chamber-seat { left:var(--seat-x-narrow,50%); top:var(--seat-y-narrow,50%); width:88px; }
+  .chamber-face { width:50px; height:50px; border-width:3px; }
+  .chamber-face .template-avatar { --avatar-size:44px; }
+  .chamber-seat.is-president { width:104px; }
+  .chamber-seat.is-president .chamber-face { width:68px; height:68px; }
+  .chamber-seat.is-president .template-avatar { --avatar-size:60px; }
+  .chamber-bench .chamber-seat { left:auto; top:auto; flex-basis:92px; width:92px; }
+  .chamber-popup { left:var(--popup-x-narrow, 50%) !important; top:var(--popup-y-narrow, 50%) !important; width:min(284px, calc(100% - var(--space-4))); }
+  .chamber-popup.is-above-narrow { transform:translate(-50%, -100%); }
+  .chamber-popup.is-bench { left:0 !important; top:calc(100% + var(--space-2)) !important; transform:none; }
+  .chamber-bench:last-child .chamber-popup.is-bench { left:auto !important; right:0; }
   .power-mini-chamber { flex-basis:100%; margin-left:0; }
 }
 @container app-main (max-width:479px) {
-  .chamber-seat { width:56px; padding:var(--space-1) 0; }
+  .chamber-seat { width:66px; padding:var(--space-1) 0; }
+  .chamber-face { width:46px; height:46px; }
+  .chamber-face .template-avatar { --avatar-size:40px; }
   .chamber-seat-name { font-size:var(--text-xs); }
+  /* Portfolio stays in the detail panel at phone width so
+     name plates never collide in the arc. */
+  .chamber-arc .chamber-seat-role { display:none; }
+  .chamber-bench .chamber-seat { flex-basis:88px; width:88px; }
   .chamber-detail { padding:var(--space-3); }
 }
 

@@ -777,6 +777,7 @@
     var chamber = domain.chamberModel
       ? domain.chamberModel(state) : null;
     function seatKey(kind, id) { return kind + ':' + id; }
+    var chamberAnchors = {};
     function storyForTerm(termId) {
       if (!termId || !domain.appointmentStories) return null;
       return domain.appointmentStories(state).filter(
@@ -790,15 +791,21 @@
         (ui.chamberSeat === config.key ? ' is-selected' : ''));
       btn.type = 'button';
       btn.setAttribute('data-focus-key', 'chamber-seat-' + config.key);
-      btn.setAttribute('aria-pressed',
+      btn.setAttribute('aria-haspopup', 'dialog');
+      btn.setAttribute('aria-expanded',
         String(ui.chamberSeat === config.key));
       btn.setAttribute('aria-label', config.aria);
       if (config.colour) {
         btn.style.setProperty('--seat-colour', config.colour);
       }
-      if (typeof config.x === 'number') {
-        btn.style.left = config.x + '%';
-        btn.style.top = config.y + '%';
+      if (config.pos) {
+        chamberAnchors[config.key] = config.pos;
+        btn.style.setProperty('--seat-x', config.pos.wide.x + '%');
+        btn.style.setProperty('--seat-y', config.pos.wide.y + '%');
+        btn.style.setProperty('--seat-x-narrow',
+          config.pos.narrow.x + '%');
+        btn.style.setProperty('--seat-y-narrow',
+          config.pos.narrow.y + '%');
       }
       var face = el('span', 'chamber-face');
       if (config.person) {
@@ -818,10 +825,16 @@
         face.appendChild(badge);
       }
       btn.appendChild(face);
-      btn.appendChild(el('strong', 'chamber-seat-name',
+      var label = el('span', 'chamber-seat-label');
+      label.appendChild(el('strong', 'chamber-seat-name',
         config.name));
-      btn.appendChild(el('span', 'chamber-seat-role',
+      label.appendChild(el('span', 'chamber-seat-role',
         config.role));
+      if (config.note) {
+        label.appendChild(el('span', 'chamber-seat-note',
+          config.note));
+      }
+      btn.appendChild(label);
       btn.addEventListener('click', function () {
         ui.chamberSeat = ui.chamberSeat === config.key
           ? '' : config.key;
@@ -833,7 +846,7 @@
       });
       return btn;
     }
-    function govSeatConfig(role, entry, x, y) {
+    function govSeatConfig(role, entry, pos) {
       var record = role === 'president'
         ? government.president : entry;
       var holder = record.holder;
@@ -850,7 +863,7 @@
         party: holder ? holder.party : null,
         colour: colour,
         name: holder ? holder.holderName : 'Vacant',
-        role: title, x: x, y: y,
+        role: title, pos: pos,
         aria: holder
           ? holder.holderName + ', ' + title + ', ' +
             h.partyName(holder.party, holder.holderName)
@@ -871,6 +884,10 @@
         person: holder ? holder.islander : null,
         party: party, colour: colour,
         name: name, role: office.displayTitle,
+        note: holder && holder.appointed &&
+            domain.appointerForTerm
+          ? domain.appointerSentence(
+              domain.appointerForTerm(state, holder)) : '',
         aria: holder
           ? name + ', ' + office.displayTitle + ', ' +
             h.partyName(party, name)
@@ -883,7 +900,8 @@
       var parts = ui.chamberSeat.split(':');
       var kind = parts[0];
       var id = parts.slice(1).join(':');
-      var panel = el('section', 'chamber-detail');
+      var panel = el('section', 'chamber-detail chamber-popup');
+      panel.setAttribute('role', 'dialog');
       panel.setAttribute('aria-live', 'polite');
       var title = '', name = '', meta = '', detail = '';
       var person = null, colour = '', holder = null;
@@ -1220,10 +1238,42 @@
         copy.appendChild(el('span', 'people-detail', detail));
       }
       head.appendChild(copy);
+      var closeKey = ui.chamberSeat;
+      head.appendChild(h.actionButton('Close',
+        'btn btn-outline-primary chamber-popup-close',
+        'chamber-popup-close', function () {
+          ui.chamberSeat = '';
+          ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
+          h.setUi(ui);
+          h.rerender('chamber-seat-' + closeKey);
+        }));
       panel.appendChild(head);
       if (extra) panel.appendChild(extra);
       else if (actions.childNodes.length) panel.appendChild(actions);
       return panel;
+    }
+    function placeChamberPopup(arc) {
+      if (!ui.chamberSeat) return;
+      var pos = chamberAnchors[ui.chamberSeat];
+      if (!pos) return;
+      var detail = chamberDetail();
+      if (!detail) return;
+      var above = pos.wide.y >= 50;
+      detail.classList.add(above ? 'is-above' : 'is-below');
+      detail.style.left = 'clamp(152px, ' + pos.wide.x +
+        '%, calc(100% - 152px))';
+      detail.style.top = 'calc(' + pos.wide.y + '% ' +
+        (above ? '- 78px)' : '+ 78px)');
+      detail.style.setProperty('--popup-x-narrow',
+        'clamp(142px, ' + pos.narrow.x +
+        '%, calc(100% - 142px))');
+      detail.style.setProperty('--popup-y-narrow',
+        'calc(' + pos.narrow.y + '% ' +
+        (pos.narrow.y >= 50 ? '- 66px)' : '+ 66px)'));
+      if (pos.narrow.y >= 50) {
+        detail.classList.add('is-above-narrow');
+      }
+      arc.appendChild(detail);
     }
     function renderChamber() {
       if (!chamber) return null;
@@ -1232,36 +1282,38 @@
       section.setAttribute('data-focus-key', 'officials-chamber');
       var head = el('div', 'chamber-head');
       head.appendChild(el('h2', 'section-title', 'The chamber'));
-      head.appendChild(el('span', 'chamber-appointer',
-        domain.appointerSentence(chamber.appointer)));
+      head.appendChild(el('span', 'chamber-context',
+        government
+          ? chamber.appointer.label + ' \u00b7 Cabinet of ' +
+            chamber.cabinet.length +
+            (chamber.cabinet.length === 1
+              ? ' portfolio' : ' portfolios')
+          : chamber.presidentElect
+            ? 'Government to be formed'
+            : 'No government yet'));
       section.appendChild(head);
       if (government) {
         var arc = el('div', 'chamber-arc is-' +
           chamber.cabinetArc);
         arc.setAttribute('data-cabinet-count',
           String(chamber.cabinet.length));
-        var rows = chamber.cabinetRows === 2
-          ? [chamber.cabinet.slice(0,
-              Math.ceil(chamber.cabinet.length / 2)),
-             chamber.cabinet.slice(
-              Math.ceil(chamber.cabinet.length / 2))]
-          : [chamber.cabinet];
-        rows.forEach(function (row, rowIndex) {
-          row.forEach(function (entry, index) {
-            var fraction = row.length === 1 ? 0.5
-              : index / (row.length - 1);
-            var x = 10 + fraction * 80;
-            var curve = Math.pow(Math.abs(fraction - 0.5) * 2, 2);
-            var y = rows.length === 2
-              ? (rowIndex === 0 ? 18 + curve * 10
-                  : 48 + curve * 8)
-              : 24 + curve * 16;
-            arc.appendChild(chamberSeat(
-              govSeatConfig('portfolio', entry, x, y)));
-          });
+        var widePos = domain.chamberSeatPositions(
+          chamber.cabinet.length, false);
+        var narrowPos = domain.chamberSeatPositions(
+          chamber.cabinet.length, true);
+        chamber.cabinet.forEach(function (entry, index) {
+          arc.appendChild(chamberSeat(govSeatConfig(
+            'portfolio', entry, {
+              wide: widePos.seats[index],
+              narrow: narrowPos.seats[index]
+            })));
         });
-        arc.appendChild(chamberSeat(
-          govSeatConfig('president', null, 50, 78)));
+        arc.appendChild(chamberSeat(govSeatConfig(
+          'president', null, {
+            wide: widePos.president,
+            narrow: narrowPos.president
+          })));
+        placeChamberPopup(arc);
         section.appendChild(arc);
       } else if (chamber.presidentElect) {
         var elect = chamber.presidentElect;
@@ -1275,10 +1327,12 @@
           colour: electParty ? identity.partyColour(electParty) : '',
           name: elect.winnerName || 'President-elect',
           role: domain.leaderTitleOf(elect) + '-elect',
-          x: 50, y: 48,
+          pos: { wide: { x: 50, y: 52 },
+            narrow: { x: 50, y: 52 } },
           aria: (elect.winnerName || 'Winner') + ', ' +
             domain.leaderTitleOf(elect) + '-elect'
         }));
+        placeChamberPopup(electArc);
         section.appendChild(electArc);
         var electActions = el('div', 'editor-actions');
         electActions.appendChild(h.link('Form the government',
@@ -1297,6 +1351,7 @@
         ['elected', 'Other elected offices'],
         ['appointed', 'Appointed offices']
       ];
+      var benchesWrap = el('div', 'chamber-benches');
       benchLabels.forEach(function (pair) {
         var bench = chamber.benches[pair[0]] || [];
         if (!bench.length) return;
@@ -1304,14 +1359,24 @@
         wrap.appendChild(el('h3', 'people-subtitle', pair[1]));
         var seats = el('div', 'chamber-bench-seats');
         bench.forEach(function (office) {
-          seats.appendChild(chamberSeat(
-            officeSeatConfig(office, pair[0])));
+          var config = officeSeatConfig(office, pair[0]);
+          var seatWrap = el('span', 'chamber-bench-seat-wrap');
+          seatWrap.appendChild(chamberSeat(config));
+          if (ui.chamberSeat === config.key) {
+            var benchDetail = chamberDetail();
+            if (benchDetail) {
+              benchDetail.classList.add('is-bench');
+              seatWrap.appendChild(benchDetail);
+            }
+          }
+          seats.appendChild(seatWrap);
         });
         wrap.appendChild(seats);
-        section.appendChild(wrap);
+        benchesWrap.appendChild(wrap);
       });
-      var detail = chamberDetail();
-      if (detail) section.appendChild(detail);
+      if (benchesWrap.childNodes.length) {
+        section.appendChild(benchesWrap);
+      }
       var credit = el('p', 'chamber-credit');
       credit.appendChild(doc.createTextNode(
         'Chamber photo: Jan van der Wolf on '));
@@ -1321,6 +1386,25 @@
       credit.appendChild(creditLink);
       credit.appendChild(doc.createTextNode('.'));
       section.appendChild(credit);
+      section.addEventListener('click', function (event) {
+        if (!ui.chamberSeat) return;
+        if (event.target.closest &&
+            event.target.closest('.chamber-seat, .chamber-popup')) {
+          return;
+        }
+        ui.chamberSeat = '';
+        ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
+        h.setUi(ui);
+        h.rerender();
+      });
+      section.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape' || !ui.chamberSeat) return;
+        var key = ui.chamberSeat;
+        ui.chamberSeat = '';
+        ui.picker = ''; ui.confirm = ''; ui.chamberRename = '';
+        h.setUi(ui);
+        h.rerender('chamber-seat-' + key);
+      });
       return section;
     }
 
