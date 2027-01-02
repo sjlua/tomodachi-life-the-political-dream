@@ -5243,21 +5243,27 @@ function (root, core, domain, identity) {
       });
       savedActions.appendChild(clearAll);
       savedSection.appendChild(savedActions);
-      var groupConfirm = mnnPollConfirmNode(helpers, options,
+      /* The desk model carries itemName and itemId. Reading
+         name or id here printed undefined and sent an
+         undefined delete scope. No verified item id means
+         no destructive confirmation at all. */
+      var groupConfirm = selected.itemId
+        ? mnnPollConfirmNode(helpers, options,
         'delete-group',
-        'Delete every saved poll for ' + selected.name +
+        'Delete every saved poll for ' +
+          (mnnText(selected.itemName) || 'this vote') +
           '? This cannot be undone.',
         'Delete polling', 'poll-delete-group', function () {
           var result = options && options.onDeletePolls
             ? options.onDeletePolls({
-              kind: selected.kind, itemId: selected.id
+              kind: selected.kind, itemId: selected.itemId
             }) : null;
           if (result && result.error) return result;
           mnnPollingUi.lastPollId = null;
           if (options && options.rerender) {
             options.rerender('poll-conduct');
           }
-        });
+        }) : null;
       if (groupConfirm) savedSection.appendChild(groupConfirm);
       var clearConfirm = mnnPollConfirmNode(helpers, options,
         'clear-all',
