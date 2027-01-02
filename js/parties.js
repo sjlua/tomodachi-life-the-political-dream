@@ -856,8 +856,11 @@
         var group = el('div', 'party-member-group');
         var groupHead = el('div', 'party-member-group-head');
         var familyTitle = el('strong', 'party-member-family', family);
+        var familyToken = family.toLowerCase().replace(/\s+/g, '-');
         familyTitle.style.setProperty('--family-colour',
-          'var(--family-' + family.toLowerCase().replace(' ', '-') + ')');
+          'var(--family-' + familyToken + ')');
+        familyTitle.style.setProperty('--family-accent',
+          'var(--family-' + familyToken + '-accent)');
         groupHead.appendChild(familyTitle);
         groupHead.appendChild(el('span', 'party-member-count',
           residents.length + (residents.length === 1

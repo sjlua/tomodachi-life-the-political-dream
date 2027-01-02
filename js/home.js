@@ -13,12 +13,6 @@
   'use strict';
 
   var VISIBLE_COUNT = 3;
-  var FAMILY_COLOURS = {
-    'Confident': '#386ec4',
-    'Energetic': '#d64541',
-    'Easy-going': '#2e9e6b',
-    'Reserved': '#7c5cbf'
-  };
 
   function occurrenceAt(item) {
     return (item && (item.countedAt || item.createdAt)) || 0;
@@ -170,7 +164,7 @@
       var party = partyForPerson(person);
       var background = colour ||
         (party ? identity.partyColour(party)
-          : FAMILY_COLOURS[person && person.family] || '');
+          : identity.familyColour(person && person.family));
       return identity.createTemplateAvatar(doc, person, size, background);
     }
     function partyName(party, personName) {

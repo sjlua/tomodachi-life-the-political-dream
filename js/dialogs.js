@@ -28,13 +28,6 @@
   var domain = root.TLPLDomain || {};
   var identity = root.TLPLIdentity || {};
 
-  var FAMILY_COLOURS = {
-    'Confident': '#386ec4',
-    'Energetic': '#d64541',
-    'Easy-going': '#2e9e6b',
-    'Reserved': '#7c5cbf'
-  };
-
   function formatDate(value) {
     if (!value) return '';
     var date = new Date(value);
@@ -119,7 +112,7 @@
       var party = partyFor(entry);
       var background = colour ||
         (party ? identity.partyColour(party)
-          : FAMILY_COLOURS[entry && entry.family] || '');
+          : identity.familyColour(entry && entry.family));
       return identity.createTemplateAvatar(
         doc, entry, size || 'regular', background);
     }
@@ -389,7 +382,7 @@
   }
 
   return {
-    FAMILY_COLOURS: FAMILY_COLOURS,
+    FAMILY_COLOURS: identity.FAMILY_COLOURS,
     formatDate: formatDate,
     createHelpers: createHelpers
   };

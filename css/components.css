@@ -560,10 +560,10 @@ button.vote-row:hover { background: var(--surface-hover); }
 }
 
 /* Family-coloured text, for personality subheadings. */
-[data-family="Confident"] { --family-colour: var(--family-confident); }
-[data-family="Energetic"] { --family-colour: var(--family-energetic); }
-[data-family="Easy-going"] { --family-colour: var(--family-easy-going); }
-[data-family="Reserved"] { --family-colour: var(--family-reserved); }
+[data-family="Easy-going"] { --family-colour: var(--family-easy-going); --family-fill: var(--family-easy-going-fill); --family-accent: var(--family-easy-going-accent); }
+[data-family="Energetic"] { --family-colour: var(--family-energetic); --family-fill: var(--family-energetic-fill); --family-accent: var(--family-energetic-accent); }
+[data-family="Reserved"] { --family-colour: var(--family-reserved); --family-fill: var(--family-reserved-fill); --family-accent: var(--family-reserved-accent); }
+[data-family="Confident"] { --family-colour: var(--family-confident); --family-fill: var(--family-confident-fill); --family-accent: var(--family-confident-accent); }
 
 .family-text { color: var(--family-colour, var(--ink-muted)); }
 
@@ -2305,7 +2305,7 @@ progress::-moz-progress-bar {
   gap: var(--space-3);
 }
 
-.party-member-family { color: var(--family-colour, var(--ink)); }
+.party-member-family { color: var(--family-colour, var(--ink)); box-shadow: inset 0 -3px 0 var(--family-accent, var(--line-strong)); }
 
 .party-member-count {
   color: var(--ink-muted);
@@ -3465,9 +3465,9 @@ progress::-moz-progress-bar {
    edit/delete buttons. */
 .family-card { padding:var(--space-3); gap:var(--space-3); }
 .family-head { display:flex; flex-wrap:nowrap; align-items:center; gap:var(--space-2); min-height:var(--target); min-width:0; }
-.family-title { color:var(--family-colour, var(--ink)); margin-right:auto; min-width:0; font-size:var(--text-lg); overflow-wrap:break-word; }
+.family-title { color:var(--family-colour, var(--ink)); box-shadow:inset 0 -3px 0 var(--family-accent, var(--line-strong)); margin-right:auto; min-width:0; font-size:var(--text-lg); overflow-wrap:break-word; }
 .family-head .status-chip { flex:none; padding:var(--space-1) var(--space-2); }
-.family-add { flex:none; width:var(--target); height:var(--target); border-color:var(--family-colour, var(--line-strong)); color:var(--family-colour, var(--ink)); }
+.family-add { flex:none; width:var(--target); height:var(--target); border-color:var(--family-accent, var(--line-strong)); color:var(--family-colour, var(--ink)); }
 .people-add-form { scroll-margin-top:var(--space-3); }
 .people-list { display:grid; gap:var(--space-2); margin:0; padding:0; list-style:none; min-width:0; }
 .people-row { display:grid; grid-template-columns:var(--target) minmax(0,1fr) auto; align-items:center; gap:var(--space-2); min-width:0; padding:var(--space-2); border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); }

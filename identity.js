@@ -19,6 +19,22 @@
   var chartSafeColour = core.chartSafeColour || function (c) { return c; };
   var generatedSvgCounter = 0;
   var DEFAULT_PARTY_COLOURS = ['#0f766e', '#ff6b5e', '#fbbf24', '#7c5cbf'];
+  /* Personality family identity fills follow the LTD
+     themes and match the --family-*-fill tokens in
+     css/tokens.css. This is the one JS copy: avatar
+     backgrounds and portrait rings need a literal colour,
+     including in generated images where CSS variables do
+     not resolve. Text uses the darker AA ink tokens. */
+  var FAMILY_COLOURS = {
+    'Easy-going': '#ffd23f',
+    'Energetic': '#ff5d73',
+    'Reserved': '#2fbf8f',
+    'Confident': '#38bdf8'
+  };
+
+  function familyColour(family) {
+    return FAMILY_COLOURS[family] || '';
+  }
 
   function partyColour(party) {
     if (party && typeof party.colour === 'string' && party.colour) return party.colour;
@@ -343,6 +359,8 @@ var CHART_CARD_DARK = '#24292e';
     PARTY_LOGO_COUNT: PARTY_LOGO_COUNT,
     PARTY_LOGO_EMBLEM_NAMES: PARTY_LOGO_EMBLEM_NAMES,
     PARTY_LOGO_PATTERN_NAMES: PARTY_LOGO_PATTERN_NAMES,
+    FAMILY_COLOURS: FAMILY_COLOURS,
+    familyColour: familyColour,
     partyColour: partyColour,
     islandFlagIndex: islandFlagIndex,
     parseTomodachiShareMiiUrl: parseTomodachiShareMiiUrl,

@@ -60,12 +60,25 @@
   --shadow-colour: rgba(0, 0, 0, 0.10);
   --shadow-colour-strong: rgba(0, 0, 0, 0.16);
 
-  /* Personality family colours, carried over from live so a
-     family reads the same in both shells. AA as text on card. */
-  --family-confident: #386ec4;
-  --family-energetic: #d64541;
-  --family-easy-going: #2e9e6b;
-  --family-reserved: #7c5cbf;
+  /* Personality family colours follow the LTD themes:
+     Easy-going/Considerate yellow and pastel orange,
+     Energetic/Outgoing pink, red and orange,
+     Reserved green and teal, Confident/Ambitious cyan,
+     blue and purple. The base token is AA text ink on
+     white; fill is the brighter identity colour and
+     accent is the secondary theme colour. */
+  --family-easy-going: #8a5a00;
+  --family-easy-going-fill: #ffd23f;
+  --family-easy-going-accent: #e8873a;
+  --family-energetic: #c2183f;
+  --family-energetic-fill: #ff5d73;
+  --family-energetic-accent: #f97316;
+  --family-reserved: #006b5e;
+  --family-reserved-fill: #2fbf8f;
+  --family-reserved-accent: #0d9488;
+  --family-confident: #2456c8;
+  --family-confident-fill: #38bdf8;
+  --family-confident-accent: #7c5cbf;
 
   /* Spacing scale: 4, 8, 12, 16, 24, 32, 40, 48. Nothing
      off-scale in the tool or MNN padding, margin or gap. */
@@ -239,10 +252,20 @@
   --shadow-colour: rgba(0, 0, 0, 0.32);
   --shadow-colour-strong: rgba(0, 0, 0, 0.48);
 
+  /* LTD family themes, dark pairs: AA text ink on the
+     #242424 card, brighter fill, secondary accent. */
+  --family-easy-going: #ffd23f;
+  --family-easy-going-fill: #ffd23f;
+  --family-easy-going-accent: #ffb27a;
+  --family-energetic: #ff8fa3;
+  --family-energetic-fill: #ff6b81;
+  --family-energetic-accent: #ffa15c;
+  --family-reserved: #5ee0b8;
+  --family-reserved-fill: #34c98e;
+  --family-reserved-accent: #5eead4;
   --family-confident: #8ab4f8;
-  --family-energetic: #ff9a80;
-  --family-easy-going: #7bd88f;
-  --family-reserved: #c3a6ff;
+  --family-confident-fill: #38bdf8;
+  --family-confident-accent: #c3a6ff;
 
   /* Bootstrap dark mapping, same variables, dark token values. */
   --bs-body-bg: var(--bg);
