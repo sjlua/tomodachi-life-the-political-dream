@@ -1316,6 +1316,7 @@
         transferredFrom: fields.transferredFrom || '',
         viaTransfer: !!fields.viaTransfer,
         viaAppointment: !!fields.viaAppointment,
+        appointer: fields.appointer || null,
         electionId: election.id,
         electionName: election.name
       };
@@ -1475,7 +1476,8 @@
           partyKey: record.partyKey || '',
           startedAt: event.at,
           transferredFrom: record.fromName || (role.lastHolder ? role.lastHolder.holderName : ''),
-          viaAppointment: true
+          viaAppointment: true,
+          appointer: record.appointer || null
         });
         role.terms.push(appointed);
         role.holder = appointed;
@@ -2238,6 +2240,7 @@
           islander: findById(state.islanders, aTransfer.toId) || null,
           winnerId: aTransfer.toId, winnerName: aTransfer.toName,
           party: aTransfer.party || appointment.party || null,
+          appointer: aTransfer.appointer || null,
           startedAt: aTransfer.transferredAt
         };
       }
@@ -2248,6 +2251,7 @@
         winnerId: appointment.personId || '',
         winnerName: appointment.personName,
         party: appointment.party || null,
+        appointer: appointment.appointer || null,
         startedAt: appointment.appointedAt
       };
     }
@@ -2385,6 +2389,7 @@
         winnerName: holder.winnerName,
         transfer: holder.transfer,
         party: holder.party || null,
+        appointer: holder.appointer || null,
         startedAt: holder.startedAt || 0
       });
     });
@@ -2455,6 +2460,7 @@
         transferredFrom: '',
         viaTransfer: false,
         appointed: true,
+        appointer: appointment.appointer || null,
         party: appointment.party || null,
         formalVotes: null
       });
@@ -2507,6 +2513,7 @@
         transferredFrom: transfer.fromName,
         viaTransfer: true,
         appointed: !!active.appointed,
+        appointer: transfer.appointer || null,
         party: transfer.party || active.party,
         formalVotes: null
       });

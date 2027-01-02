@@ -512,7 +512,9 @@
       var detail = '';
       if (holder) {
         detail = (holder.viaAppointment
-          ? 'Appointed ' + h.formatDate(holder.startedAt) +
+          ? domain.appointerSentence(
+              domain.appointerForTerm(state, holder)) + ' on ' +
+            h.formatDate(holder.startedAt) +
             (holder.transferredFrom
               ? ' after ' + holder.transferredFrom + ' retired'
               : '')
@@ -718,7 +720,9 @@
         row.appendChild(candidatePicker(key,
           holder
             ? 'Transfer the ' + roleTitle + ' role to:'
-            : (isPresident
+            : domain.appointerSentence(
+                domain.currentAppointer(state)) + '. ' +
+              (isPresident
                 ? 'Appoint a member of a governing party as ' +
                   government.leaderTitle + ':'
                 : 'Appoint a minister for ' +
@@ -767,6 +771,562 @@
       }
       return row;
     }
+
+
+    /* ---------- Adaptive chamber ---------- */
+    var chamber = domain.chamberModel
+      ? domain.chamberModel(state) : null;
+    function seatKey(kind, id) { return kind + ':' + id; }
+    function storyForTerm(termId) {
+      if (!termId || !domain.appointmentStories) return null;
+      return domain.appointmentStories(state).filter(
+        function (story) { return story.termId === termId; })[0] ||
+        null;
+    }
+    function chamberSeat(config) {
+      var btn = el('button', 'chamber-seat' +
+        (config.president ? ' is-president' : '') +
+        (config.vacant ? ' is-vacant' : '') +
+        (ui.chamberSeat === config.key ? ' is-selected' : ''));
+      btn.type = 'button';
+      btn.setAttribute('data-focus-key', 'chamber-seat-' + config.key);
+      btn.setAttribute('aria-pressed',
+        String(ui.chamberSeat === config.key));
+      btn.setAttribute('aria-label', config.aria);
+      if (config.colour) {
+        btn.style.setProperty('--seat-colour', config.colour);
+      }
+      if (typeof config.x === 'number') {
+        btn.style.left = config.x + '%';
+        btn.style.top = config.y + '%';
+      }
+      var face = el('span', 'chamber-face');
+      if (config.person) {
+        face.appendChild(h.avatar(config.person,
+          config.president ? 'large' : 'regular',
+          config.colour));
+      } else {
+        face.appendChild(el('span', 'chamber-vacant-mark',
+          config.vacant ? '+' : '?'));
+      }
+      if (config.party && !config.party.isIndependent &&
+          config.party.logoId !== null &&
+          config.party.logoId !== undefined) {
+        var badge = el('span', 'chamber-party-badge');
+        badge.appendChild(identity.createPartyLogo(doc,
+          config.colour, config.party.logoId, 'small'));
+        face.appendChild(badge);
+      }
+      btn.appendChild(face);
+      btn.appendChild(el('strong', 'chamber-seat-name',
+        config.name));
+      btn.appendChild(el('span', 'chamber-seat-role',
+        config.role));
+      btn.addEventListener('click', function () {
+        ui.chamberSeat = ui.chamberSeat === config.key
+          ? '' : config.key;
+        ui.picker = '';
+        ui.confirm = '';
+        ui.chamberRename = '';
+        h.setUi(ui);
+        h.rerender('chamber-seat-' + config.key);
+      });
+      return btn;
+    }
+    function govSeatConfig(role, entry, x, y) {
+      var record = role === 'president'
+        ? government.president : entry;
+      var holder = record.holder;
+      var title = role === 'president'
+        ? government.leaderTitle : entry.displayTitle;
+      var colour = holder && holder.party
+        ? identity.partyColour(holder.party) : '';
+      return {
+        key: seatKey(role, role === 'president'
+          ? 'president' : entry.portfolioId),
+        president: role === 'president',
+        vacant: !holder,
+        person: holder ? holder.islander : null,
+        party: holder ? holder.party : null,
+        colour: colour,
+        name: holder ? holder.holderName : 'Vacant',
+        role: title, x: x, y: y,
+        aria: holder
+          ? holder.holderName + ', ' + title + ', ' +
+            h.partyName(holder.party, holder.holderName)
+          : 'Vacant ' + title + ' seat. Select to appoint.'
+      };
+    }
+    function officeSeatConfig(office, bench) {
+      var holder = office.holder;
+      var name = holder ? holder.winnerName : 'Vacant';
+      var party = holder
+        ? (holder.party || (holder.election
+            ? core.winningPartyOf(holder.election) : null)) : null;
+      var colour = bench === 'judicial' ? ''
+        : (party ? identity.partyColour(party) : '');
+      return {
+        key: seatKey('office', office.titleKey),
+        vacant: !holder,
+        person: holder ? holder.islander : null,
+        party: party, colour: colour,
+        name: name, role: office.displayTitle,
+        aria: holder
+          ? name + ', ' + office.displayTitle + ', ' +
+            h.partyName(party, name)
+          : 'Vacant ' + office.displayTitle +
+            ' seat. Select to appoint.'
+      };
+    }
+    function chamberDetail() {
+      if (!ui.chamberSeat) return null;
+      var parts = ui.chamberSeat.split(':');
+      var kind = parts[0];
+      var id = parts.slice(1).join(':');
+      var panel = el('section', 'chamber-detail');
+      panel.setAttribute('aria-live', 'polite');
+      var title = '', name = '', meta = '', detail = '';
+      var person = null, colour = '', holder = null;
+      var story = null;
+      var actions = el('div', 'editor-actions people-actions');
+      var extra = null;
+      function addStoryLink(termId) {
+        story = storyForTerm(termId);
+        if (story) {
+          actions.appendChild(h.link('View appointment story',
+            'mnn/index.html#/appointment/' +
+              encodeURIComponent(story.id),
+            'btn btn-outline-primary', 'chamber-story'));
+        }
+      }
+      if (kind === 'president-elect' && chamber &&
+          chamber.presidentElect) {
+        var elect = chamber.presidentElect;
+        title = domain.leaderTitleOf(elect) + '-elect';
+        name = elect.winnerName || 'Winner';
+        person = h.person(elect.winnerId);
+        var electParty = core.winningPartyOf(elect);
+        colour = electParty ? identity.partyColour(electParty) : '';
+        meta = h.partyLabel(electParty, name);
+        detail = domain.appointerSentence(chamber.appointer) +
+          ' until the government is formed.';
+        actions.appendChild(h.link('Form the government',
+          '#officials/formation/' + encodeURIComponent(elect.id),
+          'btn btn-primary', 'chamber-elect-form', 'crown'));
+      } else       if ((kind === 'president' || kind === 'portfolio') &&
+          government) {
+        var entry = null;
+        if (kind === 'portfolio') {
+          government.cabinet.forEach(function (item) {
+            if (item.portfolioId === id) entry = item;
+          });
+          if (!entry) return null;
+        }
+        var record = kind === 'president'
+          ? government.president : entry;
+        holder = record.holder;
+        title = kind === 'president'
+          ? government.leaderTitle : entry.displayTitle;
+        name = holder ? holder.holderName : 'Vacant';
+        person = holder ? holder.islander : null;
+        colour = holder && holder.party
+          ? identity.partyColour(holder.party) : '';
+        meta = holder
+          ? h.identityMeta(person,
+              h.partyName(holder.party, name)) : title;
+        if (holder && holder.viaAppointment) {
+          detail = domain.appointerSentence(
+            domain.appointerForTerm(state, holder)) +
+            ' on ' + h.formatDate(holder.startedAt) + '.';
+        } else if (holder) {
+          detail = 'In office since ' +
+            h.formatDate(holder.startedAt) + '.';
+        } else {
+          detail = 'This seat is vacant. ' +
+            domain.appointerSentence(chamber.appointer) +
+            ' will make the appointment.';
+        }
+        var key = 'chamber-gov-' + kind + '-' + id;
+        var candidates = core.governmentTransferCandidates(
+          state, government, kind,
+          kind === 'portfolio' ? id : null);
+        var retireConfirm = holder ? h.confirmBox(
+          'chamber-retire-' + key,
+          'Retire ' + name + ' as ' + title +
+            '? This cannot be undone.',
+          'Retire ' + name, function () {
+            h.act(domain.retireGovernmentRole(state, kind,
+              kind === 'portfolio' ? id : null, makeId),
+              'chamber-seat-' + ui.chamberSeat);
+          }, 'chamber-retire-btn') : null;
+        var dissolveConfirm = kind === 'president'
+          ? h.confirmBox('chamber-dissolve',
+              'Dissolve this government early? The ' +
+                government.leaderTitle +
+                ' and every minister will leave office. ' +
+                'This cannot be undone.',
+              'Dissolve government', function () {
+                h.act(domain.dissolveGovernment(state, makeId),
+                  'officials-government');
+              }, 'chamber-dissolve-btn') : null;
+        if (retireConfirm) extra = retireConfirm;
+        else if (dissolveConfirm) extra = dissolveConfirm;
+        else if (ui.chamberRename === ui.chamberSeat &&
+            kind === 'portfolio') {
+          var renameWrap = el('div', 'chamber-rename');
+          var renameInput = h.textInput('chamberPortfolioRename',
+            h.draftValue('chamber-rename', entry.displayTitle),
+            'chamber-rename', function () {}, 60);
+          renameWrap.appendChild(h.field('Portfolio name',
+            renameInput));
+          var renameActions = el('div', 'editor-actions');
+          renameActions.appendChild(h.button('Save',
+            'btn btn-primary', 'chamber-rename-save',
+            function () {
+              var result = domain.savePortfolioRename(state, id,
+                h.draftValue('chamber-rename',
+                  entry.displayTitle));
+              if (result.error) {
+                ui.error = result.error; h.setUi(ui);
+                h.rerender('chamber-rename'); return;
+              }
+              ui.chamberRename = ''; ui.error = '';
+              h.setUi(ui);
+              h.persist('chamber-seat-' + ui.chamberSeat);
+            }));
+          renameActions.appendChild(h.button('Cancel',
+            'btn btn-outline-primary', 'chamber-rename-cancel',
+            function () {
+              ui.chamberRename = ''; h.setUi(ui);
+              h.rerender('chamber-rename-btn');
+            }));
+          renameWrap.appendChild(renameActions);
+          extra = renameWrap;
+        } else {
+          if (kind === 'portfolio') {
+            actions.appendChild(h.button('Rename',
+              'btn btn-outline-primary', 'chamber-rename-btn',
+              function () {
+                ui.chamberRename = ui.chamberSeat;
+                h.setUi(ui); h.rerender('chamber-rename');
+              }));
+          }
+          var pickBtn = h.button(holder
+            ? 'Transfer' : 'Appoint',
+            holder ? 'btn btn-outline-primary' : 'btn btn-primary',
+            'chamber-pick-btn', function () {
+              openPicker(key, 'picker-cancel-' + key);
+            });
+          pickBtn.disabled = !h.writes || !candidates.length;
+          actions.appendChild(pickBtn);
+          if (holder) {
+            actions.appendChild(h.button('Retire',
+              'btn btn-outline-primary', 'chamber-retire-btn',
+              function () {
+                h.askConfirm('chamber-retire-' + key,
+                  'confirm-chamber-retire-' + key);
+              }));
+          }
+          if (kind === 'president') {
+            actions.appendChild(h.button('Dissolve government',
+              'btn btn-danger', 'chamber-dissolve-btn',
+              function () {
+                h.askConfirm('chamber-dissolve',
+                  'confirm-chamber-dissolve');
+              }));
+          }
+          addStoryLink(holder ? holder.termId : '');
+          if (ui.picker === key) {
+            extra = candidatePicker(key,
+              (holder ? 'Transfer ' + title + ' to:'
+                : domain.appointerSentence(chamber.appointer) +
+                  '. Appoint ' + title + ':'),
+              candidates,
+              function (candidate) { return h.pickerLabel(candidate); },
+              function (candidate) {
+                return (holder ? 'Transfer to ' : 'Appoint ') +
+                  candidate.name;
+              },
+              function (candidate) {
+                return domain.governmentRoleMayorConflict(state,
+                  candidate.id, candidate.name,
+                  'the ' + title + ' role');
+              },
+              function (candidate) {
+                ui.picker = ''; ui.pickerCandidateId = '';
+                h.setUi(ui);
+                h.act(domain.transferGovernmentRole(state, kind,
+                  kind === 'portfolio' ? id : null,
+                  candidate.id, makeId),
+                  'chamber-seat-' + ui.chamberSeat);
+              }, 'chamber-pick-btn');
+          }
+        }
+      } else if (kind === 'office') {
+        var office = offices.filter(function (entry) {
+          return entry.titleKey === id;
+        })[0];
+        if (!office) return null;
+        holder = office.holder;
+        title = office.displayTitle;
+        name = holder ? holder.winnerName : 'Vacant';
+        person = holder ? holder.islander : null;
+        var party = holder
+          ? (holder.party || (holder.election
+              ? core.winningPartyOf(holder.election) : null))
+          : null;
+        colour = domain.officeBenchKind(office) === 'judicial'
+          ? '' : (party ? identity.partyColour(party) : '');
+        meta = holder
+          ? h.identityMeta(person, h.partyName(party, name))
+          : title;
+        if (holder && holder.appointed) {
+          detail = domain.appointerSentence(
+            domain.appointerForTerm(state, holder)) +
+            ' on ' + h.formatDate(holder.startedAt) + '.';
+        } else if (holder) {
+          detail = 'In office since ' +
+            h.formatDate(holder.startedAt) + '.';
+        } else {
+          detail = 'This seat is vacant. ' +
+            domain.appointerSentence(chamber.appointer) +
+            ' will make the appointment.';
+        }
+        var officeKey = 'chamber-office-' + id;
+        var retireOffice = holder ? h.confirmBox(
+          'chamber-retire-' + officeKey,
+          'Retire ' + name + ' as ' + title +
+            '? This cannot be undone.',
+          'Retire ' + name, function () {
+            h.act(domain.retireOccupier(state, id),
+              'chamber-seat-' + ui.chamberSeat);
+          }, 'chamber-retire-btn') : null;
+        var endOffice = !holder ? h.confirmBox(
+          'chamber-end-' + officeKey,
+          'End the ' + title + ' role? This permanently ' +
+            'deletes this office. History stays. ' +
+            'This cannot be undone.',
+          'End role', function () {
+            ui.chamberSeat = ''; h.setUi(ui);
+            h.act(domain.endRole(state, id),
+              'officials-government');
+          }, 'chamber-end-btn') : null;
+        if (retireOffice) extra = retireOffice;
+        else if (endOffice) extra = endOffice;
+        else if (ui.chamberRename === ui.chamberSeat) {
+          var officeRenameWrap = el('div', 'chamber-rename');
+          var officeRenameInput = h.textInput('chamberOfficeRename',
+            h.draftValue('chamber-rename', office.displayTitle),
+            'chamber-rename', function () {}, 60);
+          officeRenameWrap.appendChild(h.field('Office name',
+            officeRenameInput));
+          var officeRenameActions = el('div', 'editor-actions');
+          officeRenameActions.appendChild(h.button('Save',
+            'btn btn-primary', 'chamber-rename-save',
+            function () {
+              var result = domain.saveOfficeRename(state, id,
+                h.draftValue('chamber-rename',
+                  office.displayTitle));
+              if (result.error) {
+                ui.error = result.error; h.setUi(ui);
+                h.rerender('chamber-rename'); return;
+              }
+              ui.chamberRename = ''; ui.error = '';
+              h.setUi(ui);
+              h.persist('chamber-seat-' + ui.chamberSeat);
+            }));
+          officeRenameActions.appendChild(h.button('Cancel',
+            'btn btn-outline-primary', 'chamber-rename-cancel',
+            function () {
+              ui.chamberRename = ''; h.setUi(ui);
+              h.rerender('chamber-rename-btn');
+            }));
+          officeRenameWrap.appendChild(officeRenameActions);
+          extra = officeRenameWrap;
+        } else {
+          actions.appendChild(h.button('Rename',
+            'btn btn-outline-primary', 'chamber-rename-btn',
+            function () {
+              ui.chamberRename = ui.chamberSeat;
+              h.setUi(ui); h.rerender('chamber-rename');
+            }));
+          if (holder) {
+            var transferBtn = h.button('Transfer',
+              'btn btn-outline-primary', 'chamber-pick-btn',
+              function () {
+                openPicker(officeKey,
+                  'picker-cancel-' + officeKey);
+              });
+            transferBtn.disabled = !h.writes ||
+              !(office.transferCandidates || []).length;
+            actions.appendChild(transferBtn);
+            actions.appendChild(h.button('Retire',
+              'btn btn-outline-primary', 'chamber-retire-btn',
+              function () {
+                h.askConfirm('chamber-retire-' + officeKey,
+                  'confirm-chamber-retire-' + officeKey);
+              }));
+          } else {
+            actions.appendChild(h.button('Appoint',
+              'btn btn-primary', 'chamber-appoint-btn',
+              function () {
+                ui.appointOpen = true;
+                ui.appointTitle = office.displayTitle;
+                ui.appointError = ''; ui.confirm = '';
+                h.setUi(ui); h.rerender('appoint-person');
+              }));
+            actions.appendChild(h.button('End role',
+              'btn btn-danger', 'chamber-end-btn', function () {
+                h.askConfirm('chamber-end-' + officeKey,
+                  'confirm-chamber-end-' + officeKey);
+              }));
+          }
+          addStoryLink(holder ? holder.termId : '');
+          if (ui.picker === officeKey && holder) {
+            extra = candidatePicker(officeKey,
+              (office.appointed
+                ? domain.appointerSentence(chamber.appointer) +
+                  '. Transfer ' + title + ' to:'
+                : 'Transfer ' + title + ' to:'),
+              office.transferCandidates || [],
+              function (candidate) { return h.pickerLabel(candidate); },
+              function (candidate) {
+                return 'Transfer to ' + candidate.name;
+              },
+              function (candidate) {
+                return id === 'mayor'
+                  ? domain.mayorWinConsequence(state,
+                      candidate.id, candidate.name) : '';
+              },
+              function (candidate) {
+                ui.picker = ''; ui.pickerCandidateId = '';
+                h.setUi(ui);
+                h.act(domain.transferOffice(state, id,
+                  candidate.id, makeId),
+                  'chamber-seat-' + ui.chamberSeat);
+              }, 'chamber-pick-btn');
+          }
+        }
+      } else {
+        return null;
+      }
+      var head = el('div', 'chamber-detail-head');
+      if (person) head.appendChild(h.avatar(person, 'large', colour));
+      var copy = el('span', 'people-copy');
+      copy.appendChild(el('span', 'eyebrow', title));
+      copy.appendChild(el('strong', 'chamber-detail-name', name));
+      if (meta) copy.appendChild(el('span', 'people-sub', meta));
+      if (detail) {
+        copy.appendChild(el('span', 'people-detail', detail));
+      }
+      head.appendChild(copy);
+      panel.appendChild(head);
+      if (extra) panel.appendChild(extra);
+      else if (actions.childNodes.length) panel.appendChild(actions);
+      return panel;
+    }
+    function renderChamber() {
+      if (!chamber) return null;
+      var section = el('section', 'card editor-card chamber-card');
+      section.setAttribute('aria-label', 'Government chamber');
+      section.setAttribute('data-focus-key', 'officials-chamber');
+      var head = el('div', 'chamber-head');
+      head.appendChild(el('h2', 'section-title', 'The chamber'));
+      head.appendChild(el('span', 'chamber-appointer',
+        domain.appointerSentence(chamber.appointer)));
+      section.appendChild(head);
+      if (government) {
+        var arc = el('div', 'chamber-arc is-' +
+          chamber.cabinetArc);
+        arc.setAttribute('data-cabinet-count',
+          String(chamber.cabinet.length));
+        var rows = chamber.cabinetRows === 2
+          ? [chamber.cabinet.slice(0,
+              Math.ceil(chamber.cabinet.length / 2)),
+             chamber.cabinet.slice(
+              Math.ceil(chamber.cabinet.length / 2))]
+          : [chamber.cabinet];
+        rows.forEach(function (row, rowIndex) {
+          row.forEach(function (entry, index) {
+            var fraction = row.length === 1 ? 0.5
+              : index / (row.length - 1);
+            var x = 10 + fraction * 80;
+            var curve = Math.pow(Math.abs(fraction - 0.5) * 2, 2);
+            var y = rows.length === 2
+              ? (rowIndex === 0 ? 18 + curve * 10
+                  : 48 + curve * 8)
+              : 24 + curve * 16;
+            arc.appendChild(chamberSeat(
+              govSeatConfig('portfolio', entry, x, y)));
+          });
+        });
+        arc.appendChild(chamberSeat(
+          govSeatConfig('president', null, 50, 78)));
+        section.appendChild(arc);
+      } else if (chamber.presidentElect) {
+        var elect = chamber.presidentElect;
+        var electArc = el('div', 'chamber-arc is-elect');
+        var electPerson = h.person(elect.winnerId);
+        var electParty = core.winningPartyOf(elect);
+        electArc.appendChild(chamberSeat({
+          key: 'president-elect:' + elect.id,
+          president: true, vacant: false,
+          person: electPerson, party: electParty,
+          colour: electParty ? identity.partyColour(electParty) : '',
+          name: elect.winnerName || 'President-elect',
+          role: domain.leaderTitleOf(elect) + '-elect',
+          x: 50, y: 48,
+          aria: (elect.winnerName || 'Winner') + ', ' +
+            domain.leaderTitleOf(elect) + '-elect'
+        }));
+        section.appendChild(electArc);
+        var electActions = el('div', 'editor-actions');
+        electActions.appendChild(h.link('Form the government',
+          '#officials/formation/' + encodeURIComponent(elect.id),
+          'btn btn-primary', 'chamber-form-government', 'crown'));
+        section.appendChild(electActions);
+      } else {
+        section.appendChild(h.emptyNote(
+          'No government or President-elect yet. Offices ' +
+          'that exist still sit below.'));
+      }
+      var benchLabels = [
+        ['mayor', 'Local government'],
+        ['opposition', 'Opposition'],
+        ['judicial', 'Judicial'],
+        ['elected', 'Other elected offices'],
+        ['appointed', 'Appointed offices']
+      ];
+      benchLabels.forEach(function (pair) {
+        var bench = chamber.benches[pair[0]] || [];
+        if (!bench.length) return;
+        var wrap = el('div', 'chamber-bench is-' + pair[0]);
+        wrap.appendChild(el('h3', 'people-subtitle', pair[1]));
+        var seats = el('div', 'chamber-bench-seats');
+        bench.forEach(function (office) {
+          seats.appendChild(chamberSeat(
+            officeSeatConfig(office, pair[0])));
+        });
+        wrap.appendChild(seats);
+        section.appendChild(wrap);
+      });
+      var detail = chamberDetail();
+      if (detail) section.appendChild(detail);
+      var credit = el('p', 'chamber-credit');
+      credit.appendChild(doc.createTextNode(
+        'Chamber photo: Jan van der Wolf on '));
+      var creditLink = el('a', '', 'Pexels');
+      creditLink.href = 'https://www.pexels.com/photo/' +
+        'interior-of-house-of-representatives-of-the-netherlands-14501973/';
+      credit.appendChild(creditLink);
+      credit.appendChild(doc.createTextNode('.'));
+      section.appendChild(credit);
+      return section;
+    }
+
+
+    var chamberNode = renderChamber();
+    if (chamberNode) screen.appendChild(chamberNode);
 
     /* Current government */
     var govSection = el('section', 'card editor-card');
@@ -932,7 +1492,9 @@
         detail = 'Transferred from ' + holder.transfer.fromName +
           ' on ' + h.formatDate(holder.transfer.transferredAt);
       } else if (holder && holder.appointed) {
-        detail = 'Appointed ' + h.formatDate(holder.startedAt);
+        detail = domain.appointerSentence(
+          domain.appointerForTerm(state, holder)) + ' on ' +
+          h.formatDate(holder.startedAt);
       } else if (holder) {
         detail = 'Elected ' +
           h.formatDate(holder.election.countedAt);
@@ -1109,7 +1671,10 @@
       }
       if (ui.picker === key && holder) {
         card.appendChild(candidatePicker(key,
-          'Transfer the ' + (office.appointed ? 'appointed ' : '') +
+          (office.appointed
+            ? domain.appointerSentence(
+                domain.currentAppointer(state)) + '. ' : '') +
+            'Transfer the ' + (office.appointed ? 'appointed ' : '') +
             office.displayTitle + ' office to:',
           candidates,
           function (candidate) {
@@ -1141,8 +1706,10 @@
       'Appointed positions'));
     appointSection.appendChild(el('p', 'editor-note',
       'Appoint someone to a position such as Governor or ' +
-        'Chief Justice. Appointed officials are shown ' +
-        'separately from elected officials.'));
+        'Chief Justice. ' +
+        domain.appointerSentence(domain.currentAppointer(state)) +
+        '. Appointed officials are shown separately from ' +
+        'elected officials.'));
     if (!ui.appointOpen) {
       var openBtn = h.button('Appoint an official',
         'btn btn-primary', 'appoint-open', function () {

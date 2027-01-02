@@ -4,7 +4,18 @@
    counted results are plain See results links into the
    separate news section. */
 (function (root, factory) {
-  var home = factory(root || {});
+  var deps = root || {};
+  if (typeof module !== 'undefined' && module.exports &&
+      !deps.TLPLDomain) {
+    try {
+      deps = {
+        TLPLCore: require('../core.js'),
+        TLPLDomain: require('../domain.js'),
+        TLPLIdentity: require('../identity.js')
+      };
+    } catch (e) { deps = root || {}; }
+  }
+  var home = factory(deps);
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = home;
   }
@@ -308,16 +319,23 @@
     });
     hero.appendChild(stats);
 
-    /* Current government, then single-office leaders. Government
-       first, matching main. No broadcast branding here. */
+    /* Home power strip: one government panel with a miniature
+       chamber, then a flexible shelf of offices that exist.
+       No fixed Mayor or Opposition slots. */
     var government = core.currentGovernment(state);
+    var domain = root.TLPLDomain || {};
+    var chamber = domain.chamberModel
+      ? domain.chamberModel(state) : null;
+    var power = el('div', 'power-strip');
     if (government) {
       var president = government.president.holder;
       var govColour = president
         ? identity.partyColour(president.party)
         : identity.partyColour(government.governingParties[0]);
-      var govCard = el('a', 'gov-card');
+      var govCard = el('a', 'gov-card power-government');
       govCard.href = '#officials';
+      govCard.setAttribute('aria-label',
+        'Current government. Opens the chamber in Officials.');
       var govBand = el('span', 'party-band');
       govBand.setAttribute('aria-hidden', 'true');
       govBand.style.setProperty('--party-colour', govColour);
@@ -327,12 +345,13 @@
         govVisuals.appendChild(
           avatar(president.islander, 'large', govColour));
       }
-      var leadParty = president ? president.party
-        : government.governingParties[0];
-      if (leadParty && !leadParty.isIndependent) {
-        govVisuals.appendChild(identity.createPartyLogo(
-          doc, govColour, leadParty.logoId, 'small'));
-      }
+      government.governingParties.forEach(function (party) {
+        if (!party.isIndependent) {
+          govVisuals.appendChild(identity.createPartyLogo(
+            doc, identity.partyColour(party), party.logoId,
+            'small'));
+        }
+      });
       govCard.appendChild(govVisuals);
       var govCopy = el('span', 'gov-copy');
       govCopy.appendChild(el('span', 'eyebrow', 'Current government'));
@@ -359,26 +378,89 @@
         (government.vacantPortfolios > 0
           ? ' · ' + government.vacantPortfolios + ' vacant' : '')));
       govCard.appendChild(govCopy);
-      hero.appendChild(govCard);
+      var miniChamber = el('span', 'power-mini-chamber is-' +
+        (chamber ? chamber.cabinetArc : 'wide'));
+      miniChamber.setAttribute('aria-hidden', 'true');
+      var miniCabinet = chamber ? chamber.cabinet
+        : government.cabinet;
+      var miniRows = miniCabinet.length > 6
+        ? [miniCabinet.slice(0, Math.ceil(miniCabinet.length / 2)),
+           miniCabinet.slice(Math.ceil(miniCabinet.length / 2))]
+        : [miniCabinet];
+      miniRows.forEach(function (row, rowIndex) {
+        row.forEach(function (entry, index) {
+          var holder = entry.holder;
+          var fraction = row.length === 1 ? 0.5
+            : index / (row.length - 1);
+          var seat = el('span', 'power-mini-seat' +
+            (holder ? '' : ' is-vacant'));
+          seat.style.left = (10 + fraction * 80) + '%';
+          seat.style.top = (miniRows.length === 2
+            ? (rowIndex === 0 ? 28 : 68)
+            : 38 + Math.pow(Math.abs(fraction - 0.5) * 2, 2) * 18) + '%';
+          if (holder && holder.party) {
+            seat.style.setProperty('--seat-colour',
+              identity.partyColour(holder.party));
+          }
+          if (holder && holder.islander) {
+            seat.appendChild(avatar(holder.islander, 'small',
+              identity.partyColour(holder.party)));
+          } else {
+            seat.appendChild(el('span', 'power-mini-vacant', '+'));
+          }
+          miniChamber.appendChild(seat);
+        });
+      });
+      govCard.appendChild(miniChamber);
+      power.appendChild(govCard);
+    } else if (chamber && chamber.presidentElect) {
+      var elect = chamber.presidentElect;
+      var electCard = el('a', 'gov-card power-government');
+      electCard.href = '#officials/formation/' +
+        encodeURIComponent(elect.id);
+      var electPerson = islanderById(elect.winnerId);
+      var electVisuals = el('span', 'gov-visuals');
+      if (electPerson) {
+        electVisuals.appendChild(avatar(electPerson, 'large'));
+      }
+      electCard.appendChild(electVisuals);
+      var electCopy = el('span', 'gov-copy');
+      electCopy.appendChild(el('span', 'eyebrow',
+        'Government to be formed'));
+      electCopy.appendChild(el('strong', 'gov-title',
+        domain.leaderTitleOf(elect) + '-elect ' +
+          (elect.winnerName || '')));
+      electCopy.appendChild(el('span', 'gov-detail',
+        'Form the government in Officials. ' +
+          domain.appointerSentence(chamber.appointer) +
+          ' until then.'));
+      electCard.appendChild(electCopy);
+      power.appendChild(electCard);
     }
 
     var leaders = core.getCurrentLeaders(state);
-    var shownLeaders = multi ? leaders : leaders.slice(0, 1);
-    if (shownLeaders.length) {
-      var mini = el('div', 'mini-leaders');
-      shownLeaders.forEach(function (leader) {
+    if (leaders.length) {
+      var shelf = el('div', 'power-offices');
+      leaders.forEach(function (leader) {
         var winner = leader.islander;
         var winnerName = winner ? winner.name
           : (leader.winnerName ||
             (leader.election ? leader.election.winnerName : ''));
         var winParty = leader.party ||
           (leader.election ? core.winningPartyOf(leader.election) : null);
-        var colour = identity.partyColour(winParty);
-        var card = el('a', 'mini-leader');
+        var bench = domain.officeBenchKind
+          ? domain.officeBenchKind({
+              titleKey: leader.titleKey,
+              displayTitle: leader.displayTitle,
+              appointed: leader.appointed
+            }) : '';
+        var colour = bench === 'judicial' ? ''
+          : identity.partyColour(winParty);
+        var card = el('a', 'mini-leader power-office is-' + bench);
         card.href = '#officials';
         var band = el('span', 'party-band');
         band.setAttribute('aria-hidden', 'true');
-        band.style.setProperty('--party-colour', colour);
+        if (colour) band.style.setProperty('--party-colour', colour);
         card.appendChild(band);
         card.setAttribute('aria-label',
           leader.displayTitle + ': ' + winnerName +
@@ -387,7 +469,8 @@
         if (winner) visuals.appendChild(avatar(winner, 'regular', colour));
         if (winParty && !winParty.isIndependent) {
           visuals.appendChild(identity.createPartyLogo(
-            doc, colour, winParty.logoId, 'small'));
+            doc, colour || identity.partyColour(winParty),
+            winParty.logoId, 'small'));
         }
         card.appendChild(visuals);
         var copy = el('span', 'mini-leader-copy');
@@ -396,11 +479,17 @@
         copy.appendChild(el('strong', 'mini-leader-name', winnerName));
         copy.appendChild(el('span', 'mini-leader-party',
           partyName(winParty, winnerName)));
+        if (leader.appointed && domain.appointerForTerm) {
+          copy.appendChild(el('span', 'power-appointed-by',
+            domain.appointerSentence(
+              domain.appointerForTerm(state, leader))));
+        }
         card.appendChild(copy);
-        mini.appendChild(card);
+        shelf.appendChild(card);
       });
-      hero.appendChild(mini);
+      power.appendChild(shelf);
     }
+    if (power.childNodes.length) hero.appendChild(power);
     fragment.appendChild(hero);
 
     /* Manage destinations open in shell. History and polling

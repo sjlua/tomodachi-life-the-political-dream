@@ -3058,7 +3058,9 @@
           detail: governingNames + ' \u00b7 ' + government.electionName +
             (term.viaTransfer ? ' \u00b7 Took office by transfer'
               : (term.viaAppointment
-                ? ' \u00b7 Took office by appointment' : '')),
+                ? ' \u00b7 ' + (appointerSentence(
+                    appointerForTerm(state, term)) ||
+                    'Took office by appointment') : '')),
           start: term.startedAt,
           end: termEnd,
           current: !term.endAt && !government.endAt,
@@ -3077,8 +3079,10 @@
           source: term.viaTransfer
             ? 'Took office by transfer from ' + term.transferredFrom
             : (term.viaAppointment
-              ? 'Took office by appointment'
+              ? (appointerSentence(appointerForTerm(state, term)) ||
+                  'Took office by appointment')
               : government.electionName),
+          appointer: appointerForTerm(state, term),
           electionId: government.electionId,
           termId: term.termId,
           vacant: false,
@@ -3107,9 +3111,14 @@
           detail: historySlotPartyDisplayName(
             state, term.party, term.winnerName) +
             (wing.ended ? ' \u00b7 Archived office' : ''),
-          source: term.viaTransfer
-            ? 'Took office by transfer from ' + term.transferredFrom
-            : (term.appointed ? 'Appointed' : term.electionName),
+          source: term.appointed
+            ? (appointerSentence(appointerForTerm(state, term)) ||
+                'Appointed')
+            : (term.viaTransfer
+              ? 'Took office by transfer from ' +
+                term.transferredFrom
+              : term.electionName),
+          appointer: appointerForTerm(state, term),
           archived: !!wing.ended,
           start: term.electedAt,
           end: term.endAt || nowAt,
@@ -6017,6 +6026,275 @@
     return '';
   }
 
+
+  /* ---------- Appointment attribution ----------
+     Sean's rule: an appointment is made by the current
+     government. With no formed government, a President-elect
+     appoints; with neither, the island appoints. The snapshot
+     is captured at appointment time for new records and
+     derived from lifecycle timing for older records, never
+     from current party names alone. */
+  function appointerPossessive(name) {
+    var clean = String(name || '').trim();
+    if (!clean) return '';
+    return clean + (/s$/i.test(clean) ? "'" : "'s");
+  }
+
+  function appointerLabel(appointer) {
+    if (!appointer || typeof appointer !== 'object') return '';
+    if (appointer.label) return appointer.label;
+    if (appointer.kind === 'government') {
+      var names = (appointer.governingParties || []).map(
+        function (party) { return party.name; }).filter(Boolean);
+      var parties = storyJoinNames(names);
+      if (appointer.presidentName && parties &&
+          !(names.length === 1 &&
+            /^Independent \(/.test(names[0]))) {
+        return appointerPossessive(appointer.presidentName) +
+          ' ' + parties + ' government';
+      }
+      if (appointer.presidentName) {
+        return appointerPossessive(appointer.presidentName) +
+          ' government';
+      }
+      return parties ? 'the ' + parties + ' government'
+        : 'the current government';
+    }
+    if (appointer.kind === 'president-elect') {
+      return (appointer.leaderTitle || 'President') + '-elect ' +
+        (appointer.presidentName || '');
+    }
+    if (appointer.kind === 'island') {
+      return appointer.islandName || 'the island';
+    }
+    return '';
+  }
+
+  function appointerSentence(appointer) {
+    var label = appointerLabel(appointer);
+    return label ? 'Appointed by ' + label : '';
+  }
+
+  function governmentAppointerSnapshot(state, government, at) {
+    var president = null;
+    (government.president.terms || []).forEach(function (term) {
+      if (term.startedAt <= at &&
+          (!term.endAt || at < term.endAt ||
+            (at === term.endAt && government.endAt === at))) {
+        president = term;
+      }
+    });
+    if (!president && government.president.holder &&
+        typeof at !== 'number') {
+      president = government.president.holder;
+    }
+    var parties = (government.governingParties || []).map(
+      function (party) {
+        var personName = party.leaderName || party.candidateName ||
+          (president && president.partyKey === party.key
+            ? president.holderName : '');
+        var snapshot = storyPartySnapshot(party, personName);
+        return {
+          key: party.key || snapshot.partyId || '',
+          partyId: snapshot.partyId,
+          name: snapshot.name,
+          colour: snapshot.colour,
+          logoId: snapshot.logoId,
+          isIndependent: snapshot.isIndependent,
+          leaderId: party.leaderId || '',
+          leaderName: party.leaderName || ''
+        };
+      });
+    var appointer = {
+      kind: 'government',
+      at: at,
+      electionId: government.electionId || '',
+      formedAt: government.formedAt || null,
+      presidentId: president ? president.holderId : '',
+      presidentName: president ? president.holderName : '',
+      leaderTitle: government.leaderTitle || 'President',
+      governingParties: parties
+    };
+    appointer.label = appointerLabel(appointer);
+    return appointer;
+  }
+
+  function presidentElectAt(state, at) {
+    var pending = ((state && state.elections) || []).filter(
+      function (election) {
+        return core.isCabinetElection(election) &&
+          election.countedAt && election.winnerId &&
+          election.countedAt <= at &&
+          (!election.formation ||
+            (election.formation.formedAt || 0) > at);
+      }).sort(function (a, b) {
+        return b.countedAt - a.countedAt;
+      });
+    return pending[0] || null;
+  }
+
+  function appointerAt(state, at) {
+    var when = typeof at === 'number' && isFinite(at)
+      ? at : Date.now();
+    var governments = core.buildGovernmentHistory(state);
+    var government = null;
+    governments.forEach(function (entry) {
+      if (government) return;
+      if (entry.formedAt <= when &&
+          (!entry.endAt || when < entry.endAt ||
+            when === entry.endAt)) {
+        government = entry;
+      }
+    });
+    /* At an exact successor formation moment the new
+       government is the appointer for later actions in that
+       same millisecond; an appointment that itself dissolved
+       the old government is captured before mutation by the
+       transition, so it keeps the old snapshot. */
+    governments.forEach(function (entry) {
+      if (entry.formedAt === when) government = entry;
+    });
+    if (government) {
+      return governmentAppointerSnapshot(state, government, when);
+    }
+    var elect = presidentElectAt(state, when);
+    if (elect) {
+      var party = storyPartyForElection(state, elect.id,
+        elect.winnerId, elect.winnerName);
+      var appointer = {
+        kind: 'president-elect',
+        at: when,
+        electionId: elect.id,
+        presidentId: elect.winnerId || '',
+        presidentName: elect.winnerName || '',
+        leaderTitle: leaderTitleOf(elect),
+        governingParties: [Object.assign({ key: party.partyId },
+          party)]
+      };
+      appointer.label = appointerLabel(appointer);
+      return appointer;
+    }
+    var island = {
+      kind: 'island', at: when,
+      islandName: state && state.islandName
+        ? state.islandName : '',
+      presidentId: '', presidentName: '',
+      governingParties: []
+    };
+    island.label = appointerLabel(island);
+    return island;
+  }
+
+  function currentAppointer(state, at) {
+    return appointerAt(state,
+      typeof at === 'number' ? at : Date.now());
+  }
+
+  function appointerParticipants(appointer) {
+    if (!appointer) return [];
+    var ids = [appointer.presidentId];
+    (appointer.governingParties || []).forEach(function (party) {
+      ids.push(party.leaderId);
+    });
+    return ids.filter(Boolean);
+  }
+
+  function storedAppointer(value) {
+    return value && typeof value === 'object' &&
+      (value.kind === 'government' ||
+        value.kind === 'president-elect' ||
+        value.kind === 'island')
+      ? value : null;
+  }
+
+  /* Appointer for a current or historical term. Stored
+     snapshots win; older terms derive from who held power
+     when the term started. Elected and ordinary party
+     transfer terms return null. */
+  function appointerForTerm(state, term) {
+    if (!term) return null;
+    if (storedAppointer(term.appointer)) return term.appointer;
+    var startedAt = typeof term.startedAt === 'number'
+      ? term.startedAt : term.electedAt;
+    if (term.viaAppointment || term.appointed) {
+      return appointerAt(state, startedAt);
+    }
+    if (term.termId &&
+        String(term.termId).indexOf('appointment:') === 0) {
+      return appointerAt(state, startedAt);
+    }
+    return null;
+  }
+
+  function officeBenchKind(office) {
+    var title = String((office && office.displayTitle) ||
+      (office && office.title) || '').trim().toLocaleLowerCase();
+    if (office && office.titleKey === MAYOR_TITLE_KEY) return 'mayor';
+    if (title === 'opposition leader' ||
+        title === 'leader of the opposition') return 'opposition';
+    if (title === 'supreme judge' || title === 'chief justice' ||
+        /(^|\s)judge$/.test(title) ||
+        title === 'associate justice' || title === 'justice') {
+      return 'judicial';
+    }
+    return office && office.appointed ? 'appointed' : 'elected';
+  }
+
+  /* Adaptive chamber model: cabinet arcs sized by portfolio
+     count, then only the benches that actually exist. */
+  function chamberModel(state) {
+    var government = core.currentGovernment(state);
+    var pending = ((state && state.elections) || []).filter(
+      function (election) {
+        return core.isCabinetElection(election) &&
+          election.countedAt && election.winnerId &&
+          !election.formation;
+      }).sort(function (a, b) {
+        return b.countedAt - a.countedAt;
+      })[0] || null;
+    var offices = core.officesFor(state).filter(function (office) {
+      return !office.ended;
+    });
+    var benches = {
+      mayor: [], opposition: [], judicial: [],
+      elected: [], appointed: []
+    };
+    offices.forEach(function (office) {
+      benches[officeBenchKind(office)].push(office);
+    });
+    var cabinet = government ? government.cabinet.slice() : [];
+    /* Group cabinet seats by governing party order, keeping
+       portfolio order inside each party and vacant seats in
+       place within their last holder party where known. */
+    if (government) {
+      var order = {};
+      government.governingPartyKeys.forEach(function (key, index) {
+        order[key] = index;
+      });
+      cabinet = cabinet.map(function (entry, index) {
+        var holder = entry.holder || entry.lastHolder;
+        var key = holder ? holder.partyKey : '';
+        return { entry: entry, index: index,
+          group: typeof order[key] === 'number' ? order[key] : 99 };
+      }).sort(function (a, b) {
+        return a.group - b.group || a.index - b.index;
+      }).map(function (item) { return item.entry; });
+    }
+    var rows = cabinet.length <= 6 ? 1 : 2;
+    return {
+      government: government,
+      presidentElect: government ? null : pending,
+      pendingFormation: pending,
+      cabinet: cabinet,
+      cabinetRows: rows,
+      cabinetArc: cabinet.length <= 3 ? 'shallow'
+        : cabinet.length <= 6 ? 'wide' : 'double',
+      benches: benches,
+      offices: offices,
+      appointer: currentAppointer(state)
+    };
+  }
+
   /* Store the publication snapshot for one new event. The
      reporter is the deterministic non-participant pick used
      for counted results, settled now and stored by name; when
@@ -6032,7 +6310,9 @@
       return story && story.sourceKey === fields.sourceKey;
     })[0];
     if (existing) return existing;
-    var participants = (fields.participants || []).filter(Boolean);
+    var appointer = storedAppointer(fields.appointer);
+    var participants = (fields.participants || [])
+      .concat(appointerParticipants(appointer)).filter(Boolean);
     var reporter = chooseReporter(state,
       { id: fields.sourceKey, parties: [] }, participants, false);
     var story = {
@@ -6049,6 +6329,7 @@
       predecessorName: fields.predecessorName || '',
       note: fields.note || '',
       governingNames: fields.governingNames || [],
+      appointer: appointer,
       coverLeaders: (fields.coverLeaders && fields.coverLeaders.length
         ? fields.coverLeaders
         : [storyLeader(fields.personId, fields.personName,
@@ -6090,6 +6371,13 @@
     var title = story.title || 'Office';
     var party = storyPartySnapshot(story.party, person);
     var predecessor = story.predecessorName || '';
+    var appointer = storedAppointer(story.appointer);
+    if (!appointer && (story.kind === 'appointment' ||
+        story.kind === 'government-appointment' ||
+        (story.kind === 'transfer' && story.appointed))) {
+      appointer = appointerAt(state, story.at);
+    }
+    var appointedBy = appointerSentence(appointer);
     var headline;
     var body = [];
     var partySentence = party.isIndependent
@@ -6097,8 +6385,11 @@
       : person + ' is recorded with ' + party.name + '.';
     if (story.kind === 'appointment' ||
         story.kind === 'government-appointment') {
-      headline = person + ' appointed ' + title;
-      body.push(person + ' has been appointed ' + title + '.');
+      headline = person + ' appointed ' + title +
+        (appointer ? ' by ' + appointerLabel(appointer) : '');
+      body.push(person + ' has been appointed ' + title +
+        (appointer ? ' by ' + appointerLabel(appointer) : '') +
+        '.');
       if (predecessor) {
         body.push('The appointment fills the vacancy left by ' +
           predecessor + '.');
@@ -6113,6 +6404,7 @@
         ? person + ' has succeeded ' + predecessor + ' as ' +
           title + '.'
         : person + ' has taken over as ' + title + '.');
+      if (appointedBy) body.push(appointedBy + '.');
       body.push(partySentence);
     } else if (story.kind === 'retirement' ||
         story.kind === 'government-retirement') {
@@ -6171,6 +6463,8 @@
       party: party,
       predecessorId: story.predecessorId || '',
       predecessorName: predecessor,
+      appointer: appointer,
+      appointedBy: appointedBy,
       coverLeaders: (story.coverLeaders && story.coverLeaders.length
         ? story.coverLeaders
         : [storyLeader(story.personId, story.personName, party)]),
@@ -6205,6 +6499,7 @@
         personId: appointment.personId || '',
         personName: appointment.personName || '',
         party: appointment.party,
+        appointer: storedAppointer(appointment.appointer),
         termId: 'appointment:' + appointment.id
       });
     });
@@ -6223,6 +6518,8 @@
           transfer.electionId, transfer.fromId, transfer.fromName),
         predecessorId: transfer.fromId || '',
         predecessorName: transfer.fromName || '',
+        appointed: !!transfer.appointmentId,
+        appointer: storedAppointer(transfer.appointer),
         electionId: transfer.electionId || '',
         termId: 'transfer:' + transfer.id
       });
@@ -6282,6 +6579,8 @@
           transfer.partyKey, transfer.toName),
         predecessorId: transfer.fromId || '',
         predecessorName: transfer.fromName || '',
+        appointer: transfer.appointment
+          ? storedAppointer(transfer.appointer) : null,
         electionId: transfer.electionId || '',
         termId: 'government-transfer:' + transfer.id
       });
@@ -6436,12 +6735,15 @@
         { field: 'title' });
     }
     var presidentBefore = sittingPresidentId(state);
+    var appointedAt = nowValue(now);
+    var appointer = appointerAt(state, appointedAt);
     var appointment = {
       id: domainUid('a', makeId), title: title,
       titleKey: titleKey, personId: person.id,
       personName: person.name,
       party: affiliationSnapshot(state, person),
-      appointedAt: nowValue(now)
+      appointedAt: appointedAt,
+      appointer: appointer
     };
     state.appointments.push(appointment);
     recordAppointmentStory(state, {
@@ -6451,6 +6753,7 @@
       titleKey: titleKey,
       personId: person.id, personName: person.name,
       party: appointment.party,
+      appointer: appointer,
       termId: 'appointment:' + appointment.id,
       participants: [person.id]
     });
@@ -6573,17 +6876,21 @@
       if (entry.titleKey === titleKey) office = entry;
     });
     var presidentBefore = sittingPresidentId(state);
+    var transferredAt = nowValue(now);
+    var appointer = holder.appointed
+      ? appointerAt(state, transferredAt) : null;
     var transfer = {
       id: domainUid('t', makeId),
       title: holder.election ? holder.election.winnerTitle
         : (office ? office.title : titleKey),
       titleKey: titleKey, fromId: holder.winnerId,
       fromName: holder.winnerName, toId: candidate.id,
-      toName: candidate.name, transferredAt: nowValue(now),
+      toName: candidate.name, transferredAt: transferredAt,
       electionId: holder.election ? holder.election.id : '',
       appointmentId: holder.appointment ? holder.appointment.id : '',
       party: holder.appointed
-        ? affiliationSnapshot(state, candidate) : null
+        ? affiliationSnapshot(state, candidate) : null,
+      appointer: appointer
     };
     state.transfers.push(transfer);
     recordAppointmentStory(state, {
@@ -6596,6 +6903,8 @@
       party: transfer.party || affiliationSnapshot(state, candidate),
       predecessorId: transfer.fromId,
       predecessorName: transfer.fromName,
+      appointed: !!holder.appointed,
+      appointer: appointer,
       electionId: transfer.electionId,
       termId: 'transfer:' + transfer.id,
       participants: [candidate.id, transfer.fromId]
@@ -6945,6 +7254,9 @@
       return transitionError('That role no longer exists.');
     }
     var appointment = !record.holder;
+    var transferredAt = nowValue(now);
+    var appointer = appointment
+      ? appointerAt(state, transferredAt) : null;
     var from = record.holder || record.lastHolder;
     if (!from && !appointment) {
       return transitionError('That role no longer exists.');
@@ -6961,7 +7273,8 @@
       partyKey: governmentCandidatePartyKey(
         state, government, role, portfolioId, candidate.id),
       appointment: appointment,
-      transferredAt: nowValue(now)
+      transferredAt: transferredAt,
+      appointer: appointer
     };
     state.governmentTransfers.push(govTransfer);
     recordAppointmentStory(state, {
@@ -6976,6 +7289,7 @@
         govTransfer.partyKey, candidate.name),
       predecessorId: govTransfer.fromId,
       predecessorName: govTransfer.fromName,
+      appointer: appointer,
       electionId: government.electionId,
       termId: 'government-transfer:' + govTransfer.id,
       participants: [candidate.id, govTransfer.fromId]
@@ -7714,6 +8028,13 @@
     describeIslanderInvolvement: describeIslanderInvolvement,
     removeIslander: removeIslander,
     affiliationSnapshot: affiliationSnapshot,
+    appointerAt: appointerAt,
+    currentAppointer: currentAppointer,
+    appointerLabel: appointerLabel,
+    appointerSentence: appointerSentence,
+    appointerForTerm: appointerForTerm,
+    officeBenchKind: officeBenchKind,
+    chamberModel: chamberModel,
     appointMayorConflict: appointMayorConflict,
     appointOfficial: appointOfficial,
     appointmentStories: appointmentStories,

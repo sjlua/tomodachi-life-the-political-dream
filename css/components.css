@@ -3702,3 +3702,72 @@ progress::-moz-progress-bar {
     display: none;
   }
 }
+
+/* Adaptive chamber and Home power strip (v251). Seats are
+   generated from the offices that exist; party colour is a
+   ring and badge accent on monochrome surfaces. */
+.chamber-card { display:grid; gap:var(--space-4); overflow:hidden; }
+.chamber-head { display:flex; flex-wrap:wrap; align-items:baseline; gap:var(--space-2) var(--space-4); min-width:0; }
+.chamber-head .section-title { margin:0; margin-right:auto; }
+.chamber-appointer { color:var(--ink-muted); font-size:var(--text-sm); overflow-wrap:break-word; }
+.chamber-arc { position:relative; min-height:340px; border:1px solid var(--line); border-radius:var(--radius-lg); background:url('../assets/chamber-background.svg') center 58% / cover no-repeat, var(--surface); box-shadow:inset 0 0 0 999px color-mix(in srgb, var(--surface) 82%, transparent); overflow:hidden; }
+.chamber-arc.is-double { min-height:390px; }
+.chamber-arc.is-elect { min-height:240px; }
+.chamber-arc::before,.chamber-arc::after { content:""; position:absolute; left:8%; right:8%; bottom:24px; height:110px; border:2px solid var(--line); border-bottom:0; border-radius:var(--radius-lg) var(--radius-lg) 0 0; pointer-events:none; }
+.chamber-arc::after { left:22%; right:22%; bottom:72px; height:82px; }
+.chamber-seat { position:absolute; transform:translate(-50%,-50%); width:104px; min-height:var(--target); display:grid; justify-items:center; gap:var(--space-1); padding:var(--space-1); border:0; border-radius:var(--radius-md); background:transparent; color:var(--ink); font:inherit; text-align:center; cursor:pointer; }
+.chamber-seat:hover { background:var(--surface-hover); }
+.chamber-seat:focus-visible { outline:3px solid var(--focus-ring, var(--accent-ink)); outline-offset:2px; }
+.chamber-seat.is-selected { background:var(--accent-soft); box-shadow:inset 0 0 0 2px var(--accent-ink); }
+.chamber-face { position:relative; display:grid; place-items:center; width:62px; height:62px; border-radius:50%; border:4px solid var(--seat-colour, var(--line-strong)); background:var(--surface-sunken); }
+.chamber-face .template-avatar { --avatar-size:54px; }
+.chamber-seat.is-president { width:132px; z-index:2; }
+.chamber-seat.is-president .chamber-face { width:84px; height:84px; }
+.chamber-seat.is-president .template-avatar { --avatar-size:76px; }
+.chamber-seat.is-vacant .chamber-face { border-style:dashed; color:var(--ink-muted); }
+.chamber-vacant-mark { font-size:var(--text-xl); font-weight:var(--weight-heavy); }
+.chamber-party-badge { position:absolute; right:-10px; bottom:-6px; display:grid; place-items:center; padding:var(--space-1); border-radius:var(--radius-sm); background:var(--surface); box-shadow:0 0 0 1px var(--line); }
+.chamber-seat-name,.chamber-seat-role { max-width:100%; overflow-wrap:break-word; line-height:var(--leading-snug); }
+.chamber-seat-name { font-size:var(--text-sm); }
+.chamber-seat-role { color:var(--ink-muted); font-size:var(--text-xs); }
+.chamber-bench { display:grid; gap:var(--space-2); min-width:0; }
+.chamber-bench-seats { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:var(--space-2); min-width:0; }
+.chamber-bench .chamber-seat { position:relative; transform:none; width:auto; min-height:118px; align-content:start; border:1px solid var(--line); background:var(--surface); }
+.chamber-bench.is-judicial .chamber-face { border-color:var(--line-strong); }
+.chamber-detail { display:grid; gap:var(--space-3); padding:var(--space-4); border:1px solid var(--line-strong); border-radius:var(--radius-md); background:var(--surface-sunken); min-width:0; }
+.chamber-detail-head { display:flex; align-items:center; gap:var(--space-3); min-width:0; }
+.chamber-detail-head .template-avatar { --avatar-size:var(--portrait-md); }
+.chamber-detail-name { font-size:var(--text-lg); overflow-wrap:break-word; }
+.chamber-rename { display:grid; gap:var(--space-3); }
+.power-strip { display:grid; gap:var(--space-4); margin-top:var(--space-5); min-width:0; }
+.island-hero .power-strip .gov-card,.island-hero .power-strip .mini-leaders { margin-top:0; }
+.power-government { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-lg); padding:var(--space-4); padding-top:calc(var(--space-4) + var(--space-2)); background:var(--surface); }
+.power-government > .party-band { position:absolute; inset:0 0 auto; height:var(--space-2); border-radius:0; }
+.power-mini-chamber { position:relative; flex:1 1 240px; min-width:min(240px,100%); height:104px; margin-left:auto; }
+.power-mini-seat { position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; width:42px; height:42px; border-radius:50%; border:3px solid var(--seat-colour, var(--line-strong)); background:var(--surface-sunken); }
+.power-mini-seat .template-avatar { --avatar-size:36px; }
+.power-mini-seat.is-vacant { border-style:dashed; color:var(--ink-muted); font-weight:var(--weight-heavy); }
+.power-offices { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:var(--space-4); min-width:0; }
+.power-office { display:flex; align-items:center; gap:var(--space-3); padding:var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + var(--space-2)); border:1px solid var(--line); border-radius:var(--radius-lg); background:var(--surface); color:var(--ink); text-decoration:none; min-width:0; }
+.power-office.is-judicial > .party-band { background:var(--line-strong); }
+.power-appointed-by { color:var(--ink-muted); font-size:var(--text-xs); line-height:var(--leading-snug); overflow-wrap:break-word; }
+@container app-main (max-width:699px) {
+  .chamber-arc { min-height:330px; }
+  .chamber-arc.is-double { min-height:440px; }
+  .chamber-seat { width:78px; }
+  .chamber-face { width:52px; height:52px; border-width:3px; }
+  .chamber-face .template-avatar { --avatar-size:46px; }
+  .chamber-seat.is-president { width:96px; }
+  .chamber-seat.is-president .chamber-face { width:72px; height:72px; }
+  .chamber-seat.is-president .template-avatar { --avatar-size:64px; }
+  .chamber-bench-seats { grid-template-columns:repeat(auto-fit,minmax(88px,1fr)); }
+  .power-mini-chamber { flex-basis:100%; margin-left:0; }
+}
+@container app-main (max-width:479px) {
+  .chamber-seat { width:56px; padding:var(--space-1) 0; }
+  .chamber-seat-name { font-size:var(--text-xs); }
+  .chamber-detail { padding:var(--space-3); }
+}
+
+.chamber-credit { color:var(--ink-muted); font-size:var(--text-xs); }
+.chamber-credit a { color:inherit; }
