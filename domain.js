@@ -2040,21 +2040,162 @@
     };
   }
 
+  /* One choice list for the whole desk: every uncounted
+     vote that can be considered for polling, plus every
+     vote with saved polls. Counted and deleted votes stay
+     reachable through their history, but cannot be polled
+     again. The same key drives conducting, charts, saved
+     polls and delete scope, so the desk cannot show one
+     vote above another. */
+  function pollingDeskChoices(state, grouped) {
+    grouped = grouped || pollingGroups(state);
+    var byKey = {};
+    var choices = [];
+    function choiceFor(kind, itemId) {
+      var key = kind + ':' + itemId;
+      if (!byKey[key]) {
+        byKey[key] = {
+          key: key, kind: kind, itemId: itemId,
+          itemName: 'Unnamed vote',
+          kindLabel: pollingKindLabel(kind, false),
+          sub: '', status: 'unavailable', ready: false,
+          canConduct: false, reason: '', pollCount: 0,
+          latestAt: null, createdAt: 0, activityAt: 0,
+          itemDeleted: false, convertedFromSeats: false
+        };
+        choices.push(byKey[key]);
+      }
+      return byKey[key];
+    }
+    grouped.groups.forEach(function (group) {
+      var choice = choiceFor(group.kind, group.itemId);
+      choice.itemName = group.itemName;
+      choice.kindLabel = group.kindLabel;
+      choice.pollCount = group.pollCount;
+      choice.latestAt = group.latestAt;
+      choice.itemDeleted = group.itemDeleted;
+      choice.convertedFromSeats = group.convertedFromSeats;
+      var election = group.kind === 'referendum' ? null
+        : historyElectionById(state, group.itemId);
+      var ref = group.kind === 'referendum'
+        ? ((state && state.referendums) || []).filter(
+            function (entry) { return entry.id === group.itemId; })[0]
+        : null;
+      var item = election || ref;
+      choice.createdAt = pollingNumber(item && item.createdAt);
+      if (group.itemDeleted) {
+        choice.status = 'deleted';
+        choice.reason = 'This vote was deleted, so MNN cannot ' +
+          'conduct new polls for it.';
+      } else if ((election && (election.countedAt ||
+          election.winnerName || election.formation)) ||
+          (ref && (ref.countedAt || ref.result))) {
+        choice.status = 'counted';
+        choice.reason = 'This vote has been counted, so MNN ' +
+          'cannot conduct new polls for it.';
+      }
+    });
+    pollableItems(state).forEach(function (item) {
+      var choice = choiceFor(item.kind, item.id);
+      var election = item.kind === 'referendum' ? null
+        : historyElectionById(state, item.id);
+      var ref = item.kind === 'referendum'
+        ? ((state && state.referendums) || []).filter(
+            function (entry) { return entry.id === item.id; })[0]
+        : null;
+      choice.itemName = item.name || choice.itemName;
+      choice.kindLabel = pollingKindLabel(item.kind,
+        choice.convertedFromSeats);
+      choice.sub = item.sub || '';
+      choice.ready = item.ready === true;
+      choice.canConduct = choice.ready;
+      choice.status = choice.ready ? 'ready' : 'not-ready';
+      choice.reason = item.reason || '';
+      choice.itemDeleted = false;
+      choice.createdAt = pollingNumber(
+        (election || ref) && (election || ref).createdAt);
+    });
+    choices.forEach(function (choice) {
+      choice.activityAt = Math.max(
+        pollingNumber(choice.latestAt), choice.createdAt);
+    });
+    var pickerChoices = choices.filter(function (choice) {
+      return choice.kind !== 'referendum';
+    }).concat(choices.filter(function (choice) {
+      return choice.kind === 'referendum';
+    }));
+    function byActivity(a, b) {
+      return b.activityAt - a.activityAt ||
+        a.itemName.localeCompare(b.itemName);
+    }
+    pickerChoices = pickerChoices.filter(function (choice) {
+      return choice.kind !== 'referendum';
+    }).sort(byActivity).concat(pickerChoices.filter(
+      function (choice) {
+        return choice.kind === 'referendum';
+      }).sort(byActivity));
+    return { choices: choices, pickerChoices: pickerChoices };
+  }
+
+  function pollingDeskChoiceForRoute(state, pollKind, itemId) {
+    if (!itemId || (pollKind !== 'election' &&
+        pollKind !== 'referendum')) return null;
+    var found = null;
+    pollingDeskChoices(state).choices.forEach(function (choice) {
+      var matches = pollKind === 'referendum'
+        ? choice.kind === 'referendum'
+        : choice.kind !== 'referendum';
+      if (matches && choice.itemId === itemId) found = choice;
+    });
+    return found;
+  }
+
   /* One composed model for a polling desk screen. The
-     selected vote defaults to the most recent poll overall;
-     an unknown selection falls back to that default. */
+     selected vote defaults to the most recent poll overall,
+     or the first ready vote when nothing has been polled.
+     An unknown selection falls back to that default. A
+     selected vote with no saved polls still returns its
+     choice, with selected history null. */
   function buildPollingDeskModel(state, selectedKey) {
     var grouped = pollingGroups(state);
-    var selectedGroup = null;
-    grouped.groups.forEach(function (group) {
-      if (group.key === selectedKey) selectedGroup = group;
+    var choiceModel = pollingDeskChoices(state, grouped);
+    var selectedChoice = null;
+    choiceModel.choices.forEach(function (choice) {
+      if (choice.key === selectedKey) selectedChoice = choice;
     });
-    if (!selectedGroup) selectedGroup = grouped.groups[0] || null;
+    if (!selectedChoice && grouped.groups.length) {
+      choiceModel.choices.forEach(function (choice) {
+        if (choice.key === grouped.groups[0].key) {
+          selectedChoice = choice;
+        }
+      });
+    }
+    if (!selectedChoice) {
+      choiceModel.pickerChoices.forEach(function (choice) {
+        if (!selectedChoice && choice.ready) {
+          selectedChoice = choice;
+        }
+      });
+    }
+    if (!selectedChoice) {
+      selectedChoice = choiceModel.pickerChoices[0] || null;
+    }
+    var selectedGroup = null;
+    if (selectedChoice) {
+      grouped.groups.forEach(function (group) {
+        if (group.key === selectedChoice.key) {
+          selectedGroup = group;
+        }
+      });
+    }
     var model = {
       totalPolls: grouped.totalPolls,
       latestAt: grouped.latestAt,
       groups: grouped.groups,
       pickerGroups: grouped.pickerGroups,
+      choices: choiceModel.choices,
+      pickerChoices: choiceModel.pickerChoices,
+      selectedChoice: selectedChoice,
       selected: null
     };
     if (!selectedGroup) return model;
@@ -2086,6 +2227,11 @@
       itemId: selectedGroup.itemId,
       itemName: selectedGroup.itemName,
       kindLabel: selectedGroup.kindLabel,
+      sub: selectedChoice ? selectedChoice.sub : '',
+      status: selectedChoice ? selectedChoice.status : 'unavailable',
+      ready: !!(selectedChoice && selectedChoice.ready),
+      canConduct: !!(selectedChoice && selectedChoice.canConduct),
+      reason: selectedChoice ? selectedChoice.reason : '',
       itemDeleted: selectedGroup.itemDeleted,
       convertedFromSeats: selectedGroup.convertedFromSeats,
       pollCount: selectedGroup.pollCount,
@@ -7479,6 +7625,8 @@
     pollingHypothetical: pollingHypothetical,
     pollingSaved: pollingSaved,
     pollingFinalResult: pollingFinalResult,
+    pollingDeskChoices: pollingDeskChoices,
+    pollingDeskChoiceForRoute: pollingDeskChoiceForRoute,
     buildPollingDeskModel: buildPollingDeskModel,
     historyPartyColour: historyPartyColour,
     historyDisplayName: historyDisplayName,

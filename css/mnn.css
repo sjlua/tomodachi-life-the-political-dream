@@ -4223,23 +4223,6 @@ button[aria-disabled="true"]:hover {
   box-shadow: inset 0 0 0 1px var(--mnn-blue);
 }
 .mnn-poll-conduct { margin-top: var(--space-5); }
-.mnn-poll-conduct-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: var(--space-3) 0;
-  padding: 0;
-  list-style: none;
-}
-.mnn-poll-conduct-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--mnn-line);
-}
-.mnn-poll-conduct-copy { display: grid; gap: var(--space-1); min-width: 0; }
-.mnn-poll-conduct-sub { color: var(--mnn-muted); font-size: .875rem; }
 .mnn-poll-controls {
   display: grid;
   gap: var(--space-2);
@@ -4259,8 +4242,7 @@ button[aria-disabled="true"]:hover {
   font-weight: 700;
 }
 .mnn-poll-result {
-  max-width: 52rem;
-  margin: var(--space-4) auto 0;
+  margin: var(--space-4) 0 0;
   padding: var(--space-4);
   border: 1px solid var(--mnn-line);
   border-top: var(--space-1) solid var(--mnn-blue);
@@ -4279,14 +4261,6 @@ button[aria-disabled="true"]:hover {
 }
 .mnn-poll-result--referendum .mnn-poll-result-kicker {
   color: var(--mnn-red-ink);
-}
-.mnn-poll-result-title {
-  margin: 0;
-  font-family: var(--mnn-serif);
-  font-size: clamp(1.5rem, 4vw, 2rem);
-  font-weight: 900;
-  line-height: 1.12;
-  overflow-wrap: break-word;
 }
 .mnn-poll-result-outcome {
   margin-top: var(--space-2);
@@ -4401,13 +4375,11 @@ button[aria-disabled="true"]:hover {
   min-width: max-content;
   white-space: nowrap;
 }
-/* Conduct and confirm actions keep their label width and
-   wrap as whole buttons rather than shrinking. */
-.mnn-poll-conduct-row .mnn-edit-btn { flex: none; }
+/* Confirm actions keep their label width and wrap as
+   whole buttons rather than shrinking. */
 .mnn-edit-actions .mnn-edit-btn,
 .mnn-poll-saved-actions .mnn-edit-btn { min-width: 0; }
 @media (max-width: 560px) {
-  .mnn-poll-conduct-row { align-items: flex-start; }
   .mnn-poll-result { padding: var(--space-3); }
   .mnn-poll-result-share {
     grid-template-columns: minmax(0, 1fr) 4rem;

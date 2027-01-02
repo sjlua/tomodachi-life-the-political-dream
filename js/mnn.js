@@ -4147,13 +4147,15 @@ function (root, core, domain, identity) {
   }
 
   /* ---------- Polling desk ----------
-     Saved poll snapshots only, read-only: this section never
-     conducts a poll and never writes. The pure model lives
-     in domain.js (buildPollingDeskModel); here is only the
-     news presentation: picker, lean cards, trend charts,
-     hypothetical pairings and the compact saved list. */
+     One selected vote drives the whole desk: the picker,
+     conduct panel, latest lean, charts, hypothetical
+     pairings, saved polls, final result and delete scope.
+     The pure choice and history model lives in domain.js
+     (buildPollingDeskModel); conducting and deleting go
+     through the save guard in the boot code. */
 
   var mnnPollingSelectedKey = null;
+  var mnnPollingAppliedRoute = null;
   var mnnPollingGraphMode = 'first-preferences';
   var mnnPollingChartDataOpen = false;
   var mnnPollingSavedOpen = false;
@@ -4161,9 +4163,71 @@ function (root, core, domain, identity) {
   function mnnPollingModel(state, selectedKey) {
     if (!domain.buildPollingDeskModel) {
       return { totalPolls: 0, latestAt: null, groups: [],
-        pickerGroups: [], selected: null };
+        pickerGroups: [], choices: [], pickerChoices: [],
+        selectedChoice: null, selected: null };
     }
     return domain.buildPollingDeskModel(state, selectedKey);
+  }
+
+  function mnnPollingChoiceMeta(choice) {
+    if (!choice) return '';
+    var parts = [choice.sub || choice.kindLabel];
+    if (choice.status === 'counted') parts.push('Counted');
+    else if (choice.status === 'deleted') parts.push('Deleted');
+    else if (choice.status === 'not-ready') {
+      parts.push('Not ready to poll');
+    }
+    parts.push(choice.pollCount
+      ? choice.pollCount + (choice.pollCount === 1
+          ? ' saved poll' : ' saved polls')
+      : 'No saved polls');
+    if (choice.pollCount && choice.latestAt) {
+      parts.push('Latest ' + mnnFormatShortDate(choice.latestAt));
+    }
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  function mnnPollingRouteHash(choice) {
+    if (!choice) return '#/polling';
+    return '#/polling/' +
+      (choice.kind === 'referendum' ? 'referendum' : 'election') +
+      '/' + encodeURIComponent(choice.itemId);
+  }
+
+  function mnnPollingWriteRoute(choice, replace) {
+    if (typeof window === 'undefined' || !window.history ||
+        !window.location) return;
+    var hash = mnnPollingRouteHash(choice);
+    if (window.location.hash === hash) return;
+    try {
+      if (replace && window.history.replaceState) {
+        window.history.replaceState(null, '', hash);
+      } else if (window.history.pushState) {
+        window.history.pushState(null, '', hash);
+      }
+    } catch (e) {
+      /* Selection still works in place if history is blocked. */
+    }
+  }
+
+  function mnnPollingSelectChoice(choice, writeRoute) {
+    if (!choice) return;
+    var changed = mnnPollingSelectedKey !== choice.key;
+    mnnPollingSelectedKey = choice.key;
+    if (changed) {
+      mnnPollingChartDataOpen = false;
+      mnnPollingSavedOpen = false;
+      mnnPollingUi.confirm = '';
+      mnnPollingUi.error = '';
+      if (choice.kind === 'referendum') {
+        mnnPollingGraphMode = 'first-preferences';
+      }
+      /* A result card belongs to the vote just polled, so
+         changing vote clears it rather than carrying it
+         across to a different history. */
+      mnnPollingUi.lastPollId = null;
+    }
+    if (writeRoute) mnnPollingWriteRoute(choice, false);
   }
 
   function mnnFormatDateTime(value) {
@@ -4671,76 +4735,47 @@ function (root, core, domain, identity) {
     return section;
   }
 
-  var mnnPollingUi = { selection: null, percent: 30,
-    lastPollId: null, confirm: '', error: '' };
+  var mnnPollingUi = { percent: 30, lastPollId: null,
+    confirm: '', error: '' };
 
-  function mnnPollingControlsNode(doc, state, helpers, options) {
+  function mnnPollingControlsNode(doc, state, helpers, options,
+      choice) {
     var el = helpers.el;
     var writes = !options || options.writesEnabled !== false;
     var section = el('section', 'mnn-poll-conduct');
     section.appendChild(helpers.sectionHead(
       'Conduct a poll', 'chart'));
-    section.appendChild(el('p', 'mnn-note',
-      'Poll an uncounted vote before it is counted. A poll ' +
-      'is a simulation only: it does not change votes, ' +
-      'results or offices.'));
-    if (mnnPollingUi.error) {
-      section.appendChild(el('p', 'mnn-poll-error',
-        mnnPollingUi.error));
-    }
-    var items = domain.pollableItems
-      ? domain.pollableItems(state) : [];
-    var selected = null;
-    items.forEach(function (item) {
-      if (mnnPollingUi.selection && item.ready &&
-          item.kind === mnnPollingUi.selection.kind &&
-          item.id === mnnPollingUi.selection.id) {
-        selected = item;
-      }
-    });
-    if (mnnPollingUi.selection && !selected) {
-      mnnPollingUi.selection = null;
-    }
-    if (!items.length) {
+    if (!choice) {
       section.appendChild(el('p', 'mnn-empty',
         'Nothing to poll yet. Add an election or referendum ' +
         'that has not been counted, and MNN can poll it.'));
-    } else {
-      var list = el('ul', 'mnn-poll-conduct-list');
-      items.forEach(function (item) {
-        var row = el('li', 'mnn-poll-conduct-row');
-        var copy = el('span', 'mnn-poll-conduct-copy');
-        copy.appendChild(el('strong', '', item.name));
-        copy.appendChild(el('span', 'mnn-poll-conduct-sub',
-          item.ready ? item.sub : item.sub + ' · ' + item.reason));
-        row.appendChild(copy);
-        var isSelected = !!selected && selected.id === item.id &&
-          selected.kind === item.kind;
-        var button = el('button',
-          'mnn-edit-btn' + (isSelected
-            ? ' mnn-edit-btn--primary' : ''),
-          isSelected ? 'Selected' : 'Poll this');
-        button.type = 'button';
-        button.disabled = !item.ready || !writes;
-        button.setAttribute('aria-pressed', String(isSelected));
-        var focusKey = 'poll-select-' + item.kind + '-' + item.id;
-        button.setAttribute('data-mnn-focus', focusKey);
-        button.addEventListener('click', function () {
-          mnnPollingUi.selection = isSelected ? null
-            : { kind: item.kind, id: item.id };
-          if (isSelected) mnnPollingUi.percent = 30;
-          mnnPollingUi.lastPollId = null;
-          mnnPollingUi.error = '';
-          if (options && options.rerender) {
-            options.rerender(focusKey);
-          }
-        });
-        row.appendChild(button);
-        list.appendChild(row);
-      });
-      section.appendChild(list);
+      return section;
     }
-    if (selected) {
+    if (choice.status === 'counted' ||
+        choice.status === 'deleted') {
+      section.appendChild(el('p', 'mnn-empty',
+        choice.reason + ' Its saved polling history is below.'));
+      return section;
+    }
+    if (!choice.ready) {
+      section.appendChild(el('p', 'mnn-empty',
+        choice.reason || 'This vote is not ready to poll yet.'));
+      if (choice.pollCount) {
+        section.appendChild(el('p', 'mnn-note',
+          'Its saved polling history is below.'));
+      }
+      return section;
+    }
+    section.appendChild(el('p', 'mnn-note',
+      'Poll this uncounted vote before it is counted. A poll ' +
+      'is a simulation only: it does not change votes, ' +
+      'results or offices.'));
+    if (mnnPollingUi.error) {
+      var error = el('p', 'mnn-poll-error', mnnPollingUi.error);
+      error.setAttribute('role', 'alert');
+      section.appendChild(error);
+    }
+    if (choice.ready) {
       var controls = el('div', 'mnn-poll-controls');
       var label = el('label', 'mnn-poll-share-label',
         'Share of islanders polled');
@@ -4786,20 +4821,18 @@ function (root, core, domain, identity) {
       conduct.addEventListener('click', function () {
         if (!options || !options.onConductPoll) return;
         var result = options.onConductPoll({
-          kind: selected.kind, itemId: selected.id,
+          kind: choice.kind, itemId: choice.itemId,
           percent: mnnPollingUi.percent
         });
         if (result && result.error) {
           mnnPollingUi.error = result.error;
-        } else {
-          mnnPollingUi.error = '';
-          mnnPollingUi.lastPollId = result && result.poll
-            ? result.poll.id : null;
-          if (result && result.poll) {
-            mnnPollingSelectedKey = result.poll.kind + ':' +
-              result.poll.itemId;
-          }
+          if (options.rerender) options.rerender('poll-conduct');
+          return;
         }
+        mnnPollingUi.error = '';
+        mnnPollingUi.lastPollId = result && result.poll
+          ? result.poll.id : null;
+        mnnPollingSelectedKey = choice.key;
         if (options.rerender) options.rerender('poll-again');
       });
       controls.appendChild(conduct);
@@ -4807,7 +4840,9 @@ function (root, core, domain, identity) {
     }
     var lastPoll = null;
     (state.polls || []).forEach(function (poll) {
-      if (poll.id === mnnPollingUi.lastPollId) lastPoll = poll;
+      if (poll.id === mnnPollingUi.lastPollId &&
+          poll.kind === choice.kind &&
+          poll.itemId === choice.itemId) lastPoll = poll;
     });
     if (lastPoll) {
       var resultCard = el('div', 'mnn-poll-result' +
@@ -4816,8 +4851,6 @@ function (root, core, domain, identity) {
       resultCard.setAttribute('aria-live', 'polite');
       resultCard.appendChild(el('p', 'mnn-poll-result-kicker',
         'Latest MNN poll'));
-      resultCard.appendChild(el('h3', 'mnn-poll-result-title',
-        lastPoll.itemName));
       resultCard.appendChild(el('p', 'mnn-poll-result-outcome',
         lastPoll.outcomeText));
       resultCard.appendChild(el('p', 'mnn-poll-result-meta',
@@ -4875,7 +4908,7 @@ function (root, core, domain, identity) {
       again.addEventListener('click', function () {
         if (!options || !options.onConductPoll) return;
         var result = options.onConductPoll({
-          kind: lastPoll.kind, itemId: lastPoll.itemId,
+          kind: choice.kind, itemId: choice.itemId,
           percent: mnnPollingUi.percent
         });
         if (result && result.error) {
@@ -4884,6 +4917,7 @@ function (root, core, domain, identity) {
           mnnPollingUi.error = '';
           mnnPollingUi.lastPollId = result && result.poll
             ? result.poll.id : null;
+          mnnPollingSelectedKey = choice.key;
         }
         if (options.rerender) options.rerender('poll-again');
       });
@@ -4927,66 +4961,102 @@ function (root, core, domain, identity) {
     return box;
   }
 
-  function mnnPollingNode(doc, state, helpers, options, deepLink) {
-    /* Editor deep link: preselect the exact vote in the
-       conduct controls and its saved-poll group when one
-       exists. Invalid, deleted or counted ids clear any
-       stale selection and fall back to the plain desk. */
-    if (deepLink && deepLink.id) {
-      mnnPollingUi.selection = null;
-      var items = domain.pollableItems
-        ? domain.pollableItems(state) : [];
-      items.forEach(function (item) {
-        var matches = deepLink.pollKind === 'referendum'
-          ? item.kind === 'referendum'
-          : item.kind !== 'referendum';
-        if (matches && item.id === deepLink.id && item.ready) {
-          mnnPollingUi.selection = { kind: item.kind, id: item.id };
-          mnnPollingSelectedKey = item.kind + ':' + item.id;
+  function mnnPollingAfterDelete(state, options, preferredFocus) {
+    var model = mnnPollingModel(state, mnnPollingSelectedKey);
+    var choice = model.selectedChoice;
+    var stillSelected = !!choice &&
+      choice.key === mnnPollingSelectedKey;
+    if (!stillSelected) {
+      /* The selected counted or deleted vote only existed
+         on the desk through its polls. Fall back cleanly
+         and clear its deep link instead of stranding it. */
+      mnnPollingSelectedKey = choice ? choice.key : null;
+      mnnPollingWriteRoute(null, true);
+    }
+    var focus = preferredFocus;
+    if (!stillSelected) focus = 'polling-picker';
+    else if (preferredFocus === 'poll-saved-toggle' &&
+        !model.selected) {
+      focus = choice.ready ? 'poll-conduct' : 'polling-picker';
+    } else if (preferredFocus === 'poll-conduct' &&
+        !choice.ready) {
+      focus = 'polling-picker';
+    }
+    if (options && options.rerender) options.rerender(focus);
+  }
+
+  function mnnPollingNode(doc, state, helpers, options, route) {
+    /* One route, one selected vote. A deep link is applied
+       once when its hash arrives; rerenders for conducting,
+       deleting or choosing another vote do not let the old
+       hash override the current selection. Reload applies
+       it again, and Back to another polling hash applies
+       that hash. Counted and deleted votes with saved
+       polls resolve to their history. Invalid ids and
+       counted votes with no saved polls fall back to the
+       plain desk default. */
+    var routeSignature = route && route.id
+      ? route.pollKind + ':' + route.id : '';
+    if (routeSignature !== mnnPollingAppliedRoute) {
+      mnnPollingAppliedRoute = routeSignature;
+      mnnPollingChartDataOpen = false;
+      mnnPollingSavedOpen = false;
+      mnnPollingUi.confirm = '';
+      mnnPollingUi.error = '';
+      mnnPollingUi.lastPollId = null;
+      if (routeSignature && domain.pollingDeskChoiceForRoute) {
+        var routedChoice = domain.pollingDeskChoiceForRoute(
+          state, route.pollKind, route.id);
+        mnnPollingSelectedKey = routedChoice
+          ? routedChoice.key : null;
+        if (routedChoice &&
+            routedChoice.kind === 'referendum') {
+          mnnPollingGraphMode = 'first-preferences';
         }
-      });
+      } else {
+        mnnPollingSelectedKey = null;
+      }
     }
     var model = mnnPollingModel(state, mnnPollingSelectedKey);
+    var choice = model.selectedChoice;
+    var selected = model.selected;
+    if (choice) mnnPollingSelectedKey = choice.key;
     var section = helpers.el('section', 'mnn-polling');
     var title = helpers.el('h1', 'mnn-headline', 'Polling desk');
     title.setAttribute('tabindex', '-1');
     title.setAttribute('data-mnn-title', '');
     section.appendChild(title);
-    if (!model.selected) {
-      section.appendChild(helpers.el('p', 'mnn-lede',
-        'No saved polls yet.'));
+    section.appendChild(helpers.el('p', 'mnn-poll-summary-line',
+      model.totalPolls
+        ? model.totalPolls + (model.totalPolls === 1
+            ? ' saved poll' : ' saved polls') + ' · Latest ' +
+            mnnFormatDateTime(model.latestAt)
+        : 'No saved polls yet.'));
+    if (!choice) {
       section.appendChild(mnnPollingControlsNode(
-        doc, state, helpers, options));
+        doc, state, helpers, options, null));
       return section;
     }
-    var selected = model.selected;
-    mnnPollingSelectedKey = selected.key;
-    section.appendChild(helpers.el('p', 'mnn-poll-summary-line',
-      model.totalPolls + (model.totalPolls === 1
-        ? ' saved poll' : ' saved polls') + ' · Latest ' +
-      mnnFormatDateTime(model.latestAt)));
-    section.appendChild(mnnPollingControlsNode(
-      doc, state, helpers, options));
 
-    /* Picker: one vote at a time, elections above
-       referendums, latest first in each section. The
-       default selection is the most recent poll overall. */
+    /* The only picker on the desk. It lists pollable
+       uncounted votes and every vote with saved polls,
+       elections above referendums, latest activity first
+       in each section. */
     var picker = helpers.el('div', 'mnn-poll-picker');
     picker.appendChild(helpers.el('h2', 'mnn-poll-picker-title',
       'Election or referendum'));
     var pickerButton = helpers.el('button', 'mnn-poll-picker-btn');
     pickerButton.type = 'button';
     pickerButton.setAttribute('aria-haspopup', 'dialog');
+    pickerButton.setAttribute('aria-label',
+      'Election or referendum: ' + choice.itemName +
+      '. Change vote');
     pickerButton.setAttribute('data-mnn-focus', 'polling-picker');
     var pickerCopy = helpers.el('span', 'mnn-poll-picker-copy');
     pickerCopy.appendChild(helpers.el('span',
-      'mnn-poll-picker-name', selected.itemName));
+      'mnn-poll-picker-name', choice.itemName));
     pickerCopy.appendChild(helpers.el('span',
-      'mnn-poll-picker-meta', selected.kindLabel + ' · ' +
-      selected.pollCount + (selected.pollCount === 1
-        ? ' poll' : ' polls') + ' · Latest ' +
-      mnnFormatShortDate(selected.latestAt) +
-      (selected.itemDeleted ? ' · Deleted' : '')));
+      'mnn-poll-picker-meta', mnnPollingChoiceMeta(choice)));
     pickerButton.appendChild(pickerCopy);
     var chevron = helpers.icon('back', 'mnn-icon mnn-poll-chevron');
     pickerButton.appendChild(chevron);
@@ -5005,12 +5075,12 @@ function (root, core, domain, identity) {
     dialog.appendChild(dialogHead);
     var dialogBody = helpers.el('div', 'mnn-poll-dialog-body');
     ['elections', 'referendums'].forEach(function (sectionKey) {
-      var groups = model.pickerGroups.filter(function (group) {
+      var choices = model.pickerChoices.filter(function (entry) {
         return sectionKey === 'referendums'
-          ? group.kind === 'referendum'
-          : group.kind !== 'referendum';
+          ? entry.kind === 'referendum'
+          : entry.kind !== 'referendum';
       });
-      if (!groups.length) return;
+      if (!choices.length) return;
       var groupSection = helpers.el('section',
         'mnn-poll-picker-section');
       groupSection.appendChild(helpers.el('h4',
@@ -5018,8 +5088,8 @@ function (root, core, domain, identity) {
           sectionKey,
         sectionKey === 'referendums' ? 'Referendums' : 'Elections'));
       var list = helpers.el('ul', 'mnn-poll-picker-list');
-      groups.forEach(function (group) {
-        var isSelected = group.key === selected.key;
+      choices.forEach(function (entry) {
+        var isSelected = entry.key === choice.key;
         var item = helpers.el('li');
         var option = helpers.el('button',
           'mnn-poll-picker-option' + (isSelected ? ' is-selected' : ''));
@@ -5027,12 +5097,9 @@ function (root, core, domain, identity) {
         if (isSelected) option.setAttribute('aria-current', 'true');
         var copy = helpers.el('span', 'mnn-poll-picker-copy');
         copy.appendChild(helpers.el('span', 'mnn-poll-picker-name',
-          group.itemName));
+          entry.itemName));
         copy.appendChild(helpers.el('span', 'mnn-poll-picker-meta',
-          group.kindLabel + ' · ' + group.pollCount +
-          (group.pollCount === 1 ? ' poll' : ' polls') +
-          ' · Latest ' + mnnFormatShortDate(group.latestAt) +
-          (group.itemDeleted ? ' · Deleted' : '')));
+          mnnPollingChoiceMeta(entry)));
         option.appendChild(copy);
         if (isSelected) {
           var mark = helpers.el('span', 'mnn-poll-picker-mark');
@@ -5041,12 +5108,7 @@ function (root, core, domain, identity) {
           option.appendChild(mark);
         }
         option.addEventListener('click', function () {
-          mnnPollingSelectedKey = group.key;
-          mnnPollingChartDataOpen = false;
-          mnnPollingSavedOpen = false;
-          if (group.kind === 'referendum') {
-            mnnPollingGraphMode = 'first-preferences';
-          }
+          mnnPollingSelectChoice(entry, true);
           if (dialog.close) dialog.close();
           else dialog.removeAttribute('open');
           if (options && options.rerender) {
@@ -5089,6 +5151,60 @@ function (root, core, domain, identity) {
       }
     });
     section.appendChild(picker);
+    section.appendChild(mnnPollingControlsNode(
+      doc, state, helpers, options, choice));
+
+    if (!selected) {
+      var emptyHistory = helpers.el('section', 'mnn-poll-saved');
+      emptyHistory.appendChild(helpers.sectionHead(
+        'Saved polls', 'list'));
+      emptyHistory.appendChild(helpers.el('p', 'mnn-empty',
+        choice.ready
+          ? 'No saved polls for this vote yet. Conduct a poll ' +
+            'above and it will appear here.'
+          : 'No saved polls for this vote yet.'));
+      if (mnnPollingUi.error) {
+        var emptyError = helpers.el('p', 'mnn-poll-error',
+          mnnPollingUi.error);
+        emptyError.setAttribute('role', 'alert');
+        emptyHistory.appendChild(emptyError);
+      }
+      if (model.totalPolls &&
+          (!options || options.writesEnabled !== false)) {
+        var emptyActions = helpers.el('div',
+          'mnn-poll-saved-actions');
+        var emptyClear = helpers.el('button',
+          'mnn-edit-btn mnn-edit-btn--danger-quiet',
+          'Clear polling history');
+        emptyClear.type = 'button';
+        emptyClear.setAttribute('data-mnn-focus',
+          'poll-clear-all');
+        emptyClear.addEventListener('click', function () {
+          mnnPollingUi.confirm = 'clear-all';
+          if (options && options.rerender) {
+            options.rerender('confirm-clear-all');
+          }
+        });
+        emptyActions.appendChild(emptyClear);
+        emptyHistory.appendChild(emptyActions);
+        var emptyClearConfirm = mnnPollConfirmNode(
+          helpers, options, 'clear-all',
+          'Clear every saved poll for the island? ' +
+            'This cannot be undone.',
+          'Clear history', 'poll-clear-all', function () {
+            var result = options && options.onDeletePolls
+              ? options.onDeletePolls({ all: true }) : null;
+            if (result && result.error) return result;
+            mnnPollingUi.lastPollId = null;
+            mnnPollingAfterDelete(state, options, 'poll-conduct');
+          });
+        if (emptyClearConfirm) {
+          emptyHistory.appendChild(emptyClearConfirm);
+        }
+      }
+      section.appendChild(emptyHistory);
+      return section;
+    }
 
     /* Final result above the latest poll once counted, so
        the projection can be compared with the outcome. */
@@ -5478,9 +5594,8 @@ function (root, core, domain, identity) {
             if (mnnPollingUi.lastPollId === pollId) {
               mnnPollingUi.lastPollId = null;
             }
-            if (options && options.rerender) {
-              options.rerender('poll-saved-toggle');
-            }
+            mnnPollingAfterDelete(state, options,
+              'poll-saved-toggle');
           };
         })(poll.id));
       if (deleteConfirm) savedList.appendChild(deleteConfirm);
@@ -5531,9 +5646,7 @@ function (root, core, domain, identity) {
             }) : null;
           if (result && result.error) return result;
           mnnPollingUi.lastPollId = null;
-          if (options && options.rerender) {
-            options.rerender('poll-conduct');
-          }
+          mnnPollingAfterDelete(state, options, 'poll-conduct');
         }) : null;
       if (groupConfirm) savedSection.appendChild(groupConfirm);
       var clearConfirm = mnnPollConfirmNode(helpers, options,
@@ -5545,9 +5658,7 @@ function (root, core, domain, identity) {
             ? options.onDeletePolls({ all: true }) : null;
           if (result && result.error) return result;
           mnnPollingUi.lastPollId = null;
-          if (options && options.rerender) {
-            options.rerender('poll-conduct');
-          }
+          mnnPollingAfterDelete(state, options, 'poll-conduct');
         });
       if (clearConfirm) savedSection.appendChild(clearConfirm);
     }
