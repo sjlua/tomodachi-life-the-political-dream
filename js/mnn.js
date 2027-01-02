@@ -133,9 +133,12 @@ function (root, core, domain, identity) {
     if (parts.length === 1 && parts[0] === 'history') {
       return { name: 'history' };
     }
+    if (parts.length === 1 && parts[0] === 'appointments') {
+      return { name: 'appointments' };
+    }
     if (parts.length === 2 &&
         (parts[0] === 'election' || parts[0] === 'referendum' ||
-        parts[0] === 'live')) {
+        parts[0] === 'appointment' || parts[0] === 'live')) {
       var id = parts[1];
       try { id = decodeURIComponent(parts[1]); } catch (e) { id = parts[1]; }
       return { name: parts[0], id: id };
@@ -1792,7 +1795,117 @@ function (root, core, domain, identity) {
     };
   }
 
+  function mnnAppointmentHref(story) {
+    return '#/appointment/' + encodeURIComponent(story.id);
+  }
+
+  /* Appointment article model. The domain story is already a
+     publication snapshot (or a retroactive editorial
+     derivation); MNN only presents it. The cover reuses the
+     Mayor/single-office plate: face, party icon, party-colour
+     band, flag and date, no name plates. A dissolution cover
+     carries the governing leaders from the recorded snapshot;
+     an ended role carries its last holder. */
+  function mnnAppointmentModel(state, story) {
+    var leaders = (story.coverLeaders || []).map(function (leader) {
+      var person = leader.personId
+        ? mnnIslanderById(state, leader.personId) : null;
+      return {
+        name: leader.name || story.personName || '',
+        person: person,
+        personKnown: !!person,
+        partyName: leader.partyName || '',
+        colour: mnnColour(leader.colour),
+        logoId: typeof leader.logoId === 'number'
+          ? leader.logoId : null,
+        isIndependent: !!leader.isIndependent
+      };
+    }).filter(function (leader) { return leader.name; });
+    if (!leaders.length && story.personName) {
+      leaders = [{
+        name: story.personName,
+        person: story.personId
+          ? mnnIslanderById(state, story.personId) : null,
+        personKnown: !!(story.personId &&
+          mnnIslanderById(state, story.personId)),
+        partyName: story.party ? story.party.name : '',
+        colour: mnnColour(story.party && story.party.colour),
+        logoId: story.party && typeof story.party.logoId === 'number'
+          ? story.party.logoId : null,
+        isIndependent: !!(story.party && story.party.isIndependent)
+      }];
+    }
+    var cover = leaders.length ? {
+      kind: 'single',
+      leaders: leaders,
+      cabinet: [],
+      cabinetCount: 0,
+      electionName: story.kicker,
+      dateLabel: mnnFormatShortDate(story.at),
+      islandName: story.islandName || mnnIslandName(state),
+      flagIndex: typeof story.flagIndex === 'number'
+        ? story.flagIndex
+        : (identity.islandFlagIndex
+          ? identity.islandFlagIndex(state) : 0),
+      caption: story.headline + '. ' + story.summary
+    } : null;
+    return {
+      kind: 'appointment',
+      storyKind: story.kind,
+      id: story.id,
+      href: mnnAppointmentHref(story),
+      kicker: story.kicker,
+      headline: story.headline,
+      lede: story.summary,
+      summary: story.summary,
+      body: story.body || [story.summary],
+      title: story.title,
+      personId: story.personId,
+      personName: story.personName,
+      partyName: story.party ? story.party.name : '',
+      winnerColour: mnnColour(story.party && story.party.colour),
+      byline: story.byline,
+      reporterId: story.reporterId || '',
+      reporterName: story.reporterName || '',
+      editorial: !!story.editorial,
+      retroactive: !!story.retroactive,
+      dateline: (story.islandName || mnnIslandName(state)) +
+        (mnnFormatDate(story.at)
+          ? ', ' + mnnFormatDate(story.at) : ''),
+      countedAt: story.at,
+      at: story.at,
+      dateLabel: mnnFormatShortDate(story.at),
+      cover: cover,
+      leaders: leaders,
+      story: story
+    };
+  }
+
+  function mnnAppointmentStories(state) {
+    if (!domain.appointmentStories) return [];
+    return domain.appointmentStories(state);
+  }
+
   function mnnStoryCard(state, kind, item) {
+    if (kind === 'appointment') {
+      var appointment = mnnAppointmentModel(state, item);
+      return {
+        kind: kind, id: item.id, href: appointment.href,
+        kicker: appointment.kicker,
+        headline: appointment.headline,
+        summary: appointment.summary,
+        dateLabel: appointment.dateLabel,
+        countedAt: appointment.at,
+        colour: appointment.winnerColour,
+        cover: appointment.cover,
+        person: appointment.leaders.length
+          ? appointment.leaders[0].person : null,
+        logoId: appointment.leaders.length
+          ? appointment.leaders[0].logoId : null,
+        isIndependent: appointment.leaders.length
+          ? appointment.leaders[0].isIndependent : true
+      };
+    }
     if (kind === 'election') {
       var election = mnnElectionModel(state, item);
       return {
@@ -1840,10 +1953,14 @@ function (root, core, domain, identity) {
     var referendums = mnnSortByOccurrence(
       ((state && state.referendums) || []).filter(
         mnnIsCountedReferendum));
+    var appointments = mnnAppointmentStories(state);
     var stories = elections.map(function (item, index) {
       return { kind: 'election', item: item, sequence: index };
     }).concat(referendums.map(function (item, index) {
       return { kind: 'referendum', item: item, sequence: index };
+    })).concat(appointments.map(function (item) {
+      return { kind: 'appointment', item: item,
+        sequence: item.sequence };
     }));
     /* One chronological story order across every counted
        result. Counted time decides; a legacy result with no
@@ -1851,15 +1968,28 @@ function (root, core, domain, identity) {
        keep the newer created record first, then the saved
        occurrence order within each kind, so ordering never
        depends on sort stability or array accident. */
+    function storyAt(story) {
+      return story.kind === 'appointment'
+        ? (story.item.at || 0) : mnnOccurrenceAt(story.item);
+    }
     stories.sort(function (a, b) {
-      return mnnOccurrenceAt(b.item) - mnnOccurrenceAt(a.item) ||
-        ((b.item.createdAt || 0) - (a.item.createdAt || 0)) ||
+      var at = storyAt(b) - storyAt(a);
+      if (at) return at;
+      /* Same moment: an appointment registered as the
+         consequence of a count leads it, then elections
+         before referendums, as before. */
+      if (a.kind === 'appointment' && b.kind === 'appointment') {
+        return b.sequence - a.sequence;
+      }
+      if (a.kind === 'appointment') return -1;
+      if (b.kind === 'appointment') return 1;
+      return ((b.item.createdAt || 0) - (a.item.createdAt || 0)) ||
         (a.kind === b.kind
           ? a.sequence - b.sequence
           : (a.kind === 'election' ? -1 : 1));
     });
     return { elections: elections, referendums: referendums,
-      stories: stories };
+      appointments: appointments, stories: stories };
   }
 
   /* Front page: the latest counted story leads, whether it is
@@ -1872,7 +2002,9 @@ function (root, core, domain, identity) {
     var lead = !leadStory ? null
       : leadStory.kind === 'election'
         ? mnnElectionModel(state, leadStory.item)
-        : mnnReferendumModel(state, leadStory.item);
+        : leadStory.kind === 'appointment'
+          ? mnnAppointmentModel(state, leadStory.item)
+          : mnnReferendumModel(state, leadStory.item);
     var cards = counted.stories.slice(1).map(function (story) {
       return mnnStoryCard(state, story.kind, story.item);
     });
@@ -1881,21 +2013,27 @@ function (root, core, domain, identity) {
       lead: lead,
       cards: cards,
       electionCount: counted.elections.length,
-      referendumCount: counted.referendums.length
+      referendumCount: counted.referendums.length,
+      appointmentCount: counted.appointments.length
     };
   }
 
   function mnnSectionModel(state, kind) {
     var counted = mnnCountedStories(state);
-    var items = kind === 'elections'
-      ? counted.elections : counted.referendums;
+    var items = kind === 'elections' ? counted.elections
+      : kind === 'appointments' ? counted.appointments
+      : counted.referendums;
     return {
       islandName: mnnIslandName(state),
       kind: kind,
-      title: kind === 'elections' ? 'Elections' : 'Referendums',
+      title: kind === 'elections' ? 'Elections'
+        : kind === 'appointments' ? 'Appointments'
+        : 'Referendums',
       cards: items.map(function (item) {
         return mnnStoryCard(state,
-          kind === 'elections' ? 'election' : 'referendum', item);
+          kind === 'elections' ? 'election'
+            : kind === 'appointments' ? 'appointment'
+            : 'referendum', item);
       })
     };
   }
@@ -2357,6 +2495,20 @@ function (root, core, domain, identity) {
         note: entry.termId && domain.officialNoteFor
           ? domain.officialNoteFor(state, entry.termId) : '',
         href: mnnHistoryStoryHref(state, entry.electionId),
+        appointmentHref: (function () {
+          var found = '';
+          mnnAppointmentStories(state).forEach(function (story) {
+            if (!found && entry.termId &&
+                story.termId === entry.termId &&
+                (story.kind === 'appointment' ||
+                  story.kind === 'transfer' ||
+                  story.kind === 'government-appointment' ||
+                  story.kind === 'government-transfer')) {
+              found = mnnAppointmentHref(story);
+            }
+          });
+          return found;
+        })(),
         dateLabel: mnnFormatShortDate(entry.start) + ' to ' +
           (entry.current
             ? 'present' : mnnFormatShortDate(entry.end)),
@@ -2754,6 +2906,9 @@ function (root, core, domain, identity) {
   }
 
   function mnnShareReportModel(state, election) {
+    if (election && election.kind === 'appointment') {
+      return mnnAppointmentShareModel(state, election);
+    }
     var model = mnnElectionModel(state, election);
     var winner = mnnSharePerson(model.winnerName,
       model.winnerPerson, model.winnerColour);
@@ -3217,7 +3372,114 @@ function (root, core, domain, identity) {
     return y + height;
   }
 
+  /* Appointment share report: the same masthead, byline,
+     leader panel and footer as a result report, with the
+     article sentences and no votes, policy or tracker. */
+  function mnnAppointmentShareModel(state, model) {
+    var leaders = model.leaders.map(function (leader) {
+      var person = mnnSharePerson(leader.name, leader.person,
+        leader.colour);
+      person.title = model.title;
+      person.partyName = leader.partyName;
+      person.logoId = leader.logoId;
+      person.isIndependent = leader.isIndependent;
+      return person;
+    });
+    var reporterPerson = model.reporterId
+      ? mnnIslanderById(state, model.reporterId) : null;
+    var reporter = mnnSharePerson(
+      model.editorial ? 'MNN Editorial' : model.reporterName,
+      reporterPerson, MNN_SHARE_DESIGN.ink);
+    reporter.byline = model.byline;
+    reporter.dateline = model.dateline;
+    return {
+      kind: 'mnn-appointment-report',
+      design: Object.assign({}, MNN_SHARE_DESIGN),
+      width: MNN_SHARE_DESIGN.width,
+      islandName: model.story.islandName || mnnIslandName(state),
+      kicker: model.kicker,
+      headline: model.headline,
+      lede: model.lede,
+      body: model.body.slice(1),
+      dateLabel: model.dateLabel,
+      reporter: reporter,
+      leaders: leaders
+    };
+  }
+
+  function mnnAppointmentShareSvg(state, model) {
+    var report = mnnAppointmentShareModel(state, model);
+    var design = MNN_SHARE_DESIGN;
+    var parts = [];
+    var y = mnnShareMasthead(parts, state, report.islandName);
+    var kicker = mnnShareText(parts,
+      report.kicker.toUpperCase(),
+      design.margin, y, design.contentWidth, 20, {
+        family: design.sans, weight: 800,
+        fill: design.blueInk, letterSpacing: 2,
+        uppercase: true
+      });
+    y += kicker.height + 14;
+    var headline = mnnShareText(parts, report.headline,
+      design.margin, y, design.contentWidth, 58, {
+        weight: 900, lineHeight: 64
+      });
+    y += headline.height + 16;
+    var lede = mnnShareText(parts, report.lede,
+      design.margin, y, design.contentWidth, 27, {
+        family: design.sans, weight: 400,
+        fill: design.inkSoft
+      });
+    y += lede.height + 24;
+    parts.push('<rect x="' + design.margin + '" y="' + y +
+      '" width="' + design.contentWidth +
+      '" height="1" fill="' + design.line + '"/>');
+    var bylineField = 88;
+    mnnShareDisc(parts, report.reporter,
+      design.margin + 28, y + bylineField / 2, 28);
+    var byline = mnnShareText(parts, report.reporter.byline,
+      design.margin + 72, y + 18,
+      design.contentWidth - 72, 22, {
+        family: design.sans, weight: 800
+      });
+    mnnShareText(parts, report.reporter.dateline,
+      design.margin + 72, y + 18 + byline.height + 2,
+      design.contentWidth - 72, 20, {
+        family: design.sans, weight: 400, fill: design.muted
+      });
+    y += bylineField;
+    parts.push('<rect x="' + design.margin + '" y="' + y +
+      '" width="' + design.contentWidth +
+      '" height="1" fill="' + design.line + '"/>');
+    y += 28;
+    report.leaders.forEach(function (leader) {
+      y = mnnShareLeaderPanel(parts, state, leader, '', y);
+      y += 24;
+    });
+    report.body.forEach(function (sentence) {
+      var block = mnnShareText(parts, sentence,
+        design.margin, y, design.contentWidth, 25, {
+          family: design.sans, weight: 400,
+          fill: design.inkSoft
+        });
+      y += block.height + 18;
+    });
+    y += 6;
+    y = mnnShareFooter(parts, report.islandName,
+      report.dateLabel, y);
+    return {
+      model: report,
+      svg: mnnShareSvgDocument(design.width, y,
+        report.headline,
+        report.reporter.byline + '. ' + report.lede,
+        parts)
+    };
+  }
+
   function mnnShareReportSvg(state, election) {
+    if (election && election.kind === 'appointment') {
+      return mnnAppointmentShareSvg(state, election);
+    }
     var report = mnnShareReportModel(state, election);
     var design = MNN_SHARE_DESIGN;
     var parts = [];
@@ -5510,7 +5772,9 @@ function (root, core, domain, identity) {
       mnnAccent(link, card.colour);
       var top = mnnEl('span', 'mnn-card-top');
       top.appendChild(mnnIcon(
-        card.kind === 'election' ? 'vote' : 'scale', 'mnn-icon'));
+        card.kind === 'election' ? 'vote'
+          : card.kind === 'appointment' ? 'crown' : 'scale',
+        'mnn-icon'));
       top.appendChild(mnnEl('span',
         'mnn-kicker mnn-kicker--' + card.kind, card.kicker));
       if (card.dateLabel) {
@@ -5639,15 +5903,16 @@ function (root, core, domain, identity) {
       var frontSection = mnnEl('section', 'mnn-front');
       if (!front.lead && !front.cards.length) {
         var emptyTitle = mnnEl('h1', 'mnn-headline',
-          'No counted results yet');
+          'No stories yet');
         emptyTitle.setAttribute('tabindex', '-1');
         emptyTitle.setAttribute('data-mnn-title', '');
         frontSection.appendChild(emptyTitle);
         frontSection.appendChild(mnnEmptyNote(
-          'Count an election or referendum in the tool and the ' +
-          'result will lead this page.'));
+          'Count an election or referendum, or appoint an ' +
+          'official, in the tool and the story will lead ' +
+          'this page.'));
       } else {
-        var frontTitle = mnnEl('h1', 'mnn-front-title', 'Latest results');
+        var frontTitle = mnnEl('h1', 'mnn-front-title', 'Latest stories');
         frontTitle.setAttribute('tabindex', '-1');
         frontTitle.setAttribute('data-mnn-title', '');
         frontSection.appendChild(frontTitle);
@@ -5689,7 +5954,7 @@ function (root, core, domain, identity) {
         }
         if (front.cards.length) {
           frontSection.appendChild(
-            mnnSectionHead('More counted results', 'news'));
+            mnnSectionHead('More stories', 'news'));
           var grid = mnnEl('div', 'mnn-card-grid');
           front.cards.forEach(function (card) {
             grid.appendChild(mnnStoryCardNode(card, false));
@@ -5701,7 +5966,8 @@ function (root, core, domain, identity) {
       return fragment;
     }
 
-    if (route.name === 'elections' || route.name === 'referendums') {
+    if (route.name === 'elections' || route.name === 'referendums' ||
+        route.name === 'appointments') {
       var section = mnnSectionModel(state, route.name);
       var sectionWrap = mnnEl('section', 'mnn-front');
       var sectionTitle = mnnEl('h1', 'mnn-front-title', section.title);
@@ -5712,7 +5978,10 @@ function (root, core, domain, identity) {
         sectionWrap.appendChild(mnnEmptyNote(
           route.name === 'elections'
             ? 'No counted elections yet.'
-            : 'No counted referendums yet.'));
+            : route.name === 'appointments'
+              ? 'No appointments yet. Appoint an official in ' +
+                'the tool and the story will appear here.'
+              : 'No counted referendums yet.'));
       } else {
         var sectionGrid = mnnEl('div', 'mnn-card-grid');
         section.cards.forEach(function (card) {
@@ -5768,6 +6037,41 @@ function (root, core, domain, identity) {
           coverNode: mnnCoverNode,
           bylineRow: mnnBylineRow,
           sectionHead: mnnSectionHead, barRow: mnnBarRow,
+          downloadButton: mnnDownloadButton,
+          safeFilename: mnnSafeFilename
+        }));
+      return fragment;
+    }
+
+    if (route.name === 'appointment') {
+      var appointmentStory = null;
+      mnnAppointmentStories(state).forEach(function (story) {
+        if (story.id === route.id) appointmentStory = story;
+      });
+      if (!appointmentStory) {
+        var missing = mnnEl('section', 'mnn-story');
+        missing.appendChild(mnnEl('p', 'mnn-kicker', 'MNN'));
+        var missingTitle = mnnEl('h1', 'mnn-headline',
+          'Appointment not found');
+        missingTitle.setAttribute('tabindex', '-1');
+        missingTitle.setAttribute('data-mnn-title', '');
+        missing.appendChild(missingTitle);
+        missing.appendChild(mnnEl('p', 'mnn-lede',
+          'This appointment story no longer exists.'));
+        var missingLink = mnnEl('a', 'mnn-text-link',
+          'More appointments');
+        missingLink.href = '#/appointments';
+        missing.appendChild(missingLink);
+        fragment.appendChild(missing);
+        return fragment;
+      }
+      fragment.appendChild(mnnAppointmentStoryNode(
+        doc, state, appointmentStory, {
+          el: mnnEl, icon: mnnIcon, accent: mnnAccent,
+          avatar: mnnAvatar, logo: mnnLogo,
+          coverNode: mnnCoverNode,
+          bylineRow: mnnBylineRow,
+          sectionHead: mnnSectionHead,
           downloadButton: mnnDownloadButton,
           safeFilename: mnnSafeFilename
         }));
@@ -6813,6 +7117,12 @@ function (root, core, domain, identity) {
       story.href = exhibit.href;
       body.appendChild(story);
     }
+    if (exhibit.appointmentHref) {
+      var appointmentStory = mnnEl('a', 'mnn-text-link',
+        'See appointment story');
+      appointmentStory.href = exhibit.appointmentHref;
+      body.appendChild(appointmentStory);
+    }
     if (exhibit.cabinet.length) {
       var cabinet = mnnEl('div', 'mnn-exhibit-cabinet');
       cabinet.appendChild(mnnEl('h3',
@@ -7014,6 +7324,58 @@ function (root, core, domain, identity) {
           'No referendums were counted during this term.'));
     details.appendChild(body);
     return details;
+  }
+
+  /* Appointment, transfer, retirement, dissolution and
+     ended-role article: kicker, straight headline, reused
+     single-office cover, byline, two or three factual
+     sentences and Share article. No votes, policy or tracker. */
+  function mnnAppointmentStoryNode(doc, state, story, helpers) {
+    var mnnEl = helpers.el;
+    var model = mnnAppointmentModel(state, story);
+    var article = mnnEl('article', 'mnn-story');
+    helpers.accent(article, model.winnerColour);
+    article.appendChild(mnnEl('p',
+      'mnn-kicker mnn-kicker--appointment', model.kicker));
+    var headline = mnnEl('h1', 'mnn-headline', model.headline);
+    headline.setAttribute('tabindex', '-1');
+    headline.setAttribute('data-mnn-title', '');
+    article.appendChild(headline);
+    article.appendChild(mnnEl('p', 'mnn-lede', model.lede));
+    if (model.cover && helpers.coverNode) {
+      var coverFigure = mnnEl('figure', 'mnn-cover-figure');
+      coverFigure.appendChild(
+        helpers.coverNode(model.cover, 'hero'));
+      coverFigure.appendChild(mnnEl('figcaption',
+        'mnn-cover-caption', model.cover.caption));
+      article.appendChild(coverFigure);
+    }
+    article.appendChild(helpers.bylineRow(model, {
+      reporterId: model.reporterId,
+      reporterName: model.reporterName,
+      reporterCountedAt: model.at,
+      countedAt: model.at
+    }));
+    var downloads = mnnEl('div', 'mnn-downloads');
+    downloads.appendChild(helpers.downloadButton(
+      'Share article', 'share',
+      function () { return mnnShareSvg(state, model); },
+      helpers.safeFilename(model.headline) + '-mnn-report.png'));
+    article.appendChild(downloads);
+    model.body.slice(1).forEach(function (sentence) {
+      article.appendChild(mnnEl('p',
+        'mnn-appointment-body', sentence));
+    });
+    var links = mnnEl('div', 'mnn-story-links');
+    var sectionLink = mnnEl('a', 'mnn-text-link',
+      'More appointments');
+    sectionLink.href = '#/appointments';
+    links.appendChild(sectionLink);
+    var frontLink = mnnEl('a', 'mnn-text-link', 'Front page');
+    frontLink.href = '#/';
+    links.appendChild(frontLink);
+    article.appendChild(links);
+    return article;
   }
 
   function mnnElectionStoryNode(doc, state, election, helpers) {
@@ -8087,7 +8449,9 @@ function (root, core, domain, identity) {
             ((route.name === 'election' || route.name === 'live') &&
               link.getAttribute('data-mnn-nav') === 'elections') ||
             (route.name === 'referendum' &&
-              link.getAttribute('data-mnn-nav') === 'referendums');
+              link.getAttribute('data-mnn-nav') === 'referendums') ||
+            (route.name === 'appointment' &&
+              link.getAttribute('data-mnn-nav') === 'appointments');
           link.classList.toggle('is-active', active);
           if (active) link.setAttribute('aria-current', 'page');
           else link.removeAttribute('aria-current');
@@ -8102,6 +8466,9 @@ function (root, core, domain, identity) {
         ? 'Polling desk - MNN'
         : route.name === 'history'
         ? 'History - MNN'
+        : route.name === 'appointments' ||
+            route.name === 'appointment'
+        ? 'Appointments - MNN'
         : route.name === 'front'
         ? 'MNN - ' + (state ? mnnIslandName(state) : 'The Political Dream')
         : 'MNN - The Political Dream';
@@ -8171,6 +8538,8 @@ function (root, core, domain, identity) {
     },
     historyModel: mnnHistoryModel,
     referendumModel: mnnReferendumModel,
+    appointmentModel: mnnAppointmentModel,
+    appointmentStories: mnnAppointmentStories,
     frontModel: mnnFrontModel,
     sectionModel: mnnSectionModel,
     pollingModel: mnnPollingModel,

@@ -18,7 +18,7 @@
     'islanders', 'parties', 'elections', 'referendums', 'polls',
     'retirements', 'endedOffices', 'transfers', 'appointments',
     'governmentTransfers', 'governmentRetirements',
-    'dissolvedGovernments'
+    'dissolvedGovernments', 'appointmentStories'
   ];
   var MAPS = ['officialNotes', 'officeRenames'];
 

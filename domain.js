@@ -3101,7 +3101,7 @@
     ['islanders', 'parties', 'elections', 'referendums', 'polls',
       'retirements', 'endedOffices', 'transfers', 'appointments',
       'governmentTransfers', 'governmentRetirements',
-      'dissolvedGovernments'].forEach(function (key) {
+      'dissolvedGovernments', 'appointmentStories'].forEach(function (key) {
       if (!Array.isArray(state[key])) state[key] = [];
     });
     if (!state.officialNotes || typeof state.officialNotes !== 'object' ||
@@ -3482,6 +3482,13 @@
       .filter(function (entry) {
         return entry.electionId !== electionId;
       });
+    removeAppointmentStories(state, function (story) {
+      return story.electionId === electionId &&
+        (story.kind === 'government-appointment' ||
+          story.kind === 'government-transfer' ||
+          story.kind === 'government-retirement' ||
+          story.kind === 'dissolution');
+    });
     Object.keys(state.officialNotes).forEach(function (key) {
       if (key.indexOf('government-president:' + electionId + ':') === 0 ||
           key.indexOf('government-portfolio:' + electionId + ':') === 0 ||
@@ -3615,6 +3622,27 @@
         vacatedFor: cause
       };
       state.dissolvedGovernments.push(dissolution);
+      recordAppointmentStory(state, {
+        sourceKey: 'dissolution:' + dissolution.id,
+        kind: 'dissolution', at: at,
+        title: government.leaderTitle,
+        personId: dissolution.presidentId,
+        personName: dissolution.presidentName,
+        party: storyGovernmentParty(state, government.election,
+          government.election && government.election.formation
+            ? government.election.formation.presidentPartyKey : '',
+          dissolution.presidentName),
+        note: storyVacatedNote(cause, dissolution.presidentName,
+          government.leaderTitle),
+        governingNames: storyGoverningNames(government.election),
+        coverLeaders: storyGoverningLeaders(state,
+          government.election),
+        electionId: government.electionId,
+        participants: [personId].concat(
+          (government.cabinet || []).map(function (entry) {
+            return entry.holder && entry.holder.holderId;
+          }))
+      });
       return { type: 'dissolved',
         governmentElectionId: government.electionId,
         record: dissolution };
@@ -3633,6 +3661,20 @@
       vacatedFor: cause
     };
     state.governmentRetirements.push(retirement);
+    recordAppointmentStory(state, {
+      sourceKey: 'government-retirement:' + retirement.id,
+      kind: 'government-retirement', at: at,
+      title: role.entry.displayTitle || role.entry.title,
+      personId: retirement.holderId,
+      personName: retirement.holderName,
+      party: storyGovernmentParty(state, government.election,
+        retirement.partyKey, retirement.holderName),
+      note: storyVacatedNote(cause, retirement.holderName,
+        role.entry.displayTitle || role.entry.title),
+      electionId: government.electionId,
+      termId: retirement.termId,
+      participants: [personId]
+    });
     return { type: 'portfolio-retired',
       governmentElectionId: government.electionId,
       entry: role.entry, record: retirement };
@@ -3702,6 +3744,9 @@
         })) return;
       state.dissolvedGovernments = state.dissolvedGovernments
         .filter(function (other) { return other !== entry; });
+      removeAppointmentStories(state, function (story) {
+        return story.sourceKey === 'dissolution:' + entry.id;
+      });
       restored.push('government');
     });
     state.governmentRetirements.slice().forEach(function (entry) {
@@ -3723,6 +3768,10 @@
       if (governmentRoleOf(state, entry.holderId)) return;
       state.governmentRetirements = state.governmentRetirements
         .filter(function (other) { return other !== entry; });
+      removeAppointmentStories(state, function (story) {
+        return story.sourceKey ===
+          'government-retirement:' + entry.id;
+      });
       restored.push('portfolio');
     });
     state.retirements.slice().forEach(function (entry) {
@@ -3737,6 +3786,10 @@
       if (governmentRoleOf(state, entry.holderId)) return;
       state.retirements = state.retirements
         .filter(function (other) { return other !== entry; });
+      removeAppointmentStories(state, function (story) {
+        return story.sourceKey === 'retirement:' + entry.termId +
+          ':' + entry.retiredAt;
+      });
       restored.push('mayoralty');
     });
     return restored;
@@ -4826,6 +4879,22 @@
         delete state.officialNotes[key];
       }
     });
+    removeAppointmentStories(state, function (story) {
+      if (story.kind === 'transfer' &&
+          transferIds.indexOf(
+            story.sourceKey.slice('transfer:'.length)) !== -1) {
+        return true;
+      }
+      if (story.kind === 'retirement' &&
+          (story.termId === 'election:' + electionId ||
+            (typeof story.termId === 'string' &&
+              story.termId.indexOf('transfer:') === 0 &&
+              transferIds.indexOf(
+                story.termId.slice('transfer:'.length)) !== -1))) {
+        return true;
+      }
+      return false;
+    });
     purgeGovernmentLifecycle(state, electionId);
     state.elections = state.elections.filter(function (entry) {
       return entry.id !== electionId;
@@ -5577,6 +5646,598 @@
     return found;
   }
 
+  /* ---------- Appointment stories ----------
+     MNN appointment, transfer, retirement, dissolution and
+     ended-role articles. New events store one publication
+     snapshot in state.appointmentStories at registration, so
+     the article keeps the person, party, title, island, flag
+     and reporter as they were even after later renames or
+     deletions. Events recorded before snapshots existed are
+     derived from the lifecycle records at read time and
+     credited to the MNN Editorial; no date, reason or
+     reporter is invented for them. Cabinet ministers at
+     formation share the government election article and get
+     no individual story, new or retroactive. A rename alone
+     is not a story. */
+
+  function storyFlagIndex(state) {
+    if (state && Number.isInteger(state.islandFlagId) &&
+        state.islandFlagId >= 0 && state.islandFlagId < 30) {
+      return state.islandFlagId;
+    }
+    return (Number(state && state.createdAt) >>> 0) % 30;
+  }
+
+  function storyPartySnapshot(party, personName) {
+    party = party || {};
+    var independent = !!party.isIndependent ||
+      (!party.partyId && !party.id &&
+        String(party.name || '').toLocaleLowerCase() ===
+          'independent');
+    var name = String(party.name || '').trim();
+    if (independent) {
+      name = name && name.toLocaleLowerCase() !== 'independent'
+        ? name : historyIndependentDisplayName(personName || '');
+    }
+    return {
+      partyId: party.partyId || party.id || '',
+      name: name || 'Party',
+      colour: typeof party.colour === 'string' && party.colour
+        ? party.colour : '#757575',
+      logoId: typeof party.logoId === 'number' ? party.logoId : null,
+      isIndependent: independent
+    };
+  }
+
+  function storyLeader(personId, personName, party) {
+    var snapshot = storyPartySnapshot(party, personName);
+    return {
+      personId: personId || '',
+      name: personName || '',
+      partyId: snapshot.partyId,
+      partyName: snapshot.name,
+      colour: snapshot.colour,
+      logoId: snapshot.logoId,
+      isIndependent: snapshot.isIndependent
+    };
+  }
+
+  /* The party recorded for one office term, from the record
+     that started it: an appointment snapshot, a transfer
+     snapshot, or the election slot that won the office. */
+  function storyPartyForTermId(state, termId, personId, personName) {
+    var id = String(termId || '');
+    if (id.indexOf('appointment:') === 0) {
+      var appointment = (state.appointments || []).filter(
+        function (entry) {
+          return entry.id === id.slice('appointment:'.length);
+        })[0];
+      if (appointment) {
+        return storyPartySnapshot(appointment.party, personName);
+      }
+    }
+    if (id.indexOf('transfer:') === 0) {
+      var transfer = (state.transfers || []).filter(
+        function (entry) {
+          return entry.id === id.slice('transfer:'.length);
+        })[0];
+      if (transfer && transfer.party) {
+        return storyPartySnapshot(transfer.party, personName);
+      }
+      if (transfer && transfer.electionId) {
+        return storyPartyForElection(state, transfer.electionId,
+          transfer.fromId, transfer.fromName);
+      }
+    }
+    if (id.indexOf('election:') === 0) {
+      return storyPartyForElection(state,
+        id.slice('election:'.length), personId, personName);
+    }
+    return storyPartySnapshot(null, personName);
+  }
+
+  function storyPartyForElection(state, electionId, personId,
+      personName) {
+    var election = electionInState(state, electionId);
+    if (!election) return storyPartySnapshot(null, personName);
+    var slot = null;
+    (election.parties || []).forEach(function (entry) {
+      if (entry.leaderId === personId) slot = entry;
+    });
+    if (!slot) {
+      (election.parties || []).forEach(function (entry) {
+        if (entry.leaderId === election.winnerId) slot = entry;
+      });
+    }
+    if (!slot) return storyPartySnapshot(null, personName);
+    return storyPartySnapshot({
+      partyId: slot.partyId || slot.deletedPartyId || '',
+      name: core.isIndependentSlot(slot)
+        ? historyIndependentDisplayName(personName || slot.candidateName)
+        : slot.name,
+      colour: partyColourValue(slot),
+      logoId: slot.logoId,
+      isIndependent: core.isIndependentSlot(slot)
+    }, personName);
+  }
+
+  /* A government party as recorded at formation. The stored
+     governing snapshot wins, then a cabinet announcement for
+     the same key, then the live party only as a last resort
+     for records that carry no snapshot at all. */
+  function storyGovernmentParty(state, election, partyKey,
+      personName) {
+    var formation = election && election.formation;
+    var found = null;
+    ((formation && formation.governingParties) || [])
+      .forEach(function (entry) {
+        if (entry.key === partyKey || entry.partyId === partyKey) {
+          found = entry;
+        }
+      });
+    if (found) return storyPartySnapshot(found, personName);
+    ((formation && formation.cabinet) || []).forEach(
+      function (entry) {
+        if (!found && entry.ministerPartyKey === partyKey) {
+          found = {
+            partyId: core.isIndependentPartyKey(partyKey)
+              ? '' : partyKey,
+            name: entry.ministerPartyName,
+            colour: entry.colour,
+            logoId: entry.logoId,
+            isIndependent: core.isIndependentPartyKey(partyKey)
+          };
+        }
+      });
+    if (found) return storyPartySnapshot(found, personName);
+    if (core.isIndependentPartyKey(partyKey || '')) {
+      return storyPartySnapshot({ isIndependent: true }, personName);
+    }
+    var party = partyInState(state, partyKey);
+    if (party) {
+      return storyPartySnapshot({
+        partyId: party.id, name: party.name,
+        colour: partyColourValue(party), logoId: party.logoId,
+        isIndependent: false
+      }, personName);
+    }
+    return storyPartySnapshot(null, personName);
+  }
+
+  function storyGovernmentTitle(election, role, portfolioId) {
+    if (role === 'president') return leaderTitleOf(election);
+    var title = '';
+    (((election || {}).formation || {}).cabinet || [])
+      .forEach(function (entry) {
+        if (entry.id === portfolioId) title = entry.title || '';
+      });
+    return title || 'Portfolio';
+  }
+
+  function storyGoverningLeaders(state, election) {
+    var formation = election && election.formation;
+    var leaders = ((formation && formation.governingParties) || [])
+      .map(function (entry) {
+        var party = storyPartySnapshot(entry, entry.leaderName);
+        return {
+          personId: entry.leaderId || '',
+          name: entry.leaderName || entry.candidateName || '',
+          partyId: party.partyId,
+          partyName: party.name,
+          colour: party.colour,
+          logoId: party.logoId,
+          isIndependent: party.isIndependent
+        };
+      })
+      .filter(function (leader) { return leader.name; });
+    if (!leaders.length && formation && formation.presidentName) {
+      leaders = [storyLeader(formation.presidentId,
+        formation.presidentName,
+        storyGovernmentParty(state, election,
+          formation.presidentPartyKey, formation.presidentName))];
+    }
+    return leaders;
+  }
+
+  function storyGoverningNames(election) {
+    var formation = election && election.formation;
+    return ((formation && formation.governingParties) || [])
+      .map(function (entry) {
+        return storyPartySnapshot(entry, entry.leaderName).name;
+      })
+      .filter(Boolean);
+  }
+
+  function storyJoinNames(names) {
+    var clean = (names || []).filter(Boolean);
+    if (clean.length < 2) return clean.join('');
+    return clean.slice(0, -1).join(', ') + ' and ' +
+      clean[clean.length - 1];
+  }
+
+  function storyVacatedNote(cause, personName, title) {
+    var kind = cause && cause.kind;
+    if (kind === 'mayor-election' || kind === 'mayor-appointment' ||
+        kind === 'mayor-transfer') {
+      return personName + ' vacated the role after becoming ' +
+        'Mayor.';
+    }
+    if (kind === 'government-formation' ||
+        kind === 'government-appointment' ||
+        kind === 'government-transfer') {
+      return personName + ' vacated the ' + title +
+        ' office after taking a government role.';
+    }
+    return '';
+  }
+
+  /* Store the publication snapshot for one new event. The
+     reporter is the deterministic non-participant pick used
+     for counted results, settled now and stored by name; when
+     nobody is eligible the article is credited to the MNN
+     Editorial, the same byline retroactive articles carry.
+     One source key, one story: a repeated registration or a
+     cross-tab write never duplicates the article. */
+  function recordAppointmentStory(state, fields) {
+    if (!ensureStateArrays(state) || !fields || !fields.sourceKey) {
+      return null;
+    }
+    var existing = state.appointmentStories.filter(function (story) {
+      return story && story.sourceKey === fields.sourceKey;
+    })[0];
+    if (existing) return existing;
+    var participants = (fields.participants || []).filter(Boolean);
+    var reporter = chooseReporter(state,
+      { id: fields.sourceKey, parties: [] }, participants, false);
+    var story = {
+      id: fields.sourceKey,
+      sourceKey: fields.sourceKey,
+      kind: fields.kind,
+      at: fields.at,
+      title: fields.title || '',
+      titleKey: fields.titleKey || '',
+      personId: fields.personId || '',
+      personName: fields.personName || '',
+      party: storyPartySnapshot(fields.party, fields.personName),
+      predecessorId: fields.predecessorId || '',
+      predecessorName: fields.predecessorName || '',
+      note: fields.note || '',
+      governingNames: fields.governingNames || [],
+      coverLeaders: (fields.coverLeaders && fields.coverLeaders.length
+        ? fields.coverLeaders
+        : [storyLeader(fields.personId, fields.personName,
+            fields.party)]),
+      electionId: fields.electionId || '',
+      termId: fields.termId || '',
+      islandName: state.islandName || '',
+      flagIndex: storyFlagIndex(state),
+      reporterId: reporter ? reporter.id : '',
+      reporterName: reporter ? reporter.name : '',
+      editorial: !reporter
+    };
+    state.appointmentStories.push(story);
+    return story;
+  }
+
+  function removeAppointmentStories(state, predicate) {
+    if (!ensureStateArrays(state)) return;
+    state.appointmentStories = state.appointmentStories
+      .filter(function (story) { return !predicate(story); });
+  }
+
+  var APPOINTMENT_KICKERS = {
+    'appointment': 'Appointment',
+    'government-appointment': 'Government appointment',
+    'transfer': 'Transfer',
+    'government-transfer': 'Government transfer',
+    'retirement': 'Retirement',
+    'government-retirement': 'Government retirement',
+    'dissolution': 'Government dissolved',
+    'ended-role': 'Role ended'
+  };
+
+  /* One story in publication form: straight headline, two or
+     three factual sentences, no invented reason or reaction. */
+  function normalizeAppointmentStory(state, story, retroactive,
+      sequence) {
+    var person = story.personName || 'Island official';
+    var title = story.title || 'Office';
+    var party = storyPartySnapshot(story.party, person);
+    var predecessor = story.predecessorName || '';
+    var headline;
+    var body = [];
+    var partySentence = party.isIndependent
+      ? person + ' holds the role as ' + party.name + '.'
+      : person + ' is recorded with ' + party.name + '.';
+    if (story.kind === 'appointment' ||
+        story.kind === 'government-appointment') {
+      headline = person + ' appointed ' + title;
+      body.push(person + ' has been appointed ' + title + '.');
+      if (predecessor) {
+        body.push('The appointment fills the vacancy left by ' +
+          predecessor + '.');
+      }
+      body.push(partySentence);
+    } else if (story.kind === 'transfer' ||
+        story.kind === 'government-transfer') {
+      headline = predecessor
+        ? person + ' succeeds ' + predecessor + ' as ' + title
+        : person + ' takes over as ' + title;
+      body.push(predecessor
+        ? person + ' has succeeded ' + predecessor + ' as ' +
+          title + '.'
+        : person + ' has taken over as ' + title + '.');
+      body.push(partySentence);
+    } else if (story.kind === 'retirement' ||
+        story.kind === 'government-retirement') {
+      headline = person + ' retires as ' + title;
+      body.push(person + ' has retired as ' + title + '.');
+      body.push(story.note || ('The ' + title +
+        ' office is now vacant.'));
+      body.push(partySentence.replace('holds the role as',
+        'held the role as').replace('is recorded with',
+        'was recorded with'));
+    } else if (story.kind === 'dissolution') {
+      headline = 'Government dissolved';
+      body.push(person
+        ? 'The government led by ' + person +
+          ' has been dissolved.'
+        : 'The government has been dissolved.');
+      if (story.governingNames && story.governingNames.length) {
+        body.push('The governing ' +
+          (story.governingNames.length === 1 ? 'party was '
+            : 'parties were ') +
+          storyJoinNames(story.governingNames) + '.');
+      }
+      if (story.note) body.push(story.note);
+    } else {
+      headline = /role$/i.test(title)
+        ? title + ' ended' : title + ' role ended';
+      body.push('The ' + title + ' role has ended.');
+      if (person && story.personName) {
+        body.push(person + ' was the last holder of the role.');
+      }
+      if (story.note) body.push(story.note);
+    }
+    if (story.note && story.kind !== 'retirement' &&
+        story.kind !== 'government-retirement' &&
+        story.kind !== 'dissolution' &&
+        story.kind !== 'ended-role' &&
+        body.indexOf(story.note) === -1) {
+      body.push(story.note);
+    }
+    var editorial = retroactive || story.editorial ||
+      !story.reporterName;
+    return {
+      id: story.id || story.sourceKey,
+      sourceKey: story.sourceKey,
+      kind: story.kind,
+      kicker: APPOINTMENT_KICKERS[story.kind] || 'Appointment',
+      headline: headline,
+      summary: body[0] || headline,
+      body: body.slice(0, 3),
+      at: story.at,
+      sequence: sequence,
+      title: title,
+      titleKey: story.titleKey || '',
+      personId: story.personId || '',
+      personName: story.personName || '',
+      party: party,
+      predecessorId: story.predecessorId || '',
+      predecessorName: predecessor,
+      coverLeaders: (story.coverLeaders && story.coverLeaders.length
+        ? story.coverLeaders
+        : [storyLeader(story.personId, story.personName, party)]),
+      electionId: story.electionId || '',
+      termId: story.termId || '',
+      islandName: story.islandName || state.islandName || '',
+      flagIndex: typeof story.flagIndex === 'number'
+        ? story.flagIndex : storyFlagIndex(state),
+      reporterId: editorial ? '' : (story.reporterId || ''),
+      reporterName: editorial ? '' : story.reporterName,
+      editorial: editorial,
+      byline: editorial
+        ? 'By the MNN Editorial' : 'By ' + story.reporterName,
+      retroactive: !!retroactive
+    };
+  }
+
+  /* Retroactive stories from the lifecycle records, in
+     registration order. Formation cabinet ministers are not
+     here: they share the government article. */
+  function retroactiveAppointmentStories(state) {
+    var stories = [];
+    (state.appointments || []).forEach(function (appointment) {
+      if (typeof appointment.appointedAt !== 'number') return;
+      stories.push({
+        id: 'appointment:' + appointment.id,
+        sourceKey: 'appointment:' + appointment.id,
+        kind: 'appointment',
+        at: appointment.appointedAt,
+        title: appointment.title || 'Office',
+        titleKey: appointment.titleKey || '',
+        personId: appointment.personId || '',
+        personName: appointment.personName || '',
+        party: appointment.party,
+        termId: 'appointment:' + appointment.id
+      });
+    });
+    (state.transfers || []).forEach(function (transfer) {
+      if (typeof transfer.transferredAt !== 'number') return;
+      stories.push({
+        id: 'transfer:' + transfer.id,
+        sourceKey: 'transfer:' + transfer.id,
+        kind: 'transfer',
+        at: transfer.transferredAt,
+        title: transfer.title || 'Office',
+        titleKey: transfer.titleKey || '',
+        personId: transfer.toId || '',
+        personName: transfer.toName || '',
+        party: transfer.party || storyPartyForElection(state,
+          transfer.electionId, transfer.fromId, transfer.fromName),
+        predecessorId: transfer.fromId || '',
+        predecessorName: transfer.fromName || '',
+        electionId: transfer.electionId || '',
+        termId: 'transfer:' + transfer.id
+      });
+    });
+    (state.retirements || []).forEach(function (retirement) {
+      if (typeof retirement.retiredAt !== 'number') return;
+      var key = 'retirement:' + retirement.termId + ':' +
+        retirement.retiredAt;
+      stories.push({
+        id: key,
+        sourceKey: key,
+        kind: 'retirement',
+        at: retirement.retiredAt,
+        title: retirement.title || 'Office',
+        titleKey: retirement.titleKey || '',
+        personId: retirement.holderId || '',
+        personName: retirement.holderName || '',
+        party: storyPartyForTermId(state, retirement.termId,
+          retirement.holderId, retirement.holderName),
+        note: storyVacatedNote(retirement.vacatedFor,
+          retirement.holderName || 'The holder',
+          retirement.title || 'Office'),
+        termId: retirement.termId || ''
+      });
+    });
+    (state.endedOffices || []).forEach(function (ended) {
+      if (typeof ended.endedAt !== 'number') return;
+      var key = 'ended:' + ended.titleKey + ':' + ended.endedAt;
+      stories.push({
+        id: key,
+        sourceKey: key,
+        kind: 'ended-role',
+        at: ended.endedAt,
+        title: ended.title || 'Office',
+        titleKey: ended.titleKey || '',
+        personId: ended.lastHolderId || '',
+        personName: ended.lastHolderName || '',
+        party: storyPartyForTermId(state, ended.lastTermId,
+          ended.lastHolderId, ended.lastHolderName),
+        termId: ended.lastTermId || ''
+      });
+    });
+    (state.governmentTransfers || []).forEach(function (transfer) {
+      if (typeof transfer.transferredAt !== 'number') return;
+      var election = electionInState(state, transfer.electionId);
+      stories.push({
+        id: 'government-transfer:' + transfer.id,
+        sourceKey: 'government-transfer:' + transfer.id,
+        kind: transfer.appointment
+          ? 'government-appointment' : 'government-transfer',
+        at: transfer.transferredAt,
+        title: storyGovernmentTitle(election, transfer.role,
+          transfer.portfolioId),
+        personId: transfer.toId || '',
+        personName: transfer.toName || '',
+        party: storyGovernmentParty(state, election,
+          transfer.partyKey, transfer.toName),
+        predecessorId: transfer.fromId || '',
+        predecessorName: transfer.fromName || '',
+        electionId: transfer.electionId || '',
+        termId: 'government-transfer:' + transfer.id
+      });
+    });
+    (state.governmentRetirements || []).forEach(
+      function (retirement) {
+        if (typeof retirement.retiredAt !== 'number') return;
+        var election = electionInState(state, retirement.electionId);
+        var key = 'government-retirement:' +
+          (retirement.id || retirement.termId + ':' +
+            retirement.retiredAt);
+        stories.push({
+          id: key,
+          sourceKey: key,
+          kind: 'government-retirement',
+          at: retirement.retiredAt,
+          title: storyGovernmentTitle(election, retirement.role,
+            retirement.portfolioId),
+          personId: retirement.holderId || '',
+          personName: retirement.holderName || '',
+          party: storyGovernmentParty(state, election,
+            retirement.partyKey, retirement.holderName),
+          note: storyVacatedNote(retirement.vacatedFor,
+            retirement.holderName || 'The holder',
+            storyGovernmentTitle(election, retirement.role,
+              retirement.portfolioId)),
+          electionId: retirement.electionId || '',
+          termId: retirement.termId || ''
+        });
+      });
+    (state.dissolvedGovernments || []).forEach(function (entry) {
+      if (typeof entry.dissolvedAt !== 'number') return;
+      var election = electionInState(state, entry.electionId);
+      var key = 'dissolution:' +
+        (entry.id || entry.electionId + ':' + entry.dissolvedAt);
+      stories.push({
+        id: key,
+        sourceKey: key,
+        kind: 'dissolution',
+        at: entry.dissolvedAt,
+        title: leaderTitleOf(election),
+        personId: entry.presidentId || '',
+        personName: entry.presidentName || '',
+        party: storyGovernmentParty(state, election,
+          election && election.formation
+            ? election.formation.presidentPartyKey : '',
+          entry.presidentName),
+        note: storyVacatedNote(entry.vacatedFor,
+          entry.presidentName || 'The President',
+          leaderTitleOf(election)),
+        governingNames: storyGoverningNames(election),
+        coverLeaders: storyGoverningLeaders(state, election),
+        electionId: entry.electionId || ''
+      });
+    });
+    return stories;
+  }
+
+  /* Every appointment story, newest first: stored snapshots
+     plus retroactive derivations for events that predate
+     snapshots, deduplicated by source key. Sequence breaks
+     same-moment ties by registration order, so the latest
+     registered event leads the front page. */
+  function appointmentStories(state) {
+    /* Read-only: MNN models call this on the live save, so
+       deriving stories must never add arrays to it. */
+    if (!state || typeof state !== 'object' ||
+        Array.isArray(state)) return [];
+    var stored = (Array.isArray(state.appointmentStories)
+      ? state.appointmentStories : []).filter(function (story) {
+      return story && story.sourceKey &&
+        typeof story.at === 'number' && isFinite(story.at);
+    });
+    var storedKeys = {};
+    stored.forEach(function (story) {
+      storedKeys[story.sourceKey] = true;
+    });
+    var combined = stored.map(function (story, index) {
+      return normalizeAppointmentStory(state, story, false,
+        1000000 + index);
+    });
+    retroactiveAppointmentStories(state).forEach(
+      function (story, index) {
+        if (storedKeys[story.sourceKey]) return;
+        combined.push(normalizeAppointmentStory(
+          state, story, true, index));
+      });
+    combined.sort(function (a, b) {
+      return b.at - a.at || b.sequence - a.sequence ||
+        a.headline.localeCompare(b.headline);
+    });
+    return combined;
+  }
+
+  function appointmentStoryById(state, id) {
+    var found = null;
+    appointmentStories(state).forEach(function (story) {
+      if (story.id === id) found = story;
+    });
+    return found;
+  }
+
   /* What appointing this person to this title would vacate,
      when the title resolves to the Mayor office and they hold
      a government role. East Mayor and every other title
@@ -5637,6 +6298,16 @@
       appointedAt: nowValue(now)
     };
     state.appointments.push(appointment);
+    recordAppointmentStory(state, {
+      sourceKey: 'appointment:' + appointment.id,
+      kind: 'appointment', at: appointment.appointedAt,
+      title: existing ? existing.displayTitle : title,
+      titleKey: titleKey,
+      personId: person.id, personName: person.name,
+      party: appointment.party,
+      termId: 'appointment:' + appointment.id,
+      participants: [person.id]
+    });
     if (titleKey === MAYOR_TITLE_KEY) {
       vacateGovernmentRoleForMayor(state, person.id,
         appointment.appointedAt,
@@ -5673,6 +6344,19 @@
       retiredAt: nowValue(now)
     };
     state.retirements.push(retirement);
+    recordAppointmentStory(state, {
+      sourceKey: 'retirement:' + retirement.termId + ':' +
+        retirement.retiredAt,
+      kind: 'retirement', at: retirement.retiredAt,
+      title: office.displayTitle || office.title,
+      titleKey: titleKey,
+      personId: retirement.holderId,
+      personName: retirement.holderName,
+      party: storyPartyForTermId(state, retirement.termId,
+        retirement.holderId, retirement.holderName),
+      termId: retirement.termId,
+      participants: [retirement.holderId]
+    });
     return { retirement: retirement };
   }
 
@@ -5706,6 +6390,18 @@
       lastTermId: lastHolder ? (lastHolder.termId || '') : ''
     };
     state.endedOffices.push(ended);
+    recordAppointmentStory(state, {
+      sourceKey: 'ended:' + titleKey + ':' + ended.endedAt,
+      kind: 'ended-role', at: ended.endedAt,
+      title: office.displayTitle || office.title,
+      titleKey: titleKey,
+      personId: ended.lastHolderId,
+      personName: ended.lastHolderName,
+      party: storyPartyForTermId(state, ended.lastTermId,
+        ended.lastHolderId, ended.lastHolderName),
+      termId: ended.lastTermId,
+      participants: [ended.lastHolderId]
+    });
     return { endedOffice: ended };
   }
 
@@ -5744,6 +6440,20 @@
         ? affiliationSnapshot(state, candidate) : null
     };
     state.transfers.push(transfer);
+    recordAppointmentStory(state, {
+      sourceKey: 'transfer:' + transfer.id,
+      kind: 'transfer', at: transfer.transferredAt,
+      title: office ? (office.displayTitle || transfer.title)
+        : transfer.title,
+      titleKey: titleKey,
+      personId: candidate.id, personName: candidate.name,
+      party: transfer.party || affiliationSnapshot(state, candidate),
+      predecessorId: transfer.fromId,
+      predecessorName: transfer.fromName,
+      electionId: transfer.electionId,
+      termId: 'transfer:' + transfer.id,
+      participants: [candidate.id, transfer.fromId]
+    });
     if (titleKey === MAYOR_TITLE_KEY) {
       vacateGovernmentRoleForMayor(state, candidate.id,
         transfer.transferredAt,
@@ -5820,6 +6530,20 @@
       vacatedFor: cause
     };
     state.retirements.push(record);
+    recordAppointmentStory(state, {
+      sourceKey: 'retirement:' + record.termId + ':' + record.retiredAt,
+      kind: 'retirement', at: at,
+      title: office ? office.displayTitle : 'Mayor',
+      titleKey: MAYOR_TITLE_KEY,
+      personId: record.holderId,
+      personName: record.holderName,
+      party: storyPartyForTermId(state, record.termId,
+        record.holderId, record.holderName),
+      note: storyVacatedNote(cause, record.holderName,
+        office ? office.displayTitle : 'Mayor'),
+      termId: record.termId,
+      participants: [personId]
+    });
     return record;
   }
 
@@ -6094,6 +6818,22 @@
       transferredAt: nowValue(now)
     };
     state.governmentTransfers.push(govTransfer);
+    recordAppointmentStory(state, {
+      sourceKey: 'government-transfer:' + govTransfer.id,
+      kind: appointment ? 'government-appointment'
+        : 'government-transfer',
+      at: govTransfer.transferredAt,
+      title: role === 'president' ? government.leaderTitle
+        : (record.displayTitle || record.title),
+      personId: candidate.id, personName: candidate.name,
+      party: storyGovernmentParty(state, government.election,
+        govTransfer.partyKey, candidate.name),
+      predecessorId: govTransfer.fromId,
+      predecessorName: govTransfer.fromName,
+      electionId: government.electionId,
+      termId: 'government-transfer:' + govTransfer.id,
+      participants: [candidate.id, govTransfer.fromId]
+    });
     vacateMayorForGovernmentRole(state, candidate.id,
       govTransfer.transferredAt,
       { kind: appointment ? 'government-appointment'
@@ -6140,6 +6880,26 @@
       retiredAt: nowValue(now)
     };
     state.governmentRetirements.push(retirement);
+    recordAppointmentStory(state, {
+      sourceKey: 'government-retirement:' + retirement.id,
+      kind: 'government-retirement', at: retirement.retiredAt,
+      title: role === 'president' ? government.leaderTitle
+        : (function () {
+            var found = null;
+            government.cabinet.forEach(function (entry) {
+              if (entry.portfolioId === portfolioId) found = entry;
+            });
+            return found
+              ? (found.displayTitle || found.title) : 'Portfolio';
+          })(),
+      personId: retirement.holderId,
+      personName: retirement.holderName,
+      party: storyGovernmentParty(state, government.election,
+        retirement.partyKey, retirement.holderName),
+      electionId: government.electionId,
+      termId: retirement.termId,
+      participants: [retirement.holderId]
+    });
     refreshCabinetAutoVotesAfterGovernmentChange(
       state, presidentBefore, retirement.retiredAt);
     return { retirement: retirement, government: government };
@@ -6167,6 +6927,25 @@
       presidentName: president ? president.holderName : ''
     };
     state.dissolvedGovernments.push(dissolution);
+    recordAppointmentStory(state, {
+      sourceKey: 'dissolution:' + dissolution.id,
+      kind: 'dissolution', at: dissolution.dissolvedAt,
+      title: government.leaderTitle,
+      personId: dissolution.presidentId,
+      personName: dissolution.presidentName,
+      party: storyGovernmentParty(state, government.election,
+        government.election && government.election.formation
+          ? government.election.formation.presidentPartyKey : '',
+        dissolution.presidentName),
+      governingNames: storyGoverningNames(government.election),
+      coverLeaders: storyGoverningLeaders(state,
+        government.election),
+      electionId: government.electionId,
+      participants: [dissolution.presidentId].concat(
+        (government.cabinet || []).map(function (entry) {
+          return entry.holder && entry.holder.holderId;
+        }))
+    });
     refreshCabinetAutoVotesAfterGovernmentChange(
       state, presidentBefore, dissolution.dissolvedAt);
     return { dissolution: dissolution, government: government };
@@ -6396,7 +7175,8 @@
       retirements: [], endedOffices: [], officialNotes: {},
       officeRenames: {}, transfers: [], appointments: [],
       governmentTransfers: [], governmentRetirements: [],
-      dissolvedGovernments: [], activeElectionId: null,
+      dissolvedGovernments: [], appointmentStories: [],
+      activeElectionId: null,
       createdAt: nowValue(now), islandFlagId: null
     };
   }
@@ -6788,6 +7568,9 @@
     affiliationSnapshot: affiliationSnapshot,
     appointMayorConflict: appointMayorConflict,
     appointOfficial: appointOfficial,
+    appointmentStories: appointmentStories,
+    appointmentStoryById: appointmentStoryById,
+    recordAppointmentStory: recordAppointmentStory,
     retireOccupier: retireOccupier,
     endRole: endRole,
     transferOffice: transferOffice,

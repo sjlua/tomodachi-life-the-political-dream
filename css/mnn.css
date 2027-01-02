@@ -1109,6 +1109,14 @@ button { -webkit-user-select: none; user-select: none; }
   overflow-wrap: break-word;
 }
 
+.mnn-appointment-body {
+  margin-top: var(--space-3);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--mnn-ink-soft);
+  overflow-wrap: break-word;
+}
+
 .mnn-slogan {
   margin-top: var(--space-2);
   font-family: var(--mnn-serif);
