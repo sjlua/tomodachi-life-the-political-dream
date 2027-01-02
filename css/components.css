@@ -3374,6 +3374,13 @@ progress::-moz-progress-bar {
   width: 100%;
   text-align: center;
 }
+/* Polling shortcut spans the card width like the lineup
+   download, sitting between the Votes and Count cards. */
+.polling-shortcut-btn {
+  justify-self: stretch;
+  width: 100%;
+  text-align: center;
+}
 .lineup-status { margin: 0; }
 .lineup-status:empty { display: none; }
 .editor-choice-grid { display:grid; grid-auto-rows:1fr; gap:var(--space-3); }

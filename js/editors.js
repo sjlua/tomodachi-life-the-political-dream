@@ -107,6 +107,58 @@
       if (focusKey) a.setAttribute('data-focus-key', focusKey);
       return a;
     }
+
+    /* Compact polling shortcut between Votes and Count.
+       Polling lives on the MNN desk; the editor only links
+       there with this vote preselected. Counted votes are
+       absent from pollableItems, so they get no card. A
+       not-ready draft shows the plain reason instead of a
+       dead button. */
+    function pollingCard(kind, id, name) {
+      if (!domain.pollableItems) return null;
+      var item = null;
+      domain.pollableItems(state).forEach(function (entry) {
+        var matches = kind === 'referendum'
+          ? entry.kind === 'referendum'
+          : entry.kind !== 'referendum';
+        if (matches && entry.id === id) item = entry;
+      });
+      if (!item) return null;
+      var card = el('section', 'card editor-card polling-card');
+      card.appendChild(el('h2', 'section-title', 'Polling'));
+      card.appendChild(el('p', 'editor-note',
+        'MNN polling samples islanders before the count. ' +
+        'It does not change votes.'));
+      var polls = (state.polls || []).filter(function (poll) {
+        return poll.itemId === id && poll.kind === item.kind;
+      });
+      if (polls.length) {
+        var latest = Math.max.apply(null, polls.map(
+          function (poll) { return poll.conductedAt || 0; }));
+        var date = new Date(latest);
+        card.appendChild(el('p', 'editor-note',
+          polls.length + (polls.length === 1
+            ? ' saved poll' : ' saved polls') +
+          (isNaN(date.getTime()) ? '' : ' \u00b7 Latest ' +
+            date.toLocaleDateString('en-AU', {
+              day: 'numeric', month: 'short', year: 'numeric'
+            })) + '.'));
+      }
+      if (item.ready) {
+        var shortcut = link('Open MNN polling',
+          'mnn/index.html#/polling/' + kind + '/' +
+            encodeURIComponent(id),
+          'btn btn-outline-primary editor-shortcut-btn ' +
+            'polling-shortcut-btn',
+          'open-polling', 'chart');
+        shortcut.setAttribute('aria-label',
+          'Open MNN polling for ' + name);
+        card.appendChild(shortcut);
+      } else if (item.reason) {
+        card.appendChild(el('p', 'editor-note', item.reason));
+      }
+      return card;
+    }
     function person(id) {
       return (state.islanders || []).filter(function (p) {
         return p.id === id;
@@ -879,6 +931,9 @@
       if (election.voteMode === 'manual') {
         screen.appendChild(manualVotes(election, locked));
       }
+      var electionPolling = pollingCard('election', election.id,
+        election.name);
+      if (electionPolling) screen.appendChild(electionPolling);
 
       /* Pre-count candidate lineup download, as on main: an
          uncounted race can be shared before it is counted. */
@@ -1172,6 +1227,10 @@
         votes.appendChild(manualGrid);
       }
       screen.appendChild(votes);
+
+      var refPolling = pollingCard('referendum', ref.id,
+        ref.question);
+      if (refPolling) screen.appendChild(refPolling);
 
       var count = el('section', 'card editor-card');
       count.appendChild(el('h2', 'section-title', 'Count'));

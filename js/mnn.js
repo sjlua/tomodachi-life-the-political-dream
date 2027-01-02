@@ -119,6 +119,17 @@ function (root, core, domain, identity) {
     if (parts.length === 1 && parts[0] === 'polling') {
       return { name: 'polling' };
     }
+    /* Polling deep link from an editor shortcut:
+       #/polling/election/<id> preselects that vote on the
+       desk. The hash carries the selection, so reload
+       keeps it and Back returns to the editor. */
+    if (parts.length === 3 && parts[0] === 'polling' &&
+        (parts[1] === 'election' || parts[1] === 'referendum')) {
+      var pollId = parts[2];
+      try { pollId = decodeURIComponent(parts[2]); }
+      catch (e) { pollId = parts[2]; }
+      return { name: 'polling', pollKind: parts[1], id: pollId };
+    }
     if (parts.length === 1 && parts[0] === 'history') {
       return { name: 'history' };
     }
@@ -4645,7 +4656,25 @@ function (root, core, domain, identity) {
     return box;
   }
 
-  function mnnPollingNode(doc, state, helpers, options) {
+  function mnnPollingNode(doc, state, helpers, options, deepLink) {
+    /* Editor deep link: preselect the exact vote in the
+       conduct controls and its saved-poll group when one
+       exists. Invalid, deleted or counted ids clear any
+       stale selection and fall back to the plain desk. */
+    if (deepLink && deepLink.id) {
+      mnnPollingUi.selection = null;
+      var items = domain.pollableItems
+        ? domain.pollableItems(state) : [];
+      items.forEach(function (item) {
+        var matches = deepLink.pollKind === 'referendum'
+          ? item.kind === 'referendum'
+          : item.kind !== 'referendum';
+        if (matches && item.id === deepLink.id && item.ready) {
+          mnnPollingUi.selection = { kind: item.kind, id: item.id };
+          mnnPollingSelectedKey = item.kind + ':' + item.id;
+        }
+      });
+    }
     var model = mnnPollingModel(state, mnnPollingSelectedKey);
     var section = helpers.el('section', 'mnn-polling');
     var title = helpers.el('h1', 'mnn-headline', 'Polling desk');
@@ -5676,7 +5705,7 @@ function (root, core, domain, identity) {
         el: mnnEl, icon: mnnIcon, accent: mnnAccent,
         avatar: mnnAvatar, logo: mnnLogo,
         sectionHead: mnnSectionHead
-      }, options));
+      }, options, route));
       return fragment;
     }
 
