@@ -57,7 +57,8 @@
     var el = h.el;
 
     var screen = el('section', 'editor-screen people-screen');
-    var head = h.head('Manage', 'Islanders', '#home', 'Back');
+    /* No eyebrow above the Islanders title (Sean, 2 Jan 2027). */
+    var head = h.head('', 'Islanders', '#home', 'Back');
     var sub = el('p', 'screen-sub',
       state.islanders.length + ' resident' +
         (state.islanders.length === 1 ? '' : 's') +

@@ -2452,7 +2452,6 @@ function (root, core, domain, identity) {
       kind: 'history',
       islandName: islandName,
       title: 'History',
-      kicker: 'MNN History museum',
       lede: lede,
       empty: empty,
       firstAt: firstAt,
@@ -6429,9 +6428,7 @@ function (root, core, domain, identity) {
         ? options.now : undefined);
     var section = mnnEl('section', 'mnn-museum');
     var hero = mnnEl('div', 'mnn-museum-hero');
-    hero.appendChild(mnnEl('p',
-      'mnn-kicker mnn-kicker--history',
-      model.kicker + ' · ' + model.islandName));
+    /* No eyebrow above the History title (Sean, 2 Jan 2027). */
     var headline = mnnEl('h1', 'mnn-headline mnn-museum-title',
       'History');
     headline.setAttribute('tabindex', '-1');

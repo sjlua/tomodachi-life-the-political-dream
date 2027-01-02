@@ -3438,7 +3438,7 @@ details[open] > summary .mnn-disclosure-icon {
 
 /* No card behind the museum hero and no second rule:
    the masthead already ends in the split blue and red
-   rule, so eyebrow, title, intro and stats sit directly
+   rule, so title, intro and stats sit directly
    on the page below it. Stat tiles keep their soft
    surface so they still read as figures. */
 .mnn-museum-hero {
@@ -3446,7 +3446,7 @@ details[open] > summary .mnn-disclosure-icon {
   min-width: 0;
 }
 
-.mnn-museum-title { margin-top: var(--space-2); }
+.mnn-museum-title { margin-top: 0; }
 
 .mnn-holder-role {
   color: var(--mnn-red-ink);

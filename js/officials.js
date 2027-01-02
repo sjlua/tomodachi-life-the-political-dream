@@ -423,7 +423,8 @@
     var hasPast = core.buildGovernmentHistory(state).length > 0;
     var title = domain.officialsTitle(
       government, !!options.multiLeadership);
-    var head = h.head('Island', title, '#home', 'Back');
+    /* No eyebrow above the officials title (Sean, 2 Jan 2027). */
+    var head = h.head('', title, '#home', 'Back');
     head.querySelector('.editor-head-copy').appendChild(
       el('p', 'screen-sub', domain.officialsSummary(
         offices.length, vacantCount, government, hasPast)));
