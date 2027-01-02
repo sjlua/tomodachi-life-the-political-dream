@@ -1360,6 +1360,23 @@
     return historyIndependentDisplayName(name);
   }
 
+  /* A party renamed between the two polls being compared
+     keeps both recorded names in the current label, so the
+     movement chip is not read against an unfamiliar name.
+     Independents stay Independent (Name), with no nested
+     former-name brackets. */
+  function pollingFormerNameLabel(currentName, previousName,
+      isIndependent) {
+    var current = pollingText(currentName);
+    var previous = pollingText(previousName);
+    if (!current || !previous || isIndependent ||
+        current.toLocaleLowerCase() ===
+          previous.toLocaleLowerCase()) {
+      return current || previous;
+    }
+    return current + ' (formerly ' + previous + ')';
+  }
+
   function pollingProjectedWinnerLabel(poll) {
     if (!poll) return '';
     var partyName = pollingText(poll.projectedWinnerPartyName);
@@ -1660,7 +1677,11 @@
         }
       }
       return {
-        key: key, name: latestModel.name,
+        key: key,
+        name: current && previous
+          ? pollingFormerNameLabel(latestModel.name,
+              previous.name, latestModel.isIndependent)
+          : latestModel.name,
         colour: latestModel.colour, logoId: latestModel.logoId,
         isIndependent: latestModel.isIndependent,
         points: points, latestPoint: latest, current: current,
@@ -1723,6 +1744,12 @@
       var latest = entries[entries.length - 1];
       var previous = entries[entries.length - 2] || null;
       var model = pollingRowModel(state, latest.row, latest.poll);
+      if (latest.poll === latestPoll && previous) {
+        model.name = pollingFormerNameLabel(model.name,
+          pollingPartyDisplayName(state, previous.row,
+            previous.poll),
+          model.isIndependent);
+      }
       model.role = pollingLeanRoleInfo(latest.row, latest.poll);
       model.change = pollingChange(model.share,
         previous ? pollingNumber(previous.row.share) : null);

@@ -7225,6 +7225,8 @@ function (root, core, domain, identity) {
         if (model.swing.comparable) {
           model.swing.rows.forEach(function (row) {
             var line = mnnEl('p', 'mnn-swing-row');
+            line.setAttribute('aria-label',
+              row.label + ': ' + row.valueLabel);
             var swatch = mnnEl('span', 'mnn-swatch');
             helpers.accent(swatch, row.colour);
             swatch.setAttribute('aria-hidden', 'true');

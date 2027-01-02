@@ -3126,9 +3126,9 @@ button { -webkit-user-select: none; user-select: none; }
 /* Phase 7 parity: swing rows, TCP flow, stale note. */
 .mnn-stale-note { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--mnn-line); border-radius: var(--radius-sm); background: var(--mnn-paper-soft); font-weight: 700; }
 .mnn-subhead { margin-top: var(--space-4); font-size: 1rem; font-weight: 800; }
-.mnn-swing-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--mnn-line); }
+.mnn-swing-row { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--mnn-line); }
 .mnn-swing-label { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; font-weight: 700; }
-.mnn-swing-value { flex: none; font-variant-numeric: tabular-nums; }
+.mnn-swing-value { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; text-align: right; font-variant-numeric: tabular-nums; }
 .mnn-tcp-flow-row { display: grid; gap: var(--space-1); padding: var(--space-2) 0; }
 .mnn-tcp-flow-head { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); }
 .mnn-tcp-flow-head span { color: var(--mnn-muted); }

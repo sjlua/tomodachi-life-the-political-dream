@@ -447,7 +447,13 @@
      by recorded name; independents match by candidate id and are
      named Independent (Name). A converted legacy government has
      no presidential vote, so it is never used to invent one. */
-  function swingSlotKey(slot) {
+  function swingCleanName(name) {
+    return String(name || '').trim().replace(/\s+/g, ' ');
+  }
+  function swingNameKey(name) {
+    return swingCleanName(name).toLocaleLowerCase();
+  }
+  function swingSlotKey(slot, comparisonElection) {
     if (slot && (slot.partyId || slot.deletedPartyId)) {
       return 'party:' + (slot.partyId || slot.deletedPartyId);
     }
@@ -456,7 +462,20 @@
     }
     if (slot && slot.name && slot.name !== 'Independent' &&
         !/^Independent \(/.test(slot.name)) {
-      return 'party-name:' + slot.name.toLocaleLowerCase();
+      /* Legacy slots can lack a party id. If the comparison
+         election recorded the same party name with an id,
+         use that stable id rather than splitting one party
+         into New plus Did not stand. A renamed legacy slot
+         with no id cannot be matched safely. */
+      var match = ((comparisonElection &&
+        comparisonElection.parties) || []).filter(function (other) {
+        return other && (other.partyId || other.deletedPartyId) &&
+          swingNameKey(other.name) === swingNameKey(slot.name);
+      })[0];
+      if (match) {
+        return 'party:' + (match.partyId || match.deletedPartyId);
+      }
+      return 'party-name:' + swingNameKey(slot.name);
     }
     return 'independent:' + (slot ? slot.leaderId : '');
   }
@@ -467,16 +486,27 @@
       var person = findById(state.islanders, slot.leaderId);
       var recorded = typeof slot.candidateName === 'string' &&
         slot.candidateName.trim() && slot.candidateName.trim() !== 'Independent'
-        ? slot.candidateName.trim() : '';
-      var fromName = String(slot.name || '')
-        .replace(/^Independent \(|\)$/g, '');
-      return 'Independent (' + (person ? person.name :
-        recorded || (fromName && fromName !== 'Independent'
-          ? fromName : 'Candidate')) + ')';
+        ? swingCleanName(slot.candidateName) : '';
+      var fromName = swingCleanName(String(slot.name || '')
+        .replace(/^Independent \(|\)$/g, ''));
+      return 'Independent (' + (recorded ||
+        (person ? person.name :
+          (fromName && fromName !== 'Independent'
+            ? fromName : 'Candidate'))) + ')';
     }
-    return slot.name || 'Party';
+    return swingCleanName(slot.name) || 'Party';
   }
-  function electionFirstShares(election) {
+  function swingFormerLabel(currentLabel, previousLabel, key) {
+    var current = swingCleanName(currentLabel);
+    var previous = swingCleanName(previousLabel);
+    if (!current || !previous ||
+        String(key || '').indexOf('independent:') === 0 ||
+        swingNameKey(current) === swingNameKey(previous)) {
+      return current || previous;
+    }
+    return current + ' (formerly ' + previous + ')';
+  }
+  function electionFirstShares(election, comparisonElection) {
     var result = election && election.countResult;
     if (!result || !result.rounds || !result.rounds[0] ||
         !result.rounds[0].counts || !(Number(result.formal) > 0)) return null;
@@ -484,8 +514,9 @@
     var rows = {};
     (election.parties || []).forEach(function (slot) {
       if (!slot.leaderId) return;
-      rows[swingSlotKey(slot)] = {
-        key: swingSlotKey(slot), candidateId: slot.leaderId,
+      var key = swingSlotKey(slot, comparisonElection);
+      rows[key] = {
+        key: key, candidateId: slot.leaderId,
         share: (Number(counts[slot.leaderId]) || 0) / Number(result.formal) * 100,
         colour: slot.colour || '#757575'
       };
@@ -507,8 +538,8 @@
     if (!election || !election.countResult || !election.countedAt) return null;
     var previous = previousComparableElection(state, election);
     if (!previous) return null;
-    var currentRows = electionFirstShares(election);
-    var previousRows = electionFirstShares(previous);
+    var currentRows = electionFirstShares(election, previous);
+    var previousRows = electionFirstShares(previous, election);
     if (!currentRows || !previousRows) {
       return { previous: previous, comparable: false,
         note: previous.convertedFromSeats
@@ -516,33 +547,44 @@
             ': it was converted from seat results, so there was no single presidential vote to compare with.'
           : 'No comparable previous vote is recorded for electoral swing.' };
     }
-    var labels = {};
+    var currentLabels = {};
+    var previousLabels = {};
     (previous.parties || []).forEach(function (slot) {
-      labels[swingSlotKey(slot)] = swingSlotLabel(slot, state);
+      previousLabels[swingSlotKey(slot, election)] =
+        swingSlotLabel(slot, state);
     });
     (election.parties || []).forEach(function (slot) {
-      labels[swingSlotKey(slot)] = swingSlotLabel(slot, state);
+      currentLabels[swingSlotKey(slot, previous)] =
+        swingSlotLabel(slot, state);
     });
     var keys = {};
     Object.keys(currentRows).forEach(function (k) { keys[k] = true; });
     Object.keys(previousRows).forEach(function (k) { keys[k] = true; });
     var rows = Object.keys(keys).map(function (key) {
       var cur = currentRows[key], prev = previousRows[key];
+      var status = cur && prev ? 'stood'
+        : (cur ? 'new' : 'did-not-stand');
       return {
-        key: key, label: labels[key] || key,
+        key: key,
+        label: status === 'stood'
+          ? swingFormerLabel(currentLabels[key],
+              previousLabels[key], key)
+          : (cur ? currentLabels[key] : previousLabels[key]) || key,
+        currentLabel: currentLabels[key] || '',
+        previousLabel: previousLabels[key] || '',
         candidateId: cur ? cur.candidateId : prev.candidateId,
         colour: cur ? cur.colour : prev.colour,
         currentShare: cur ? cur.share : null,
         previousShare: prev ? prev.share : null,
         swing: cur && prev ? cur.share - prev.share : null,
-        status: cur && prev ? 'stood' : (cur ? 'new' : 'did-not-stand')
+        status: status
       };
     }).sort(function (a, b) {
       return (b.currentShare || 0) - (a.currentShare || 0);
     });
     /* Two-candidate-preferred swing only where the same two
        parties or independents made the final two both times. */
-    function tcpShares(e) {
+    function tcpShares(e, comparisonElection) {
       var tcp = e.countResult && e.countResult.tcp;
       if (!tcp || !tcp.candidates || tcp.candidates.length !== 2) return null;
       var total = (Number(tcp.counts[tcp.candidates[0]]) || 0) +
@@ -553,12 +595,13 @@
         var slot = (e.parties || []).filter(function (p) {
           return p.leaderId === id;
         })[0];
-        if (slot) out[swingSlotKey(slot)] =
+        if (slot) out[swingSlotKey(slot, comparisonElection)] =
           (Number(tcp.counts[id]) || 0) / total * 100;
       });
       return Object.keys(out).length === 2 ? out : null;
     }
-    var curTcp = tcpShares(election), prevTcp = tcpShares(previous);
+    var curTcp = tcpShares(election, previous),
+      prevTcp = tcpShares(previous, election);
     var tcpSwing = null;
     if (curTcp && prevTcp) {
       var samePair = Object.keys(curTcp).every(function (k) {
@@ -566,7 +609,9 @@
       });
       if (samePair) {
         tcpSwing = Object.keys(curTcp).map(function (key) {
-          return { key: key, label: labels[key] || key,
+          return { key: key,
+            label: swingFormerLabel(currentLabels[key],
+              previousLabels[key], key) || key,
             currentShare: curTcp[key], previousShare: prevTcp[key],
             swing: curTcp[key] - prevTcp[key] };
         });
