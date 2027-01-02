@@ -980,6 +980,103 @@ button { -webkit-user-select: none; user-select: none; }
   .mnn-cover-flag, .mnn-cover-flag svg { width: 40px; }
 }
 
+/* Mobile covers are 20 percent shorter than the shared
+   5 / 4 card plate: 25 / 16 at the same width. The rule
+   is on the shared cover, not one variant, so lead, card
+   and article hero covers keep one height across
+   government, Mayor, President-elect and referendum
+   results. Internal faces, badges, outcome cells and the
+   cabinet strip scale down with the plate so nothing is
+   clipped at phone widths. Wider screens keep 5 / 4. */
+@media (max-width: 699px) {
+  .mnn-cover .mnn-cover-art {
+    aspect-ratio: 25 / 16;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .mnn-cover-leaders,
+  .mnn-cover-outcome {
+    min-height: 0;
+    padding: var(--space-1) var(--space-2);
+  }
+  .mnn-cover .template-avatar {
+    --avatar-size: clamp(64px, 20cqw, 96px);
+  }
+  .mnn-cover--card .template-avatar {
+    --avatar-size: clamp(56px, 22cqw, 80px);
+  }
+  .mnn-cover-leaders[data-count="1"] .template-avatar {
+    --avatar-size: clamp(80px, 26cqw, 112px);
+  }
+  .mnn-cover--card .mnn-cover-leaders[data-count="1"]
+    .template-avatar {
+    --avatar-size: clamp(72px, 28cqw, 96px);
+  }
+  .mnn-cover .mnn-cover-leaders[data-count="3"]
+    .template-avatar,
+  .mnn-cover .mnn-cover-leaders[data-count="4"]
+    .template-avatar {
+    --avatar-size: clamp(48px, 16cqw, 64px);
+  }
+  .mnn-cover .mnn-cover-initial {
+    width: clamp(64px, 20cqw, 96px);
+    height: clamp(64px, 20cqw, 96px);
+  }
+  .mnn-cover--card .mnn-cover-initial {
+    width: clamp(56px, 22cqw, 80px);
+    height: clamp(56px, 22cqw, 80px);
+  }
+  .mnn-cover-leaders[data-count="1"] .mnn-cover-initial {
+    width: clamp(80px, 26cqw, 112px);
+    height: clamp(80px, 26cqw, 112px);
+  }
+  .mnn-cover--card .mnn-cover-leaders[data-count="1"]
+    .mnn-cover-initial {
+    width: clamp(72px, 28cqw, 96px);
+    height: clamp(72px, 28cqw, 96px);
+  }
+  .mnn-cover .mnn-cover-leaders[data-count="3"]
+    .mnn-cover-initial,
+  .mnn-cover .mnn-cover-leaders[data-count="4"]
+    .mnn-cover-initial {
+    width: clamp(48px, 16cqw, 64px);
+    height: clamp(48px, 16cqw, 64px);
+  }
+  .mnn-cover-leaders[data-count="3"]
+    .mnn-cover-portrait-wrap,
+  .mnn-cover-leaders[data-count="4"]
+    .mnn-cover-portrait-wrap {
+    margin-right: var(--space-4);
+  }
+  .mnn-cover-leaders[data-count="3"] .mnn-cover-logo,
+  .mnn-cover-leaders[data-count="3"]
+    .mnn-cover-logo-fallback,
+  .mnn-cover-leaders[data-count="4"] .mnn-cover-logo,
+  .mnn-cover-leaders[data-count="4"]
+    .mnn-cover-logo-fallback {
+    right: calc(-1 * var(--space-4));
+    width: 32px;
+    height: 32px;
+  }
+  .mnn-cover-side { padding: var(--space-2); }
+  .mnn-cover-side-share {
+    font-size: clamp(1.4rem, 8cqw, 2rem);
+  }
+  .mnn-cover-side-votes { font-size: 0.8rem; }
+  .mnn-cover-cabinet {
+    padding: var(--space-1) var(--space-3);
+  }
+  .mnn-cover-faces .template-avatar,
+  .mnn-cover-faces .mnn-cover-initial {
+    --avatar-size: 28px;
+    width: 28px;
+    height: 28px;
+  }
+  .mnn-cover-more {
+    min-width: 28px;
+    height: 28px;
+  }
+}
+
 /* ---------- Story ---------- */
 
 /* The article column keeps a readable measure and sits
