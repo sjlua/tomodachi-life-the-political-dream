@@ -3058,9 +3058,7 @@
           detail: governingNames + ' \u00b7 ' + government.electionName +
             (term.viaTransfer ? ' \u00b7 Took office by transfer'
               : (term.viaAppointment
-                ? ' \u00b7 ' + (appointerSentence(
-                    appointerForTerm(state, term)) ||
-                    'Took office by appointment') : '')),
+                ? ' \u00b7 Took office by appointment' : '')),
           start: term.startedAt,
           end: termEnd,
           current: !term.endAt && !government.endAt,
@@ -3079,8 +3077,7 @@
           source: term.viaTransfer
             ? 'Took office by transfer from ' + term.transferredFrom
             : (term.viaAppointment
-              ? (appointerSentence(appointerForTerm(state, term)) ||
-                  'Took office by appointment')
+              ? 'Took office by appointment'
               : government.electionName),
           appointer: appointerForTerm(state, term),
           electionId: government.electionId,
@@ -3112,8 +3109,7 @@
             state, term.party, term.winnerName) +
             (wing.ended ? ' \u00b7 Archived office' : ''),
           source: term.appointed
-            ? (appointerSentence(appointerForTerm(state, term)) ||
-                'Appointed')
+            ? 'Appointed'
             : (term.viaTransfer
               ? 'Took office by transfer from ' +
                 term.transferredFrom
@@ -6248,31 +6244,33 @@
      clear of the wall; narrow seats use two arcs from four
      portfolios so label plates never collide at phone width.
      President sits front centre at the central desk. */
+  /* Horseshoe around a central President: ministers sit
+     in an arc facing the middle, open at the bottom. */
   var CHAMBER_SEATS_WIDE = {
-    1: [[50, 36]],
-    2: [[34, 40], [66, 40]],
-    3: [[24, 50], [50, 38], [76, 50]],
-    4: [[15, 56], [38, 42], [62, 42], [85, 56]],
-    5: [[11, 60], [30, 46], [50, 40], [70, 46], [89, 60]],
-    6: [[10, 62], [26, 48], [42, 40], [58, 40], [74, 48],
-        [90, 62]],
-    7: [[13, 32], [37, 23], [63, 23], [87, 32],
-        [23, 62], [50, 52], [77, 62]],
-    8: [[13, 32], [37, 23], [63, 23], [87, 32],
-        [15, 62], [38, 52], [62, 52], [85, 62]]
+    1: [[50, 20]],
+    2: [[28, 26], [72, 26]],
+    3: [[18, 44], [50, 20], [82, 44]],
+    4: [[14, 52], [32, 24], [68, 24], [86, 52]],
+    5: [[12, 60], [22, 30], [50, 18], [78, 30], [88, 60]],
+    6: [[11, 68], [17, 34], [36, 17], [64, 17], [83, 34],
+        [89, 68]],
+    7: [[11, 66], [15, 38], [32, 19], [50, 15], [68, 19],
+        [85, 38], [89, 66]],
+    8: [[10, 72], [13, 48], [24, 20], [42, 14], [58, 14],
+        [76, 20], [87, 48], [90, 72]]
   };
   var CHAMBER_SEATS_NARROW = {
-    1: [[50, 36]],
-    2: [[32, 42], [68, 42]],
-    3: [[20, 50], [50, 36], [80, 50]],
-    4: [[28, 30], [72, 30], [28, 60], [72, 60]],
-    5: [[14, 30], [50, 22], [86, 30], [30, 58], [70, 58]],
-    6: [[18, 28], [50, 20], [82, 28],
-        [18, 62], [50, 52], [82, 62]],
-    7: [[14, 34], [38, 26], [62, 26], [86, 34],
-        [20, 62], [50, 54], [80, 62]],
-    8: [[14, 34], [38, 26], [62, 26], [86, 34],
-        [14, 62], [38, 54], [62, 54], [86, 62]]
+    1: [[50, 18]],
+    2: [[26, 24], [74, 24]],
+    3: [[16, 42], [50, 18], [84, 42]],
+    4: [[14, 50], [34, 22], [66, 22], [86, 50]],
+    5: [[12, 58], [20, 28], [50, 16], [80, 28], [88, 58]],
+    6: [[12, 66], [15, 34], [33, 14], [67, 14], [85, 34],
+        [88, 66]],
+    7: [[12, 68], [14, 40], [26, 14], [50, 12], [74, 14],
+        [86, 40], [88, 68]],
+    8: [[12, 76], [12, 52], [16, 26], [38, 11], [62, 11],
+        [84, 26], [88, 52], [88, 76]]
   };
   function chamberSeatPositions(count, narrow) {
     var table = narrow ? CHAMBER_SEATS_NARROW
@@ -6282,8 +6280,7 @@
       seats: seats.map(function (pair) {
         return { x: pair[0], y: pair[1] };
       }),
-      president: { x: 50, y: count > 6 ? 84
-        : narrow && count > 3 ? 84 : 80 }
+      president: { x: 50, y: 58 }
     };
   }
 
@@ -6426,6 +6423,8 @@
     }
     var appointedBy = appointerSentence(appointer);
     var headline;
+    var cardHeadline = '';
+    var cardSummary = '';
     var body = [];
     var partySentence = party.isIndependent
       ? person + ' holds the role as ' + party.name + '.'
@@ -6434,6 +6433,8 @@
         story.kind === 'government-appointment') {
       headline = person + ' appointed ' + title +
         (appointer ? ' by ' + appointerLabel(appointer) : '');
+      cardHeadline = person + ' appointed ' + title;
+      cardSummary = person + ' has been appointed ' + title + '.';
       body.push(person + ' has been appointed ' + title +
         (appointer ? ' by ' + appointerLabel(appointer) : '') +
         '.');
@@ -6499,6 +6500,8 @@
       kind: story.kind,
       kicker: APPOINTMENT_KICKERS[story.kind] || 'Appointment',
       headline: headline,
+      cardHeadline: cardHeadline || headline,
+      cardSummary: cardSummary || body[0] || headline,
       summary: body[0] || headline,
       body: body.slice(0, 3),
       at: story.at,

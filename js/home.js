@@ -378,36 +378,40 @@
         (government.vacantPortfolios > 0
           ? ' · ' + government.vacantPortfolios + ' vacant' : '')));
       govCard.appendChild(govCopy);
-      var miniChamber = el('span', 'power-mini-chamber is-' +
-        (chamber ? chamber.cabinetArc : 'wide'));
-      miniChamber.setAttribute('aria-hidden', 'true');
+      /* Cabinet collage: a simple overlapping stack of
+         member portraits, grouped by governing party, with
+         a +N pill when the cabinet is too large to show
+         every face cleanly. */
       var miniCabinet = chamber ? chamber.cabinet
         : government.cabinet;
-      var miniPos = domain.chamberSeatPositions
-        ? domain.chamberSeatPositions(miniCabinet.length, false)
-        : null;
-      miniCabinet.forEach(function (entry, index) {
+      var stack = el('span', 'power-cabinet-stack');
+      stack.setAttribute('aria-hidden', 'true');
+      var shown = Math.min(miniCabinet.length, 6);
+      miniCabinet.slice(0, shown).forEach(function (entry) {
         var holder = entry.holder;
-        var seat = el('span', 'power-mini-seat' +
+        var seat = el('span', 'power-stack-seat' +
           (holder ? '' : ' is-vacant'));
-        var pos = miniPos ? miniPos.seats[index]
-          : { x: 50, y: 50 };
-        seat.style.left = pos.x + '%';
-        /* Compress the chamber arc into the mini stage. */
-        seat.style.top = (10 + pos.y * 0.72) + '%';
-        if (holder && holder.party) {
-          seat.style.setProperty('--seat-colour',
-            identity.partyColour(holder.party));
+        var colour = holder && holder.party
+          ? identity.partyColour(holder.party) : '';
+        if (colour) {
+          seat.style.setProperty('--seat-colour', colour);
         }
+        seat.title = holder
+          ? holder.holderName + ' \u00b7 ' + entry.displayTitle
+          : 'Vacant \u00b7 ' + entry.displayTitle;
         if (holder && holder.islander) {
-          seat.appendChild(avatar(holder.islander, 'small',
-            identity.partyColour(holder.party)));
+          seat.appendChild(avatar(holder.islander, 'regular',
+            colour));
         } else {
-          seat.appendChild(el('span', 'power-mini-vacant', '+'));
+          seat.appendChild(el('span', 'power-stack-vacant', '+'));
         }
-        miniChamber.appendChild(seat);
+        stack.appendChild(seat);
       });
-      govCard.appendChild(miniChamber);
+      if (miniCabinet.length > shown) {
+        stack.appendChild(el('span', 'power-stack-more',
+          '+' + (miniCabinet.length - shown)));
+      }
+      govCard.appendChild(stack);
       power.appendChild(govCard);
     } else if (chamber && chamber.presidentElect) {
       var elect = chamber.presidentElect;
@@ -427,9 +431,7 @@
         domain.leaderTitleOf(elect) + '-elect ' +
           (elect.winnerName || '')));
       electCopy.appendChild(el('span', 'gov-detail',
-        'Form the government in Officials. ' +
-          domain.appointerSentence(chamber.appointer) +
-          ' until then.'));
+        'Form the government in Officials.'));
       electCard.appendChild(electCopy);
       power.appendChild(electCard);
     }
@@ -475,11 +477,6 @@
         copy.appendChild(el('strong', 'mini-leader-name', winnerName));
         copy.appendChild(el('span', 'mini-leader-party',
           partyName(winParty, winnerName)));
-        if (leader.appointed && domain.appointerForTerm) {
-          copy.appendChild(el('span', 'power-appointed-by',
-            domain.appointerSentence(
-              domain.appointerForTerm(state, leader))));
-        }
         card.appendChild(copy);
         shelf.appendChild(card);
       });

@@ -512,8 +512,7 @@
       var detail = '';
       if (holder) {
         detail = (holder.viaAppointment
-          ? domain.appointerSentence(
-              domain.appointerForTerm(state, holder)) + ' on ' +
+          ? 'Appointed on ' +
             h.formatDate(holder.startedAt) +
             (holder.transferredFrom
               ? ' after ' + holder.transferredFrom + ' retired'
@@ -720,9 +719,7 @@
         row.appendChild(candidatePicker(key,
           holder
             ? 'Transfer the ' + roleTitle + ' role to:'
-            : domain.appointerSentence(
-                domain.currentAppointer(state)) + '. ' +
-              (isPresident
+            : (isPresident
                 ? 'Appoint a member of a governing party as ' +
                   government.leaderTitle + ':'
                 : 'Appoint a minister for ' +
@@ -879,10 +876,7 @@
         person: holder ? holder.islander : null,
         party: party, colour: colour,
         name: name, role: office.displayTitle,
-        note: holder && holder.appointed &&
-            domain.appointerForTerm
-          ? domain.appointerSentence(
-              domain.appointerForTerm(state, holder)) : '',
+        note: holder && holder.appointed ? 'Appointed' : '',
         aria: holder
           ? name + ', ' + office.displayTitle + ', ' +
             h.partyName(party, name)
@@ -920,9 +914,8 @@
         person = h.person(elect.winnerId);
         var electParty = core.winningPartyOf(elect);
         colour = electParty ? identity.partyColour(electParty) : '';
-        meta = h.partyLabel(electParty, name);
-        detail = domain.appointerSentence(chamber.appointer) +
-          ' until the government is formed.';
+        meta = h.partyName(electParty, name);
+        detail = 'The government is yet to be formed.';
         actions.appendChild(h.link('Form the government',
           '#officials/formation/' + encodeURIComponent(elect.id),
           'btn btn-primary', 'chamber-elect-form', 'crown'));
@@ -948,16 +941,13 @@
           ? h.identityMeta(person,
               h.partyName(holder.party, name)) : title;
         if (holder && holder.viaAppointment) {
-          detail = domain.appointerSentence(
-            domain.appointerForTerm(state, holder)) +
-            ' on ' + h.formatDate(holder.startedAt) + '.';
+          detail = 'Appointed on ' +
+            h.formatDate(holder.startedAt) + '.';
         } else if (holder) {
           detail = 'In office since ' +
             h.formatDate(holder.startedAt) + '.';
         } else {
-          detail = 'This seat is vacant. ' +
-            domain.appointerSentence(chamber.appointer) +
-            ' will make the appointment.';
+          detail = 'This seat is vacant.';
         }
         var key = 'chamber-gov-' + kind + '-' + id;
         var candidates = core.governmentTransferCandidates(
@@ -1052,8 +1042,7 @@
           if (ui.picker === key) {
             extra = candidatePicker(key,
               (holder ? 'Transfer ' + title + ' to:'
-                : domain.appointerSentence(chamber.appointer) +
-                  '. Appoint ' + title + ':'),
+                : 'Appoint ' + title + ':'),
               candidates,
               function (candidate) { return h.pickerLabel(candidate); },
               function (candidate) {
@@ -1094,16 +1083,13 @@
           ? h.identityMeta(person, h.partyName(party, name))
           : title;
         if (holder && holder.appointed) {
-          detail = domain.appointerSentence(
-            domain.appointerForTerm(state, holder)) +
-            ' on ' + h.formatDate(holder.startedAt) + '.';
+          detail = 'Appointed on ' +
+            h.formatDate(holder.startedAt) + '.';
         } else if (holder) {
           detail = 'In office since ' +
             h.formatDate(holder.startedAt) + '.';
         } else {
-          detail = 'This seat is vacant. ' +
-            domain.appointerSentence(chamber.appointer) +
-            ' will make the appointment.';
+          detail = 'This seat is vacant.';
         }
         var officeKey = 'chamber-office-' + id;
         var retireOffice = holder ? h.confirmBox(
@@ -1197,10 +1183,7 @@
           addStoryLink(holder ? holder.termId : '');
           if (ui.picker === officeKey && holder) {
             extra = candidatePicker(officeKey,
-              (office.appointed
-                ? domain.appointerSentence(chamber.appointer) +
-                  '. Transfer ' + title + ' to:'
-                : 'Transfer ' + title + ' to:'),
+              'Transfer ' + title + ' to:',
               office.transferCandidates || [],
               function (candidate) { return h.pickerLabel(candidate); },
               function (candidate) {
@@ -1234,7 +1217,7 @@
       }
       head.appendChild(copy);
       var closeKey = ui.chamberSeat;
-      head.appendChild(h.actionButton('Close',
+      head.appendChild(h.button('Close',
         'btn btn-outline-primary chamber-popup-close',
         'chamber-popup-close', function () {
           closeChamberPopup(closeKey);
@@ -1620,8 +1603,7 @@
         detail = 'Transferred from ' + holder.transfer.fromName +
           ' on ' + h.formatDate(holder.transfer.transferredAt);
       } else if (holder && holder.appointed) {
-        detail = domain.appointerSentence(
-          domain.appointerForTerm(state, holder)) + ' on ' +
+        detail = 'Appointed on ' +
           h.formatDate(holder.startedAt);
       } else if (holder) {
         detail = 'Elected ' +
@@ -1799,10 +1781,7 @@
       }
       if (ui.picker === key && holder) {
         card.appendChild(candidatePicker(key,
-          (office.appointed
-            ? domain.appointerSentence(
-                domain.currentAppointer(state)) + '. ' : '') +
-            'Transfer the ' + (office.appointed ? 'appointed ' : '') +
+          'Transfer the ' + (office.appointed ? 'appointed ' : '') +
             office.displayTitle + ' office to:',
           candidates,
           function (candidate) {
@@ -1834,10 +1813,8 @@
       'Appointed positions'));
     appointSection.appendChild(el('p', 'editor-note',
       'Appoint someone to a position such as Governor or ' +
-        'Chief Justice. ' +
-        domain.appointerSentence(domain.currentAppointer(state)) +
-        '. Appointed officials are shown separately from ' +
-        'elected officials.'));
+        'Chief Justice. Appointed officials are shown ' +
+        'separately from elected officials.'));
     if (!ui.appointOpen) {
       var openBtn = h.button('Appoint an official',
         'btn btn-primary', 'appoint-open', function () {

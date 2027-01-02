@@ -1847,7 +1847,8 @@ function (root, core, domain, identity) {
         ? story.flagIndex
         : (identity.islandFlagIndex
           ? identity.islandFlagIndex(state) : 0),
-      caption: story.headline + '. ' + story.summary
+      caption: (story.cardHeadline || story.headline) + '. ' +
+        (story.cardSummary || story.summary)
     } : null;
     return {
       kind: 'appointment',
@@ -1856,6 +1857,8 @@ function (root, core, domain, identity) {
       href: mnnAppointmentHref(story),
       kicker: story.kicker,
       headline: story.headline,
+      cardHeadline: story.cardHeadline || story.headline,
+      cardSummary: story.cardSummary || story.summary,
       lede: story.summary,
       summary: story.summary,
       body: story.body || [story.summary],
@@ -1894,9 +1897,8 @@ function (root, core, domain, identity) {
       return {
         kind: kind, id: item.id, href: appointment.href,
         kicker: appointment.kicker,
-        headline: appointment.headline,
-        summary: appointment.summary,
-        appointedBy: appointment.appointedBy || '',
+        headline: appointment.cardHeadline,
+        summary: appointment.cardSummary,
         dateLabel: appointment.dateLabel,
         countedAt: appointment.at,
         colour: appointment.winnerColour,
@@ -2008,6 +2010,13 @@ function (root, core, domain, identity) {
         : leadStory.kind === 'appointment'
           ? mnnAppointmentModel(state, leadStory.item)
           : mnnReferendumModel(state, leadStory.item);
+    if (lead && lead.kind === 'appointment') {
+      /* The front-page lead is a card, not the article:
+         no appointer in its headline or summary. */
+      lead.headline = lead.cardHeadline;
+      lead.summary = lead.cardSummary;
+      lead.lede = lead.cardSummary;
+    }
     var cards = counted.stories.slice(1).map(function (story) {
       return mnnStoryCard(state, story.kind, story.item);
     });
@@ -2140,9 +2149,6 @@ function (root, core, domain, identity) {
               ? mnnFormatShortDate(term.endAt) : 'present'),
           statusLabel: mnnHistoryTermStatus(term, government),
           viaAppointment: !!term.viaAppointment,
-          appointedBy: term.viaAppointment && domain.appointerForTerm
-            ? domain.appointerSentence(
-                domain.appointerForTerm(state, term)) : '',
           viaTransfer: !!term.viaTransfer
         };
       });
@@ -2250,10 +2256,6 @@ function (root, core, domain, identity) {
           since: leader.startedAt,
           electionId: currentGov.electionId,
           appointed: !!leader.viaAppointment,
-          appointedBy: leader.viaAppointment &&
-              domain.appointerForTerm
-            ? domain.appointerSentence(
-                domain.appointerForTerm(state, leader)) : '',
           statusLabel: 'Current'
         });
       } else {
@@ -2284,10 +2286,6 @@ function (root, core, domain, identity) {
           since: entry.holder.startedAt,
           electionId: currentGov.electionId,
           appointed: !!entry.holder.viaAppointment,
-          appointedBy: entry.holder.viaAppointment &&
-              domain.appointerForTerm
-            ? domain.appointerSentence(domain.appointerForTerm(
-                state, entry.holder)) : '',
           statusLabel: 'Current'
         });
       });
@@ -2314,9 +2312,6 @@ function (root, core, domain, identity) {
           since: term.electedAt,
           electionId: term.electionId || '',
           appointed: !!term.appointed,
-          appointedBy: term.appointed && domain.appointerForTerm
-            ? domain.appointerSentence(
-                domain.appointerForTerm(state, term)) : '',
           statusLabel: 'Current'
         });
       });
@@ -2497,8 +2492,6 @@ function (root, core, domain, identity) {
         detail: entry.detail || '',
         source: entry.source || '',
         appointer: entry.appointer || null,
-        appointedBy: entry.appointer && domain.appointerSentence
-          ? domain.appointerSentence(entry.appointer) : '',
         start: entry.start,
         end: entry.end,
         current: !!entry.current,
@@ -3418,10 +3411,12 @@ function (root, core, domain, identity) {
       width: MNN_SHARE_DESIGN.width,
       islandName: model.story.islandName || mnnIslandName(state),
       kicker: model.kicker,
-      headline: model.headline,
-      lede: model.lede,
-      appointedBy: model.appointedBy || '',
-      body: model.body.slice(1),
+      headline: model.cardHeadline || model.headline,
+      lede: model.cardSummary || model.lede,
+      body: model.body.slice(1).filter(function (sentence) {
+        return !model.appointedBy ||
+          sentence !== model.appointedBy + '.';
+      }),
       dateLabel: model.dateLabel,
       reporter: reporter,
       leaders: leaders
@@ -7509,7 +7504,8 @@ function (root, core, domain, identity) {
     downloads.appendChild(helpers.downloadButton(
       'Share article', 'share',
       function () { return mnnShareSvg(state, model); },
-      helpers.safeFilename(model.headline) + '-mnn-report.png'));
+      helpers.safeFilename(model.cardHeadline ||
+        model.headline) + '-mnn-report.png'));
     article.appendChild(downloads);
     model.body.slice(1).forEach(function (sentence) {
       article.appendChild(mnnEl('p',
